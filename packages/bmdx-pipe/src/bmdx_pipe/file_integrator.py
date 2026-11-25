@@ -580,6 +580,8 @@ class FileFingerprint:
       data_type     — "tox_study", "inferred", "gene_expression", or
                       "sample_sheet" (sample_sheet: genomic sample → animal), or
                       "removal_reasons" (each animal's disposition; no platform), or
+                      "study_facts" (study_facts: what no data file records,
+                      stated in a workbook; no platform), or
                       "excluded_values" (excluded_values: the values the package
                       says were left out of the analysis; no platform)
       endpoint_names — e.g., ["SD0", "SD5"] or ["Liver Weight Absolute", ...]
@@ -1032,6 +1034,18 @@ def fingerprint_xlsx(
         ts_added=ts_added,
         ts_filesystem=_get_filesystem_timestamp(path),
     )
+
+    # --- The study facts workbook (study_facts) ---
+    # Not data of a platform and not a study workbook: what no data file
+    # records, stated in a file.  Recognized by its sheet, never by its name.
+    # Each stated fact is one of its "endpoint_names", so what it says is part
+    # of what a dataset is built from (workflow.integration_basis).
+    from .study_facts import DATA_TYPE as _FACTS, is_study_facts_file, read_study_facts
+    if is_study_facts_file(path):
+        facts, _problems = read_study_facts(path)
+        fp.platform, fp.data_type = None, _FACTS
+        fp.endpoint_names = [f"{k}={v}" for k, v in sorted(facts.items())]
+        return fp
 
     file_size = os.path.getsize(path) if os.path.exists(path) else 0
     fp.platform, fp.data_type = detect_platform_and_type(filename, "xlsx", file_size)

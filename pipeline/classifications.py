@@ -55,6 +55,7 @@ READ_FOR_ITSELF = {
     "sample_sheet": "which animal each genomic sample came from",
     "removal_reasons": "why each animal left the study",
     "excluded_values": "the values left out of the analysis",
+    "study_facts": "the study facts no data file records",
 }
 
 #: Which kinds of data each kind of file can hold.
