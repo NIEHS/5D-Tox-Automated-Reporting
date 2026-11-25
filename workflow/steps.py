@@ -529,13 +529,18 @@ def confirm_metadata_step(dtxsid: str, confirmed: dict, store: PoolStore) -> dic
         else:
             said_platform = new_platform or (
                 fp.platform if hasattr(fp, "platform") else fp.get("platform"))
+        # A value the kind of file cannot hold is refused before anything is
+        # written, naming why.
         if said_type in classifications.DATA_TYPES:
-            try:
-                classifications.state(session_dir, fname, said_platform, said_type,
-                                      classifications.kind_of(ftype))
-            except ValueError as exc:
-                raise StepError(str(exc), status_code=400) from exc
+            why = classifications.problem(said_platform, said_type,
+                                          classifications.kind_of(ftype))
+            if why:
+                raise StepError(why, status_code=400)
 
+        # The headers are rewritten FIRST, then the statement is kept.  The
+        # statement records the file as it was when it was made, and this act
+        # changes the file: keeping it first would leave every correction
+        # looking stale the moment it was made.
         if ftype in ("txt", "csv"):
             file_path = files_dir / fname
             if file_path.exists():
@@ -545,6 +550,13 @@ def confirm_metadata_step(dtxsid: str, confirmed: dict, store: PoolStore) -> dic
                     data_type=new_data_type or (fp.data_type if hasattr(fp, "data_type") else fp.get("data_type")),
                 )
                 updated += 1
+
+        if said_type in classifications.DATA_TYPES:
+            try:
+                classifications.state(session_dir, fname, said_platform, said_type,
+                                      classifications.kind_of(ftype))
+            except ValueError as exc:
+                raise StepError(str(exc), status_code=400) from exc
 
     # Re-persist fingerprints with corrections — same format as _persist_fingerprints
     cache: dict[str, dict] = {}
