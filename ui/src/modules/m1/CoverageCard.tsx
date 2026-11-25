@@ -1,5 +1,6 @@
 import { Alert, Card, Radio, Space, Typography } from 'antd'
-import type { Coverage, CoverageChoice } from '../../api/types'
+import type { Coverage } from '../../api/types'
+import { coverageChoice } from './coverage'
 
 /**
  * "What the report covers" (the maintainer, 2026-11-25: chosen at creation).
@@ -10,13 +11,6 @@ import type { Coverage, CoverageChoice } from '../../api/types'
  * (creation-check `coverage`); nothing is chosen for the person unless that
  * definition says which.
  */
-
-/** The choice in force: the person's, else the one the definition is written for, else none. */
-export function coverageChoice(coverage: Coverage | undefined, picked: string | null): CoverageChoice | null {
-  if (!coverage) return null
-  const key = picked ?? coverage.expects
-  return coverage.choices.find((one) => one.key === key) ?? null
-}
 
 export function CoverageCard({
   coverage,
