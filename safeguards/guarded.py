@@ -128,6 +128,33 @@ def record_study_design(dtxsid: str, fields: dict, store) -> int:
     return _steps.record_study_design(dtxsid, fields, store)
 
 
+def choose_method(dtxsid: str, name: str, store=None) -> dict:
+    """A person's choice of the study's analysis method (C1 D1): a named
+    profile fixes the study on it; ``newest`` makes it follow the newest of
+    its series. A study's own act (R6): a companion and a report over several
+    studies have no method of their own. Legal in every phase — what it makes
+    out of date is derived afterwards, never refused beforehand."""
+    from pipeline import method_profile as mp
+    from safeguards.acts import require_data_session
+    require_data_session(dtxsid, store)
+    return mp.pin_profile(dtxsid, name, by="user")
+
+
+def pin_definition(dtxsid: str, mode: str, store=None) -> dict:
+    """A person's choice of how the study follows its report definition:
+    ``fixed`` keeps the definition as it is now, ``track`` follows the files.
+    Not done on a published book's companion."""
+    from document_model import definition_pin as dp
+    import common.paths
+    from rendering.published_clone import CLONE_FILE
+    from safeguards.refusals import StudyRefusal
+    if (common.paths.SESSIONS_DIR / dtxsid / CLONE_FILE).is_file():
+        raise StudyRefusal("read_only_session",
+                           f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
+                           "its definition is the book's", 409, {"id": dtxsid})
+    return dp.pin_definition(dtxsid, mode, by="user")
+
+
 def review_bmds(dtxsid: str, decisions: dict, store) -> dict:
     """A reviewer's decisions on the apical BMDs the last Process flagged
     (pipeline.bmd_review): each ``{key: {decision, reason}}``, "unreliable"
