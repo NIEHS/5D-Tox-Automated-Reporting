@@ -1,0 +1,151 @@
+"""The Study facts page (ui_api.facts, module M4), through its routes.
+
+A fact no data file records arrives as a file: the page hands the study facts
+workbook out, the Study files step takes it back in, and the file check makes
+it the study's statement. Nothing is typed, and the page only reads.
+"""
+
+import io
+import json
+
+import openpyxl
+import pytest
+
+from bmdx_pipe.study_facts import SHEET
+
+DTX = "DTXSID9000044"
+BASE = f"/api/v2/studies/{DTX}"
+WIDE = b"Dose\tBody Weight\n0\t188.1\n"
+
+
+@pytest.fixture
+def study(sessions_dir):
+    d = sessions_dir / DTX
+    (d / "files").mkdir(parents=True)
+    (d / "identity.json").write_text(json.dumps({"name": "Test chemical", "dtxsid": DTX}))
+    (d / "files" / "body_weight_truth_male.txt").write_bytes(WIDE)
+    return d
+
+
+def fact(body, key):
+    return next(f for f in body["facts"] if f["key"] == key)
+
+
+def download(client):
+    r = client.get(f"{BASE}/facts/workbook")
+    assert r.status_code == 200, r.text
+    return r
+
+
+def filled(content: bytes, values: dict) -> bytes:
+    wb = openpyxl.load_workbook(io.BytesIO(content))
+    for row in wb[SHEET].iter_rows():
+        if row[3].value in values:
+            row[1].value = values[row[3].value]
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def bring_in(client, name, content, **form):
+    return client.post(f"{BASE}/files", files=[("files", (name, io.BytesIO(content),
+                                                          "application/octet-stream"))],
+                       data={k: json.dumps(v) if isinstance(v, dict) else str(v)
+                             for k, v in form.items()})
+
+
+def check(client):
+    with client.stream("POST", f"{BASE}/check") as r:
+        r.read()
+
+
+def test_a_new_study_says_which_facts_are_not_settled(client, study):
+    check(client)
+    body = client.get(f"{BASE}/facts").json()
+    assert body["complete"] is False and body["workbook"] is None
+    assert fact(body, "dosing_days")["status"] == "missing"
+    assert "State it in the study facts workbook" in fact(body, "dosing_days")["source_say"]
+    assert "known once the files are combined" in body["say"]
+
+
+def test_the_workbook_handed_out_is_an_excel_file_named_for_the_study(client, study):
+    r = download(client)
+    assert "spreadsheetml" in r.headers["content-type"]
+    assert "study%20facts.xlsx" in r.headers["content-disposition"]
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    assert SHEET in wb.sheetnames and "Allowed values" in wb.sheetnames
+    # Handing it out writes nothing into the study.
+    assert sorted(p.name for p in (study / "files").iterdir()) == ["body_weight_truth_male.txt"]
+
+
+def test_the_whole_path_download_fill_in_bring_back_check(client, study):
+    content = filled(download(client).content, {
+        "species": "rat", "strain": "Sprague-Dawley", "articleRoute": "inhaled",
+        "administrationMeans": "whole-body", "studyDuration": "5d", "doseUnit": "ppm",
+        "dosingDays": 5, "dosingSchedule": "6 hours plus T90 per day"})
+    r = bring_in(client, "study facts.xlsx", content)
+    assert r.status_code == 200, r.text
+
+    # Brought in is not yet taken: the file check takes it.
+    body = client.get(f"{BASE}/facts").json()
+    assert body["pending"] is True and body["complete"] is False
+    assert "taken as the study's statement by the file check" in body["say"]
+    assert body["next"] == {"say": "Check the files", "fix": "M2"}
+
+    check(client)
+    body = client.get(f"{BASE}/facts").json()
+    assert body["pending"] is False
+    assert body["workbook"]["name"] == "study facts.xlsx"
+    days = fact(body, "dosing_days")
+    assert (days["value"], days["value_say"], days["status"]) == (5, "5 days", "stated")
+    assert days["source_say"] == "Stated in study facts.xlsx"
+    assert fact(body, "route")["value"] == "inhaled"
+    assert fact(body, "vehicle")["status"] == "not_applicable"     # an inhalation study
+    assert body["complete"] is True and body["say"] == "All 8 facts are settled."
+
+    # On the Study files page it is a file the application reads for itself,
+    # and the check says what it states.
+    files = client.get(f"{BASE}/files").json()
+    row = next(f for f in files["files"] if f["name"] == "study facts.xlsx")
+    assert row["classification"]["status"] == "read_for_itself"
+    assert any("states 8 study fact(s)" in i["say"] for i in files["issues"])
+    assert files["check"]["counts"]["fix"] == 0
+
+
+def test_a_value_outside_its_list_blocks_and_states_nothing(client, study):
+    content = filled(download(client).content, {"articleRoute": "by mouth", "dosingDays": 5})
+    bring_in(client, "study facts.xlsx", content)
+    check(client)
+
+    files = client.get(f"{BASE}/files").json()
+    assert files["phase"] == "VALIDATION_ERRORS"
+    found = next(i for i in files["issues"] if i["group"] == "fix")
+    assert "'by mouth' is not one of the allowed values" in found["say"]
+    body = client.get(f"{BASE}/facts").json()
+    assert fact(body, "dosing_days")["status"] == "missing"       # half a statement is not taken
+
+
+def test_removing_the_workbook_withdraws_what_it_stated(client, study):
+    bring_in(client, "study facts.xlsx", filled(download(client).content, {"dosingDays": 5}))
+    check(client)
+    assert fact(client.get(f"{BASE}/facts").json(), "dosing_days")["status"] == "stated"
+
+    client.post(f"{BASE}/files/study facts.xlsx/remove")
+    body = client.get(f"{BASE}/facts").json()
+    assert fact(body, "dosing_days")["status"] == "missing" and body["workbook"] is None
+
+
+def test_the_download_is_the_workbook_as_it_stands_once_there_is_one(client, study):
+    bring_in(client, "our facts.xlsx", filled(download(client).content, {"dosingDays": 5}))
+    check(client)
+    r = download(client)
+    assert "our%20facts.xlsx" in r.headers["content-disposition"]
+    wb = openpyxl.load_workbook(io.BytesIO(r.content))
+    assert 5 in [row[1].value for row in wb[SHEET].iter_rows()]
+
+
+def test_the_page_reads_and_changes_nothing(client, study):
+    before = {p.name: p.stat().st_mtime_ns for p in study.rglob("*") if p.is_file()}
+    client.get(f"{BASE}/facts")
+    download(client)
+    assert {p.name: p.stat().st_mtime_ns for p in study.rglob("*") if p.is_file()} == before

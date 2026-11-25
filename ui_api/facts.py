@@ -1,0 +1,255 @@
+"""
+ui_api.facts — the study facts: what the report says about the study itself,
+and where each fact comes from (module M4).
+
+  facts_view       every parameter a report asserts (species, strain, route,
+                   vehicle, duration, dosing days and schedule, dose unit)
+                   with its value and its source — recorded by the study's own
+                   files, stated in the study facts workbook, or missing.
+  facts_workbook   the study facts workbook, already filled, for a person to
+                   edit and bring back with the study's files.
+
+**Nothing is typed here.**  A fact no data file records is data all the same
+(the maintainer's decision, 2026-11-19), so it arrives in a file: this page
+hands the workbook out, and the Study files step takes it back in and checks
+it (``pipeline.study_facts``).  The page itself only reads.
+
+The read has no side effects: the parameters are resolved from what is on
+disk (``pipeline.study_parameters.resolve``, the one resolution every report
+uses), never by fingerprinting the files again.
+"""
+
+from __future__ import annotations
+
+import logging
+import tempfile
+from pathlib import Path
+
+from ui_api.dataset import _fingerprints, _read
+from ui_api.studies import StudyRefusal
+
+logger = logging.getLogger(__name__)
+
+#: How each source of a fact is said.
+_SOURCE_SAY = {
+    "recorded": "Recorded by the study's own files",
+    "inferred": ("Read from the files by a language model: not recorded by the "
+                 "study and not stated by a person"),
+}
+
+#: Each parameter's label, as the page heads its row.
+_LABELS = {
+    "species": "Species", "strain": "Strain", "route": "Route of administration",
+    "vehicle": "Vehicle", "duration_days": "Study duration",
+    "dosing_days": "Number of dosing days", "dosing_schedule": "Dosing schedule",
+    "dose_unit": "Dose unit",
+}
+
+#: The workbook rows that state each parameter.
+_STATED_BY = {
+    "species": ("species",), "strain": ("strain",),
+    "route": ("articleRoute", "administrationMeans"), "vehicle": ("articleVehicle",),
+    "duration_days": ("studyDuration",), "dosing_days": ("dosingDays",),
+    "dosing_schedule": ("dosingSchedule",), "dose_unit": ("doseUnit",),
+}
+
+
+def _session(dtxsid: str) -> Path:
+    from ui_api.files import _session as files_session
+    return files_session(dtxsid)
+
+
+def _stated(session: Path) -> tuple[dict, str | None, bool]:
+    """(the stated fields, the workbook they came from, whether that workbook
+    is still among the study's files)."""
+    doc = _read(session / "study_design.json")
+    doc = doc if isinstance(doc, dict) else {}
+    fields = doc.get("fields") if isinstance(doc.get("fields"), dict) else {}
+    source = doc.get("source") if isinstance(doc.get("source"), dict) else {}
+    name = source.get("file") if isinstance(source.get("file"), str) else None
+    there = bool(name) and (session / "files" / name).is_file()
+    # A statement whose workbook has been taken out is withdrawn at the next
+    # file check; until then it is not shown as though it still stood.
+    return (dict(fields) if (there or not name) else {}), name, there
+
+
+def _recorded(integrated: dict | None, units: list[str]) -> dict:
+    """What the study's own files record, by the workbook's keys: the design
+    fields every experiment's workbook states alike, and the dose unit when
+    the files agree on one."""
+    from pipeline.study_design import workbook_facts
+
+    per_experiment = list(workbook_facts(integrated).values())
+    out: dict = {}
+    for key in {k for fields in per_experiment for k in fields}:
+        values = {fields.get(key) for fields in per_experiment}
+        if len(values) == 1 and None not in values:
+            (out[key],) = values
+    distinct = {u.strip().lower(): u.strip() for u in units if u and u.strip()}
+    if len(distinct) == 1:
+        (out["doseUnit"],) = distinct.values()
+    return out
+
+
+def _resolve(dtxsid: str, session: Path):
+    from pipeline.study_parameters import resolve
+    from ui_api.read_model import ReadOnlyDiskPoolStore
+
+    integrated = (ReadOnlyDiskPoolStore().get_integrated(dtxsid)
+                  if (session / "integrated.json").is_file() else None)
+    integrated = integrated if isinstance(integrated, dict) else None
+    fps = _fingerprints(session)
+    units = [fp["dose_unit"] for fp in fps.values() if fp.get("dose_unit")]
+    stated, workbook, there = _stated(session)
+    return resolve(integrated, units, stated), integrated, units, stated, workbook, there, fps
+
+
+def _value_say(param: str, value) -> str | None:
+    if value is None:
+        return None
+    if param in ("duration_days", "dosing_days"):
+        return f"{value} day" if value == 1 else f"{value} days"
+    return str(value)
+
+
+def facts_view(dtxsid: str) -> dict:
+    """Everything the Study facts page shows, derived from what is on disk."""
+    from bmdx_pipe.study_facts import DATA_TYPE
+    from pipeline.study_facts import LABELS
+    from pipeline.study_parameters import PARAMETERS
+    from ui_api.read_model import study_state
+
+    session = _session(dtxsid)
+    state = study_state(dtxsid)
+    kind = state.get("kind")
+    if kind in ("companion", "report"):
+        if kind == "companion":
+            say = "This is the published book's own content. Its facts are the book's."
+        else:
+            listed = [m.get("id") for m in (state.get("members") or []) if isinstance(m, dict)]
+            say = ("A report over several studies states no facts of its own: each of its "
+                   f"studies does. Open {', '.join(m for m in listed if m) or 'one of them'}.")
+        return {"id": dtxsid, "phase": state.get("phase"),
+                "applies": {"allowed": False, "say": say},
+                "complete": False, "say": say, "facts": [], "workbook": None,
+                "pending": False, "contradictions": [], "combined": False,
+                "next": {"say": say, "fix": "M1"}}
+
+    params, integrated, units, stated, workbook, there, fps = _resolve(dtxsid, session)
+    in_files = sorted(name for name, fp in fps.items() if fp.get("data_type") == DATA_TYPE)
+    # A study facts workbook is taken in by the file check, and only what the
+    # check wrote is read here.  So a workbook brought in since the last check
+    # is not known as one yet: what IS known is that the files have changed
+    # since they were checked, which is said instead.
+    from ui_api.files import files_view
+    checked = files_view(dtxsid).get("check")
+    has_files = any((session / "files").iterdir()) if (session / "files").is_dir() else False
+    pending = ([n for n in in_files if n != workbook]
+               or (["the study's files"] if has_files and not (checked and checked["current"])
+                   else []))
+
+    rows = []
+    for param in PARAMETERS:
+        value, source = params.values.get(param), params.sources.get(param)
+        if param in params.conflicting:
+            status = "conflicting"
+            source_say = ("The study's files do not agree: "
+                          + ", ".join(map(str, params.conflicting[param]))
+                          + (". State which one in the study facts workbook."
+                             if param == "dose_unit" else
+                             ". Correct the files, then check them again."))
+        elif param in params.not_applicable:
+            status, source_say = "not_applicable", "Does not apply to this study's design."
+        elif value is None:
+            status = "missing"
+            source_say = ("Not recorded by the study's files and not stated. State it "
+                          "in the study facts workbook.")
+        elif source == "stated":
+            status = "stated"
+            source_say = (f"Stated in {workbook}" if workbook and there else
+                          "Stated, but not from a study facts workbook")
+        else:
+            status, source_say = source or "recorded", _SOURCE_SAY.get(source or "recorded", "")
+        rows.append({"key": param, "label": _LABELS[param], "value": value,
+                     "value_say": _value_say(param, value), "status": status,
+                     "source_say": source_say,
+                     "stated_by": [LABELS[k] for k in _STATED_BY[param]]})
+
+    # Where the workbook states one thing and the study's files record another.
+    recorded = _recorded(integrated, units)
+    contradictions = [
+        {"key": key, "label": LABELS[key], "stated": stated[key], "recorded": recorded[key],
+         "say": (f"{workbook or 'The statement'} gives {LABELS[key]} as {stated[key]}, but "
+                 f"the study's own files record {recorded[key]}. The files' record stands; "
+                 f"correct the workbook or leave that row empty.")}
+        for key in stated
+        if key in recorded and str(stated[key]).strip().lower() != str(recorded[key]).strip().lower()
+    ]
+
+    missing = [r["label"] for r in rows if r["status"] in ("missing", "conflicting")]
+    legal = set(state.get("legal_actions") or [])
+    combined = integrated is not None
+    if pending:
+        say = ("The study's files have changed since they were last checked. A study "
+               "facts workbook among them is taken as the study's statement by the file "
+               "check: check the files.")
+        nxt = {"say": "Check the files", "fix": "M2"}
+    elif missing:
+        say = (f"{len(missing)} of {len(rows)} facts "
+               f"{'is' if len(missing) == 1 else 'are'} not settled: {', '.join(missing)}."
+               + ("" if combined else " What the study's own files record is known once "
+                                      "the files are combined."))
+        nxt = ({"say": "State the missing facts in the study facts workbook", "fix": "M4"}
+               if combined else
+               {"say": "Combine the files, then state what they do not record", "fix": "M3"})
+    else:
+        say = f"All {len(rows)} facts are settled."
+        nxt = {"say": "Choose the analysis method and the report format", "fix": "M5"}
+
+    return {
+        "id": dtxsid,
+        "phase": state.get("phase"),
+        "applies": {"allowed": True, "say": None},
+        "complete": params.complete and not pending,
+        "say": say,
+        "facts": rows,
+        "workbook": ({"name": workbook,
+                      "states": [{"key": k, "label": LABELS.get(k, k), "value": v}
+                                 for k, v in stated.items()]}
+                     if workbook and there else None),
+        "pending": bool(pending),
+        "contradictions": contradictions,
+        "combined": combined,
+        "bring_in": {"allowed": "ADD_FILES" in legal,
+                     "say": None if "ADD_FILES" in legal else
+                     "Files cannot be brought into this study now."},
+        "download": {"path": f"/api/v2/studies/{dtxsid}/facts/workbook",
+                     "name": workbook if (workbook and there) else f"{dtxsid} study facts.xlsx",
+                     "say": ("The workbook as it stands, to change and bring back under "
+                             "the same name." if workbook and there else
+                             "A workbook already filled with what is known, to complete "
+                             "and bring in with the study's files.")},
+        "next": nxt,
+    }
+
+
+def facts_workbook(dtxsid: str) -> tuple[bytes, str]:
+    """The study facts workbook, filled with what is stated now, and its file
+    name.  A fact the study's own files record is left empty and says so.
+    Nothing is written into the study."""
+    from pipeline import study_facts
+    from ui_api.read_model import study_state
+
+    session = _session(dtxsid)
+    if study_state(dtxsid).get("kind") in ("companion", "report"):
+        raise StudyRefusal("report_has_no_data", f"{dtxsid} states no facts of its own",
+                           409, {"id": dtxsid})
+    _, integrated, units, stated, workbook, there, _ = _resolve(dtxsid, session)
+    name = workbook if (workbook and there) else f"{dtxsid} study facts.xlsx"
+    with tempfile.TemporaryDirectory() as scratch:
+        path = study_facts.template(Path(scratch) / "facts.xlsx", study=dtxsid,
+                                    stated=stated, recorded=_recorded(integrated, units))
+        return path.read_bytes(), name
+
+
+__all__ = ["facts_view", "facts_workbook"]

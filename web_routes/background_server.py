@@ -352,6 +352,9 @@ app.include_router(demo_routes.router)
 import web_routes.v2_files_routes as v2_files_routes  # Study files (M2)
 app.include_router(v2_files_routes.router)
 
+import web_routes.v2_facts_routes as v2_facts_routes  # Study facts (M4)
+app.include_router(v2_facts_routes.router)
+
 import web_routes.v2_data_routes as v2_data_routes  # Combined data and Process (the demo path)
 app.include_router(v2_data_routes.router)
 
