@@ -363,6 +363,55 @@ RESET_ARTIFACTS = (
 RESET_DIRECTORIES = ("_originals", "session_parquet", "preview")
 
 
+def would_reset(dtxsid: str, store: PoolStore) -> dict:
+    """What starting the files over would take, and what it would keep.
+
+    The dry run a person is shown before the act, read from the same lists
+    the act itself walks, so the two cannot promise different things.
+
+    The distinction that matters: the study's DATA FILES ARE DELETED, not
+    kept. Removing one file moves it to `_removed/`; this does not, because
+    it is the whole pool. Files removed earlier stay where they are — they
+    are the only copy left of themselves — and so does everything a person
+    stated. A person who has no other copy of the data cannot get it back,
+    so the act is the strongest kind the interface has.
+    """
+    from workflow.section_catalog import singleton_section_files
+
+    session_dir = store.session_dir(dtxsid)
+    if not session_dir.exists():
+        raise StepError(f"No session found for {dtxsid}", status_code=404)
+
+    files_dir = session_dir / "files"
+    data_files = sorted(p.name for p in files_dir.iterdir()
+                        if p.is_file()) if files_dir.is_dir() else []
+    size = sum(p.stat().st_size for p in files_dir.rglob("*")
+               if p.is_file()) if files_dir.is_dir() else 0
+
+    derived = [a for a in RESET_ARTIFACTS if (session_dir / a).exists()]
+    derived += [f.name for f in sorted(session_dir.glob("_cache_*.json"))]
+    derived += [f"{sub}/" for sub in RESET_DIRECTORIES if (session_dir / sub).is_dir()]
+
+    sections = []
+    for pattern in ("bm2_*.json", "genomics_*.json"):
+        sections += [f.stem for f in sorted(session_dir.glob(pattern))]
+    sections += [s[:-5] for s in singleton_section_files()
+                 if s != "background.json" and (session_dir / s).exists()]
+
+    removed_dir = session_dir / "_removed"
+    kept_removed = len([p for p in removed_dir.rglob("*") if p.is_file()]) \
+        if removed_dir.is_dir() else 0
+
+    return {
+        "data_files": data_files,
+        "size": size,
+        "derived": derived,
+        "sections": sorted(sections),
+        "kept_removed": kept_removed,
+        "data_files_are_deleted": True,
+    }
+
+
 @step_provenance
 def reset_files_step(dtxsid: str, store: PoolStore) -> dict:
     """Take every data file out of the study and delete what was made from them.
