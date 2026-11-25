@@ -210,12 +210,15 @@ def test_a_study_of_a_report_points_at_the_report_for_the_background(store):
     assert out["report"] == {"id": REPORT, "part": {"key": "background", "title": "Background"}}
 
 
-def test_acts_are_offered_on_the_live_copy_only(store):
+def test_acts_are_offered_wherever_the_act_would_be_done(store):
+    """Until 2026-11-25 the page offered them only on a demo pair's live copy;
+    every step is now done in the interface on a real study."""
     from ui_api.writing import writing_overview
 
     acts = writing_overview(REPORT)["acts"]
-    assert acts["background"]["allowed"] is False and acts["summary"]["allowed"] is False
-    assert "live copy" in acts["background"]["say"]
+    assert acts["background"] == {"allowed": True, "say": None}
+    # A Summary is each study's, never the report's: refused for that reason alone.
+    assert acts["summary"]["allowed"] is False and "each study" in acts["summary"]["say"]
 
 
 # ---------------------------------------------------------------------------
