@@ -325,6 +325,23 @@ export function startOverTitle(id: string): string {
   return `Start ${id}'s files over`
 }
 
+// A language model's guess of what a file is.
+export const GUESS_LABEL = 'AI guess'
+export const GUESS_USE = 'Use the AI guess'
+export const GUESS_ASK = 'Ask for an AI guess'
+export const GUESS_ASK_AGAIN = 'Ask for the AI guess again'
+export const GUESS_NONE_YET =
+  'No AI guess has been made of these files. The file check asks for one; it can also be asked for here.'
+export const GUESS_AGREES = 'Agrees with the file check'
+export const GUESS_DIFFERS = 'Differs from the file check'
+export const GUESS_ONLY = 'The only reading'
+export const GUESS_NO_ANSWER = 'No guess'
+export const GUESS_CONFIRM = 'Confirm it or correct it below.'
+
+export function leftForALook(n: number): string {
+  return `${count(n, 'file')} where the AI guess differs from the file check ${n === 1 ? 'is' : 'are'} left to be looked at one by one.`
+}
+
 export const REMOVE_LABEL = 'Remove'
 export const REMOVE_CONFIRM = 'Take it out of the study'
 

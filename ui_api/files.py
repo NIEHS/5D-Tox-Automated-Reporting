@@ -240,8 +240,62 @@ def _classification(session: Path, name: str, fp: dict, kind: str,
         },
         "stated": ({"platform": said.get("platform"), "data_type": said.get("data_type"),
                     "by": said.get("by"), "at": said.get("at")} if said else None),
+        "guess": _guess(session, name, said, detected_platform, detected_type, say_of),
         "status": status,
         "flags": [],
+    }
+
+
+def _guess(session: Path, name: str, said: dict | None, detected_platform,
+           detected_type, say_of) -> dict | None:
+    """A language model's reading of what this file is, with where it came
+    from (pipeline.classification_guess). None when nobody asked, or when the
+    file is no longer the one that was read.
+
+    A guess is a reading offered to a person, never the file's classification:
+    it is shown beside what the check read, and it is the person's statement
+    that stands.
+    """
+    from pipeline.classification_guess import BASIS, read as read_guesses
+    from pipeline.classifications import changed_since
+
+    kept = read_guesses(session).get(name)
+    if not isinstance(kept, dict):
+        return None
+    # Saying what a table is rewrites its headers, so the file a statement
+    # describes is the file the guess was about: the guess stands with it.
+    stale = changed_since(session, name, kept) and (
+        said is None or changed_since(session, name, said))
+    if stale:
+        return None
+
+    platform, data_type = kept.get("platform"), kept.get("data_type")
+    has_guess = bool(data_type)
+    agrees = None
+    if not has_guess:
+        agrees_say = ("The model's answer was not something this kind of file can be, "
+                      "so it is not shown as a guess." if kept.get("refused") else
+                      "The model could not tell what this file is.")
+    elif not detected_type:
+        agrees_say = "The file check could not tell what this file is; this is the only reading."
+    elif (platform, data_type) == (detected_platform, detected_type):
+        agrees, agrees_say = True, "Agrees with what the file check read from the file's name."
+    else:
+        agrees = False
+        agrees_say = (f"Differs from what the file check read from the file's name "
+                      f"({say_of(detected_platform, detected_type)}).")
+    return {
+        "has_guess": has_guess,
+        "platform": platform, "data_type": data_type,
+        "say": say_of(platform, data_type) if has_guess else "No guess",
+        "why": kept.get("why") or None,
+        "model": kept.get("model"), "at": kept.get("at"),
+        "from": (f"A reading by a language model ({kept.get('model') or 'not recorded'}) "
+                 f"of {BASIS}. It is not a record, and it stands for nothing until a "
+                 f"person confirms it."),
+        "refused": kept.get("refused"),
+        "agrees_with_check": agrees,
+        "agrees_say": agrees_say,
     }
 
 
@@ -486,7 +540,8 @@ def _acts(state: dict, has_files: bool, checked: bool) -> dict:
         busy = _verdict(False, "run_in_flight",
                         f"{run.get('what') or 'An act'} is running on this study. "
                         f"The files cannot change while it runs.")
-        return {act: busy for act in ("add", "check", "classify", "resolve", "remove", "reset")}
+        return {act: busy for act in ("add", "check", "classify", "guess", "resolve",
+                                      "remove", "reset")}
 
     stands = (state.get("stands") or {}).get("say") or "the study's stage"
     def by(action: str, reason: str) -> dict:
@@ -503,10 +558,36 @@ def _acts(state: dict, has_files: bool, checked: bool) -> dict:
                      if checked else
                      _verdict(False, "not_validated",
                               "Run the file check first: it says what each file is.")),
+        "guess": (by("CONFIRM_CLASSIFICATION",
+                     "Run the file check first: the guess is of the files it read.")
+                  if checked else
+                  _verdict(False, "not_validated",
+                           "Run the file check first: the guess is of the files it read.")),
         "resolve": by("RESOLVE", "Run the file check first: it finds the conflicts."),
         "remove": by("REMOVE_FILE", f"A file cannot be removed now ({stands})."),
         "reset": by("RESET", f"The files cannot be started over now ({stands})."),
     }
+
+
+def _guesses(rows: list[dict]) -> dict | None:
+    """The language model's guesses, summed up for the page: how many there
+    are, how many differ from what the check read, and when it was asked.
+    None when it has not been asked about these files."""
+    made = [r["classification"]["guess"] for r in rows if r["classification"].get("guess")]
+    if not made:
+        return None
+    differ = sum(1 for g in made if g["agrees_with_check"] is False)
+    none = sum(1 for g in made if not g["has_guess"])
+    parts = [f"A language model gave a guess for {len(made) - none} of {len(rows)} files"]
+    if differ:
+        parts.append(f"{differ} {'differs' if differ == 1 else 'differ'} from what the "
+                     f"file check read")
+    if none:
+        parts.append(f"for {none} it had none")
+    return {"count": len(made) - none, "differ": differ, "none": none,
+            "model": made[0]["model"], "asked_at": max(g["at"] or "" for g in made) or None,
+            "say": "; ".join(parts) + ". A guess stands for nothing until a person "
+                   "confirms it or corrects it."}
 
 
 def _progress(rows: list[dict], check: dict | None, counts: dict[str, int]) -> list[dict]:
@@ -623,6 +704,7 @@ def files_view(dtxsid: str) -> dict:
         "progress": progress,
         "next": _next(rows, check, counts, progress),
         "acts": acts,
+        "guesses": _guesses(rows),
         "files": rows,
         "check": check,
         "issues": [one for one in issues if one["group"] != "elsewhere"],
@@ -675,7 +757,8 @@ def _takes_no_files(dtxsid: str, state: dict, kind: str) -> dict:
         "takes_files": {"allowed": False, "code": "takes_no_files", "say": say},
         "files_token": None, "progress": [], "next": {"act": None, "say": say, "fix": "M1"},
         "acts": {act: nothing for act in
-                 ("add", "check", "classify", "resolve", "remove", "reset")},
+                 ("add", "check", "classify", "guess", "resolve", "remove", "reset")},
+        "guesses": None,
         "files": [], "check": None, "issues": [], "conflicts": [], "coverage": [],
         "removed": [], "removed_size": 0,
         "records": {"files": {"count": None}, "datasets": {"count": 0, "current": None}},

@@ -106,6 +106,17 @@ def api_v2_confirm_classifications(dtxsid: str, body: Confirmation):
         dtxsid, body.names, files_token=body.files_token))
 
 
+@router.post("/studies/{dtxsid}/files/classification/guess")
+def api_v2_guess_classifications(dtxsid: str):
+    """Ask a language model what each data file is
+    (ui_api.files_acts.guess_classifications). The guess is kept beside what
+    the file check read and changes nothing about the study: a person confirms
+    it or corrects it. Only names are sent — never a value, an animal or a
+    dose. The file check asks for the guess itself; this asks again."""
+    from ui_api.files_acts import guess_classifications
+    return JSONResponse(guess_classifications(dtxsid))
+
+
 @router.get("/studies/{dtxsid}/files/{name}/removal-preview")
 def api_v2_removal_preview(dtxsid: str, name: str):
     """What removing this file would take with it (ui_api.files_acts.

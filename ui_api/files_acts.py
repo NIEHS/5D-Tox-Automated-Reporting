@@ -58,6 +58,10 @@ FILE_REFUSALS: dict[str, Refusal] = {
     "nothing_to_confirm": Refusal(409, (
         "There is nothing waiting to be confirmed: every file the check recognized "
         "has been confirmed already."), "files"),
+    "guess_differs": Refusal(409, (
+        "Every file still waiting has a guess from a language model that differs from "
+        "what the file check read ({count}). They are not confirmed together: look at "
+        "each one and say what it is."), "files"),
     "not_checked_yet": Refusal(409, (
         "What each file is comes from the file check, and it has not run yet. Check "
         "the files first."), "files"),
@@ -198,10 +202,63 @@ def start_check(dtxsid: str) -> Iterator[str]:
         counts = file_issues.counts(said)
         return {"files": len(report_dict.get("fingerprints") or {}),
                 "fix": counts.get("fix", 0), "look": counts.get("look", 0),
-                "expected": counts.get("expected", 0)}
+                "expected": counts.get("expected", 0),
+                "guess": _guess_with_the_check(dtxsid, store, report)}
 
     return long_acts.start(dtxsid, "checking the study's files", work,
                            path=f"/api/v2/studies/{dtxsid}/check")
+
+
+# ---------------------------------------------------------------------------
+# A language model's guess of what each file is
+# ---------------------------------------------------------------------------
+
+_GUESS_SAY = "Asking a language model what each file is"
+
+
+def _guess_with_the_check(dtxsid: str, store, report) -> dict:
+    """The guess, asked for as the check's second step.  It never fails the
+    check: a model that cannot be asked leaves the check's own reading, and
+    the step says so instead of failing."""
+    import time
+
+    from safeguards import guarded
+
+    report("guess", "computing", _GUESS_SAY)
+    began = time.monotonic()
+    try:
+        out = guarded.guess_classifications_step(dtxsid, store)
+        made = {"made": True, "guessed": out["guessed"], "no_guess": out["no_guess"],
+                "say": f"A language model gave a guess for {_count(out['guessed'], 'file')}."}
+    except Exception as exc:       # the check stands whatever became of the guess
+        logger.warning("%s: no classification guess (%s)", dtxsid, exc)
+        from ui_api.refusals import explain
+        made = {"made": False, "guessed": 0, "no_guess": 0,
+                "say": explain(exc)["error"]["say"]}
+    report("guess", "done",
+           _GUESS_SAY if made["made"] else "No guess from a language model",
+           (time.monotonic() - began) * 1000)
+    return made
+
+
+def guess_classifications(dtxsid: str) -> dict:
+    """Ask a language model what each data file is, again
+    (``pipeline.classification_guess``).  The guess changes nothing about the
+    study; a person confirms it or corrects it.  Refused in the catalog's
+    words when the model cannot be asked (``classification_guess_failed``)."""
+    from safeguards import guarded
+    from ui_api.demo import require_not_reference
+    from ui_api.files import _listing, _session, _token
+    from workflow.store import DiskPoolStore
+
+    session = _session(dtxsid)
+    require_not_reference(dtxsid)
+    out = guarded.guess_classifications_step(dtxsid, DiskPoolStore())
+    return {"id": dtxsid, "guessed": out["guessed"], "no_guess": out["no_guess"],
+            "model": out["model"],
+            "say": f"A language model gave a guess for {_count(out['guessed'], 'file')}. "
+                   f"Each one stands for nothing until a person confirms or corrects it.",
+            "files_token": _token(_listing(session / "files"), session)}
 
 
 # ---------------------------------------------------------------------------
@@ -395,11 +452,21 @@ def confirm_classifications(dtxsid: str, names: list[str] | None = None, *,
                            409, {})
     waiting = {row["name"]: row["classification"] for row in view["files"]
                if row["classification"]["status"] == "unconfirmed"}
-    taking = [n for n in (names or waiting)] if names else list(waiting)
-    taking = [n for n in taking if n in waiting]
+    # Confirming every file at once is a person's word that the check read
+    # them right.  Where a language model read a file otherwise, that word is
+    # not given in bulk: the file is left for a person to look at.  Naming a
+    # file confirms it whatever the guess, since that IS looking at it.
+    differing = [n for n, c in waiting.items()
+                 if (c.get("guess") or {}).get("agrees_with_check") is False]
+    taking = [n for n in names if n in waiting] if names else \
+        [n for n in waiting if n not in differing]
     if not taking:
+        if not names and differing:
+            raise StudyRefusal("guess_differs", "every waiting file's guess differs",
+                               409, {"count": len(differing), "files": differing})
         raise StudyRefusal("nothing_to_confirm", "no file is waiting to be confirmed",
                            409, {"asked": names or []})
+    left = [] if names else differing
 
     guarded.confirm_metadata_step(
         dtxsid,
@@ -409,7 +476,9 @@ def confirm_classifications(dtxsid: str, names: list[str] | None = None, *,
     logger.info("%s: %d files confirmed as read", dtxsid, len(taking))
     return _said(dtxsid, session, taking,
                  f"{_count(len(taking), 'file')} confirmed as the check read "
-                 f"{'it' if len(taking) == 1 else 'them'}.")
+                 f"{'it' if len(taking) == 1 else 'them'}."
+                 + (f" {_count(len(left), 'file')} left to be looked at: the language "
+                    f"model's guess differs from what the check read." if left else ""))
 
 
 # ---------------------------------------------------------------------------
@@ -491,5 +560,6 @@ def _said(dtxsid: str, session: Path, names: list[str], say: str) -> dict:
 
 __all__ = ["bring_in", "answers_from", "start_check", "remove_file",
            "removal_dry_run", "state_classification", "clear_classification",
-           "confirm_classifications", "reset_files", "reset_dry_run",
+           "confirm_classifications", "guess_classifications", "reset_files",
+           "reset_dry_run",
            "FILE_REFUSALS"]

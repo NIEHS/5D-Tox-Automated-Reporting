@@ -507,3 +507,114 @@ def test_a_file_removed_earlier_survives_starting_over(client, study):
 
     client.post(RESET, json={"confirm_id": DTX})
     assert list((study / "_removed").rglob("body_weight_truth_male.txt")) == kept
+
+
+# ---------------------------------------------------------------------------
+# A language model's guess of what each file is
+# ---------------------------------------------------------------------------
+
+GUESS = f"{FILES}/classification/guess"
+
+
+def model_says(monkeypatch, rows):
+    from pipeline import classification_guess
+    monkeypatch.setattr(classification_guess, "_ask", lambda dtxsid, prompt: {"files": rows})
+
+
+def test_the_check_asks_for_the_guess_and_stands_without_one(client, study):
+    """No model answers in tests: the check must still finish, and say so."""
+    (study / "files" / "body_weight_truth_male.txt").write_bytes(WIDE)
+    with client.stream("POST", f"/api/v2/studies/{DTX}/check") as r:
+        events = _events(r.iter_lines())
+
+    assert [e["unit"] for e in events if e["event"] == "step"] == [
+        "check", "check", "guess", "guess"]
+    result = events[-1]
+    assert result["event"] == "result" and result["ok"] is True
+    assert result["summary"]["guess"]["made"] is False
+    assert "could not be asked" in result["summary"]["guess"]["say"]
+    assert view(client)["guesses"] is None
+
+
+def test_a_guess_is_shown_beside_what_the_check_read_and_changes_nothing(
+        client, study, monkeypatch):
+    checked(study, client)
+    before = row_of(view(client), "hormones_truth_male.txt")["classification"]
+    model_says(monkeypatch, [
+        {"name": "hormones_truth_male.txt", "platform": "Hormones",
+         "data_type": "tox_study", "why": "T4 is a thyroid hormone."},
+        {"name": "body_weight_truth_male.txt", "platform": "Organ Weight",
+         "data_type": "tox_study", "why": "It measures a weight."}])
+
+    r = client.post(GUESS)
+    assert r.status_code == 200, r.text
+    assert "stands for nothing until a person confirms" in r.json()["say"]
+
+    body = view(client)
+    said = row_of(body, "hormones_truth_male.txt")["classification"]
+    guess = said["guess"]
+    assert guess["say"] == "Hormones · the study's own measurements"
+    assert guess["why"] == "T4 is a thyroid hormone."
+    assert "A reading by a language model (claude-haiku-4-5)" in guess["from"]
+    assert guess["agrees_with_check"] is True
+    # The file is still what the check read, on nobody's word yet.
+    assert (said["platform"], said["data_type"], said["status"]) == (
+        before["platform"], before["data_type"], "unconfirmed")
+
+    other = row_of(body, "body_weight_truth_male.txt")["classification"]["guess"]
+    assert other["agrees_with_check"] is False
+    assert "Differs from what the file check read" in other["agrees_say"]
+    assert body["guesses"]["count"] == 2 and body["guesses"]["differ"] == 1
+
+
+def test_confirming_all_leaves_the_files_where_the_guess_differs(client, study, monkeypatch):
+    checked(study, client)
+    model_says(monkeypatch, [
+        {"name": "hormones_truth_male.txt", "platform": "Hormones",
+         "data_type": "tox_study", "why": "."},
+        {"name": "body_weight_truth_male.txt", "platform": "Organ Weight",
+         "data_type": "tox_study", "why": "."}])
+    client.post(GUESS)
+
+    r = client.post(f"{FILES}/classification/confirm", json={})
+    assert r.status_code == 200, r.text
+    assert "1 file left to be looked at" in r.json()["say"]
+    body = view(client)
+    assert row_of(body, "hormones_truth_male.txt")["classification"]["status"] == "confirmed"
+    assert row_of(body, "body_weight_truth_male.txt")["classification"]["status"] == "unconfirmed"
+
+    # Only the differing one waits now: not confirmed in bulk, in words.
+    r = client.post(f"{FILES}/classification/confirm", json={})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "guess_differs"
+    # Naming it is looking at it, and confirms it.
+    r = client.post(f"{FILES}/classification/confirm",
+                    json={"names": ["body_weight_truth_male.txt"]})
+    assert r.status_code == 200, r.text
+
+
+def test_the_guess_survives_being_confirmed(client, study, monkeypatch):
+    """Saying what a table is rewrites its headers; the guess is about the
+    same file and must not vanish the moment a person acts on it."""
+    checked(study, client)
+    model_says(monkeypatch, [{"name": "hormones_truth_male.txt", "platform": "Hormones",
+                              "data_type": "tox_study", "why": "."}])
+    client.post(GUESS)
+    client.put(f"{CLASSIFIED}/hormones_truth_male.txt/classification",
+               json={"platform": "Hormones", "data_type": "tox_study"})
+    assert row_of(view(client), "hormones_truth_male.txt")["classification"]["guess"]
+
+
+def test_a_model_that_cannot_be_asked_is_said_and_changes_nothing(client, study):
+    checked(study, client)
+    r = client.post(GUESS)
+    assert r.status_code == 502
+    error = r.json()["error"]
+    assert error["code"] == "classification_guess_failed"
+    assert "what the file check read still stands" in error["say"]
+
+
+def test_no_guess_before_the_files_are_checked(client, study):
+    (study / "files" / "body_weight_truth_male.txt").write_bytes(WIDE)
+    r = client.post(GUESS)
+    assert r.status_code == 409
+    assert view(client)["acts"]["guess"]["allowed"] is False

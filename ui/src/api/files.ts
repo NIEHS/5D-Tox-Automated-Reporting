@@ -21,6 +21,7 @@ export const filesPaths = {
   classification: (id: string, name: string) =>
     `${API_V2}/studies/${enc(id)}/files/${enc(name)}/classification`,
   confirm: (id: string) => `${API_V2}/studies/${enc(id)}/files/classification/confirm`,
+  guess: (id: string) => `${API_V2}/studies/${enc(id)}/files/classification/guess`,
   reset: (id: string) => `${API_V2}/studies/${enc(id)}/files/reset`,
   resetPreview: (id: string) => `${API_V2}/studies/${enc(id)}/files/reset-preview`,
 }
@@ -39,8 +40,29 @@ export interface Companion {
   say: string
 }
 
+/**
+ * A language model's reading of what a file is. It is offered to the person
+ * who says what the file is, and stands for nothing until they confirm it or
+ * correct it; `from` says where the reading came from.
+ */
+export interface Guess {
+  has_guess: boolean
+  platform: string | null
+  data_type: string | null
+  say: string
+  why: string | null
+  model: string | null
+  at: string | null
+  from: string
+  refused: string | null
+  /** null: no guess, or the check read nothing to compare with */
+  agrees_with_check: boolean | null
+  agrees_say: string
+}
+
 /** What a file is taken to be, and on whose word. */
 export interface Classification {
+  guess?: Guess | null
   platform: string | null
   data_type: string | null
   say: string
@@ -179,7 +201,10 @@ export interface FilesView {
   files_token: string | null
   progress: Step[]
   next: { act: string | null; say: string; fix: string }
-  acts: Record<'add' | 'check' | 'classify' | 'resolve' | 'remove' | 'reset', Verdict>
+  acts: Record<'add' | 'check' | 'classify' | 'resolve' | 'remove' | 'reset', Verdict> & {
+    /** asking a language model what each file is */
+    guess?: Verdict
+  }
   files: FileRow[]
   check: {
     run_at: string
@@ -197,6 +222,15 @@ export interface FilesView {
   integration: { state: string; say: string | null; fix: string } | null
   classification_choices: Record<string, Choice[]>
   limits: { accepted: string[] }
+  /** the language model's guesses, summed up; null when it has not been asked */
+  guesses?: {
+    count: number
+    differ: number
+    none: number
+    model: string | null
+    asked_at: string | null
+    say: string
+  } | null
 }
 
 export function getFiles(id: string, signal?: AbortSignal): Promise<FilesView> {
@@ -308,6 +342,20 @@ export function clearClassification(id: string, name: string): Promise<Said> {
   return sendJson<Said>('DELETE', filesPaths.classification(id, name)).then(
     (body) => body as Said,
   )
+}
+
+export interface Guessed {
+  id: string
+  guessed: number
+  no_guess: number
+  model: string
+  say: string
+  files_token: string
+}
+
+/** Ask a language model what each file is. It changes nothing about the study. */
+export function guessClassifications(id: string): Promise<Guessed> {
+  return sendJson<Guessed>('POST', filesPaths.guess(id)).then((body) => body as Guessed)
 }
 
 /** Confirm what the check read, for the files nobody has spoken for. */

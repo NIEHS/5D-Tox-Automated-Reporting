@@ -484,3 +484,137 @@ describe('starting the files over', () => {
     expect(screen.queryByTestId('start-over')).not.toBeInTheDocument()
   })
 })
+
+describe('the AI guess of what a file is', () => {
+  /** The checked study, with a guess on its first two tables: one agreeing, one not. */
+  function withGuesses() {
+    const view = served(CHECKED)
+    const waiting = view.files.filter((f) => f.classification.status === 'unconfirmed')
+    const [agreeing, differing] = [waiting[0]!, waiting[1]!]
+    const guess = (agrees: boolean, say: string) => ({
+      has_guess: true,
+      platform: agrees ? agreeing.classification.platform : 'Hormones',
+      data_type: 'tox_study',
+      say,
+      why: agrees ? 'The measurements match the name.' : 'The measurements are thyroid hormones.',
+      model: 'claude-haiku-4-5',
+      at: '2026-11-25T12:00:00+00:00',
+      from: 'A reading by a language model (claude-haiku-4-5) of the file’s name and the names of what it measures. It is not a record, and it stands for nothing until a person confirms it.',
+      refused: null,
+      agrees_with_check: agrees,
+      agrees_say: agrees
+        ? 'Agrees with what the file check read from the file’s name.'
+        : 'Differs from what the file check read from the file’s name.',
+    })
+    const files = view.files.map((f) =>
+      f.name === agreeing.name
+        ? { ...f, classification: { ...f.classification, guess: guess(true, f.classification.say) } }
+        : f.name === differing.name
+          ? {
+              ...f,
+              classification: {
+                ...f.classification,
+                guess: guess(false, 'Hormones · the study’s own measurements'),
+              },
+            }
+          : f,
+    )
+    server.use(
+      http.get(`${API_V2}/studies/:id/files`, () =>
+        HttpResponse.json({
+          ...view,
+          files,
+          acts: { ...view.acts, guess: { allowed: true, code: null, say: null } },
+          guesses: {
+            count: 2,
+            differ: 1,
+            none: 0,
+            model: 'claude-haiku-4-5',
+            asked_at: '2026-11-25T12:00:00+00:00',
+            say: 'A language model gave a guess for 2 of 9 files; 1 differs from what the file check read. A guess stands for nothing until a person confirms it or corrects it.',
+          },
+        }),
+      ),
+    )
+    return { view, agreeing, differing }
+  }
+
+  it('shows each guess beside what the check read, marked as agreeing or not', async () => {
+    const { agreeing, differing } = withGuesses()
+    await open(CHECKED)
+
+    expect(await screen.findByTestId(`guess-mark-${agreeing.name}`)).toHaveTextContent(
+      'Agrees with the file check',
+    )
+    expect(await screen.findByTestId(`guess-${differing.name}`)).toHaveTextContent(
+      'AI guess: Hormones',
+    )
+    expect(screen.getByTestId(`guess-mark-${differing.name}`)).toHaveTextContent(
+      'Differs from the file check',
+    )
+    expect(screen.getByTestId('guess-summary')).toHaveTextContent(
+      'stands for nothing until a person confirms it',
+    )
+  })
+
+  it('leaves the files where the guess differs out of confirming all at once', async () => {
+    const { view } = withGuesses()
+    await open(CHECKED)
+    const waiting = view.files.filter((f) => f.classification.status === 'unconfirmed').length
+
+    expect(await screen.findByTestId('confirm-all-button')).toHaveTextContent(
+      `Confirm all ${waiting - 1} as read`,
+    )
+    expect(screen.getByTestId('guess-left')).toHaveTextContent(
+      '1 file where the AI guess differs from the file check is left to be looked at',
+    )
+  })
+
+  it('says where the guess came from, and records it only when a person does', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.put(`${API_V2}/studies/:id/files/:name/classification`, async ({ request, params }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({
+          id: String(params.id),
+          files: [String(params.name)],
+          say: 'recorded',
+          files_token: 'sha256:after',
+        })
+      }),
+    )
+    const { differing } = withGuesses()
+    await open(CHECKED)
+
+    await userEvent.click(await screen.findByTestId(`say-${differing.name}`))
+    const block = await screen.findByTestId('say-guess')
+    expect(block).toHaveTextContent('The measurements are thyroid hormones.')
+    expect(block).toHaveTextContent('A reading by a language model (claude-haiku-4-5)')
+    expect(block).toHaveTextContent('It is not a record')
+    // Opening the dialog used nothing: the guess is not sent by itself.
+    expect(sent).toHaveLength(0)
+
+    await userEvent.click(screen.getByTestId('say-use-guess'))
+    await userEvent.click(screen.getByTestId('say-save'))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ platform: 'Hormones', data_type: 'tox_study' })
+  })
+
+  it('offers to ask for a guess where none has been made', async () => {
+    const view = served(CHECKED)
+    server.use(
+      http.get(`${API_V2}/studies/:id/files`, () =>
+        HttpResponse.json({
+          ...view,
+          acts: { ...view.acts, guess: { allowed: true, code: null, say: null } },
+          guesses: null,
+        }),
+      ),
+    )
+    await open(CHECKED)
+    expect(await screen.findByTestId('guess-ask')).toHaveTextContent('Ask for an AI guess')
+    expect(screen.getByTestId('guess-summary')).toHaveTextContent(
+      'No AI guess has been made of these files',
+    )
+  })
+})

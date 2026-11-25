@@ -9,7 +9,7 @@ import { ItemList } from '../../kit/ItemList'
 import { Pending } from '../../kit/Pending'
 import { Wait } from '../../kit/Wait'
 import { BringIn } from './BringIn'
-import { ConfirmAllRead, SayWhatItIs } from './SayWhatItIs'
+import { ConfirmAllRead, GuessMark, SayWhatItIs } from './SayWhatItIs'
 import { useFiles } from './queries'
 import {
   CHECK_AGAIN,
@@ -28,6 +28,7 @@ import {
   EMPTY_FILES,
   EMPTY_FILES_EXPLAIN,
   GROUPS,
+  GUESS_LABEL,
   LEDE,
   NOT_CHECKED,
   NOT_RECORDED,
@@ -219,6 +220,14 @@ function Files({ view }: { view: FilesView }) {
                       {mark.label}
                     </Tag>
                   </Tooltip>
+                  {row.classification.guess && (
+                    <Space size={4} wrap data-testid={`guess-${row.name}`}>
+                      <Typography.Text type="secondary">
+                        {GUESS_LABEL}: {row.classification.guess.say}
+                      </Typography.Text>
+                      <GuessMark guess={row.classification.guess} name={row.name} />
+                    </Space>
+                  )}
                 </Space>
               )
             },

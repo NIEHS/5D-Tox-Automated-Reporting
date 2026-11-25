@@ -107,6 +107,17 @@ export function createM2Handlers() {
       }),
     ),
 
+    http.post(`${API_V2}/studies/:id/files/classification/guess`, ({ params }) =>
+      HttpResponse.json({
+        id: String(params.id),
+        guessed: 7,
+        no_guess: 0,
+        model: 'claude-haiku-4-5',
+        say: 'A language model gave a guess for 7 files. Each one stands for nothing until a person confirms or corrects it.',
+        files_token: 'sha256:after-the-guess',
+      }),
+    ),
+
     // Starting the files over: what it would take, and doing it.
     http.get(`${API_V2}/studies/:id/files/reset-preview`, ({ params }) => {
       const id = String(params.id)

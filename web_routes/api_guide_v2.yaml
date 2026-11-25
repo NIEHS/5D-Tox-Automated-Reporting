@@ -178,6 +178,25 @@ groups:
           - ui_api.files_acts.confirm_classifications
           - workflow.steps.confirm_metadata_step
         notebook: 7. Confirm the file classification
+      - op: POST /api/v2/studies/{dtxsid}/files/classification/guess
+        title: Ask a language model what each data file is (new interface)
+        does: >
+          The file check reads a file's assay and kind of data from its name.
+          This asks a language model for a second reading, from the name and
+          from the names of what the file measures, and keeps it beside the
+          check's. A guess is never a classification: nothing about the study
+          changes, and it stands for nothing until a person confirms it or
+          corrects it. Only names are sent — the file's, its measurements', a
+          BMDExpress project's experiments' — never a value, an animal or a
+          dose, and only to a model this study's data may go to. An answer the
+          kind of file cannot hold is kept as no guess, with the reason. The
+          file check asks for the guess as its second step; this asks again.
+        writes: "`classification_guesses.json`."
+        code:
+          - ui_api.files_acts.guess_classifications
+          - pipeline.classification_guess.guess
+          - workflow.steps.guess_classifications_step
+        notebook: 7. Confirm the file classification
       - op: GET /api/v2/studies/{dtxsid}/files/reset-preview
         title: What starting a study's files over would take (new interface)
         does: >

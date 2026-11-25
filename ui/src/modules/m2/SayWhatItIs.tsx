@@ -1,7 +1,12 @@
-import { Button, Modal, Select, Space, Typography } from 'antd'
+import { Alert, Button, Modal, Select, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
-import type { Choice, FileRow, FilesView } from '../../api/files'
-import { clearClassification, confirmClassifications, stateClassification } from '../../api/files'
+import type { Choice, FileRow, FilesView, Guess } from '../../api/files'
+import {
+  clearClassification,
+  confirmClassifications,
+  guessClassifications,
+  stateClassification,
+} from '../../api/files'
 import { ApiError } from '../../api/errors'
 import { Refusal } from '../../kit/Refusal'
 import { useInvalidateStudy } from '../../kit/useStudyState'
@@ -10,6 +15,16 @@ import { filesKey } from './queries'
 import {
   CONFIRM_ALL,
   CONFIRM_ALL_EXPLAIN,
+  GUESS_AGREES,
+  GUESS_ASK,
+  GUESS_ASK_AGAIN,
+  GUESS_CONFIRM,
+  GUESS_DIFFERS,
+  GUESS_LABEL,
+  GUESS_NONE_YET,
+  GUESS_NO_ANSWER,
+  GUESS_ONLY,
+  GUESS_USE,
   NO_ASSAY,
   SAY_ASSAY,
   SAY_CANCEL,
@@ -18,6 +33,7 @@ import {
   SAY_SAVE,
   SAY_TAKE_BACK,
   sayTitle,
+  leftForALook,
   waitingWords,
 } from './words'
 
@@ -31,6 +47,9 @@ import {
  * page cannot offer something the backend would refuse. The one exception it
  * does know is the backend's own rule, served with the choice: gene
  * expression has no assay of its own.
+ *
+ * A language model's guess is shown beside what the file check read. It fills
+ * nothing in by itself and stands for nothing until a person records it.
  */
 
 function useRefresh(id: string) {
@@ -40,6 +59,59 @@ function useRefresh(id: string) {
     void client.invalidateQueries({ queryKey: filesKey(id) })
     void invalidate(id)
   }
+}
+
+/** How a guess stands against what the file check read, as a mark. */
+export function GuessMark({ guess, name }: { guess: Guess; name: string }) {
+  const [label, tone] = !guess.has_guess
+    ? [GUESS_NO_ANSWER, 'default']
+    : guess.agrees_with_check === true
+      ? [GUESS_AGREES, 'success']
+      : guess.agrees_with_check === false
+        ? [GUESS_DIFFERS, 'warning']
+        : [GUESS_ONLY, 'processing']
+  return (
+    <Tag color={tone} title={guess.agrees_say} data-testid={`guess-mark-${name}`}>
+      {label}
+    </Tag>
+  )
+}
+
+/**
+ * The language model's reading, in the dialog where a person says what the
+ * file is. It fills nothing in by itself: "Use the AI guess" puts it in the
+ * two fields, and it is still the person who records it.
+ */
+function GuessBlock({ guess, name, onUse }: { guess: Guess; name: string; onUse: () => void }) {
+  return (
+    <Alert
+      type={guess.agrees_with_check === false ? 'warning' : 'info'}
+      data-testid="say-guess"
+      message={
+        <Space wrap>
+          <Typography.Text strong>
+            {GUESS_LABEL}: {guess.say}
+          </Typography.Text>
+          <GuessMark guess={guess} name={name} />
+        </Space>
+      }
+      description={
+        <Space orientation="vertical" size={2}>
+          {guess.why && <Typography.Text>{guess.why}</Typography.Text>}
+          <Typography.Text>{guess.agrees_say}</Typography.Text>
+          <Typography.Text type="secondary">{guess.from}</Typography.Text>
+          {guess.has_guess && (
+            <Space wrap>
+              <Button size="small" onClick={onUse} data-testid="say-use-guess">
+                {GUESS_USE}
+              </Button>
+              <Typography.Text type="secondary">{GUESS_CONFIRM}</Typography.Text>
+            </Space>
+          )}
+        </Space>
+      }
+    />
+  )
 }
 
 export function SayWhatItIs({ row, view }: { row: FileRow; view: FilesView }) {
@@ -110,7 +182,21 @@ export function SayWhatItIs({ row, view }: { row: FileRow; view: FilesView }) {
         }
       >
         <Space orientation="vertical" size="middle" style={{ display: 'flex' }}>
-          <Typography.Text type="secondary">{row.classification.detected.say_full}</Typography.Text>
+          <Typography.Text type="secondary">
+            The file check read: {row.classification.detected.say_full}
+          </Typography.Text>
+          {row.classification.guess && (
+            <GuessBlock
+              guess={row.classification.guess}
+              name={row.name}
+              onUse={() => {
+                const guess = row.classification.guess
+                if (!guess?.data_type) return
+                setDataType(guess.data_type)
+                setPlatform(guess.platform)
+              }}
+            />
+          )}
 
           <label>
             <Typography.Text strong>{SAY_KIND}</Typography.Text>
@@ -172,15 +258,40 @@ export function SayWhatItIs({ row, view }: { row: FileRow; view: FilesView }) {
 export function ConfirmAllRead({ view }: { view: FilesView }) {
   const [error, setError] = useState<ApiError | null>(null)
   const [saving, setSaving] = useState(false)
+  const [asking, setAsking] = useState(false)
   const refresh = useRefresh(view.id)
   const waiting = view.files.filter((row) => row.classification.status === 'unconfirmed')
+  // The backend leaves these out of a confirm-all too; the count is its flag.
+  const differing = waiting.filter((row) => row.classification.guess?.agrees_with_check === false)
+  const agreed = waiting.length - differing.length
   const act = view.acts.classify
+  const guessAct = view.acts.guess
 
-  if (!waiting.length) return null
+  if (!waiting.length && !view.guesses && !guessAct?.allowed) return null
 
   return (
     <Space orientation="vertical" size={4} style={{ display: 'flex' }} data-testid="confirm-all">
       <Space wrap>
+        <Button
+          disabled={!guessAct?.allowed}
+          title={guessAct?.allowed ? undefined : (guessAct?.say ?? undefined)}
+          loading={asking}
+          onClick={() => {
+            setAsking(true)
+            setError(null)
+            guessClassifications(view.id)
+              .then(refresh)
+              .catch((err: unknown) => {
+                if (!(err instanceof ApiError)) throw err
+                setError(err)
+              })
+              .finally(() => setAsking(false))
+          }}
+          data-testid="guess-ask"
+        >
+          {view.guesses ? GUESS_ASK_AGAIN : GUESS_ASK}
+        </Button>
+        {agreed > 0 && (
         <Button
           type="primary"
           disabled={!act.allowed}
@@ -199,11 +310,22 @@ export function ConfirmAllRead({ view }: { view: FilesView }) {
           }}
           data-testid="confirm-all-button"
         >
-          {CONFIRM_ALL(waiting.length)}
+          {CONFIRM_ALL(agreed)}
         </Button>
-        <Typography.Text type="secondary">{waitingWords(waiting.length)}</Typography.Text>
+        )}
+        {waiting.length > 0 && (
+          <Typography.Text type="secondary">{waitingWords(waiting.length)}</Typography.Text>
+        )}
       </Space>
-      <Typography.Text type="secondary">{CONFIRM_ALL_EXPLAIN}</Typography.Text>
+      <Typography.Text type="secondary" data-testid="guess-summary">
+        {view.guesses ? view.guesses.say : GUESS_NONE_YET}
+      </Typography.Text>
+      {differing.length > 0 && (
+        <Typography.Text type="warning" data-testid="guess-left">
+          {leftForALook(differing.length)}
+        </Typography.Text>
+      )}
+      {agreed > 0 && <Typography.Text type="secondary">{CONFIRM_ALL_EXPLAIN}</Typography.Text>}
       {error && <Refusal error={error} studyId={view.id} title="Nothing was confirmed" />}
     </Space>
   )
