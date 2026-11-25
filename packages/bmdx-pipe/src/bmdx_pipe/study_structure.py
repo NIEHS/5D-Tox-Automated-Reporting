@@ -223,6 +223,10 @@ def check_against_structure(fingerprints: dict, st: StudyStructure) -> list:
             # Names values, not a platform's data: checked value by value
             # against what the workbooks hold (the file check's own pass).
             continue
+        if _get(fp, "data_type") == "efdr_null":
+            # A synthetic-null analysis holds generated data, no animal of the
+            # study: there is nothing of it to check against the workbooks.
+            continue
         name = _get(fp, "filename")
         platform = _get(fp, "platform") or "unknown"
         if not (_get(fp, "animal_ids") or _get(fp, "animal_doses") or _get(fp, "endpoint_names")):

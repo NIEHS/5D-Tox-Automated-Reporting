@@ -56,6 +56,7 @@ READ_FOR_ITSELF = {
     "removal_reasons": "why each animal left the study",
     "excluded_values": "the values left out of the analysis",
     "study_facts": "the study facts no data file records",
+    "efdr_null": "a synthetic-null analysis, from which the empirical false discovery rate is counted",
 }
 
 #: Which kinds of data each kind of file can hold.

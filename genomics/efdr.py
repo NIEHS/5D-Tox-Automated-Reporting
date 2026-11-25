@@ -149,6 +149,10 @@ def record_efdr(dtxsid: str, zips: list[Path], go_display: dict | None = None) -
 
 
 def load_efdr(dtxsid: str | None) -> dict | None:
+    """The session's eFDR (efdr.json).  A report over several studies that
+    holds none of its own reads its studies': each study's synthetic-null
+    analyses are among that study's files (pipeline.efdr_files), and the
+    report prints them together, species then tissue."""
     if not dtxsid:
         return None
     from pipeline.session_store import session_path
@@ -156,7 +160,24 @@ def load_efdr(dtxsid: str | None) -> dict | None:
         path = session_path(dtxsid) / EFDR_FILE
     except ValueError:
         return None
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    from rendering.report_compose import member_sessions
+    tissues, go_display = [], None
+    for _key, member in member_sessions(dtxsid):
+        try:
+            found = session_path(member) / EFDR_FILE
+        except ValueError:
+            continue
+        if not found.exists():
+            continue
+        one = json.loads(found.read_text(encoding="utf-8"))
+        tissues.extend(one.get("tissues") or [])
+        go_display = go_display or one.get("go_display")
+    if not tissues:
+        return None
+    tissues.sort(key=lambda t: (t["species"], t["tissue"]))
+    return {"tissues": tissues, "go_display": go_display}
 
 
 def main(argv=None) -> int:

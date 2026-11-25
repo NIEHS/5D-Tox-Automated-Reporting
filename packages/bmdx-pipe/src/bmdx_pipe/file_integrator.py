@@ -1458,6 +1458,22 @@ def _export_and_cache_bm2_json(path: str) -> dict | None:
             os.unlink(tmp_json)
 
 
+#: The kind of a synthetic-null BMDExpress analysis: the null data generated
+#: from a tissue's control animals and analyzed with the study's parameters,
+#: from which the empirical false discovery rate is counted (NIEHS-12, 13
+#: Appendix D.2).  Not data of the study's animals.
+EFDR_NULL = "efdr_null"
+_NULL_EXPERIMENT = re.compile(r"^Imputed-Data_\d+$")
+
+
+def is_synthetic_null(experiment_names: list[str]) -> bool:
+    """Whether a project's experiments are synthetic null data: every one is
+    named as the null-data generator names them (``Imputed-Data_<n>``), and
+    there are several.  One experiment so named decides nothing."""
+    names = [n for n in experiment_names if n]
+    return len(names) >= 2 and all(_NULL_EXPERIMENT.match(n) for n in names)
+
+
 def fingerprint_bm2(
     file_id: str,
     filename: str,
@@ -1561,6 +1577,17 @@ def fingerprint_bm2(
     # used to be lost here (endpoint_names keeps the probe names instead), so
     # nothing could be said about what the project was OF.
     fp.experiment_names = [name for name in experiment_names if name]
+
+    # --- A synthetic-null analysis (the eFDR's), not the study's data ---
+    # Its experiments are generated null data, not animals: it is read for
+    # the empirical false discovery rate and never combined with the study's
+    # data.  Recognized by what it holds, never by its name — read as gene
+    # expression (which it looks like) it would displace the study's own
+    # genomic project in the combined dataset.
+    if is_synthetic_null(fp.experiment_names):
+        fp.platform, fp.data_type = None, EFDR_NULL
+        fp.test_articles, fp.test_article_basis = [], "none"
+        return fp
 
     # --- Extract probe/endpoint IDs from all experiments ---
     # For apical files, these are the actual clinical endpoint names
