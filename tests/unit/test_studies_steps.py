@@ -89,6 +89,63 @@ def test_create_writes_identity_and_meta_only(sessions_dir, lookup):
     assert studies.study_row(NEW)["identity"]["source"]["kind"] == "lookup"
 
 
+def test_create_a_report_over_a_rat_study_and_a_mouse_study(sessions_dir, lookup):
+    """Chosen at creation (the maintainer, 2026-11-25): the report and its
+    member studies are made together; these are the ids the system makes."""
+    out = create_study_step(NEW, _identity(), _seen(), confirmed=True, covers=["rat", "mouse"])
+    assert out == {"id": NEW, "members": {"rat": f"{NEW}_rat", "mouse": f"{NEW}_mouse"}}
+    report = sessions_dir / NEW
+    assert sorted(p.name for p in report.iterdir()) == ["identity.json", "meta.json", "studies.json"]
+    # In the order given: the book's order.
+    assert list(json.loads((report / "studies.json").read_text()).items()) == [
+        ("rat", f"{NEW}_rat"), ("mouse", f"{NEW}_mouse")]
+    for member in (f"{NEW}_rat", f"{NEW}_mouse"):
+        folder = sessions_dir / member
+        assert sorted(p.name for p in folder.iterdir()) == ["identity.json", "meta.json"]
+        ident = json.loads((folder / "identity.json").read_text())
+        assert ident["name"] == "Bisphenol A" and ident["dtxsid"] == NEW     # the chemical's
+        assert json.loads((folder / "meta.json").read_text())["dtxsid"] == member
+    assert not [p for p in sessions_dir.iterdir() if p.name.startswith(".")]
+
+    from ui_api.read_model import study_state
+    state = study_state(NEW)
+    assert state["kind"] == "report" and state["legal_actions"] == []
+    assert [m["id"] for m in state["members"]] == [f"{NEW}_rat", f"{NEW}_mouse"]
+    assert state["stands"]["next"] == {"say": "Finish the member studies", "fix": "M1"}
+    member = study_state(f"{NEW}_rat")
+    assert member["kind"] == "member" and member["phase"] == "EMPTY"
+    assert member["relations"]["parent"] == NEW and member["stands"]["next"]["fix"] == "M2"
+
+
+def test_the_creation_check_offers_what_the_report_covers(sessions_dir):
+    cover = studies.creation_check("DTXSID6020430")["coverage"]        # NIEHS-12: rats and mice
+    assert cover["expects"] == "several" and "repeats its sections" in cover["expects_say"]
+    assert [c["key"] for c in cover["choices"]] == ["one", "several"]
+    assert cover["choices"][1]["covers"] == ["rat", "mouse"]
+    assert cover["choices"][1]["members"] == ["DTXSID6020430_rat", "DTXSID6020430_mouse"]
+    # A chemical with no definition of its own: nothing is suggested.
+    assert studies.creation_check("DTXSID7020182")["coverage"]["expects"] is None
+    assert not list(sessions_dir.iterdir())
+
+
+@pytest.mark.parametrize("covers", [["rat"], ["rat", "rat"], ["rat", "hamster"], "rat,mouse"])
+def test_a_report_covers_two_or_more_known_species_each_once(sessions_dir, lookup, covers):
+    with pytest.raises(studies.StudyRefusal) as refused:
+        create_study_step(NEW, _identity(), _seen(), confirmed=True, covers=covers)
+    assert refused.value.code == "covers_invalid"
+    assert not list(sessions_dir.iterdir())
+
+
+def test_a_report_is_not_created_over_a_member_study_that_exists(sessions_dir, lookup):
+    there = sessions_dir / f"{NEW}_mouse"
+    there.mkdir()
+    (there / "identity.json").write_text("{}")
+    with pytest.raises(studies.StudyRefusal) as refused:
+        create_study_step(NEW, _identity(), _seen(), confirmed=True, covers=["rat", "mouse"])
+    assert refused.value.code == "study_exists" and refused.value.details["id"] == f"{NEW}_mouse"
+    assert not (sessions_dir / NEW).exists() and not (sessions_dir / f"{NEW}_rat").exists()
+
+
 def test_create_takes_over_an_empty_folder(sessions_dir, lookup):
     (sessions_dir / NEW).mkdir()
     create_study_step(NEW, _identity(), _seen(), confirmed=True)

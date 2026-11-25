@@ -24,6 +24,9 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "This CASRN's check digit doesn't match; a digit is probably mistyped."), None),
     "study_exists": Refusal(409, (
         "A study of this chemical already exists ({id}). Open it instead."), "study"),
+    "covers_invalid": Refusal(422, (
+        "A report over several studies covers two or more species, each once. This "
+        "application knows: {known}."), None),
     "study_not_found": Refusal(404, (
         "There is no study {id}. It may have been deleted."), "study"),
     "study_id_has_suffix": Refusal(400, (

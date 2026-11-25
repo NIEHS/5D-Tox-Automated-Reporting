@@ -565,3 +565,80 @@ describe('S2 step 3: created', () => {
     expect(screen.getByRole('button', { name: 'Create study' })).toBeDisabled()
   })
 })
+
+describe('S2 step 2: what the report covers (chosen at creation)', () => {
+  const BPA = 'DTXSID7020182'
+  const choices = [
+    { key: 'one', covers: null, label: 'One study', say: 'One set of animals and one set of files. The study is the report.', members: [] },
+    {
+      key: 'several',
+      covers: ['rat', 'mouse'],
+      label: 'A rat study and a mouse study',
+      say: `Two studies of the one chemical, reported together (${BPA}_rat and ${BPA}_mouse).`,
+      members: [`${BPA}_rat`, `${BPA}_mouse`],
+    },
+  ]
+
+  /** Serve the creation check with the coverage choices, and catch what the create sends. */
+  async function withCoverage(expects: string | null) {
+    const real = (await (await fetch(`/api/v2/studies/${BPA}/creation-check`)).json()) as Record<string, unknown>
+    const sent: Record<string, unknown>[] = []
+    server.use(
+      http.get(`/api/v2/studies/${BPA}/creation-check`, () =>
+        HttpResponse.json({
+          ...real,
+          coverage: { expects, expects_say: expects ? 'The report definition written for this chemical repeats its sections for each study.' : null, choices },
+        }),
+      ),
+      http.post('/api/v2/studies', async ({ request }) => {
+        sent.push((await request.clone().json()) as Record<string, unknown>)
+        return undefined // the mock's own create answers
+      }),
+    )
+    return sent
+  }
+
+  async function confirmChemical(user: Awaited<ReturnType<typeof toStep2>>['user']) {
+    // Bisphenol A's fixture: PubChem does not list the DTXSID, so the person says they checked it first
+    await user.click(await screen.findByRole('checkbox', { name: /I checked the DTXSID/ }))
+    await user.click(screen.getByRole('checkbox', { name: /This is the chemical I am studying/ }))
+  }
+
+  it('asks, chooses nothing for the person, and does not create until it is answered', async () => {
+    const sent = await withCoverage(null)
+    const { user } = await toStep2(BPA)
+    expect(await screen.findByTestId('coverage')).toBeInTheDocument()
+    expect(screen.getByTestId('coverage-needed')).toBeInTheDocument()
+    await confirmChemical(user)
+    const create = screen.getByRole('button', { name: 'Create study' })
+    expect(create).toBeDisabled()
+
+    await user.click(screen.getByRole('radio', { name: /A rat study and a mouse study/ }))
+    await waitFor(() => expect(create).toBeEnabled())
+    await user.click(create)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.covers).toEqual(['rat', 'mouse'])
+  })
+
+  it('sends no species for one study', async () => {
+    const sent = await withCoverage(null)
+    const { user } = await toStep2(BPA)
+    await user.click(await screen.findByRole('radio', { name: /One study/ }))
+    await confirmChemical(user)
+    await user.click(screen.getByRole('button', { name: 'Create study' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).not.toHaveProperty('covers')
+  })
+
+  it('starts on the choice the chemical’s own report definition is written for, and says why', async () => {
+    const sent = await withCoverage('several')
+    const { user } = await toStep2(BPA)
+    expect(await screen.findByTestId('coverage-expects')).toHaveTextContent('repeats its sections for each study')
+    expect(screen.getByRole('radio', { name: /A rat study and a mouse study/ })).toBeChecked()
+    expect(screen.queryByTestId('coverage-needed')).toBeNull()
+    await confirmChemical(user)
+    await user.click(screen.getByRole('button', { name: 'Create study' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.covers).toEqual(['rat', 'mouse'])
+  })
+})

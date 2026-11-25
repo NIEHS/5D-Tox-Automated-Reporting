@@ -625,6 +625,26 @@ export interface CreationCheck {
   related_sessions: { id: string; kind: SessionKind | (string & {}); say: string }[]
   format: FormatDetail
   published: PublishedReport | null
+  /** what a new report may cover, chosen at creation; absent from a backend that does not offer it */
+  coverage?: Coverage
+}
+
+/** One study, or a report over several studies with one member study per species. */
+export interface CoverageChoice {
+  key: string
+  /** the species sent with the create; null for one study */
+  covers: string[] | null
+  label: string
+  say: string
+  /** the member studies the create would make */
+  members: string[]
+}
+
+export interface Coverage {
+  /** the choice the chemical's own report definition is written for, when it says */
+  expects: string | null
+  expects_say: string | null
+  choices: CoverageChoice[]
 }
 
 export interface ChemicalIdentity {
@@ -678,6 +698,8 @@ export interface CreateStudyConfirmed {
   confirmed: true
   dtxsid_checked_by_person: boolean
   format_seen: { definition: string; hash: string | null }
+  /** the species a report over several studies covers; left out for one study */
+  covers?: string[]
 }
 
 /**
@@ -694,6 +716,8 @@ export interface CreateStudyPending {
   /** the person ticked "I checked the DTXSID on the CompTox dashboard" (always true here) */
   dtxsid_checked_by_person: boolean
   format_seen: { definition: string; hash: string | null }
+  /** the species a report over several studies covers; left out for one study */
+  covers?: string[]
 }
 
 /** PUT /api/v2/studies/{id}/identity (contract §2.7) */

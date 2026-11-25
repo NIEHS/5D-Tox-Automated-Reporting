@@ -11,6 +11,7 @@ import { moduleById, moduleRoute, studyRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useVocabularies } from '../../kit/useVocabularies'
 import { ChemicalCard, ConfirmChemical } from './ChemicalCard'
+import { CoverageCard, coverageChoice } from './CoverageCard'
 import { identityNeed, identityToSend, type IdentityNeed } from './identityGap'
 import { FormatNotice } from './FormatNotice'
 import { PendingCreate } from './PendingCreate'
@@ -136,7 +137,13 @@ function StepId({
   )
 }
 
-/** Step 2: the lookup, the format, the confirmation, and the create. */
+/** What the create sends for the coverage in force: the species of a report over several studies, else nothing. */
+function coversOf(check: CreationCheck, picked: string | null): { covers?: string[] } {
+  const covers = coverageChoice(check.coverage, picked)?.covers
+  return covers?.length ? { covers } : {}
+}
+
+/** Step 2: the lookup, the format, the coverage, the confirmation, and the create. */
 function StepConfirm({
   dtxsid,
   onBack,
@@ -153,6 +160,8 @@ function StepConfirm({
   const [confirmed, setConfirmed] = useState(false)
   const [checked, setChecked] = useState(false)
   const [formatChanged, setFormatChanged] = useState(false)
+  // what the report covers: the person's pick; until then the one its own definition is written for
+  const [cover, setCover] = useState<string | null>(null)
   const casrnRule = useVocabularies().data?.patterns.casrn
 
   const [casrn, setCasrn] = useState('')
@@ -167,6 +176,7 @@ function StepConfirm({
         confirmed: true,
         dtxsid_checked_by_person: checked,
         format_seen: { definition: c.format.definition, hash: c.format.hash ?? null },
+        ...coversOf(c, cover),
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: STUDIES_KEY }),
     onSuccess: (row) => onCreated(row, check.data!.format),
@@ -253,10 +263,13 @@ function StepConfirm({
   const confirmNeeds = !l.dtxsid_matched && !checked
   // never send what the backend would refuse (identity_incomplete, invalid_casrn); a missing CAS number is allowed
   const need = identityNeed(l, casrnRule)
+  // a backend that offers the choice gets an answer; one that does not creates one study, as before
+  const covered = !c?.coverage || coverageChoice(c.coverage, cover) !== null
   const canCreate =
     need.kind !== 'no_name' &&
     (need.kind !== 'casrn' || casrnOk) &&
     Boolean(c) &&
+    covered &&
     confirmed &&
     !confirmNeeds &&
     !check.isFetching &&
@@ -279,6 +292,7 @@ function StepConfirm({
           </Space>
         )}
       </Card>
+      {c?.coverage && <CoverageCard coverage={c.coverage} picked={cover} onPick={setCover} disabled={create.isPending} />}
       {c && formatWords && (
         <ConfirmChemical
           lookup={l}
@@ -351,6 +365,18 @@ function StepCreated({ row, formatTitle }: { row: StudyRow; formatTitle: string 
             <span data-testid="created-casrn-pending">Its CAS number shows as "[CASRN pending]" until it is added.</span>
           )}
           {formatTitle && <span>It will be written in {formatTitle}.</span>}
+          {row.relations.members.length > 0 && (
+            <span data-testid="created-members">
+              It is a report over {row.relations.members.length} studies, created with it:{' '}
+              {row.relations.members.map((one, i) => (
+                <span key={one.id}>
+                  {i > 0 && ', '}
+                  <Link to={studyRoute(one.id)}>{one.id}</Link>
+                </span>
+              ))}
+              . Each takes its own files and is prepared on its own pages.
+            </span>
+          )}
           <span>
             Where it stands: {row.stands.say} ({kindLabel(row)}).
           </span>

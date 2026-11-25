@@ -1009,6 +1009,55 @@ _RELATED_SAY = {"companion": "The published book's content",
                 "study": "A study"}
 
 
+def _repeats_per_study(node) -> bool:
+    """Whether a composed definition has a section it repeats for each study
+    of a report over several studies (``repeat: study_species``)."""
+    if isinstance(node, dict):
+        return node.get("repeat") == "study_species" or any(
+            _repeats_per_study(v) for v in node.values())
+    if isinstance(node, list):
+        return any(_repeats_per_study(v) for v in node)
+    return False
+
+
+def coverage_choices(dtxsid: str) -> dict:
+    """What a new report may cover, chosen at creation (the maintainer,
+    2026-11-25): one study, or one member study per species. ``expects``
+    names the choice the chemical's own report definition is written for, when
+    it has one that repeats sections per study; else None, and the person
+    chooses unprompted. Reads only."""
+    from pipeline.deposit import SPECIES_TITLES
+
+    # Only a definition written for this chemical says what its report covers:
+    # the shared formats repeat their sections over however many studies there are.
+    several = False
+    try:
+        from document_model.definition_pin import _current
+        name, raw = _current(dtxsid)
+        several = str(name).startswith("studies/") and _repeats_per_study(raw)
+    except Exception as exc:  # noqa: BLE001 — the format card reports an unreadable definition
+        logger.warning("%s: the definition could not be read for its coverage: %s", dtxsid, exc)
+    keys = [k for k in ("rat", "mouse") if k in SPECIES_TITLES]
+    members = [f"{dtxsid}_{k}" for k in keys]
+    return {
+        "expects": "several" if several else None,
+        "expects_say": (
+            "The report definition written for this chemical repeats its sections for each "
+            "study, as a report over a rat study and a mouse study does." if several else None),
+        "choices": [
+            {"key": "one", "covers": None, "label": "One study",
+             "say": "One set of animals and one set of files. The study is the report.",
+             "members": []},
+            {"key": "several", "covers": keys,
+             "label": "A rat study and a mouse study",
+             "say": ("Two studies of the one chemical, reported together. Each has its own "
+                     f"files and is prepared on its own pages ({' and '.join(members)}); "
+                     "the report is written from both."),
+             "members": members},
+        ],
+    }
+
+
 def creation_check(dtxsid: str) -> dict:
     """Whether a study can be created under this DTXSID, and which format it
     would be written in (the M1 contract §2.4). Side-effect-free, no network."""
@@ -1033,7 +1082,8 @@ def creation_check(dtxsid: str) -> dict:
     return {"dtxsid": dtxsid, "exists": exists,
             "existing": {"id": dtxsid, "kind": session_kind(dtxsid, index=index)["kind"]}
             if exists else None,
-            "related_sessions": related, "format": fmt, "published": published}
+            "related_sessions": related, "format": fmt, "published": published,
+            "coverage": coverage_choices(dtxsid)}
 
 
 # ---------------------------------------------------------------------------

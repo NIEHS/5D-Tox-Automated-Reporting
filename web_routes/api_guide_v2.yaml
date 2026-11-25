@@ -33,8 +33,16 @@ groups:
         does: >
           A study is created with the chemical identity a person confirmed
           from the lookup, or with its identity marked as still to be
-          confirmed.
-        writes: a new folder in the study store.
+          confirmed. When the request says the report covers several species
+          (`covers`: rat and mouse), the study created is a report over
+          several studies: it lists one member study per species, and each
+          member study is created with it under the report's identifier and
+          the species (`…_rat`, `…_mouse`). Each member study then takes its
+          own files and is prepared on its own; the report is written from
+          them.
+        writes: >
+          a new folder in the study store; for a report over several studies,
+          its `studies.json` and one folder per member study.
       - op: PUT /api/v2/studies/{dtxsid}/identity
         title: Fill in a study's missing chemical identity from a confirmed lookup
         writes: "`identity.json`."

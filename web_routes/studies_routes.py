@@ -50,6 +50,9 @@ class CreateStudy(BaseModel):
     # when the lookup does not know the DTXSID or cannot be reached.
     identity_pending: bool = False
     format_seen: FormatSeen | None = None
+    # The species a report over several studies covers (["rat", "mouse"]):
+    # the report and one member study per species are created together.
+    covers: list[str] | None = None
 
 
 class RecordIdentity(BaseModel):
@@ -112,7 +115,7 @@ def api_v2_create_study(body: CreateStudy):
                       body.format_seen.model_dump() if body.format_seen else None,
                       confirmed=body.confirmed,
                       dtxsid_checked_by_person=body.dtxsid_checked_by_person,
-                      identity_pending=body.identity_pending)
+                      identity_pending=body.identity_pending, covers=body.covers)
     return JSONResponse(study_row(body.dtxsid), status_code=201)
 
 

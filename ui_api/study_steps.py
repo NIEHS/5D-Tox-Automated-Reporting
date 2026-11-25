@@ -133,10 +133,33 @@ def _pending_identity(dtxsid: str, identity: dict | None) -> dict:
             "identity_source": {"kind": "pending", "pending_since": _now_z()}}
 
 
+def _member_studies(dtxsid: str, covers) -> dict[str, str]:
+    """{species key: member study id} for a report over several studies, in
+    the order given (the book's order); {} for one study.
+
+    A report over several studies has one member study per species: each has
+    its own animals, dose levels and files, and is prepared on its own pages
+    (rendering.report_compose, ADR-0029 §9). Refuses ``covers_invalid`` for a
+    species this application does not know, one named twice, or a single one
+    (one species is one study, with no members)."""
+    from pipeline.deposit import SPECIES_TITLES
+    from ui_api.studies import StudyRefusal
+
+    if not covers:
+        return {}
+    keys = [str(k).strip().lower() for k in covers] if isinstance(covers, (list, tuple)) else None
+    if (keys is None or len(keys) < 2 or len(set(keys)) != len(keys)
+            or any(k not in SPECIES_TITLES for k in keys)):
+        raise StudyRefusal("covers_invalid",
+                           f"covers {covers!r}: two or more of {sorted(SPECIES_TITLES)}, each once",
+                           422, {"known": sorted(SPECIES_TITLES)})
+    return {k: f"{dtxsid}_{k}" for k in keys}
+
+
 @step_provenance
 def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | None,
                       *, confirmed: bool, dtxsid_checked_by_person: bool = False,
-                      identity_pending: bool = False) -> dict:
+                      identity_pending: bool = False, covers: list[str] | None = None) -> dict:
     """Create a study under the chemical's DTXSID, with the identity and the
     report format a person confirmed (module M1). Writes identity.json and
     meta.json and nothing else: no files, no pins (Q-M1-10). The phase after is
@@ -147,6 +170,13 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
     DTXSID or cannot be reached (the maintainer, 2026-10-16, revised).
     ``identity`` is then None, and identity.json holds the DTXSID alone
     (``_pending_identity``); "Look up the chemical" fills it later.
+
+    ``covers``: the species the report covers when it is a report over
+    several studies (``["rat", "mouse"]``, the maintainer 2026-11-25: chosen
+    at creation). The session ``dtxsid`` is then the report, which lists its
+    member studies (studies.json), and one member study per species is
+    created with it (``<dtxsid>_rat`` …), each with the same identity. These
+    are the ids "the system makes". Returns ``{"id", "members"}``.
 
     In order: the id is a bare DTXSID (``study_id_has_suffix``); the format the
     person saw is the one the id gives now (``format_changed``); the identity
@@ -168,35 +198,52 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
         raise StudyRefusal("format_changed",
                            f"format seen {seen!r}; the id now gives {now_hash}", 409,
                            {"hash": now_hash})
+    members = _member_studies(dtxsid, covers)
     record = (_pending_identity(dtxsid, identity) if identity_pending else
               _confirmed_identity(dtxsid, identity, confirmed, dtxsid_checked_by_person))
+    for member in members.values():
+        there = session_path(member)
+        if there.is_dir() and any(there.iterdir()):
+            raise StudyRefusal("study_exists", f"session {member} already exists", 409,
+                               {"existing_id": member, "id": member})
 
     # The study appears whole or not at all: written under a hidden name, then
     # renamed into place. A rename replaces an EMPTY folder (a read before C4
     # may have left one, R8) and fails on a non-empty one, so of two people
     # creating the same study at once exactly one succeeds.
     import uuid
-    folder = session_path(dtxsid)
-    folder.parent.mkdir(parents=True, exist_ok=True)
-    staging = folder.parent / f".creating-{dtxsid}-{uuid.uuid4().hex[:8]}"
-    staging.mkdir()
-    try:
-        stamp = datetime.now(timezone.utc).isoformat()
-        for name, data in (("identity.json", record),
-                           ("meta.json", {"dtxsid": dtxsid, "created_at": stamp,
-                                          "updated_at": stamp})):
-            (staging / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    from rendering.report_compose import STUDIES_FILE
+
+    def create(sid: str, extra: dict | None = None) -> None:
+        folder = session_path(sid)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        staging = folder.parent / f".creating-{sid}-{uuid.uuid4().hex[:8]}"
+        staging.mkdir()
         try:
-            os.rename(staging, folder)
-        except OSError:
-            raise StudyRefusal("study_exists", f"session {dtxsid} already exists", 409,
-                               {"existing_id": dtxsid, "id": dtxsid}) from None
-    finally:
-        if staging.exists():
-            shutil.rmtree(staging, ignore_errors=True)
+            stamp = datetime.now(timezone.utc).isoformat()
+            documents = {"identity.json": record,
+                         "meta.json": {"dtxsid": sid, "created_at": stamp, "updated_at": stamp},
+                         **(extra or {})}
+            for name, data in documents.items():
+                (staging / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            try:
+                os.rename(staging, folder)
+            except OSError:
+                raise StudyRefusal("study_exists", f"session {sid} already exists", 409,
+                                   {"existing_id": sid, "id": sid}) from None
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+
+    # The report (or the one study) first: its rename is the claim on the id.
+    # A report's member ids are made from it, so nobody else can be making them.
+    create(dtxsid, {STUDIES_FILE: members} if members else None)
+    for member in members.values():
+        create(member)
     logger.info("Created study %s (%s, %s)", dtxsid, record.get("name") or "name pending",
                 record.get("casrn") or "CASRN pending")
-    return {"id": dtxsid}
+    return {"id": dtxsid, "members": members} if members else {"id": dtxsid}
 
 
 @contextmanager
