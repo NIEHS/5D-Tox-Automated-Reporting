@@ -521,6 +521,7 @@ def test_what_process_waits_on_is_the_facts_then_the_method(tmp_path, monkeypatc
     args = ("DTXSID9000077", session, "study", "APPROVED", False)
     assert process_waits_on(*args) == ("State the study facts the files do not record", "M4")
     Params.complete = True
+    (session / "study_design.json").write_text("{}")        # what the answer is read from changed
     assert process_waits_on(*args) == ("Choose the analysis method", "M5")
     mp.pin_profile("DTXSID9000077", mp.NEWEST, by="default")      # a default is not a choice
     assert process_waits_on(*args)[1] == "M5"

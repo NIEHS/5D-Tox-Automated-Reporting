@@ -385,6 +385,37 @@ def stands(kind: str, phase: str | None, processed: bool, *,
     return {"phase": phase, "say": say, "next": _next(_PHASE_NEXT.get(phase or ""))}
 
 
+#: Whether a study's facts are complete, by what they are read from: the
+#: dataset is large, and the study's state is read every few seconds.
+_FACTS_MEMO: dict[tuple, bool] = {}
+
+
+def _facts_complete(dtxsid: str, session: Path) -> bool | None:
+    """Whether every study parameter is recorded or stated; None when that
+    cannot be told (the facts page reports why). Memoized on the three files
+    it is read from."""
+    def stamp(name: str):
+        try:
+            st = (session / name).stat()
+            return (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return None
+    key = (str(session), stamp("integrated.json"), stamp("study_design.json"),
+           stamp("_fingerprints.json"))
+    if key in _FACTS_MEMO:
+        return _FACTS_MEMO[key]
+    try:
+        from ui_api.facts import _resolve
+        complete = bool(_resolve(dtxsid, session)[0].complete)
+    except Exception as exc:  # noqa: BLE001 — the facts page reports it; the stage still reads
+        logger.warning("%s: the study's facts could not be resolved: %s", dtxsid, exc)
+        return None
+    if len(_FACTS_MEMO) > 256:
+        _FACTS_MEMO.clear()
+    _FACTS_MEMO[key] = complete
+    return complete
+
+
 def process_waits_on(dtxsid: str, session, kind: str, phase: str | None,
                      processed: bool) -> tuple[str, str] | None:
     """What Process would be refused for on a study whose data is combined and
@@ -393,12 +424,8 @@ def process_waits_on(dtxsid: str, session, kind: str, phase: str | None,
     waits on neither, or the question does not arise. Reads only."""
     if kind in ("report", "companion") or processed or phase not in ("INTEGRATED", "APPROVED"):
         return None
-    try:
-        from ui_api.facts import _resolve
-        if not _resolve(dtxsid, session)[0].complete:
-            return ("State the study facts the files do not record", "M4")
-    except Exception as exc:  # noqa: BLE001 — the facts page reports it; the stage still reads
-        logger.warning("%s: the study's facts could not be resolved: %s", dtxsid, exc)
+    if _facts_complete(dtxsid, Path(session)) is False:
+        return ("State the study facts the files do not record", "M4")
     try:
         from pipeline import method_profile as mp
         if not mp.chosen_by_person(mp.read_pin(dtxsid)):
