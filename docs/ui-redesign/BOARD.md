@@ -85,8 +85,8 @@ What the content branch added that the plan below does not yet cover:
   species, strain, route, vehicle, duration, dosing days, dosing schedule and dose
   unit are each recorded by the data or stated. The engine derives them
   (`GET /api/workflow/{id}/study-parameters`); stating merges, and null withdraws
-  (`workflow.steps.record_study_design`). M4 has no screen, so today a fact can
-  be stated only from the command line or the notebook. BPAF and Triclosan are
+  (`workflow.steps.record_study_design`). Since 2026-11-25 M4 has its page: a fact
+  is stated in the study facts workbook, brought in as a file (`modules/m4/spec.md`). BPAF and Triclosan are
   stopped on dosing days and schedule.
 - **The read model does not know about them.** `stands.next` for BPAF reads
   "Review the report's sections" while its report is refused and two facts are
@@ -201,7 +201,7 @@ outranks it.
 | M1 Studies | **merged with its fix round** (2e3bfcd): test (`modules/m1/test.md`) and review (`modules/m1/review.md`) findings fixed; a missing CAS number is asked for (2026-10-16); demo on 9200 | – | 2026-10-15 | **awaiting the maintainer's done sign-off**; open: delete during Process (C5 or stopgap) | |
 | M2 Study files | the READ and TWO ACTS are **built and released** 2026-11-24 (`ui_api/files.py` + `files_acts.py`, `ui/src/modules/m2/`, `GET/POST …/files`, `POST …/check`): a study goes from nothing to checked in the new interface. Removing a file is built too, and the three gaps the check let through are CLOSED (2026-11-25, main `d866e93`): the same file twice, a project of two test articles, and a file whose contents belong to another assay now BLOCK, measured at zero false positives on all 20 real studies. Saying what a file is is built too (2026-11-25), so the WHOLE working path of the first workflow step is in the new interface; starting the files over is built too, so the step is COMPLETE: bring in, check, say what each file is, remove one, start over. That act surfaced three bugs in `confirm_metadata_step`, all fixed on main — worst: a statement made after a server restart wiped `_fingerprints.json`. Durable classifications landed on `main` (`pipeline/classifications.py`), so part of C3 is done. See `modules/m2/spec.md` §"What was built". Still awaiting the maintainer on Q-M2-3a, 12–15 | – | | | part of C3 done; C4, C8 still open |
 | M3 Integration and the dataset | not started; **carry:** `integrate_step` overwrites a confirmed `identity.json` with the request body (`workflow/steps.py:432`, M1 review 4) | | | | |
-| M4 Study facts | not started | | | | |
+| M4 Study facts | **built** 2026-11-25 (`ui_api/facts.py`, `ui/src/modules/m4/`, `GET …/facts`, `GET …/facts/workbook`; core on main `cd354f8`): facts arrive BY FILE, in the study facts workbook the page hands out; the file check takes it as the study's statement; nothing is typed. See `modules/m4/spec.md`. Open: a workbook value contradicting the files' record does not block | – | | | |
 | M5 Method and document pins | not started | | | | |
 | M6 Data approval | not started | | | | |
 | P1 Process | not started; **carry:** a pending identity becomes "Test Compound" in Process (`pipeline/process_integrated.py:1554-1562`); must be "[name pending]", never a silent default | | | | |
