@@ -492,7 +492,14 @@ def confirm_metadata_step(dtxsid: str, confirmed: dict, store: PoolStore) -> dic
     session_dir = store.session_dir(dtxsid)
     files_dir = session_dir / "files"
 
-    fps = store.get_fingerprints(dtxsid)
+    # The pool is LOADED, not read from memory.  This step rewrites
+    # `_fingerprints.json` from what it holds, so running it against an empty
+    # in-memory pool — any time the server has restarted since the check —
+    # wrote an empty cache over what the check had found, and the study read
+    # as though nothing in it had ever been recognized.
+    fps = store.ensure_fingerprints(dtxsid)
+    if not fps:
+        raise StepError("No fingerprints found -- run validation first", status_code=400)
     by_name = {(fp.filename if hasattr(fp, "filename") else fp.get("filename", "")): (fid, fp)
                for fid, fp in fps.items()}
     updated = 0
