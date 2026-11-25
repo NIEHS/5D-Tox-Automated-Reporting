@@ -658,3 +658,35 @@ its synonyms is very unlikely, so the rare gaps are handled simply, never by a d
 - **Q-M1-9:** whether `DTXSID50469320_nb` and `DTXSID_TEST` are meant to be in the store.
 - **Q-M1-12:** in test and prod, may the server look a chemical up in PubChem? (In dev
   it may.)
+
+## Added 2026-11-25: what the report covers, chosen at creation
+
+**The gap.** Nothing in the application could create a report over several
+studies (ADR-0029 §9): `studies.json` was written only by
+`tooling/generate_report.py --studies`, and the New study form refuses an id
+with a suffix as one "made by the system" — which nothing made. NIEHS-12 and
+13 are such reports (a rat study and a mouse study).
+
+**The maintainer's decision (2026-11-25):** chosen at creation.
+
+- The confirm step has a card **What the report covers**: *One study*, or *A
+  rat study and a mouse study*. The choices and their words are the backend's
+  (`creation-check` → `coverage`, `ui_api.studies.coverage_choices`).
+- For the second, `POST /api/v2/studies` takes `covers: ["rat", "mouse"]`
+  (`ui_api.study_steps.create_study_step`): the session under the DTXSID is
+  the report (its `studies.json` lists the members in the order given) and one
+  member study per species is created with it (`<id>_rat`, `<id>_mouse`), each
+  with the confirmed identity. The report's rename is the claim on the id; a
+  member id that already exists refuses the whole create (`study_exists`).
+- The creation check names the choice the chemical's **own** report definition
+  is written for (`templates/studies/<id>/document.yaml` with a section
+  repeated per study), and the form starts on it and says why. For any other
+  chemical nothing is chosen for the person, and the study is not created
+  until it is.
+- `covers_invalid` (422): fewer than two species, one twice, or one this
+  application does not know (`pipeline.deposit.SPECIES_TITLES`).
+
+**Not done.** A study created with its chemical pending because the lookup
+failed is created as one study (the choice is on the confirm step, which a
+failed lookup does not reach). What a report covers cannot be changed after
+creation. Species other than rat and mouse are not offered.
