@@ -1213,6 +1213,48 @@ reading is "unavailable" and says so.
 - narrowing a shared `.bm2` to this study's experiments is still not built;
   the finding says a person settles it outside.
 
+### Saying what a file is (2026-11-25, the last act of the working path)
+
+`PUT`/`DELETE …/files/{name}/classification` and
+`POST …/files/classification/confirm`, over `ui_api.files_acts` and the
+existing `guarded.confirm_metadata_step`. On the page: a modal per row whose
+choices come from the view's `classification_choices` for that kind of file —
+no free text and no list written in the browser — and one button that confirms
+every file still waiting, since confirming changes nothing but whose word it
+is.
+
+**Three bugs this act surfaced, each fixed on `main`:**
+
+1. **A correction looked stale the moment it was made.** Saying what a file is
+   rewrites its measurement headers, and the statement records the file as it
+   was when made — so the act's own write invalidated it, and every correction
+   came back reading "changed since it was confirmed". The headers are written
+   first now, then the statement (`54a3e0e`-era `confirm_metadata_step`).
+2. **A statement after a restart wiped the whole check.** The step rewrites
+   `_fingerprints.json` from the pool it holds and read that pool straight out
+   of memory; with an empty pool — any time the server restarted between
+   checking and confirming, which is the normal case — it wrote an empty cache
+   over everything the check had found, and the study read as though nothing
+   had ever been recognized. Seen in the real app before it was caught. The
+   pool is now loaded, and a study with nothing to load is refused.
+3. **A correction erased what it corrected.** A statement overwrites the
+   fingerprint's platform and data type, so afterwards nothing could say what
+   the *check* had read: a corrected file showed as merely "confirmed", and the
+   distinction the page exists to draw was gone. `detected_platform` and
+   `detected_data_type` are now kept beside the values and never touched by a
+   statement.
+
+**Also refused, in its own words:** a statement about a file the check does not
+know as data (a `.units.json`, the check's own note) — it would be written and
+never read.
+
+**Verified end to end in the real app:** eight real workbooks in → checked →
+one workbook deliberately mis-stated as another assay → **the check found 3
+blocking problems** (680 values that do not match the study workbook), so the
+idiot-proofing caught a wrong statement rather than carrying it → the statement
+taken back → re-checked → `VALIDATED`, the file reading "Hematology" again. The
+corrected row read "changed", the others "confirmed".
+
 ## 12. Acceptance criteria
 
 Tested in a headed browser against the app on a **scratch store**, with

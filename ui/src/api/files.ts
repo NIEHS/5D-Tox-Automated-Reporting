@@ -1,4 +1,4 @@
-import { API_V2, getJson, sendForm, streamRun } from './client'
+import { API_V2, getJson, sendForm, sendJson, streamRun } from './client'
 import type { RunEvent } from './types'
 
 /**
@@ -18,6 +18,9 @@ export const filesPaths = {
   remove: (id: string, name: string) => `${API_V2}/studies/${enc(id)}/files/${enc(name)}/remove`,
   removalPreview: (id: string, name: string) =>
     `${API_V2}/studies/${enc(id)}/files/${enc(name)}/removal-preview`,
+  classification: (id: string, name: string) =>
+    `${API_V2}/studies/${enc(id)}/files/${enc(name)}/classification`,
+  confirm: (id: string) => `${API_V2}/studies/${enc(id)}/files/classification/confirm`,
 }
 
 /** An act, with the reason when it is not allowed now. */
@@ -272,6 +275,49 @@ export interface CheckSummary {
 /** Check the study's files: the §4.4 event stream. */
 export function runCheck(id: string): AsyncGenerator<RunEvent> {
   return streamRun(filesPaths.check(id))
+}
+
+// ---------------------------------------------------------------------------
+// Saying what a file is
+// ---------------------------------------------------------------------------
+
+export interface Said {
+  id: string
+  files: string[]
+  say: string
+  files_token: string
+}
+
+/** Say what one file is. The choices come from the view, never from here. */
+export function stateClassification(
+  id: string,
+  name: string,
+  said: { platform: string | null; data_type: string },
+  filesToken?: string | null,
+): Promise<Said> {
+  return sendJson<Said>('PUT', filesPaths.classification(id, name), {
+    ...said,
+    files_token: filesToken ?? null,
+  }).then((body) => body as Said)
+}
+
+/** Take back what a person said; what the check read stands. */
+export function clearClassification(id: string, name: string): Promise<Said> {
+  return sendJson<Said>('DELETE', filesPaths.classification(id, name)).then(
+    (body) => body as Said,
+  )
+}
+
+/** Confirm what the check read, for the files nobody has spoken for. */
+export function confirmClassifications(
+  id: string,
+  names?: string[],
+  filesToken?: string | null,
+): Promise<Said> {
+  return sendJson<Said>('POST', filesPaths.confirm(id), {
+    names: names ?? null,
+    files_token: filesToken ?? null,
+  }).then((body) => body as Said)
 }
 
 // ---------------------------------------------------------------------------

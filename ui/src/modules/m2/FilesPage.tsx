@@ -9,6 +9,7 @@ import { ItemList } from '../../kit/ItemList'
 import { Pending } from '../../kit/Pending'
 import { Wait } from '../../kit/Wait'
 import { BringIn } from './BringIn'
+import { ConfirmAllRead, SayWhatItIs } from './SayWhatItIs'
 import { useFiles } from './queries'
 import {
   CHECK_AGAIN,
@@ -48,10 +49,10 @@ import {
  *
  * Built so far: the study's files and what each one is taken to be, the file
  * check's findings in plain words, what the report would be built from, and
- * three acts — bringing files in, running the check, and taking a file out
- * (the way out of a check that blocks). Saying what a file is, and starting
- * the files over, are not built yet; the page says so rather than offering a
- * control that would refuse.
+ * four acts — bringing files in, running the check, saying what a file is
+ * (and taking that back), and taking a file out, which is the way out of a
+ * check that blocks. Starting the files over is not built yet; the page says
+ * so rather than offering a control that would refuse.
  *
  * Where a reading rests on a language model, the row says so in those words:
  * a reading is never shown as though the file had stated it.
@@ -176,6 +177,7 @@ function Files({ view }: { view: FilesView }) {
   }
   return (
     <Card size="small" title={`The study’s files (${view.files.length})`} data-testid="files">
+      <ConfirmAllRead view={view} />
       <Table<FileRow>
         aria-label="The study’s files"
         size="small"
@@ -243,8 +245,13 @@ function Files({ view }: { view: FilesView }) {
           },
           {
             title: '',
-            key: 'remove',
-            render: (_: unknown, row) => <Remove row={row} view={view} />,
+            key: 'acts',
+            render: (_: unknown, row) => (
+              <Space>
+                <SayWhatItIs row={row} view={view} />
+                <Remove row={row} view={view} />
+              </Space>
+            ),
           },
         ]}
       />
@@ -585,13 +592,13 @@ function ActsNotBuilt({ view }: { view: FilesView }) {
       type="info"
       showIcon
       data-testid="acts-not-built"
-      message="Saying what a file is, is not built on this page yet"
+      message="Starting the files over is not built on this page yet"
       description={
         <Space orientation="vertical" size={2}>
           <Typography.Text>
-            Correcting what the check read a file as, confirming the files, and starting the files
-            over are done from the API page or the notebook for now. Bringing files in, checking
-            them, and taking one out are done here.
+            Taking every file out of the study at once is done from the API page or the notebook
+            for now. Bringing files in, checking them, saying what each one is, and taking one out
+            are done here.
           </Typography.Text>
           <Typography.Text type="secondary">
             The next step for this study is: {view.next.say}.

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel
 
 from web_routes.v2_routes import V2Route
 
@@ -58,6 +59,51 @@ def api_v2_bring_in_files(dtxsid: str,
     uploads = [(f.filename or "unnamed", f.file) for f in files]
     return JSONResponse(bring_in(dtxsid, uploads, answers=answers_from(answers),
                                  files_token=files_token, dry_run=dry_run))
+
+
+class Classification(BaseModel):
+    """What a person says one file is."""
+    platform: str | None = None
+    data_type: str = ""
+    files_token: str | None = None
+
+
+class Confirmation(BaseModel):
+    """The files confirmed as the check read them; all of them when absent."""
+    names: list[str] | None = None
+    files_token: str | None = None
+
+
+@router.put("/studies/{dtxsid}/files/{name}/classification")
+def api_v2_state_classification(dtxsid: str, name: str, body: Classification):
+    """Say what one file is (ui_api.files_acts.state_classification).
+
+    The statement is kept with the study and applied on every later check, so
+    a correction is never quietly reverted. A value the kind of file cannot
+    hold — a study workbook of gene expression, a BMDExpress project of the
+    study's own measurements — is refused with the reason."""
+    from ui_api.files_acts import state_classification
+    return JSONResponse(state_classification(
+        dtxsid, name, body.platform, body.data_type, files_token=body.files_token))
+
+
+@router.delete("/studies/{dtxsid}/files/{name}/classification")
+def api_v2_clear_classification(dtxsid: str, name: str, files_token: str | None = None):
+    """Take back what a person said this file is
+    (ui_api.files_acts.clear_classification). What the check read from the
+    file's name stands until the files are checked again."""
+    from ui_api.files_acts import clear_classification
+    return JSONResponse(clear_classification(dtxsid, name, files_token=files_token))
+
+
+@router.post("/studies/{dtxsid}/files/classification/confirm")
+def api_v2_confirm_classifications(dtxsid: str, body: Confirmation):
+    """Confirm what the check read, for the files nobody has spoken for
+    (ui_api.files_acts.confirm_classifications). Nothing changes but who says
+    it: the detected values are recorded as a person's word."""
+    from ui_api.files_acts import confirm_classifications
+    return JSONResponse(confirm_classifications(
+        dtxsid, body.names, files_token=body.files_token))
 
 
 @router.get("/studies/{dtxsid}/files/{name}/removal-preview")

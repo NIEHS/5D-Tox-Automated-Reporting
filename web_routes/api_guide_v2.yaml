@@ -129,6 +129,55 @@ groups:
           - ui_api.files_acts.start_check
           - workflow.steps.validate_step
         notebook: 5. Validate
+      - op: PUT /api/v2/studies/{dtxsid}/files/{name}/classification
+        title: Say what one data file is (new interface)
+        does: >
+          Records what a person says a file holds — which assay it measures
+          and which kind of data it is. A file is recognized from its name,
+          and a name can be wrong; this is how that is corrected. The
+          statement is kept with the study and applied every time the files
+          are checked, so a correction is never quietly reverted by the next
+          check. A value outside the vocabulary, or one the kind of file
+          cannot hold (a study workbook of gene expression, a BMDExpress
+          project of the study's own measurements), is refused with the
+          reason rather than written and found later.
+        writes: >
+          `classifications.json` (the statement), `_fingerprints.json`, and
+          the measurement headers of a converted table.
+        code:
+          - ui_api.files_acts.state_classification
+          - pipeline.classifications.state
+          - workflow.steps.confirm_metadata_step
+        notebook: 7. Confirm the file classification
+      - op: DELETE /api/v2/studies/{dtxsid}/files/{name}/classification
+        title: Take back what a person said a data file is (new interface)
+        does: >
+          Drops the statement, leaving what the file check read from the
+          file's name. The check's reading is not recomputed here — a file is
+          only ever read by the check itself, so it stands until the files are
+          checked again, and the page says so.
+        writes: "`classifications.json`."
+        code:
+          - ui_api.files_acts.clear_classification
+          - pipeline.classifications.clear
+        notebook: 7. Confirm the file classification
+      - op: POST /api/v2/studies/{dtxsid}/files/classification/confirm
+        title: Confirm what the file check read (new interface)
+        does: >
+          Nothing is taken as confirmed by default: what the check read from a
+          file's name is a reading until a person says it is right. This
+          records that word for the files still waiting — the detected values
+          are written as a person's statement, so nothing changes but whose
+          word it is. With no names, every waiting file is taken; a file that
+          is not waiting is passed over rather than refused, so two people
+          confirming at once does not make the second an error.
+        writes: >
+          `classifications.json`, `_fingerprints.json`, and the measurement
+          headers of the converted tables.
+        code:
+          - ui_api.files_acts.confirm_classifications
+          - workflow.steps.confirm_metadata_step
+        notebook: 7. Confirm the file classification
       - op: GET /api/v2/studies/{dtxsid}/files/{name}/removal-preview
         title: What removing one data file would take with it (new interface)
         does: >

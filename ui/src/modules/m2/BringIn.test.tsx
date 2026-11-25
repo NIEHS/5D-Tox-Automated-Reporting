@@ -356,3 +356,87 @@ describe('what a BMDExpress project is of', () => {
     )
   })
 })
+
+describe('saying what a file is', () => {
+  it('offers only what the backend allows for that kind of file', async () => {
+    await open(CHECKED)
+    const view = served(CHECKED)
+    const table = view.files.find((f) => f.kind === 'table')!
+    const allowed = view.classification_choices[table.kind]!
+
+    await userEvent.click(await screen.findByTestId(`say-${table.name}`))
+    const dialog = within(await screen.findByRole('dialog'))
+
+    await userEvent.click(dialog.getByTestId('say-kind').querySelector('input')!)
+    for (const choice of allowed) {
+      expect(await screen.findAllByText(choice.label)).not.toHaveLength(0)
+    }
+    // Nothing the backend did not list, and no free text.
+    expect(dialog.getByTestId('say-kind').querySelectorAll('input[readonly]').length).toBe(1)
+  })
+
+  it('records what a person says, in the backend’s words', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.put(`${API_V2}/studies/:id/files/:name/classification`, async ({ request, params }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({
+          id: String(params.id),
+          files: [String(params.name)],
+          say: 'recorded',
+          files_token: 'sha256:after',
+        })
+      }),
+    )
+    await open(CHECKED)
+    const view = served(CHECKED)
+    const table = view.files.find((f) => f.kind === 'table')!
+
+    await userEvent.click(await screen.findByTestId(`say-${table.name}`))
+    await userEvent.click(await screen.findByTestId('say-save'))
+
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ data_type: table.classification.data_type })
+  })
+
+  it('shows the backend’s refusal rather than recording something it would not take', async () => {
+    server.use(
+      http.put(`${API_V2}/studies/:id/files/:name/classification`, () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: 'classification_not_allowed',
+              status: 400,
+              message: 'not allowed',
+              say: "A study table holds the study's own measurements, or gap-filled for benchmark dose modeling — not gene expression.",
+              fix: 'M2',
+              details: {},
+            },
+          },
+          { status: 400 },
+        ),
+      ),
+    )
+    await open(CHECKED)
+    const view = served(CHECKED)
+    const table = view.files.find((f) => f.kind === 'table')!
+
+    await userEvent.click(await screen.findByTestId(`say-${table.name}`))
+    await userEvent.click(await screen.findByTestId('say-save'))
+
+    expect(await screen.findByText(/not gene expression/)).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument() // still open, nothing lost
+  })
+
+  it('confirms what the check read, saying what that means', async () => {
+    await open(CHECKED)
+    const view = served(CHECKED)
+    const waiting = view.files.filter((f) => f.classification.status === 'unconfirmed')
+
+    const bulk = within(await screen.findByTestId('confirm-all'))
+    expect(bulk.getByTestId('confirm-all-button')).toHaveTextContent(
+      `Confirm all ${waiting.length} as read`,
+    )
+    expect(bulk.getByText(/only whose word it is/)).toBeInTheDocument()
+  })
+})

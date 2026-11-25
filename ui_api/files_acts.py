@@ -48,6 +48,19 @@ FILE_REFUSALS: dict[str, Refusal] = {
     "batch_refused": Refusal(400, (
         "None of the {count} files sent can be brought into a study. Nothing was "
         "brought in."), "files"),
+    "classification_not_allowed": Refusal(400, "{why}", "files"),
+    "classification_unknown_file": Refusal(404, (
+        "This study has no file by that name. It may have been removed, or renamed."),
+        "files"),
+    "classification_not_a_data_file": Refusal(400, (
+        "That file is not one of the study's data files — it is written beside one, "
+        "and goes with it. There is nothing to say about what it holds."), "files"),
+    "nothing_to_confirm": Refusal(409, (
+        "There is nothing waiting to be confirmed: every file the check recognized "
+        "has been confirmed already."), "files"),
+    "not_checked_yet": Refusal(409, (
+        "What each file is comes from the file check, and it has not run yet. Check "
+        "the files first."), "files"),
 }
 # ``no_files`` is the shared catalog's (safeguards.refusals): a study with no
 # data files is refused in the same words wherever it is asked for one.
@@ -257,6 +270,152 @@ def remove_file(dtxsid: str, name: str, *, files_token: str | None = None) -> di
 
 def _count(n: int, one: str) -> str:
     return f"{n} {one}" if n == 1 else f"{n} {one}s"
+
+
+# ---------------------------------------------------------------------------
+# Saying what a file is
+# ---------------------------------------------------------------------------
+
+def _file_in(session: Path, name: str) -> dict:
+    """The fingerprint of one data file of this study.
+
+    Refused when the study has no such file, and when it has one the check
+    does not know as data — a units file or the check's own note beside a
+    table has no classification to make, and a statement about one would be
+    written and never read.
+    """
+    from ui_api.dataset import _fingerprints
+    from ui_api.files import _listing
+
+    if name not in _listing(session / "files"):
+        raise StudyRefusal("classification_unknown_file", f"no file {name!r}", 404,
+                           {"name": name})
+    fp = _fingerprints(session).get(name)
+    if not fp:
+        raise StudyRefusal("classification_not_a_data_file",
+                           f"{name!r} has no fingerprint", 400, {"name": name})
+    return fp
+
+
+def _guard_token(session: Path, files_token: str | None) -> None:
+    from ui_api.files import _listing, _token
+
+    if not files_token:
+        return
+    now = _token(_listing(session / "files"), session)
+    if now != files_token:
+        raise StudyRefusal("files_changed", f"files_token {files_token} is not {now}",
+                           409, {"sent": files_token, "now": now})
+
+
+def state_classification(dtxsid: str, name: str, platform: str | None,
+                         data_type: str, *, files_token: str | None = None) -> dict:
+    """Keep what a person says this file is.
+
+    The statement is the study's, not the check's: it is written with the
+    study (``pipeline.classifications``) and applied on every later check, so
+    a correction is never quietly reverted.  A value outside the vocabulary,
+    or one the kind of file cannot hold (a workbook of gene expression, a
+    BMDExpress project of the study's own measurements), is refused in the
+    core's own words rather than written and found later.
+    """
+    from pipeline.classifications import kind_of, problem
+    from safeguards import guarded
+    from ui_api.demo import require_not_reference
+    from ui_api.files import _session
+    from workflow.store import DiskPoolStore
+
+    session = _session(dtxsid)
+    require_not_reference(dtxsid)
+    _guard_token(session, files_token)
+    fp = _file_in(session, name)
+
+    kind = kind_of(str(fp.get("file_type") or Path(name).suffix.lstrip(".")).lower())
+    why = problem(platform, data_type, kind)
+    if why:
+        raise StudyRefusal("classification_not_allowed", why, 400,
+                           {"why": why, "name": name, "kind": kind,
+                            "platform": platform, "data_type": data_type})
+
+    guarded.confirm_metadata_step(
+        dtxsid, {name: {"platform": platform, "data_type": data_type}}, DiskPoolStore())
+    logger.info("%s: %s stated as %s/%s", dtxsid, name, platform, data_type)
+    return _said(dtxsid, session, [name],
+                 f"{name} is recorded as what a person says it is.")
+
+
+def clear_classification(dtxsid: str, name: str, *,
+                         files_token: str | None = None) -> dict:
+    """Drop the statement about this file, leaving what the check read.
+
+    The check's own reading is not restored here — it is read again the next
+    time the files are checked, which is the only thing that reads a file.
+    """
+    from pipeline.classifications import clear
+    from safeguards import guarded
+    from ui_api.demo import require_not_reference
+    from ui_api.files import _session
+
+    session = _session(dtxsid)
+    require_not_reference(dtxsid)
+    _guard_token(session, files_token)
+    _file_in(session, name)
+    guarded.require_classify(dtxsid)
+
+    dropped = clear(session, name)
+    logger.info("%s: the statement about %s was dropped (%s)", dtxsid, name, dropped)
+    return _said(dtxsid, session, [name],
+                 f"The statement about {name} was dropped. What the check read from "
+                 f"its name stands until the files are checked again."
+                 if dropped else f"Nobody had said what {name} is.")
+
+
+def confirm_classifications(dtxsid: str, names: list[str] | None = None, *,
+                            files_token: str | None = None) -> dict:
+    """Confirm what the check read, for files a person has not spoken for.
+
+    Confirming is a person's word that the check read the file right — it
+    states exactly what was detected, so nothing changes but who says it.
+    With no ``names``, every file still waiting is taken; a name that is not
+    waiting is passed over rather than refused, since two people confirming
+    at once must not make the second one an error.
+    """
+    from safeguards import guarded
+    from ui_api.demo import require_not_reference
+    from ui_api.files import _session, files_view
+    from workflow.store import DiskPoolStore
+
+    session = _session(dtxsid)
+    require_not_reference(dtxsid)
+    _guard_token(session, files_token)
+
+    view = files_view(dtxsid)
+    if view.get("check") is None:
+        raise StudyRefusal("not_checked_yet", f"{dtxsid} has no validation report",
+                           409, {})
+    waiting = {row["name"]: row["classification"] for row in view["files"]
+               if row["classification"]["status"] == "unconfirmed"}
+    taking = [n for n in (names or waiting)] if names else list(waiting)
+    taking = [n for n in taking if n in waiting]
+    if not taking:
+        raise StudyRefusal("nothing_to_confirm", "no file is waiting to be confirmed",
+                           409, {"asked": names or []})
+
+    guarded.confirm_metadata_step(
+        dtxsid,
+        {n: {"platform": waiting[n]["platform"], "data_type": waiting[n]["data_type"]}
+         for n in taking},
+        DiskPoolStore())
+    logger.info("%s: %d files confirmed as read", dtxsid, len(taking))
+    return _said(dtxsid, session, taking,
+                 f"{_count(len(taking), 'file')} confirmed as the check read "
+                 f"{'it' if len(taking) == 1 else 'them'}.")
+
+
+def _said(dtxsid: str, session: Path, names: list[str], say: str) -> dict:
+    from ui_api.files import _listing, _token
+    return {"id": dtxsid, "files": names, "say": say,
+            "files_token": _token(_listing(session / "files"), session)}
 
 
 __all__ = ["bring_in", "answers_from", "start_check", "remove_file",

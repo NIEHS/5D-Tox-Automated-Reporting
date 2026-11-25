@@ -285,6 +285,31 @@ export function verdictMark(verdict: string): { label: string; tone: Mark['tone'
 // Taking a file out, and where a reading came from
 // ---------------------------------------------------------------------------
 
+// Saying what a file is.
+export const SAY_LABEL = 'Say what it is'
+export const SAY_SAVE = 'Record it'
+export const SAY_CANCEL = 'Leave it as it is'
+export const SAY_KIND = 'What kind of data it holds'
+export const SAY_ASSAY = 'The assay it measures'
+export const SAY_TAKE_BACK = 'Take back what was said, and leave what the check read'
+export const NO_ASSAY = 'This kind of data has no assay of its own.'
+
+export function sayTitle(name: string): string {
+  return `Say what ${name} is`
+}
+
+export function CONFIRM_ALL(n: number): string {
+  return n === 1 ? 'Confirm the file the check read' : `Confirm all ${n} as read`
+}
+
+export const CONFIRM_ALL_EXPLAIN =
+  'Confirming records a person’s word that the check read these files right. Nothing about ' +
+  'the files changes — only whose word it is.'
+
+export function waitingWords(n: number): string {
+  return `${count(n, 'file')} nobody has spoken for yet.`
+}
+
 export const REMOVE_LABEL = 'Remove'
 export const REMOVE_CONFIRM = 'Take it out of the study'
 

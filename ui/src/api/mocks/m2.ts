@@ -79,6 +79,34 @@ export function createM2Handlers() {
       })
     }),
 
+    // Saying what a file is, taking that back, and confirming what was read.
+    http.put(`${API_V2}/studies/:id/files/:name/classification`, ({ params }) =>
+      HttpResponse.json({
+        id: String(params.id),
+        files: [String(params.name)],
+        say: `${String(params.name)} is recorded as what a person says it is.`,
+        files_token: 'sha256:after-the-statement',
+      }),
+    ),
+
+    http.delete(`${API_V2}/studies/:id/files/:name/classification`, ({ params }) =>
+      HttpResponse.json({
+        id: String(params.id),
+        files: [String(params.name)],
+        say: `The statement about ${String(params.name)} was dropped. What the check read from its name stands until the files are checked again.`,
+        files_token: 'sha256:after-the-statement',
+      }),
+    ),
+
+    http.post(`${API_V2}/studies/:id/files/classification/confirm`, ({ params }) =>
+      HttpResponse.json({
+        id: String(params.id),
+        files: [],
+        say: '7 files confirmed as the check read them.',
+        files_token: 'sha256:after-confirming',
+      }),
+    ),
+
     // What taking one file out would cost, and doing it.
     http.get(`${API_V2}/studies/:id/files/:name/removal-preview`, ({ params }) => {
       const name = String(params.name)

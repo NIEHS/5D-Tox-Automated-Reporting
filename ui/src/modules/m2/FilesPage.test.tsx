@@ -189,7 +189,7 @@ describe('what the page does not do yet', () => {
   it('names the acts that are not built, rather than offering one that would refuse', async () => {
     await open(CHECKED)
     const said = await screen.findByTestId('acts-not-built')
-    expect(said).toHaveTextContent('Saying what a file is, is not built on this page yet')
-    expect(said).toHaveTextContent('Bringing files in, checking them, and taking one out are done here.')
+    expect(said).toHaveTextContent('Starting the files over is not built on this page yet')
+    expect(said).toHaveTextContent('saying what each one is, and taking one out')
   })
 })

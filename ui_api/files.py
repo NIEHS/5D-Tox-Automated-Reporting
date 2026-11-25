@@ -197,7 +197,11 @@ def _classification(session: Path, name: str, fp: dict, kind: str,
     from pipeline.classifications import DATA_TYPES, READ_FOR_ITSELF, changed_since
 
     said = stated.get(name)
-    detected_platform, detected_type = fp.get("platform"), fp.get("data_type")
+    # What the check read, which a person's statement does not overwrite. The
+    # current values are the fallback, for a file fingerprinted before the
+    # check kept the two apart.
+    detected_platform = fp.get("detected_platform") or fp.get("platform")
+    detected_type = fp.get("detected_data_type") or fp.get("data_type")
     platform = said["platform"] if said else detected_platform
     data_type = said["data_type"] if said else detected_type
 

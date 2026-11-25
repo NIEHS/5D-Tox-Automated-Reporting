@@ -269,3 +269,176 @@ def test_a_removal_sent_against_files_that_changed_is_refused(client, study):
     assert r.status_code == 409
     assert r.json()["error"]["code"] == "files_changed"
     assert (study / "files" / "body_weight.txt").exists()
+
+
+# ---------------------------------------------------------------------------
+# Saying what a file is
+# ---------------------------------------------------------------------------
+
+CLASSIFIED = f"/api/v2/studies/{DTX}/files"
+
+
+def checked(study, client):
+    """A study whose files have been checked, so what each one is can be said."""
+    (study / "files" / "body_weight_truth_male.txt").write_bytes(WIDE)
+    (study / "files" / "hormones_truth_male.txt").write_bytes(
+        b"Dose\tT4\n0\t2.2\n")
+    with client.stream("POST", f"/api/v2/studies/{DTX}/check") as r:
+        r.read()
+    return study
+
+
+def view(client):
+    return client.get(FILES).json()
+
+
+def row_of(body, name):
+    return next(r for r in body["files"] if r["name"] == name)
+
+
+def test_a_person_says_what_a_file_is_and_it_stands(client, study):
+    checked(study, client)
+
+    r = client.put(f"{CLASSIFIED}/hormones_truth_male.txt/classification",
+                   json={"platform": "Hormones", "data_type": "tox_study"})
+    assert r.status_code == 200, r.text
+    assert "a person says it is" in r.json()["say"]
+
+    said = row_of(view(client), "hormones_truth_male.txt")["classification"]
+    assert (said["platform"], said["data_type"]) == ("Hormones", "tox_study")
+    assert said["status"] in ("confirmed", "changed")
+    # It is kept with the study, so the next check cannot revert it.
+    import json as _json
+    kept = _json.loads((study / "classifications.json").read_text())
+    assert kept["hormones_truth_male.txt"]["platform"] == "Hormones"
+
+
+def test_what_a_kind_of_file_cannot_hold_is_refused_with_the_reason(client, study):
+    checked(study, client)
+
+    r = client.put(f"{CLASSIFIED}/body_weight_truth_male.txt/classification",
+                   json={"platform": "Body Weight", "data_type": "gene_expression"})
+    assert r.status_code == 400
+    error = r.json()["error"]
+    assert error["code"] == "classification_not_allowed"
+    # The reason is the kind of file's, not a generic refusal.
+    assert error["say"] == ("A study table holds the study's own measurements, or "
+                            "gap-filled for benchmark dose modeling — not gene expression.")
+
+
+def test_gene_expression_is_refused_an_assay_of_its_own(client, study):
+    """A .bm2 CAN hold gene expression, and then the assay must be left empty."""
+    checked(study, client)
+    (study / "files" / "genomic.bm2").write_bytes(b"\xac\xed\x00\x05 a project")
+    with client.stream("POST", f"/api/v2/studies/{DTX}/check") as r:
+        r.read()
+
+    r = client.put(f"{CLASSIFIED}/genomic.bm2/classification",
+                   json={"platform": "Body Weight", "data_type": "gene_expression"})
+    assert r.status_code == 400
+    assert "Gene expression has no assay of its own" in r.json()["error"]["say"]
+
+
+def test_a_file_the_study_does_not_have_cannot_be_spoken_for(client, study):
+    checked(study, client)
+    r = client.put(f"{CLASSIFIED}/gone.txt/classification",
+                   json={"platform": "Hormones", "data_type": "tox_study"})
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "classification_unknown_file"
+
+
+def test_a_statement_can_be_taken_back(client, study):
+    checked(study, client)
+    client.put(f"{CLASSIFIED}/hormones_truth_male.txt/classification",
+               json={"platform": "Hormones", "data_type": "tox_study"})
+
+    r = client.delete(f"{CLASSIFIED}/hormones_truth_male.txt/classification")
+    assert r.status_code == 200, r.text
+    assert "until the files are checked again" in r.json()["say"]
+    import json as _json
+    kept = _json.loads((study / "classifications.json").read_text())
+    assert "hormones_truth_male.txt" not in kept
+
+
+def test_confirming_records_what_the_check_read_and_changes_nothing_else(client, study):
+    checked(study, client)
+    before = view(client)
+    waiting = [r["name"] for r in before["files"]
+               if r["classification"]["status"] == "unconfirmed"]
+    assert waiting, "the fixture should leave something to confirm"
+
+    r = client.post(f"{FILES}/classification/confirm", json={})
+    assert r.status_code == 200, r.text
+    assert "confirmed as the check read" in r.json()["say"]
+
+    after = view(client)
+    for name in waiting:
+        said = row_of(after, name)["classification"]
+        assert said["status"] == "confirmed"
+        # Only whose word it is changed.
+        assert said["say"] == row_of(before, name)["classification"]["say"]
+
+
+def test_confirming_twice_is_said_rather_than_failing(client, study):
+    checked(study, client)
+    client.post(f"{FILES}/classification/confirm", json={})
+
+    r = client.post(f"{FILES}/classification/confirm", json={})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "nothing_to_confirm"
+
+
+def test_nothing_can_be_confirmed_before_the_check_runs(client, study):
+    (study / "files" / "body_weight_truth_male.txt").write_bytes(WIDE)
+    r = client.post(f"{FILES}/classification/confirm", json={})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "not_checked_yet"
+
+
+def test_a_file_written_beside_a_data_file_has_nothing_to_say(client, study):
+    """A units file or the check's own note carries no classification: a
+    statement about one would be written and never read."""
+    checked(study, client)
+    (study / "files" / "body_weight_truth_male.units.json").write_text('{"x": "g"}')
+
+    r = client.put(f"{CLASSIFIED}/body_weight_truth_male.units.json/classification",
+                   json={"platform": "Body Weight", "data_type": "tox_study"})
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "classification_not_a_data_file"
+    assert not (study / "classifications.json").exists()
+
+
+def test_a_statement_after_a_restart_does_not_wipe_what_the_check_found(client, study):
+    """The act rewrites `_fingerprints.json` from the pool it holds. Run with
+    an empty in-memory pool — any time the server restarted since the check —
+    it used to write an empty cache over everything the check had found."""
+    import json as _json
+    from pipeline.pool_globals import get_pool_fingerprints
+
+    checked(study, client)
+    found = len(_json.loads((study / "_fingerprints.json").read_text()))
+    assert found, "the check should have written fingerprints"
+
+    get_pool_fingerprints().pop(DTX, None)        # as after a restart
+
+    r = client.put(f"{CLASSIFIED}/hormones_truth_male.txt/classification",
+                   json={"platform": "Hormones", "data_type": "tox_study"})
+    assert r.status_code == 200, r.text
+    assert len(_json.loads((study / "_fingerprints.json").read_text())) == found
+    assert row_of(view(client), "hormones_truth_male.txt")["classification"]["status"] != "not_checked"
+
+
+def test_a_correction_still_says_what_the_check_had_read(client, study):
+    """The page's whole point is saying on whose word a file is what it is.
+    A statement overwrites the fingerprint, so what the check read is kept
+    beside it — otherwise a correction erases the thing it corrects."""
+    checked(study, client)
+    before = row_of(view(client), "hormones_truth_male.txt")["classification"]
+
+    client.put(f"{CLASSIFIED}/hormones_truth_male.txt/classification",
+               json={"platform": "Clinical Chemistry", "data_type": "tox_study"})
+
+    after = row_of(view(client), "hormones_truth_male.txt")["classification"]
+    assert after["platform"] == "Clinical Chemistry"
+    assert after["detected"]["platform"] == before["detected"]["platform"]
+    assert after["status"] == "changed"        # corrected, not merely confirmed
