@@ -408,6 +408,60 @@ groups:
           - ui_api.facts.facts_workbook
           - pipeline.study_facts.template
         notebook: 9. State what the data doesn't record
+      - op: GET /api/v2/studies/{dtxsid}/pins
+        title: Show the analysis method and the report definition the study is under (new interface)
+        does: >
+          The two choices a study is computed and written under. For the
+          analysis method: whether a person has chosen one, which, whether the
+          study stays on it or follows the newest of its series; the method
+          the application proposes and why; and every method on offer, each
+          with what it describes and in how many places it differs from the
+          analysis settings the study's own .bm2 files record. For the report
+          definition: which one the study's files give it, from where, and
+          whether the study follows it as it is revised or stays on it as it
+          was. Nothing is changed by asking, and nothing is chosen for anyone.
+        reads: >
+          `method_profile.json`, `document_definition.json`, `integrated.json`
+          (the analysis settings its files record) and the method profiles under `profiles/`.
+        code:
+          - ui_api.pins.pins_view
+          - pipeline.method_profile.suggest_profile
+        notebook: 10. Method profile and document definition
+      - op: POST /api/v2/studies/{dtxsid}/pins/method
+        title: Choose the study's analysis method (new interface)
+        does: >
+          Records a person's choice of the analysis method. A method's name
+          fixes the study on that method until another is chosen; `newest`
+          makes the study follow the newest method of its series. The
+          analysis is refused until this choice is made, because every
+          statistic, every benchmark dose and the Methods text depend on it.
+          Choosing computes nothing: a study already processed is processed
+          again to be computed under the new method. A name that is not a
+          method is refused, and so is the act on a report over several
+          studies or a published book's companion.
+        writes: "`method_profile.json`; the previous choice is kept under `history/_method_profile/`."
+        code:
+          - ui_api.pins.choose_method
+          - safeguards.guarded.choose_method
+          - pipeline.method_profile.pin_profile
+        notebook: 10. Method profile and document definition
+      - op: POST /api/v2/studies/{dtxsid}/pins/definition
+        title: Fix the study's report definition, or let it follow revisions (new interface)
+        does: >
+          Records how the study follows its report definition: `track` follows
+          the definition as it is revised (for a report still being worked
+          on), `fixed` keeps it as it is now (for a finished report, which
+          must not change with the format). Which definition a study has is
+          given by the study and is not chosen here.
+        writes: >
+          `document_definition.json` and the composed copy
+          `document_definition.yaml`; the previous pin is kept under
+          `history/_document_definition/`.
+        code:
+          - ui_api.pins.pin_definition
+          - safeguards.guarded.pin_definition
+          - document_model.definition_pin.pin_definition
+        notebook: 10. Method profile and document definition
 
   - key: writing
     operations:

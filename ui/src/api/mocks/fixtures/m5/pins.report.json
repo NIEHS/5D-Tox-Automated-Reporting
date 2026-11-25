@@ -1,0 +1,54 @@
+{
+  "id": "DTXSID9000066",
+  "phase": "EMPTY",
+  "kind": "report",
+  "method": null,
+  "method_applies": {
+    "allowed": false,
+    "say": "A report over several studies has no analysis method of its own: each of its studies has. Open DTXSID6020430_rat, DTXSID6020430_mouse."
+  },
+  "definition": {
+    "name": "eras/niehs-proposed",
+    "title": "Proposed NIEHS standard",
+    "source": "era",
+    "source_say": "a report format shared by several studies",
+    "mode": "track",
+    "chosen": false,
+    "pinned_at": null,
+    "drift": null,
+    "say": "The report follows its definition as it is revised: a section added to the format appears in this report too.",
+    "modes": [
+      {
+        "mode": "track",
+        "label": "Follow the definition as it is revised",
+        "say": "For a report still being worked on.",
+        "current": true
+      },
+      {
+        "mode": "fixed",
+        "label": "Stay on the definition as it is now",
+        "say": "For a finished report, which must not change with the format.",
+        "current": false
+      }
+    ],
+    "error": null
+  },
+  "acts": {
+    "choose_method": {
+      "allowed": false,
+      "say": "A report over several studies has no analysis method of its own: each of its studies has. Open DTXSID6020430_rat, DTXSID6020430_mouse."
+    },
+    "pin_definition": {
+      "allowed": true,
+      "say": null
+    }
+  },
+  "processed": false,
+  "consequence": null,
+  "complete": false,
+  "say": "A report over several studies has no analysis method of its own: each of its studies has. Open DTXSID6020430_rat, DTXSID6020430_mouse.",
+  "next": {
+    "say": "A report over several studies has no analysis method of its own: each of its studies has. Open DTXSID6020430_rat, DTXSID6020430_mouse.",
+    "fix": "M1"
+  }
+}

@@ -1,0 +1,58 @@
+"""
+web_routes/v2_pins_routes.py — the new interface's "Method and report
+definition" page (module M5).
+
+  GET  /api/v2/studies/{id}/pins              the two choices, and what each
+                                              offers
+  POST /api/v2/studies/{id}/pins/method       a person chooses the analysis
+                                              method
+  POST /api/v2/studies/{id}/pins/definition   a person fixes the report
+                                              definition, or lets it follow
+
+A thin driver over ui_api.pins.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from web_routes.v2_routes import V2Route
+
+router = APIRouter(prefix="/api/v2", route_class=V2Route, tags=["v2"])
+
+
+class MethodChoice(BaseModel):
+    name: str | None = None
+
+
+class DefinitionChoice(BaseModel):
+    mode: str | None = None
+
+
+@router.get("/studies/{dtxsid}/pins")
+def api_v2_pins(dtxsid: str):
+    """The analysis method and the report definition the study is under
+    (ui_api.pins.pins_view): what is chosen, what the application proposes and
+    why, and every method on offer with how it compares with the analyses the
+    study's own files record."""
+    from ui_api.pins import pins_view
+    return JSONResponse(pins_view(dtxsid))
+
+
+@router.post("/studies/{dtxsid}/pins/method")
+def api_v2_choose_method(dtxsid: str, body: MethodChoice):
+    """A person's choice of the analysis method (ui_api.pins.choose_method):
+    a method's name fixes the study on it; ``newest`` makes it follow the
+    newest of its series."""
+    from ui_api.pins import choose_method
+    return JSONResponse(choose_method(dtxsid, body.name))
+
+
+@router.post("/studies/{dtxsid}/pins/definition")
+def api_v2_pin_definition(dtxsid: str, body: DefinitionChoice):
+    """A person's choice of how the study follows its report definition
+    (ui_api.pins.pin_definition): ``fixed`` or ``track``."""
+    from ui_api.pins import pin_definition
+    return JSONResponse(pin_definition(dtxsid, body.mode))

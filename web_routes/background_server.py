@@ -354,6 +354,8 @@ app.include_router(v2_files_routes.router)
 
 import web_routes.v2_facts_routes as v2_facts_routes  # Study facts (M4)
 app.include_router(v2_facts_routes.router)
+import web_routes.v2_pins_routes as v2_pins_routes  # Method and report definition (M5)
+app.include_router(v2_pins_routes.router)
 
 import web_routes.v2_data_routes as v2_data_routes  # Combined data and Process (the demo path)
 app.include_router(v2_data_routes.router)

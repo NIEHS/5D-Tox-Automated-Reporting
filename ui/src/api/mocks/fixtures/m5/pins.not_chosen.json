@@ -1,0 +1,126 @@
+{
+  "id": "DTXSID9000066",
+  "phase": "EMPTY",
+  "kind": "study",
+  "method": {
+    "chosen": false,
+    "name": null,
+    "mode": null,
+    "series": "ntp-5day",
+    "pinned_at": null,
+    "say": "No analysis method has been chosen for this study. The application proposes one and never applies it: Process waits for a person's choice.",
+    "suggestion": {
+      "name": "ntp-5day-2025.1",
+      "why": "the newest profile of the ntp-5day series (the study has no recorded analyses to compare)"
+    },
+    "choices": [
+      {
+        "name": "ntp-5day-2025.1",
+        "describes": "NIEHS 5-day studies analysed with BMDExpress 3.20 and ToxicR model averaging (NIEHS Reports 12 and 13).",
+        "reference": "NIEHS-13",
+        "newest": true,
+        "current": false,
+        "suggested": true,
+        "differences": null,
+        "differences_say": null
+      },
+      {
+        "name": "ntp-5day-2025",
+        "describes": "NIEHS 5-day studies analysed with BMDExpress 3.20 and ToxicR model averaging (NIEHS Reports 12 and 13).",
+        "reference": "NIEHS-13",
+        "newest": false,
+        "current": false,
+        "suggested": false,
+        "differences": null,
+        "differences_say": null
+      },
+      {
+        "name": "ntp-5day-2021.1",
+        "describes": "NIEHS 5-day studies analysed with BMDExpress 2.30 and modified BMDS 2.7 (NIEHS Reports 07 to 10).",
+        "reference": "NIEHS-10",
+        "newest": false,
+        "current": false,
+        "suggested": false,
+        "differences": null,
+        "differences_say": null
+      },
+      {
+        "name": "ntp-5day-2021",
+        "describes": "NIEHS 5-day studies analysed with BMDExpress 2.30 and modified BMDS 2.7 (NIEHS Reports 07 to 10).",
+        "reference": "NIEHS-10",
+        "newest": false,
+        "current": false,
+        "suggested": false,
+        "differences": null,
+        "differences_say": null
+      },
+      {
+        "name": "ntp-5day-2018",
+        "describes": "NTP/NIEHS 5-day studies on Affymetrix arrays analysed with BMDExpress 2.20/2.30 and BMDS 2.7 (NTP RR-8, NIEHS Reports 02 to 06).",
+        "reference": "NIEHS-02",
+        "newest": false,
+        "current": false,
+        "suggested": false,
+        "differences": null,
+        "differences_say": null
+      }
+    ],
+    "follow": {
+      "name": "newest",
+      "now": "ntp-5day-2025.1",
+      "current": false,
+      "say": "Follow the newest method of the ntp-5day series (now ntp-5day-2025.1), and move with it when a newer one is added."
+    },
+    "mismatches": [],
+    "deviations": [],
+    "error": null
+  },
+  "method_applies": {
+    "allowed": true,
+    "say": null
+  },
+  "definition": {
+    "name": "eras/niehs-proposed",
+    "title": "Proposed NIEHS standard",
+    "source": "era",
+    "source_say": "a report format shared by several studies",
+    "mode": "track",
+    "chosen": false,
+    "pinned_at": null,
+    "drift": null,
+    "say": "The report follows its definition as it is revised: a section added to the format appears in this report too.",
+    "modes": [
+      {
+        "mode": "track",
+        "label": "Follow the definition as it is revised",
+        "say": "For a report still being worked on.",
+        "current": true
+      },
+      {
+        "mode": "fixed",
+        "label": "Stay on the definition as it is now",
+        "say": "For a finished report, which must not change with the format.",
+        "current": false
+      }
+    ],
+    "error": null
+  },
+  "acts": {
+    "choose_method": {
+      "allowed": true,
+      "say": null
+    },
+    "pin_definition": {
+      "allowed": true,
+      "say": null
+    }
+  },
+  "processed": false,
+  "consequence": null,
+  "complete": false,
+  "say": "The analysis method is not chosen yet. Process is refused until it is.",
+  "next": {
+    "say": "Choose the analysis method",
+    "fix": "M5"
+  }
+}

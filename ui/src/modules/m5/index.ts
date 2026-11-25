@@ -1,0 +1,1 @@
+export { PinsPage } from './PinsPage'

@@ -17,6 +17,7 @@ import { createDemoReviewHandlers, resetDemoReviewDb } from './demoReview'
 import { createM1Handlers, resetM1Db } from './m1'
 import { createM2Handlers } from './m2'
 import { createM4Handlers } from './m4'
+import { createM5Handlers, resetM5Db } from './m5'
 import { running } from './runs'
 
 /** The backend's session-id gate (common.dtxsid.DTXSID_RE). */
@@ -41,6 +42,7 @@ export interface MockOptions {
 export function resetMockDb(): void {
   running.clear()
   resetM1Db()
+  resetM5Db()
   resetDemoDataDb()
   resetDemoReviewDb()
 }
@@ -86,6 +88,7 @@ export function createHandlers({ stepDelayMs = 0, lookupDelayMs = 0 }: MockOptio
     // answer for every other study.
     ...createM2Handlers(),
     ...createM4Handlers(),
+    ...createM5Handlers(),
     ...createDemoDataHandlers({ stepDelayMs }),
     // The Written sections page and its citations (the demo path): the finished
     // NIEHS-12 report and its live copy, with their own state.
