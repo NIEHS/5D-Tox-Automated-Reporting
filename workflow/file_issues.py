@@ -200,6 +200,23 @@ ISSUES: dict[str, Words] = {
             "study's statement.",
         what_to_do="Remove the one that is not this study's.",
         group="fix"),
+    # --- the synthetic-null analyses behind the eFDR (pipeline.efdr_files) -----
+    "efdr_null_found": Words(
+        say="{message}",
+        group="expected"),
+    "efdr_null_unnamed": Words(
+        say="{message}",
+        what_to_do="Give the file the name it was deposited under, which begins with "
+                   "the species and the tissue, and bring it in again; or remove it.",
+        group="fix"),
+    "efdr_null_other_species": Words(
+        say="{message}",
+        what_to_do="Remove it here and bring it into the study of that species.",
+        group="fix"),
+    "efdr_null_twice": Words(
+        say="{message}",
+        what_to_do="Remove the one that is not this study's.",
+        group="fix"),
     "excluded_values_unreadable": Words(
         say="{files} names the values left out of the analysis, but it cannot "
             "be read: {message}",

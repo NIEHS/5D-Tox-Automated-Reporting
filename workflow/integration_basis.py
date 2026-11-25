@@ -64,9 +64,15 @@ def compute_basis(report: dict | None, precedence: list | None) -> str | None:
     def name(fid):
         return names.get(fid, fid)
 
+    # A synthetic-null analysis (the eFDR's) is among the study's files and is
+    # never combined: the dataset is not built from it, so bringing one in or
+    # replacing it leaves the dataset as current as it was.
+    from bmdx_pipe.file_integrator import EFDR_NULL
     files = {}
     for fp in fps.values():
         d = _fp_dict(fp)
+        if d.get("data_type") == EFDR_NULL:
+            continue
         files[str(d.get("filename"))] = {k: v for k, v in sorted(d.items())
                                          if k not in VOLATILE_FP_FIELDS}
     coverage = {}

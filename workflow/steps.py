@@ -272,6 +272,12 @@ def validate_step(dtxsid: str, store: PoolStore) -> dict:
         fps, store.session_dir(dtxsid))
     study_facts.apply(dtxsid, fps, store)
 
+    # The synthetic-null analyses behind the eFDR: read for themselves, never
+    # combined.  After the study facts, whose statement may name the species.
+    from pipeline import efdr_files
+    report_dict["issues"] = report_dict["issues"] + efdr_files.check(
+        fps, dtxsid, store.session_dir(dtxsid))
+
     store.write_json(dtxsid, "validation_report.json", report_dict)
     return report_dict
 
@@ -1084,6 +1090,16 @@ async def process_step(dtxsid: str, params: dict, store: PoolStore) -> dict:
     for the animal-report route) — a top-level import here would be a cycle.
     """
     from pipeline.process_integrated import run_process
+
+    # The eFDR, from the synthetic-null analyses among the study's files and
+    # under its method: computed here, before the report content that states it.
+    from pipeline import efdr_files
+    try:
+        efdr_files.apply(dtxsid, store)
+    except Exception as e:  # noqa: BLE001 — refused in words, never a half-processed study
+        logger.exception("%s: the eFDR could not be computed", dtxsid)
+        raise StepError(f"The empirical false discovery rate could not be computed from "
+                        f"the study's synthetic-null analyses: {e}", status_code=500) from e
     return await run_process(dtxsid, params or {}, store)
 
 
