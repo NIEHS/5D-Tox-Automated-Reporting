@@ -9,6 +9,7 @@ import { Refusal } from '../../kit/Refusal'
 import { useInvalidateStudy } from '../../kit/useStudyState'
 import {
   ANSWERS,
+  CLEARS,
   BRING_IN_BUTTON,
   BRING_IN_EXPLAIN,
   BRING_IN_TITLE,
@@ -46,6 +47,9 @@ export function BringIn({ id, act, filesToken }: { id: string; act: Verdict; fil
   const [plan, setPlan] = useState<IntakePlan | null>(null)
   const [waiting, setWaiting] = useState<IntakeRow[]>([])
   const [ticked, setTicked] = useState<Answered>({})
+  // The backend's sentence about what the batch clears, once it has said it; and the person's answer.
+  const [clears, setClears] = useState<string | null>(null)
+  const [agreed, setAgreed] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
   // Every read of the study is under its key: what was brought in shows at once.
@@ -58,6 +62,8 @@ export function BringIn({ id, act, filesToken }: { id: string; act: Verdict; fil
     setPlan(null)
     setWaiting([])
     setTicked({})
+    setClears(null)
+    setAgreed(false)
     setError(null)
   }
 
@@ -66,19 +72,23 @@ export function BringIn({ id, act, filesToken }: { id: string; act: Verdict; fil
     setError(null)
     try {
       const done = await bringInFiles(id, files, {
-        answers: answersOf(waiting, ticked),
+        answers: { ...answersOf(waiting, ticked), ...(agreed ? { clear_combined: true } : {}) },
         filesToken,
       })
       setPlan(done)
       void invalidate(id)
       setWaiting([])
       setTicked({})
+      setClears(null)
+      setAgreed(false)
       setChosen([])
     } catch (err) {
       if (!(err instanceof ApiError)) throw err
       const rows = (err.body.details?.rows as IntakeRow[] | undefined) ?? []
       setWaiting(err.code === 'answer_required' ? rows.filter((row) => row.needs_answer) : [])
       setPlan(rows.length ? { ...EMPTY_PLAN, id, rows } : null)
+      const said = err.body.details?.clears as { say?: string; answered?: boolean } | null | undefined
+      setClears(said && !said.answered && said.say ? said.say : null)
       setError(err)
     } finally {
       setSending(false)
@@ -116,7 +126,23 @@ export function BringIn({ id, act, filesToken }: { id: string; act: Verdict; fil
         </div>
 
         {waiting.length > 0 && <Answers rows={waiting} ticked={ticked} onTick={setTicked} />}
-        {error && error.code !== 'answer_required' && (
+        {clears && (
+          <Alert
+            type="warning"
+            showIcon
+            message={CLEARS.title}
+            description={
+              <Space orientation="vertical" size="small">
+                <Typography.Text>{clears}</Typography.Text>
+                <Checkbox checked={agreed} onChange={(e) => setAgreed(e.target.checked)} data-testid="clear-combined">
+                  {CLEARS.agree}
+                </Checkbox>
+              </Space>
+            }
+            data-testid="clears-combined"
+          />
+        )}
+        {error && error.code !== 'answer_required' && error.code !== 'clears_combined_data' && (
           <Refusal error={error} studyId={id} title="Nothing was brought in" />
         )}
         {error?.code === 'answer_required' && (

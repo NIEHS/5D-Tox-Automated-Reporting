@@ -225,6 +225,58 @@ describe('bringing files in', () => {
     })
   })
 
+  it('says what a batch clears in a combined study, and brings nothing in until that is agreed', async () => {
+    const SAY = 'This study’s files are already combined into one dataset. Bringing a file in clears the combined data.'
+    const sent: unknown[] = []
+    server.use(
+      http.post(`${API_V2}/studies/:id/files`, async ({ request }) => {
+        const raw = (await request.formData()).get('answers')
+        const answers = JSON.parse(typeof raw === 'string' ? raw : '{}') as { clear_combined?: boolean }
+        sent.push(answers)
+        if (!answers.clear_combined) {
+          return HttpResponse.json(
+            {
+              error: {
+                code: 'clears_combined_data',
+                status: 409,
+                message: 'not answered for',
+                say: 'Nothing was brought in.',
+                fix: 'M2',
+                details: { rows: [], clears: { say: SAY, answered: false } },
+              },
+            },
+            { status: 409 },
+          )
+        }
+        return HttpResponse.json({
+          id: CHECKED,
+          applied: true,
+          dry_run: false,
+          rows: [],
+          counts: { add: 1, unchanged: 0, refused: 0, left_out: 0, needs_answer: 0 },
+          brought_in: ['nulls.bm2'],
+          replaced: [],
+          files_token: 'sha256:after',
+        })
+      }),
+    )
+    await open(CHECKED)
+    await screen.findByTestId('dropzone')
+    await userEvent.upload(chooser(), [file('nulls.bm2')])
+    await userEvent.click(screen.getByTestId('bring-in-send'))
+
+    // The consequence, in the backend's words; nothing was brought in.
+    expect(await screen.findByTestId('clears-combined')).toHaveTextContent(SAY)
+    expect(screen.queryByTestId('brought-in')).toBeNull()
+
+    await userEvent.click(screen.getByTestId('clear-combined'))
+    await userEvent.click(screen.getByTestId('bring-in-send'))
+    expect(await screen.findByTestId('brought-in')).toBeInTheDocument()
+    expect(sent).toHaveLength(2)
+    expect(sent[1]).toMatchObject({ clear_combined: true })
+    expect(screen.queryByTestId('clears-combined')).toBeNull()
+  })
+
   it('shows a refusal in the backend’s words, having brought nothing in', async () => {
     server.use(
       http.post(`${API_V2}/studies/:id/files`, () =>

@@ -132,6 +132,22 @@ def test_a_units_file_comes_in_with_its_table(client, study):
 # Nothing is written by a plan
 # ---------------------------------------------------------------------------
 
+def test_a_file_brought_into_a_combined_study_waits_on_what_it_clears(client, study):
+    """It used to clear the combined data and all computed from it silently."""
+    (study / "integrated.json").write_text("{}")
+    r = send(client, ("body_weight.txt", WIDE))
+    assert r.status_code == 409
+    error = r.json()["error"]
+    assert error["code"] == "clears_combined_data"
+    assert "clears the combined data" in error["details"]["clears"]["say"]
+    assert (study / "integrated.json").exists() and not (study / "files" / "body_weight.txt").exists()
+
+    r = send(client, ("body_weight.txt", WIDE), answers={"clear_combined": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["applied"] is True and r.json()["clears"]["answered"] is True
+    assert not (study / "integrated.json").exists()
+
+
 def test_a_dry_run_says_what_would_happen_and_writes_nothing(client, study):
     r = send(client, ("body_weight.txt", WIDE), dry_run=True)
     body = r.json()

@@ -42,6 +42,10 @@ FILE_REFUSALS: dict[str, Refusal] = {
     "answer_required": Refusal(409, (
         "{count} of the files sent need an answer before any of them is brought in: "
         "the batch is one act. Nothing was brought in."), "files"),
+    "clears_combined_data": Refusal(409, (
+        "This study's files are already combined into one dataset. Bringing a file in "
+        "clears the combined data and everything computed from it. Nothing was brought "
+        "in: say so, and send the batch once more."), "files"),
     "files_changed": Refusal(409, (
         "The study's files changed after this page read them. Nothing was brought in; "
         "read the page again and send the batch once more."), "files"),
@@ -133,11 +137,17 @@ def bring_in(dtxsid: str, uploads: list[tuple[str, BinaryIO]], *,
         shutil.rmtree(batch, ignore_errors=True)
 
     counts = out["counts"]
+    clears = out.get("clears")
     if not dry_run and not out["applied"]:
+        if clears and not clears["answered"] and not counts["needs_answer"]:
+            # The files are fine; what waits is the answer about what they clear.
+            raise StudyRefusal("clears_combined_data", "the batch would clear the combined "
+                               "data and was not answered for", 409,
+                               {"rows": out["rows"], "counts": counts, "clears": clears})
         raise StudyRefusal("answer_required",
                            f"{counts['needs_answer']} rows need an answer", 409,
                            {"count": counts["needs_answer"], "rows": out["rows"],
-                            "counts": counts})
+                            "counts": counts, "clears": clears})
     if not dry_run and not out["brought_in"] and not counts["unchanged"]:
         raise StudyRefusal("batch_refused", "nothing in the batch could be brought in",
                            400, {"count": len(out["rows"]), "rows": out["rows"],
@@ -148,6 +158,7 @@ def bring_in(dtxsid: str, uploads: list[tuple[str, BinaryIO]], *,
     return {"id": dtxsid, "applied": out["applied"], "dry_run": dry_run,
             "rows": out["rows"], "counts": counts,
             "brought_in": out["brought_in"], "replaced": out["replaced"],
+            "clears": clears,
             "files_token": _token(_listing(session / "files"), session)}
 
 
@@ -160,8 +171,12 @@ def answers_from(raw: str | None) -> dict:
         sent = {}
     if not isinstance(sent, dict):
         return {}
-    return {key: [str(n) for n in sent.get(key) or [] if isinstance(n, str)]
-            for key in ("replace", "copy_anyway", "without_units")}
+    out: dict = {key: [str(n) for n in sent.get(key) or [] if isinstance(n, str)]
+                 for key in ("replace", "copy_anyway", "without_units")}
+    # The batch's own answer: it clears the combined data, and a person said so.
+    if sent.get("clear_combined") is True:
+        out["clear_combined"] = True
+    return out
 
 
 # ---------------------------------------------------------------------------

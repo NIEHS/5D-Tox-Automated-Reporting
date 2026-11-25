@@ -256,6 +256,11 @@ export const ANSWERS = {
   } as Record<string, string>,
 }
 
+export const CLEARS = {
+  title: 'This clears the combined data',
+  agree: 'Clear the combined data and what was computed from it, and bring the files in.',
+}
+
 export function broughtInWords(plan: { brought_in: string[]; replaced: string[] }): string {
   const parts = [`${count(plan.brought_in.length, 'file')} brought into the study`]
   if (plan.replaced.length) parts.push(`${count(plan.replaced.length, 'file')} replaced`)

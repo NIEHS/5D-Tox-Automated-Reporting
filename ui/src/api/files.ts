@@ -281,6 +281,8 @@ export interface IntakeAnswers {
   replace?: string[]
   copy_anyway?: string[]
   without_units?: string[]
+  /** the batch's own answer: it clears the combined data, and the person said so */
+  clear_combined?: boolean
 }
 
 /**
