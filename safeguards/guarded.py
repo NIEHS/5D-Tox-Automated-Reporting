@@ -83,6 +83,12 @@ def confirm_metadata_step(dtxsid: str, confirmed: dict, store) -> dict:
     return _steps.confirm_metadata_step(dtxsid, confirmed, store)
 
 
+def require_classify(dtxsid: str, store=None) -> None:
+    """Saying what a file is — including taking a statement back, which
+    changes what the study is built from just as much as making one."""
+    require(dtxsid, Action.CONFIRM_CLASSIFICATION, store)
+
+
 # --- the dataset --------------------------------------------------------------
 
 def integrate_step(dtxsid: str, identity: dict | None, store) -> dict:
