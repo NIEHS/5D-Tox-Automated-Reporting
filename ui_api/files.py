@@ -578,7 +578,10 @@ def _guesses(rows: list[dict]) -> dict | None:
         return None
     differ = sum(1 for g in made if g["agrees_with_check"] is False)
     none = sum(1 for g in made if not g["has_guess"])
-    parts = [f"A language model gave a guess for {len(made) - none} of {len(rows)} files"]
+    # Counted against the files a person says anything about: the ones the
+    # application reads for itself are never asked about.
+    askable = sum(1 for r in rows if r["classification"]["status"] != "read_for_itself")
+    parts = [f"A language model gave a guess for {len(made) - none} of {askable} files"]
     if differ:
         parts.append(f"{differ} {'differs' if differ == 1 else 'differ'} from what the "
                      f"file check read")

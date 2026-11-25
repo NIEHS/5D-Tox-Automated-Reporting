@@ -1284,6 +1284,37 @@ control is missing; it says what the application will not decide for a person
 — which of two disagreeing files is the study's — which is a judgment, not a
 gap.
 
+### An AI guess of what each file is (2026-11-25, the maintainer's request)
+
+*"Add an 'AI guess' to the 'Say what it is' step. The user may either confirm
+or correct the metadata."*
+
+- **Core (`main` `f96fb95`):** `pipeline/classification_guess.py` asks a
+  language model what each data file is, from its name and the names of what
+  it measures, and keeps the answers in `classification_guesses.json` beside
+  the check's reading. A guess is never a classification: nothing reads it
+  but the page. Only names are sent, never a value, an animal or a dose, and
+  only to a model the study's data may go to (`narrative.model_policy`). An
+  answer the kind of file cannot hold is kept as no guess, with the reason.
+  `tests/conftest.py` refuses the model call for every test.
+- **Page (`ui-redesign` `8d77df3`):** the guess is asked for as the file
+  check's second step (it never fails the check) and can be asked for again
+  (`POST …/files/classification/guess`). Each row shows it, marked as agreeing
+  with or differing from the check; the dialog shows the model's reason and
+  where the reading came from, with "Use the AI guess", which fills the two
+  fields and records nothing by itself.
+- **Confirming all at once leaves out the files where the guess differs.** A
+  person's word is not given in bulk where two readings disagree; naming a
+  file confirms it whatever the guess.
+- **Tried on the real model:** NIEHS-13's files, 14 of 14 usable and all
+  agreeing with the check; a table misnamed on purpose was read as what it
+  measures. In the real app: check 1.1 s, guess 3.8 s, six workbooks guessed
+  and confirmed.
+
+This also narrows the gap left open above: a mislabeled file whose contents
+match no workbook better than its own name is now at least *flagged to a
+person* by the guess, though it still does not block.
+
 ## 12. Acceptance criteria
 
 Tested in a headed browser against the app on a **scratch store**, with
