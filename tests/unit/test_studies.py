@@ -492,3 +492,41 @@ def test_the_data_steps_refuse_a_companion(store):
             step("DTXSID2_published", DiskPoolStore())
     with pytest.raises(StudyRefusal):
         integrate_step("DTXSID1", None, DiskPoolStore())
+
+
+def test_the_next_step_is_never_one_that_would_be_refused():
+    """Process is refused while a study fact is missing or no person chose
+    the method: the step offered is then the one that clears it."""
+    waits = ("Choose the analysis method", "M5")
+    assert stands("study", "APPROVED", False, waits=waits)["next"] == {
+        "say": "Choose the analysis method", "fix": "M5"}
+    assert stands("study", "INTEGRATED", False, waits=None)["next"]["fix"] == "P1"
+    # Before the data is combined the phase's own step comes first.
+    assert stands("study", "VALIDATED", False, waits=waits)["next"]["fix"] == "M3"
+
+
+def test_what_process_waits_on_is_the_facts_then_the_method(tmp_path, monkeypatch):
+    import common.paths
+    from pipeline import method_profile as mp
+    from ui_api import facts
+    from ui_api.studies import process_waits_on
+
+    monkeypatch.setattr(common.paths, "SESSIONS_DIR", tmp_path)
+    session = tmp_path / "DTXSID9000077"
+    session.mkdir()
+
+    class Params:
+        complete = False
+    monkeypatch.setattr(facts, "_resolve", lambda dtxsid, session: (Params,))
+    args = ("DTXSID9000077", session, "study", "APPROVED", False)
+    assert process_waits_on(*args) == ("State the study facts the files do not record", "M4")
+    Params.complete = True
+    assert process_waits_on(*args) == ("Choose the analysis method", "M5")
+    mp.pin_profile("DTXSID9000077", mp.NEWEST, by="default")      # a default is not a choice
+    assert process_waits_on(*args)[1] == "M5"
+    mp.pin_profile("DTXSID9000077", mp.NEWEST, by="user")
+    assert process_waits_on(*args) is None
+    # Not asked of a study not yet combined, one already processed, or a report.
+    assert process_waits_on("DTXSID9000077", session, "study", "VALIDATED", False) is None
+    assert process_waits_on("DTXSID9000077", session, "study", "APPROVED", True) is None
+    assert process_waits_on("DTXSID9000077", session, "report", "APPROVED", False) is None

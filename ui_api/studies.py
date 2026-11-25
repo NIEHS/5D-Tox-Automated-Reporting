@@ -349,7 +349,8 @@ def _next(pair: tuple[str, str] | None) -> dict | None:
 
 
 def stands(kind: str, phase: str | None, processed: bool, *,
-           member_states: list[dict] | None = None, publish: dict | None = None) -> dict:
+           member_states: list[dict] | None = None, publish: dict | None = None,
+           waits: tuple[str, str] | None = None) -> dict:
     """Where a session stands, in plain words, and the next step with the
     module that does it (the M1 contract §3): ``{phase, say, next}``.
 
@@ -362,7 +363,10 @@ def stands(kind: str, phase: str | None, processed: bool, *,
       before.
 
     ``member_states`` are the report's studies (``{exists, processed}``);
-    ``publish`` the read model's ``readiness.publish``."""
+    ``publish`` the read model's ``readiness.publish``; ``waits`` what Process
+    would be refused for (a study fact not settled, the method not chosen),
+    which is then the next step: a step that would be refused is never the
+    one offered."""
     if kind == "companion":
         return {"phase": None, "say": "The published book's content (read-only)", "next": None}
     if kind == "report":
@@ -376,7 +380,32 @@ def stands(kind: str, phase: str | None, processed: bool, *,
     if processed and phase in ("INTEGRATED", "APPROVED"):
         ready = bool(publish and publish.get("complete") and publish.get("ready"))
         return {"phase": phase, "say": say, "next": _next(_PUBLISH if ready else _REVIEW)}
+    if waits and phase in ("INTEGRATED", "APPROVED"):
+        return {"phase": phase, "say": say, "next": _next(waits)}
     return {"phase": phase, "say": say, "next": _next(_PHASE_NEXT.get(phase or ""))}
+
+
+def process_waits_on(dtxsid: str, session, kind: str, phase: str | None,
+                     processed: bool) -> tuple[str, str] | None:
+    """What Process would be refused for on a study whose data is combined and
+    that is not yet processed, as (words, module): a study fact not settled
+    (ADR-0035), then the method no person chose (C1 D1). None when Process
+    waits on neither, or the question does not arise. Reads only."""
+    if kind in ("report", "companion") or processed or phase not in ("INTEGRATED", "APPROVED"):
+        return None
+    try:
+        from ui_api.facts import _resolve
+        if not _resolve(dtxsid, session)[0].complete:
+            return ("State the study facts the files do not record", "M4")
+    except Exception as exc:  # noqa: BLE001 — the facts page reports it; the stage still reads
+        logger.warning("%s: the study's facts could not be resolved: %s", dtxsid, exc)
+    try:
+        from pipeline import method_profile as mp
+        if not mp.chosen_by_person(mp.read_pin(dtxsid)):
+            return ("Choose the analysis method", "M5")
+    except ValueError as exc:      # a damaged pin file is reported by the read model
+        logger.warning("%s: the method pin could not be read: %s", dtxsid, exc)
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -688,7 +717,8 @@ def _phase_and_publish(dtxsid: str, kind: str, relations: dict) -> tuple[dict, b
                          for m in relations.get("members", [])]
     publish = (publish_readiness_state(engine, citations=kind not in ("member", "companion"))
                if processed else None)
-    return (stands(kind, phase, processed, member_states=member_states, publish=publish),
+    return (stands(kind, phase, processed, member_states=member_states, publish=publish,
+                   waits=process_waits_on(dtxsid, session, kind, phase, processed)),
             processed, phase)
 
 

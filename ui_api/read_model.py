@@ -591,7 +591,7 @@ def study_state(dtxsid: str, store: PoolStore | None = None) -> dict:
     """
     from common.dtxsid import validate_dtxsid
     from workflow.engine import WorkflowEngine, _is_processed
-    from ui_api.studies import stands
+    from ui_api.studies import process_waits_on, stands
 
     validate_dtxsid(dtxsid)
     store = store if store is not None else ReadOnlyDiskPoolStore()
@@ -639,8 +639,11 @@ def study_state(dtxsid: str, store: PoolStore | None = None) -> dict:
     if pair:
         state["demo"] = pair
     state["stands"] = stands(state["kind"], state["phase"], state["processed"],
-                             member_states=members, publish=state["readiness"]["publish"])
+                             member_states=members, publish=state["readiness"]["publish"],
+                             waits=process_waits_on(dtxsid, session, state["kind"], state["phase"],
+                                                    state["processed"]))
     return state
+
 
 
 def to_json(state: dict) -> str:
