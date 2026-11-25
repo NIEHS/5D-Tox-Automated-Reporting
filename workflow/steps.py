@@ -353,6 +353,7 @@ RESET_ARTIFACTS = (
     "integrated.json", "integrated.bm2", "metadata_approved.json",
     "validation_report.json", "precedence.json", "animal_report.json",
     "integration_basis.json", "_fingerprints.json", "classifications.json",
+    "classification_guesses.json",
     "_category_lookup.json", "genomics.sidecar.json", "session.duckdb",
     ".session_db.fingerprint", ".prepare_content.fingerprint",
     ".prepare_content.outputs.json",
@@ -518,6 +519,35 @@ def resolve_step(dtxsid: str, issue_index, chosen_file_id: str, store: PoolStore
     })
     store.write_json(dtxsid, "precedence.json", precedence)
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# a language model's guess of what each file is
+# ---------------------------------------------------------------------------
+
+@step_provenance
+def guess_classifications_step(dtxsid: str, store: PoolStore) -> dict:
+    """Ask a language model what each data file is, and keep its answers beside
+    the file check's own reading (`pipeline.classification_guess`).
+
+    A guess changes nothing about the study: no fingerprint, no check, no
+    dataset. It is offered to the person who says what each file is, who
+    confirms it or corrects it (`confirm_metadata_step`).
+
+    Returns `{ok, asked, guessed, no_guess, model}`. Raises StepError(400) when
+    the files have not been checked, and StepError(502) when the model could
+    not be asked — nothing already kept is lost.
+    """
+    from pipeline import classification_guess
+
+    fps = store.ensure_fingerprints(dtxsid)
+    if not fps:
+        raise StepError("No fingerprints found -- run validation first", status_code=400)
+    try:
+        out = classification_guess.guess(dtxsid, store.session_dir(dtxsid), fps)
+    except classification_guess.GuessUnavailable as exc:
+        raise StepError(f"Classification guess failed: {exc}", status_code=502) from exc
+    return {"ok": True, **out}
 
 
 # ---------------------------------------------------------------------------

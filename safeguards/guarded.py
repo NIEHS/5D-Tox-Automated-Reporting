@@ -91,6 +91,13 @@ def confirm_metadata_step(dtxsid: str, confirmed: dict, store) -> dict:
     return _steps.confirm_metadata_step(dtxsid, confirmed, store)
 
 
+def guess_classifications_step(dtxsid: str, store) -> dict:
+    """Asking a language model what each file is. Gated like saying it: the
+    guess is only of use to someone who may then confirm or correct."""
+    require(dtxsid, Action.CONFIRM_CLASSIFICATION, store)
+    return _steps.guess_classifications_step(dtxsid, store)
+
+
 def require_classify(dtxsid: str, store=None) -> None:
     """Saying what a file is — including taking a statement back, which
     changes what the study is built from just as much as making one."""

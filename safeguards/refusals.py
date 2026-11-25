@@ -99,6 +99,10 @@ REFUSALS: dict[str, Refusal] = {
     "files_not_recognised": Refusal(400, (
         "None of this study's files has been recognised yet. Add the files and run "
         "the file check, then try again."), "files"),
+    "classification_guess_failed": Refusal(502, (
+        "The language model could not be asked what the files are, so there is no "
+        "guess. Nothing was changed: what the file check read still stands, and each "
+        "file can be confirmed or corrected without a guess."), "files"),
     # Removing one file (pipeline.pool_state.PoolFileError).
     "file_not_in_pool": Refusal(404, (
         "This study has no such file. It may have been removed already, or renamed."),
@@ -364,6 +368,7 @@ _MESSAGE_RULES: tuple[tuple[str, str, str], ...] = (
     ("StepError", r"^No files directory found", "no_files"),
     ("StepError", r"^dtxsid, issue_index, and chosen_file_id are required", "conflict_choice_missing"),
     ("StepError", r"^No fingerprints found", "not_validated"),
+    ("StepError", r"^Classification guess failed:", "classification_guess_failed"),
     ("StepError", r"^No coverage matrix found", "not_validated"),
     ("StepError", r"^Integration failed:", "integration_failed"),
     ("StepError", r"^No fingerprinted files found", "files_not_recognised"),
