@@ -204,7 +204,9 @@ def facts_view(dtxsid: str) -> dict:
                {"say": "Combine the files, then state what they do not record", "fix": "M3"})
     else:
         say = f"All {len(rows)} facts are settled."
-        nxt = {"say": "Choose the analysis method and the report format", "fix": "M5"}
+        # The study's own step comes first: the files are combined before a method is chosen.
+        nxt = ({"say": "Choose the analysis method and the report format", "fix": "M5"}
+               if combined else {"say": "Combine the files into one dataset", "fix": "M3"})
 
     return {
         "id": dtxsid,

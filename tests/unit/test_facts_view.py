@@ -102,6 +102,7 @@ def test_the_whole_path_download_fill_in_bring_back_check(client, study):
     assert fact(body, "route")["value"] == "inhaled"
     assert fact(body, "vehicle")["status"] == "not_applicable"     # an inhalation study
     assert body["complete"] is True and body["say"] == "All 8 facts are settled."
+    assert body["next"] == {"say": "Combine the files into one dataset", "fix": "M3"}
 
     # On the Study files page it is a file the application reads for itself,
     # and the check says what it states.

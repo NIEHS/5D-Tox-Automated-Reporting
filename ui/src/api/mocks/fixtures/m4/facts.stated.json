@@ -156,7 +156,7 @@
     "say": "The workbook as it stands, to change and bring back under the same name."
   },
   "next": {
-    "say": "Choose the analysis method and the report format",
-    "fix": "M5"
+    "say": "Combine the files into one dataset",
+    "fix": "M3"
   }
 }
