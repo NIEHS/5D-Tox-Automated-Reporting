@@ -462,8 +462,10 @@ def remove_pool_file(dtxsid: str, filename: str) -> dict:
     # What a person said this file is goes with it: a different file brought in
     # later under the same name must not inherit a stranger's statement.
     from pipeline.classifications import clear as clear_statement
+    from pipeline.classification_guess import clear as clear_guess
     for gone in moved:
         clear_statement(d, gone)
+        clear_guess(d, gone)      # a guess about a file that is gone is about nothing
 
     invalidated = invalidate_pool_artifacts(dtxsid) if progressed else None
     logger.info("Removed %s from pool %s → %s (invalidated=%s)",

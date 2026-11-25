@@ -127,6 +127,17 @@ def _kept_renders_in_tmp(tmp_path, monkeypatch):
     monkeypatch.setattr(kept_render, "_root", lambda: tmp_path / "_kept_renders")
 
 
+@pytest.fixture(autouse=True)
+def _no_real_classification_guess(monkeypatch):
+    """No test asks a real language model what a study file is. A test of the
+    guess sets ``pipeline.classification_guess._ask`` itself."""
+    from pipeline import classification_guess
+
+    def refuse(dtxsid, prompt):
+        raise RuntimeError("no language model in tests")
+    monkeypatch.setattr(classification_guess, "_ask", refuse)
+
+
 @pytest.fixture
 def sessions_dir(tmp_path, monkeypatch):
     """
