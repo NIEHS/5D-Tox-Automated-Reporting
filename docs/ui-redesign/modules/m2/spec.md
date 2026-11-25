@@ -1562,3 +1562,24 @@ copied into the scratch store. A criterion marked [C3], [C4], [C8], [C12] or
     nothing; a reload during an upload loses the staged batch and nothing in the
     study.
 54. The word "wizard" appears nowhere on M2's screens.
+
+## Added 2026-11-25 (evening): two more kinds of file, and a question before clearing
+
+- **The synthetic-null analyses behind the eFDR arrive as study files**
+  (ADR-0040; the maintainer: "as study files"). The zip deposited with the
+  book is brought into the study of its species like any other file. The
+  check recognizes each project by what it holds, shows it as a file "the
+  application reads for itself", keeps it out of the combined data, and
+  blocks one of another species, two of one tissue, and one whose name gives
+  no species and tissue. Process computes the eFDR from them; the report's
+  Appendix D.2 is built from its studies' results.
+- **Bringing a file into a study whose files are already combined asks
+  first.** It cleared the combined data and everything computed from it
+  without a word. The backend now says what the batch clears
+  (`clears_combined_data`, 409, with the sentence), nothing is brought in, and
+  the dropzone shows the sentence with a box to tick; the batch sent again
+  carries `clear_combined: true`. A study not yet combined is asked nothing.
+- **Known:** a synthetic-null analysis brought into a combined study clears
+  the combined data like any file, although the dataset is not built from it
+  (what a file is, is known only once it is checked). Bringing it in with the
+  study's other files avoids that.
