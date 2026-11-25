@@ -51,6 +51,14 @@ def reset_files_step(dtxsid: str, store) -> dict:
     return _steps.reset_files_step(dtxsid, store)
 
 
+def would_reset(dtxsid: str, store) -> dict:
+    """What starting the files over would take — shown before the act, and
+    guarded like it: a dry run of something that would be refused must be
+    refused in the same words, or it reads as an offer."""
+    require(dtxsid, Action.RESET, store)
+    return _steps.would_reset(dtxsid, store)
+
+
 def remove_pool_file(dtxsid: str, filename: str) -> dict:
     from pipeline.pool_state import remove_pool_file as _remove
     require(dtxsid, Action.REMOVE_FILE)
