@@ -186,6 +186,20 @@ ISSUES: dict[str, Words] = {
     "excluded_values_applied": Words(
         say="{message}",
         group="expected"),
+    # --- the study facts workbook (pipeline.study_facts) ----------------------
+    "study_facts_stated": Words(
+        say="{message}",
+        group="expected"),
+    "study_facts_unreadable": Words(
+        say="The study facts in {files} cannot be taken as they are: {message}",
+        what_to_do="Correct the workbook and bring it in again. Until then the "
+                   "study has no statement from it.",
+        group="fix"),
+    "several_study_facts_files": Words(
+        say="{files} are both study facts workbooks. Only one can be the "
+            "study's statement.",
+        what_to_do="Remove the one that is not this study's.",
+        group="fix"),
     "excluded_values_unreadable": Words(
         say="{files} names the values left out of the analysis, but it cannot "
             "be read: {message}",

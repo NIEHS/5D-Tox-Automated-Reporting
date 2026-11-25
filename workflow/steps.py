@@ -264,6 +264,14 @@ def validate_step(dtxsid: str, store: PoolStore) -> dict:
     report_dict["issues"] = report_dict["issues"] + check_excluded_values(
         fps, store.session_dir(dtxsid))
 
+    # The study facts workbook: what no data file records, stated in a file.
+    # Its findings join the check's, and a readable one becomes the study's
+    # statement (study_design.json) — the check is where a file is taken in.
+    from pipeline import study_facts
+    report_dict["issues"] = report_dict["issues"] + study_facts.check(
+        fps, store.session_dir(dtxsid))
+    study_facts.apply(dtxsid, fps, store)
+
     store.write_json(dtxsid, "validation_report.json", report_dict)
     return report_dict
 
