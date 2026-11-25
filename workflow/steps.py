@@ -306,7 +306,12 @@ def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
     `remove_pool_file`, so the old one is kept among the removed files with
     everything that rode on it, and what a person said it was goes with it.
 
-    Returns `{ok, applied, rows, counts, brought_in, replaced}`.
+    Bringing a file into a study whose files are already combined clears the
+    combined data and what was computed from it. The plan says so (`clears`),
+    and nothing is brought in until `answers["clear_combined"]` is true.
+
+    Returns `{ok, applied, rows, counts, brought_in, replaced}` and, for a
+    combined study, `clears: {say, answered}`.
     """
     from pipeline.intake import counts as intake_counts
     from pipeline.intake import plan as intake_plan
@@ -322,12 +327,29 @@ def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
         raise StepError(f"No session found for {dtxsid}", status_code=404)
     session_dir = store.session_dir(dtxsid)
 
-    rows = intake_plan(session_dir, batch_dir, answers)
+    # The plan's answers are per file; the answer about clearing is the batch's.
+    per_file = {k: v for k, v in (answers or {}).items() if k != "clear_combined"}
+    rows = intake_plan(session_dir, batch_dir, per_file)
     counts = intake_counts(rows)
     out = {"ok": True, "applied": False,
            "rows": [r.as_dict() for r in rows], "counts": counts,
            "brought_in": [], "replaced": []}
+    # A study whose files are already combined: any file brought in clears
+    # the combined data and what was computed from it (the files must be
+    # combined and processed again).  That is said before it is done, and done
+    # only on a person's answer — as removing a file says it.
+    comes_in = any(r.verdict in _BRINGS_IN and r.path is not None for r in rows)
+    if comes_in and (session_dir / "integrated.json").is_file():
+        out["clears"] = {
+            "say": ("This study's files are already combined into one dataset. Bringing a "
+                    "file in clears the combined data and everything computed from it: "
+                    "the files must be checked, combined and processed again. Approved "
+                    "sections keep their text."),
+            "answered": bool((answers or {}).get("clear_combined")),
+        }
     if not apply or counts["needs_answer"]:
+        return out
+    if out.get("clears") and not out["clears"]["answered"]:
         return out
 
     files_dir = session_dir / "files"
