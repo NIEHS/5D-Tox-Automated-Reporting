@@ -110,3 +110,30 @@ def test_a_study_that_does_not_exist_is_refused(sessions_dir, tmp_path):
     with pytest.raises(StepError) as raised:
         bring_in_step("DTXSID9000002", tmp_path, DiskPoolStore())
     assert raised.value.status_code == 404
+
+
+def test_a_file_brought_into_a_combined_study_says_what_it_clears_and_waits(study):
+    """It used to clear the combined data and everything computed from it
+    without a word."""
+    session, batch = study
+    (session / "integrated.json").write_text("{}")
+    (session / "validation_report.json").write_text("{}")
+    (batch / "body_weight.txt").write_bytes(b"Dose\tBody Weight\n0\t1.0\n")
+
+    out = run(batch)
+    assert out["applied"] is False and out["brought_in"] == []
+    assert out["clears"]["answered"] is False
+    assert "clears the combined data" in out["clears"]["say"]
+    assert (session / "integrated.json").exists() and files_of(session) == []
+
+    out = run(batch, answers={"clear_combined": True})
+    assert out["applied"] is True and out["brought_in"] == ["body_weight.txt"]
+    assert not (session / "integrated.json").exists()
+
+
+def test_a_study_not_yet_combined_is_asked_nothing(study):
+    session, batch = study
+    (session / "validation_report.json").write_text("{}")
+    (batch / "body_weight.txt").write_bytes(b"Dose\tBody Weight\n0\t1.0\n")
+    out = run(batch)
+    assert out["applied"] is True and "clears" not in out
