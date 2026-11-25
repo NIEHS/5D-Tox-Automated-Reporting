@@ -127,6 +127,32 @@ def api_v2_remove_file(dtxsid: str, name: str, files_token: str | None = Form(de
     return JSONResponse(remove_file(dtxsid, name, files_token=files_token))
 
 
+class StartOver(BaseModel):
+    """Starting the files over: the study's id, typed back."""
+    confirm_id: str = ""
+    files_token: str | None = None
+
+
+@router.get("/studies/{dtxsid}/files/reset-preview")
+def api_v2_reset_preview(dtxsid: str):
+    """What starting the files over would take and what it would keep
+    (ui_api.files_acts.reset_dry_run). Read from the same lists the act
+    walks. Unlike removing one file, the data files are DELETED rather than
+    kept, which the answer says in those words."""
+    from ui_api.files_acts import reset_dry_run
+    return JSONResponse(reset_dry_run(dtxsid))
+
+
+@router.post("/studies/{dtxsid}/files/reset")
+def api_v2_reset_files(dtxsid: str, body: StartOver):
+    """Take every data file out of the study, and all that was made from them
+    (ui_api.files_acts.reset_files). The study's id must be typed back: this
+    is the one act of this page that destroys data outright."""
+    from ui_api.files_acts import reset_files
+    return JSONResponse(reset_files(dtxsid, confirm_id=body.confirm_id,
+                                    files_token=body.files_token))
+
+
 @router.post("/studies/{dtxsid}/check")
 def api_v2_check_files(dtxsid: str):
     """Check the study's files against each other and against its workbook

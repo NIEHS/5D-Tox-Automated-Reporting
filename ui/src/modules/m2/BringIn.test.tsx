@@ -440,3 +440,47 @@ describe('saying what a file is', () => {
     expect(bulk.getByText(/only whose word it is/)).toBeInTheDocument()
   })
 })
+
+describe('starting the files over', () => {
+  it('lists what goes, says the files cannot come back, and asks for the id', async () => {
+    await open(CHECKED)
+    await userEvent.click(await screen.findByTestId('start-over'))
+
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(await dialog.findByText(/body_weight_truth_female.txt — deleted/)).toBeInTheDocument()
+    expect(await dialog.findByText(/DELETED, not kept/)).toBeInTheDocument()
+    expect(await dialog.findByText(/cannot get them back/)).toBeInTheDocument()
+    expect(await dialog.findByText(/what people stated about this study/)).toBeInTheDocument()
+    // The strongest confirmation the kit has: the id must be typed.
+    expect(await dialog.findByRole('textbox')).toBeInTheDocument()
+  })
+
+  it('does not act until the typed id matches', async () => {
+    const done: unknown[] = []
+    server.use(
+      http.post(`${API_V2}/studies/:id/files/reset`, async ({ request, params }) => {
+        done.push(await request.json())
+        return HttpResponse.json({
+          id: String(params.id),
+          deleted: ['files/'],
+          say: 'done',
+          files_token: 'sha256:after',
+        })
+      }),
+    )
+    await open(CHECKED)
+    await userEvent.click(await screen.findByTestId('start-over'))
+    const dialog = within(await screen.findByRole('dialog'))
+    await dialog.findByRole('textbox')
+
+    await userEvent.type(dialog.getByRole('textbox'), 'not-the-id')
+    expect(dialog.getByRole('button', { name: /Take every file out/ })).toBeDisabled()
+    expect(done).toHaveLength(0)
+  })
+
+  it('offers nothing to a study with no files to take out', async () => {
+    await open(EMPTY)
+    await screen.findByText('No files yet.')
+    expect(screen.queryByTestId('start-over')).not.toBeInTheDocument()
+  })
+})

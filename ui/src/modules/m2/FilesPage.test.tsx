@@ -185,11 +185,11 @@ describe('files that cannot be read', () => {
   })
 })
 
-describe('what the page does not do yet', () => {
-  it('names the acts that are not built, rather than offering one that would refuse', async () => {
+describe('what the step does not settle', () => {
+  it('says what the application will not judge, rather than pretending to', async () => {
     await open(CHECKED)
     const said = await screen.findByTestId('acts-not-built')
-    expect(said).toHaveTextContent('Starting the files over is not built on this page yet')
-    expect(said).toHaveTextContent('saying what each one is, and taking one out')
+    expect(said).toHaveTextContent('What this step does not settle')
+    expect(said).toHaveTextContent('the application does not choose between them')
   })
 })

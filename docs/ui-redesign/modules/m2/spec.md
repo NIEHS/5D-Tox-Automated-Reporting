@@ -1255,6 +1255,35 @@ idiot-proofing caught a wrong statement rather than carrying it → the statemen
 taken back → re-checked → `VALIDATED`, the file reading "Hematology" again. The
 corrected row read "changed", the others "confirmed".
 
+### Starting the files over (2026-11-25) — the step is complete
+
+`GET …/files/reset-preview` and `POST …/files/reset`, over the core's
+`would_reset` / `reset_files_step` (the act moved into the core earlier in
+this slice). On the page: `kit/ConfirmAct.tsx` at **irreversible** strength,
+so the person types the study's id.
+
+It is the one act of this page that destroys data outright, and the dialog
+says so in those words: *"The data files are DELETED, not kept: unlike
+removing one file, starting over does not put them anywhere. A person with no
+other copy of them cannot get them back."* Removing one file moves it to
+`_removed/`; this does not, because it is the whole pool.
+
+What survives is listed beside what goes: what people stated about the study
+(its chemical, its design, its pinned choices), the Background, the history of
+every written section, and any file removed earlier — which is the only copy
+left of itself, so a reset must not take it.
+
+**Verified in the real app:** eight workbooks in → checked → one file removed
+→ the dry run reads "17 data files and everything made from them", naming the
+2 files kept from the earlier removal → a wrong id refused with "Nothing was
+deleted" → the right id → phase `EMPTY`, `identity.json` intact, and the
+removed files still in `_removed/`.
+
+**With this every act of the step is built.** The page no longer says a
+control is missing; it says what the application will not decide for a person
+— which of two disagreeing files is the study's — which is a judgment, not a
+gap.
+
 ## 12. Acceptance criteria
 
 Tested in a headed browser against the app on a **scratch store**, with

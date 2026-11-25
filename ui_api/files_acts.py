@@ -412,6 +412,77 @@ def confirm_classifications(dtxsid: str, names: list[str] | None = None, *,
                  f"{'it' if len(taking) == 1 else 'them'}.")
 
 
+# ---------------------------------------------------------------------------
+# Starting the files over
+# ---------------------------------------------------------------------------
+
+def reset_dry_run(dtxsid: str) -> dict:
+    """What starting the files over would take, and what it would keep.
+
+    Read from the same lists the act walks (``workflow.steps.would_reset``).
+    The one thing a person must not misread: **the study's data files are
+    deleted**, not kept the way one removed file is.  Someone with no other
+    copy of the data cannot get it back, so the page asks them to type the
+    study's id, and says plainly what cannot be undone.
+    """
+    from safeguards import guarded
+    from ui_api.files import _session
+    from workflow.store import DiskPoolStore
+
+    _session(dtxsid)
+    said = guarded.would_reset(dtxsid, DiskPoolStore())
+    files, sections = said["data_files"], said["sections"]
+    return {
+        "id": dtxsid,
+        **said,
+        "say": (f"{_count(len(files), 'data file')} and everything made from "
+                f"{'it' if len(files) == 1 else 'them'} would be taken out of "
+                f"this study." if files else
+                "This study has no data files to take out."),
+        "deleted_say": ("The data files are DELETED, not kept: unlike removing one "
+                        "file, starting over does not put them anywhere. A person "
+                        "with no other copy of them cannot get them back."),
+        "kept_say": (f"Kept: what people stated about this study (its chemical, its "
+                     f"design, its pinned choices), the Background, the history of "
+                     f"every written section"
+                     + (f", and {_count(said['kept_removed'], 'file')} removed earlier."
+                        if said["kept_removed"] else ".")),
+        "sections_say": (f"{_count(len(sections), 'written section')} built from the "
+                         f"data would go, each archived first so it can be restored."
+                         if sections else None),
+        "type_to_confirm": dtxsid,
+    }
+
+
+def reset_files(dtxsid: str, *, confirm_id: str = "",
+                files_token: str | None = None) -> dict:
+    """Take every data file out of the study, and all that was made from them.
+
+    The study's id must be typed back.  It is the one act of this page that
+    destroys data outright, so it asks for more than a click — and it is
+    refused outright on the finished side of a demo pair.
+    """
+    from safeguards import guarded
+    from ui_api.demo import require_not_reference
+    from ui_api.files import _listing, _session, _token
+    from workflow.store import DiskPoolStore
+
+    session = _session(dtxsid)
+    require_not_reference(dtxsid)
+    if (confirm_id or "").strip() != dtxsid:
+        raise StudyRefusal("confirm_mismatch",
+                           f"typed {confirm_id!r}, the study is {dtxsid}", 400, {})
+    _guard_token(session, files_token)
+
+    gone = guarded.reset_files_step(dtxsid, DiskPoolStore())
+    deleted = list(gone.get("deleted") or [])
+    logger.info("%s: the files were started over (%d items)", dtxsid, len(deleted))
+    return {"id": dtxsid, "deleted": deleted,
+            "say": f"Every data file was taken out of {dtxsid}, with "
+                   f"{_count(len(deleted), 'thing')} made from them.",
+            "files_token": _token(_listing(session / "files"), session)}
+
+
 def _said(dtxsid: str, session: Path, names: list[str], say: str) -> dict:
     from ui_api.files import _listing, _token
     return {"id": dtxsid, "files": names, "say": say,
@@ -419,4 +490,6 @@ def _said(dtxsid: str, session: Path, names: list[str], say: str) -> dict:
 
 
 __all__ = ["bring_in", "answers_from", "start_check", "remove_file",
-           "removal_dry_run", "FILE_REFUSALS"]
+           "removal_dry_run", "state_classification", "clear_classification",
+           "confirm_classifications", "reset_files", "reset_dry_run",
+           "FILE_REFUSALS"]

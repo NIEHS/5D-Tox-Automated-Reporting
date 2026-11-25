@@ -107,6 +107,37 @@ export function createM2Handlers() {
       }),
     ),
 
+    // Starting the files over: what it would take, and doing it.
+    http.get(`${API_V2}/studies/:id/files/reset-preview`, ({ params }) => {
+      const id = String(params.id)
+      return HttpResponse.json({
+        id,
+        data_files: ['body_weight_truth_female.txt', 'organ_weights_truth_female.txt'],
+        size: 65536,
+        derived: ['integrated.json', 'validation_report.json'],
+        sections: ['bm2_body-weight'],
+        kept_removed: 0,
+        data_files_are_deleted: true,
+        say: '2 data files and everything made from them would be taken out of this study.',
+        deleted_say:
+          'The data files are DELETED, not kept: unlike removing one file, starting over does not put them anywhere. A person with no other copy of them cannot get them back.',
+        kept_say:
+          'Kept: what people stated about this study (its chemical, its design, its pinned choices), the Background, the history of every written section.',
+        sections_say:
+          '1 written section built from the data would go, each archived first so it can be restored.',
+        type_to_confirm: id,
+      })
+    }),
+
+    http.post(`${API_V2}/studies/:id/files/reset`, ({ params }) =>
+      HttpResponse.json({
+        id: String(params.id),
+        deleted: ['files/', 'validation_report.json'],
+        say: `Every data file was taken out of ${String(params.id)}, with 2 things made from them.`,
+        files_token: 'sha256:after-the-reset',
+      }),
+    ),
+
     // What taking one file out would cost, and doing it.
     http.get(`${API_V2}/studies/:id/files/:name/removal-preview`, ({ params }) => {
       const name = String(params.name)

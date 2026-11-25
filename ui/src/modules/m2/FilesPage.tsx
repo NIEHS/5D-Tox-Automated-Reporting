@@ -2,7 +2,7 @@ import { Alert, Button, Card, Collapse, Descriptions, Empty, Skeleton, Space, St
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import type { Companion, CoverageRow, FileRow, Finding, FilesView } from '../../api/files'
-import { getRemovalPreview, removeFile, runCheck } from '../../api/files'
+import { getRemovalPreview, getResetPreview, removeFile, resetFiles, runCheck } from '../../api/files'
 import { ConfirmAct } from '../../kit/ConfirmAct'
 import { Refusal } from '../../kit/Refusal'
 import { ItemList } from '../../kit/ItemList'
@@ -19,6 +19,9 @@ import {
   READING_PREFIX,
   REMOVE_CONFIRM,
   REMOVE_LABEL,
+  START_OVER,
+  START_OVER_CONFIRM,
+  startOverTitle,
   checkRanWords,
   COVERAGE_EXPLAIN,
   COVERAGE_TITLE,
@@ -28,6 +31,8 @@ import {
   LEDE,
   NOT_CHECKED,
   NOT_RECORDED,
+  NOT_SETTLED_EXPLAIN,
+  NOT_SETTLED_HERE,
   SETTLED_OUTSIDE,
   TITLE,
   checkSummary,
@@ -47,12 +52,11 @@ import {
  * is worked out here: not the phase, not whether an act is allowed, not what a
  * file is, not which group a finding belongs in.
  *
- * Built so far: the study's files and what each one is taken to be, the file
- * check's findings in plain words, what the report would be built from, and
- * four acts — bringing files in, running the check, saying what a file is
- * (and taking that back), and taking a file out, which is the way out of a
- * check that blocks. Starting the files over is not built yet; the page says
- * so rather than offering a control that would refuse.
+ * Every act of the step is built: bring the files in, check them, say what
+ * each one is (and take that back), take one file out, and start the files
+ * over. What is left is what the application will not decide for a person —
+ * which of two disagreeing files is the study's — and the page says that
+ * rather than pretending to settle it.
  *
  * Where a reading rests on a language model, the row says so in those words:
  * a reading is never shown as though the file had stated it.
@@ -132,7 +136,7 @@ export function FilesPage() {
           }}
         />
         <Coverage rows={view.coverage} />
-        <ActsNotBuilt view={view} />
+        <NotSettledHere view={view} />
       </Space>
     </>
   )
@@ -177,7 +181,10 @@ function Files({ view }: { view: FilesView }) {
   }
   return (
     <Card size="small" title={`The study’s files (${view.files.length})`} data-testid="files">
-      <ConfirmAllRead view={view} />
+      <Space orientation="vertical" size="small" style={{ display: 'flex' }}>
+        <ConfirmAllRead view={view} />
+        <StartOver view={view} />
+      </Space>
       <Table<FileRow>
         aria-label="The study’s files"
         size="small"
@@ -297,6 +304,56 @@ function Remove({ row, view }: { row: FileRow; view: FilesView }) {
         }
       }}
       perform={() => removeFile(view.id, row.name, view.files_token)}
+    />
+  )
+}
+
+/**
+ * Starting the files over: the one act of this page that destroys data
+ * outright. The dialog lists the backend's dry run and the person types the
+ * study's id, because unlike removing one file this keeps nothing back.
+ */
+function StartOver({ view }: { view: FilesView }) {
+  const act = view.acts.reset
+  if (!view.files.length) return null
+  return (
+    <ConfirmAct
+      studyId={view.id}
+      act="reset_files"
+      label={START_OVER}
+      dialogTitle={startOverTitle(view.id)}
+      confirmLabel={START_OVER_CONFIRM}
+      disabled={!act.allowed}
+      disabledReason={act.say ?? undefined}
+      buttonProps={{ danger: true, 'data-testid': 'start-over' }}
+      loadDryRun={async (signal) => {
+        const said = await getResetPreview(view.id, signal)
+        return {
+          act: 'reset_files',
+          // Nothing is kept back, so the person types the study's id.
+          strength: 'irreversible',
+          deletes: [
+            ...said.data_files.map((name) => ({ what: name, say: `${name} — deleted` })),
+            ...(said.sections_say
+              ? [{ what: 'sections', say: said.sections_say }]
+              : []),
+            ...(said.derived.length
+              ? [
+                  {
+                    what: 'derived',
+                    say: `${said.derived.length} things made from the files — the dataset, the file check, the caches`,
+                  },
+                ]
+              : []),
+          ],
+          keeps: [{ what: 'stated', say: said.kept_say }],
+          approvals_lost: [],
+          cost: { say: said.deleted_say },
+          reason_required: false,
+          type_to_confirm: said.type_to_confirm,
+        }
+      }}
+      perform={(input) => resetFiles(view.id, input.typedId ?? '', view.files_token)}
     />
   )
 }
@@ -583,23 +640,24 @@ function Coverage({ rows }: { rows: CoverageRow[] }) {
 }
 
 // ---------------------------------------------------------------------------
-// The acts, which are not built yet
+// What this step does not settle
 // ---------------------------------------------------------------------------
 
-function ActsNotBuilt({ view }: { view: FilesView }) {
+/**
+ * Every act of this step is built. What is left is not a missing control but
+ * a judgment the application will not make for a person, and saying so is
+ * part of the step rather than an apology for it.
+ */
+function NotSettledHere({ view }: { view: FilesView }) {
   return (
     <Alert
       type="info"
       showIcon
       data-testid="acts-not-built"
-      message="Starting the files over is not built on this page yet"
+      message={NOT_SETTLED_HERE}
       description={
         <Space orientation="vertical" size={2}>
-          <Typography.Text>
-            Taking every file out of the study at once is done from the API page or the notebook
-            for now. Bringing files in, checking them, saying what each one is, and taking one out
-            are done here.
-          </Typography.Text>
+          <Typography.Text>{NOT_SETTLED_EXPLAIN}</Typography.Text>
           <Typography.Text type="secondary">
             The next step for this study is: {view.next.say}.
           </Typography.Text>

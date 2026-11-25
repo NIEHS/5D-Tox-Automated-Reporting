@@ -442,3 +442,68 @@ def test_a_correction_still_says_what_the_check_had_read(client, study):
     assert after["platform"] == "Clinical Chemistry"
     assert after["detected"]["platform"] == before["detected"]["platform"]
     assert after["status"] == "changed"        # corrected, not merely confirmed
+
+
+# ---------------------------------------------------------------------------
+# Starting the files over
+# ---------------------------------------------------------------------------
+
+RESET = f"{FILES}/reset"
+
+
+def test_the_dry_run_says_what_goes_what_stays_and_what_cannot_come_back(client, study):
+    checked(study, client)
+    (study / "identity.json").write_text('{"name": "Test", "dtxsid": "%s"}' % DTX)
+
+    r = client.get(f"{FILES}/reset-preview")
+    assert r.status_code == 200, r.text
+    said = r.json()
+
+    assert "body_weight_truth_male.txt" in said["data_files"]
+    assert said["data_files_are_deleted"] is True
+    assert "DELETED, not kept" in said["deleted_say"]
+    assert "cannot get them back" in said["deleted_say"]
+    assert "what people stated" in said["kept_say"]
+    assert said["type_to_confirm"] == DTX
+    # Nothing moved.
+    assert (study / "files" / "body_weight_truth_male.txt").exists()
+
+
+def test_starting_over_needs_the_study_id_typed_back(client, study):
+    checked(study, client)
+
+    r = client.post(RESET, json={"confirm_id": "DTXSID0000000"})
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "confirm_mismatch"
+    assert (study / "files" / "body_weight_truth_male.txt").exists()
+
+    r = client.post(RESET, json={})
+    assert r.status_code == 400
+    assert (study / "files" / "body_weight_truth_male.txt").exists()
+
+
+def test_starting_over_takes_the_files_and_what_was_made_from_them(client, study):
+    checked(study, client)
+    assert (study / "validation_report.json").exists()
+
+    r = client.post(RESET, json={"confirm_id": DTX})
+    assert r.status_code == 200, r.text
+    assert "Every data file was taken out" in r.json()["say"]
+
+    assert not (study / "files").exists() or list((study / "files").iterdir()) == []
+    assert not (study / "validation_report.json").exists()
+    # What a person stated about the study is not data, and stays.
+    assert (study / "identity.json").exists()
+    # And the study is back where it started.
+    assert view(client)["phase"] == "EMPTY"
+
+
+def test_a_file_removed_earlier_survives_starting_over(client, study):
+    """It is the only copy left of itself; a reset must not take it."""
+    checked(study, client)
+    client.post(f"{FILES}/body_weight_truth_male.txt/remove")
+    kept = list((study / "_removed").rglob("body_weight_truth_male.txt"))
+    assert kept
+
+    client.post(RESET, json={"confirm_id": DTX})
+    assert list((study / "_removed").rglob("body_weight_truth_male.txt")) == kept

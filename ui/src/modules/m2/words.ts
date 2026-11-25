@@ -211,6 +211,14 @@ export const SETTLED_OUTSIDE =
 
 export const NOT_BUILT_YET = 'This part of the page is not built yet.'
 
+export const NOT_SETTLED_HERE = 'What this step does not settle'
+export const NOT_SETTLED_EXPLAIN =
+  'When two files disagree about the same study, the application does not choose between them: ' +
+  'it says what it found and leaves the judgment to a person. Correct or remove one, then check ' +
+  'the files again. A file whose contents match no assay better than the one its name claims is ' +
+  'not caught either, and a BMDExpress project whose experiment names carry no test article ' +
+  'cannot be checked for one.' 
+
 // ---------------------------------------------------------------------------
 // Bringing files in
 // ---------------------------------------------------------------------------
@@ -308,6 +316,13 @@ export const CONFIRM_ALL_EXPLAIN =
 
 export function waitingWords(n: number): string {
   return `${count(n, 'file')} nobody has spoken for yet.`
+}
+
+export const START_OVER = 'Start the files over'
+export const START_OVER_CONFIRM = 'Take every file out'
+
+export function startOverTitle(id: string): string {
+  return `Start ${id}'s files over`
 }
 
 export const REMOVE_LABEL = 'Remove'

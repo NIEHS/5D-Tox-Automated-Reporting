@@ -21,6 +21,8 @@ export const filesPaths = {
   classification: (id: string, name: string) =>
     `${API_V2}/studies/${enc(id)}/files/${enc(name)}/classification`,
   confirm: (id: string) => `${API_V2}/studies/${enc(id)}/files/classification/confirm`,
+  reset: (id: string) => `${API_V2}/studies/${enc(id)}/files/reset`,
+  resetPreview: (id: string) => `${API_V2}/studies/${enc(id)}/files/reset-preview`,
 }
 
 /** An act, with the reason when it is not allowed now. */
@@ -344,6 +346,46 @@ export interface Removal {
   say: string
   kept_say: string
   files_token: string
+}
+
+/** What starting the files over would take, and what it would keep. */
+export interface ResetPreview {
+  id: string
+  data_files: string[]
+  size: number
+  derived: string[]
+  sections: string[]
+  kept_removed: number
+  /** the data files are deleted, not kept the way one removed file is */
+  data_files_are_deleted: boolean
+  say: string
+  deleted_say: string
+  kept_say: string
+  sections_say: string | null
+  type_to_confirm: string
+}
+
+export interface Reset {
+  id: string
+  deleted: string[]
+  say: string
+  files_token: string
+}
+
+export function getResetPreview(id: string, signal?: AbortSignal): Promise<ResetPreview> {
+  return getJson<ResetPreview>(filesPaths.resetPreview(id), signal)
+}
+
+/** Take every data file out of the study. The id must be typed back. */
+export function resetFiles(
+  id: string,
+  confirmId: string,
+  filesToken?: string | null,
+): Promise<Reset> {
+  return sendJson<Reset>('POST', filesPaths.reset(id), {
+    confirm_id: confirmId,
+    files_token: filesToken ?? null,
+  }).then((body) => body as Reset)
 }
 
 export function getRemovalPreview(

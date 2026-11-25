@@ -178,6 +178,45 @@ groups:
           - ui_api.files_acts.confirm_classifications
           - workflow.steps.confirm_metadata_step
         notebook: 7. Confirm the file classification
+      - op: GET /api/v2/studies/{dtxsid}/files/reset-preview
+        title: What starting a study's files over would take (new interface)
+        does: >
+          Lists the study's data files, everything derived from them, and the
+          written sections built from the data, beside what starting over
+          keeps — what people stated about the study (its chemical, its
+          design, its pinned choices), the Background, the history of every
+          written section, and any file removed earlier. It reads the same
+          lists the act itself walks, so the two cannot promise different
+          things. It says in those words that the data files are DELETED
+          rather than kept: removing one file puts it among the removed
+          files, and starting over does not. Nothing is changed by asking.
+        reads: >
+          the listing of `files/`, `_removed/`, the derived artifacts and the
+          section files.
+        code:
+          - ui_api.files_acts.reset_dry_run
+          - workflow.steps.would_reset
+        notebook: 4. Import
+      - op: POST /api/v2/studies/{dtxsid}/files/reset
+        title: Start a study's files over (new interface)
+        does: >
+          Takes every data file out of the study and deletes everything made
+          from them, so the study can be built again from nothing. The
+          study's id must be typed back — it is the one act of this page that
+          destroys data outright, and a person with no other copy of the files
+          cannot get them back. Every written section derived from the data is
+          archived with a discard event before it goes, so it can be restored.
+          Kept: what people stated, the Background, the section history, and
+          the files removed earlier, which are the only copy left of
+          themselves.
+        writes: >
+          deletes `files/`, the derived artifacts and caches, `_originals/`,
+          `session_parquet/` and `preview/`; archives then deletes the sections
+          built from the data.
+        code:
+          - ui_api.files_acts.reset_files
+          - workflow.steps.reset_files_step
+        notebook: 4. Import
       - op: GET /api/v2/studies/{dtxsid}/files/{name}/removal-preview
         title: What removing one data file would take with it (new interface)
         does: >
