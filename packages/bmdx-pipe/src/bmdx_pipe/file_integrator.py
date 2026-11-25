@@ -651,6 +651,13 @@ class FileFingerprint:
     # cannot prove and the one that would be combined twice.
     content_hash: str | None = None
 
+    # What the CHECK read this file as, before anyone said otherwise.  Kept
+    # apart from `platform`/`data_type`, which a person's statement overwrites
+    # (pipeline.classifications): without it a correction erases the thing it
+    # is a correction OF, and nothing can say whose word a classification is.
+    detected_platform: str | None = None
+    detected_data_type: str | None = None
+
     # What a BMDExpress project calls its experiments, kept whatever the
     # project holds.  Apical projects used to lose these (endpoint_names keeps
     # the probe names instead), so nothing could be said about what a project
@@ -1835,6 +1842,9 @@ def fingerprint_file(
     # What the file IS, as against what it holds: two names over one content
     # are the same data twice, which no structural comparison can prove.
     fp.content_hash = content_hash_of(path)
+    # What the check read, kept before a person's statement can overwrite
+    # `platform`/`data_type`.  A correction must not erase what it corrects.
+    fp.detected_platform, fp.detected_data_type = fp.platform, fp.data_type
     return fp
 
 
