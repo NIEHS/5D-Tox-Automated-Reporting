@@ -6,6 +6,7 @@ import type { IntakeAnswers, IntakePlan, IntakeRow, Verdict } from '../../api/fi
 import { bringInFiles } from '../../api/files'
 import { ApiError } from '../../api/errors'
 import { Refusal } from '../../kit/Refusal'
+import { useInvalidateStudy } from '../../kit/useStudyState'
 import {
   ANSWERS,
   BRING_IN_BUTTON,
@@ -47,6 +48,8 @@ export function BringIn({ id, act, filesToken }: { id: string; act: Verdict; fil
   const [ticked, setTicked] = useState<Answered>({})
   const [error, setError] = useState<ApiError | null>(null)
   const [sending, setSending] = useState(false)
+  // Every read of the study is under its key: what was brought in shows at once.
+  const invalidate = useInvalidateStudy()
 
   // antd hands back its own RcFile, which is a File with an id added.
   const files: File[] = chosen.flatMap((one) => (one.originFileObj ? [one.originFileObj as File] : []))
@@ -67,6 +70,7 @@ export function BringIn({ id, act, filesToken }: { id: string; act: Verdict; fil
         filesToken,
       })
       setPlan(done)
+      void invalidate(id)
       setWaiting([])
       setTicked({})
       setChosen([])

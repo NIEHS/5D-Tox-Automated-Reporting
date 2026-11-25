@@ -1,0 +1,162 @@
+{
+  "id": "DTXSID9000044",
+  "phase": "VALIDATED",
+  "applies": {
+    "allowed": true,
+    "say": null
+  },
+  "complete": true,
+  "say": "All 8 facts are settled.",
+  "facts": [
+    {
+      "key": "species",
+      "label": "Species",
+      "value": "rat",
+      "value_say": "rat",
+      "status": "stated",
+      "source_say": "Stated in study facts.xlsx",
+      "stated_by": [
+        "Species"
+      ]
+    },
+    {
+      "key": "strain",
+      "label": "Strain",
+      "value": "Sprague-Dawley",
+      "value_say": "Sprague-Dawley",
+      "status": "stated",
+      "source_say": "Stated in study facts.xlsx",
+      "stated_by": [
+        "Strain"
+      ]
+    },
+    {
+      "key": "route",
+      "label": "Route of administration",
+      "value": "inhaled",
+      "value_say": "inhaled",
+      "status": "stated",
+      "source_say": "Stated in study facts.xlsx",
+      "stated_by": [
+        "Route of administration",
+        "How it was given"
+      ]
+    },
+    {
+      "key": "vehicle",
+      "label": "Vehicle",
+      "value": null,
+      "value_say": null,
+      "status": "not_applicable",
+      "source_say": "Does not apply to this study's design.",
+      "stated_by": [
+        "Vehicle"
+      ]
+    },
+    {
+      "key": "duration_days",
+      "label": "Study duration",
+      "value": 5,
+      "value_say": "5 days",
+      "status": "stated",
+      "source_say": "Stated in study facts.xlsx",
+      "stated_by": [
+        "Study duration"
+      ]
+    },
+    {
+      "key": "dosing_days",
+      "label": "Number of dosing days",
+      "value": 5,
+      "value_say": "5 days",
+      "status": "stated",
+      "source_say": "Stated in study facts.xlsx",
+      "stated_by": [
+        "Number of dosing days"
+      ]
+    },
+    {
+      "key": "dosing_schedule",
+      "label": "Dosing schedule",
+      "value": "6 hours plus T90 per day",
+      "value_say": "6 hours plus T90 per day",
+      "status": "stated",
+      "source_say": "Stated in study facts.xlsx",
+      "stated_by": [
+        "Dosing schedule"
+      ]
+    },
+    {
+      "key": "dose_unit",
+      "label": "Dose unit",
+      "value": "ppm",
+      "value_say": "ppm",
+      "status": "stated",
+      "source_say": "Stated in study facts.xlsx",
+      "stated_by": [
+        "Dose unit"
+      ]
+    }
+  ],
+  "workbook": {
+    "name": "study facts.xlsx",
+    "states": [
+      {
+        "key": "species",
+        "label": "Species",
+        "value": "rat"
+      },
+      {
+        "key": "strain",
+        "label": "Strain",
+        "value": "Sprague-Dawley"
+      },
+      {
+        "key": "articleRoute",
+        "label": "Route of administration",
+        "value": "inhaled"
+      },
+      {
+        "key": "administrationMeans",
+        "label": "How it was given",
+        "value": "whole-body"
+      },
+      {
+        "key": "studyDuration",
+        "label": "Study duration",
+        "value": "5d"
+      },
+      {
+        "key": "doseUnit",
+        "label": "Dose unit",
+        "value": "ppm"
+      },
+      {
+        "key": "dosingDays",
+        "label": "Number of dosing days",
+        "value": 5
+      },
+      {
+        "key": "dosingSchedule",
+        "label": "Dosing schedule",
+        "value": "6 hours plus T90 per day"
+      }
+    ]
+  },
+  "pending": false,
+  "contradictions": [],
+  "combined": false,
+  "bring_in": {
+    "allowed": true,
+    "say": null
+  },
+  "download": {
+    "path": "/api/v2/studies/DTXSID9000044/facts/workbook",
+    "name": "study facts.xlsx",
+    "say": "The workbook as it stands, to change and bring back under the same name."
+  },
+  "next": {
+    "say": "Choose the analysis method and the report format",
+    "fix": "M5"
+  }
+}

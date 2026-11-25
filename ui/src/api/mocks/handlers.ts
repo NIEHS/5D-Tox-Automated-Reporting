@@ -16,6 +16,7 @@ import { createDemoDataHandlers, resetDemoDataDb } from './demoData'
 import { createDemoReviewHandlers, resetDemoReviewDb } from './demoReview'
 import { createM1Handlers, resetM1Db } from './m1'
 import { createM2Handlers } from './m2'
+import { createM4Handlers } from './m4'
 import { running } from './runs'
 
 /** The backend's session-id gate (common.dtxsid.DTXSID_RE). */
@@ -84,6 +85,7 @@ export function createHandlers({ stepDelayMs = 0, lookupDelayMs = 0 }: MockOptio
     // Before the shared state and the proposed Process mock below, which
     // answer for every other study.
     ...createM2Handlers(),
+    ...createM4Handlers(),
     ...createDemoDataHandlers({ stepDelayMs }),
     // The Written sections page and its citations (the demo path): the finished
     // NIEHS-12 report and its live copy, with their own state.

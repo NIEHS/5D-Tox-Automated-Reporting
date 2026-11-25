@@ -1,0 +1,19 @@
+{
+  "id": "DTXSID6020430",
+  "phase": "DRAFT",
+  "applies": {
+    "allowed": false,
+    "say": "A report over several studies states no facts of its own: each of its studies does. Open DTXSID6020430_rat, DTXSID6020430_mouse."
+  },
+  "complete": false,
+  "say": "A report over several studies states no facts of its own: each of its studies does. Open DTXSID6020430_rat, DTXSID6020430_mouse.",
+  "facts": [],
+  "workbook": null,
+  "pending": false,
+  "contradictions": [],
+  "combined": false,
+  "next": {
+    "say": "A report over several studies states no facts of its own: each of its studies does. Open DTXSID6020430_rat, DTXSID6020430_mouse.",
+    "fix": "M1"
+  }
+}

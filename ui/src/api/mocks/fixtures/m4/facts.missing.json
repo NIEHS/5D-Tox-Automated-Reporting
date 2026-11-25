@@ -1,0 +1,118 @@
+{
+  "id": "DTXSID9000044",
+  "phase": "VALIDATED",
+  "applies": {
+    "allowed": true,
+    "say": null
+  },
+  "complete": false,
+  "say": "8 of 8 facts are not settled: Species, Strain, Route of administration, Vehicle, Study duration, Number of dosing days, Dosing schedule, Dose unit. What the study's own files record is known once the files are combined.",
+  "facts": [
+    {
+      "key": "species",
+      "label": "Species",
+      "value": null,
+      "value_say": null,
+      "status": "missing",
+      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "stated_by": [
+        "Species"
+      ]
+    },
+    {
+      "key": "strain",
+      "label": "Strain",
+      "value": null,
+      "value_say": null,
+      "status": "missing",
+      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "stated_by": [
+        "Strain"
+      ]
+    },
+    {
+      "key": "route",
+      "label": "Route of administration",
+      "value": null,
+      "value_say": null,
+      "status": "missing",
+      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "stated_by": [
+        "Route of administration",
+        "How it was given"
+      ]
+    },
+    {
+      "key": "vehicle",
+      "label": "Vehicle",
+      "value": null,
+      "value_say": null,
+      "status": "missing",
+      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "stated_by": [
+        "Vehicle"
+      ]
+    },
+    {
+      "key": "duration_days",
+      "label": "Study duration",
+      "value": null,
+      "value_say": null,
+      "status": "missing",
+      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "stated_by": [
+        "Study duration"
+      ]
+    },
+    {
+      "key": "dosing_days",
+      "label": "Number of dosing days",
+      "value": null,
+      "value_say": null,
+      "status": "missing",
+      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "stated_by": [
+        "Number of dosing days"
+      ]
+    },
+    {
+      "key": "dosing_schedule",
+      "label": "Dosing schedule",
+      "value": null,
+      "value_say": null,
+      "status": "missing",
+      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "stated_by": [
+        "Dosing schedule"
+      ]
+    },
+    {
+      "key": "dose_unit",
+      "label": "Dose unit",
+      "value": null,
+      "value_say": null,
+      "status": "missing",
+      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "stated_by": [
+        "Dose unit"
+      ]
+    }
+  ],
+  "workbook": null,
+  "pending": false,
+  "contradictions": [],
+  "combined": false,
+  "bring_in": {
+    "allowed": true,
+    "say": null
+  },
+  "download": {
+    "path": "/api/v2/studies/DTXSID9000044/facts/workbook",
+    "name": "DTXSID9000044 study facts.xlsx",
+    "say": "A workbook already filled with what is known, to complete and bring in with the study's files."
+  },
+  "next": {
+    "say": "Combine the files, then state what they do not record",
+    "fix": "M3"
+  }
+}
