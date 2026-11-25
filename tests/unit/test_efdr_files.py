@@ -195,3 +195,14 @@ def test_bringing_one_in_leaves_the_combined_dataset_current():
     assert compute_basis(report, None) == before
     report["fingerprints"]["g"] = {"filename": "g.bm2", "data_type": "gene_expression"}
     assert compute_basis(report, None) != before
+
+
+def test_the_studys_several_analyses_are_not_called_look_alikes(tmp_path):
+    from bmdx_pipe.file_integrator import _check_redundancy
+    fps = {}
+    for fid, tissue in (("a", "Heart"), ("b", "Liver")):
+        path = tmp_path / f"Rat {tissue} DCB Synthetic Null Analysis.bm2"
+        path.write_bytes(tissue.encode())
+        fps[fid] = fingerprint_bm2(fid, path.name, str(path), "2026-11-25T00:00:00Z",
+                                   _project(NULLS))
+    assert _check_redundancy(fps) == []
