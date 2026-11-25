@@ -46,10 +46,6 @@ logger = logging.getLogger(__name__)
 
 BACKGROUND, SUMMARY, CITATIONS = "background", "summary", "citations"
 
-_LIVE_ONLY_SAY = ("For now, writing is offered here only on the live copy of a "
-                  "demonstration pair.")
-
-
 # ---------------------------------------------------------------------------
 # What may be done now
 # ---------------------------------------------------------------------------
@@ -96,8 +92,9 @@ def _require_act(dtxsid: str, act: str, kind: dict | None = None) -> None:
 
 def act_verdicts(dtxsid: str, kind: dict) -> dict:
     """``{background, summary}``: whether the page offers each act now, and
-    why not (``{allowed, say}``). An act is offered on the live copy of a demo
-    pair only; ``counterpart`` names the live copy on the finished side."""
+    why not (``{allowed, say}``). Offered wherever the act itself would be
+    done (until 2026-11-25 only on the live copy of a demo pair); never on the
+    finished side of a pair, where ``counterpart`` names the live copy."""
     from ui_api.demo import pair_of
     from ui_api.refusals import explain
 
@@ -109,8 +106,6 @@ def act_verdicts(dtxsid: str, kind: dict) -> dict:
             _require_act(dtxsid, act, kind)
         except Exception as exc:  # noqa: BLE001 — shown as the reason, in plain words
             verdict = {"allowed": False, "say": explain(exc)["error"]["say"]}
-        if verdict["allowed"] and not (pair and pair["role"] == "live"):
-            verdict = {"allowed": False, "say": _LIVE_ONLY_SAY}
         if pair and pair["role"] == "finished":
             verdict["counterpart"] = pair["counterpart"]
         out[act] = verdict
