@@ -2457,6 +2457,10 @@ def _check_redundancy(
     seen: dict[tuple, str] = {}  # signature → first file_id
 
     for fid, fp in fingerprints.items():
+        if fp.data_type == EFDR_NULL:
+            # Generated null data: every such project has no animals, sexes or
+            # measurements read, so all of them "look alike" and none is a copy.
+            continue
         # Build a structural signature: (platform, data_type, sorted_sexes,
         # sorted_doses, sorted_endpoints, animal_id_sample).  Including
         # animal_ids prevents false positives for sex-split files (male and
