@@ -70,10 +70,28 @@ The intake refused a PDF.
   - the study-day concentration table has a row per matrix normalized by the
     inhaled dose, above the row normalized by the exposure, and the footnote
     stating the doses (`tables/blood_tissue_concentration_table.py`).
-  Against the four published tables (NIEHS-12 Tables 18, 19; NIEHS-13 Tables
-  19, 20) 141 of the 156 cells of the new rows are the book's; 15 are one unit
-  of a last figure away, all in the 1 and 10 ppm groups. The books divided by
-  a dose of more figures than the two decimals the package states.
+- **The inhaled dose is computed, and the document is what it is checked
+  against** (the maintainer, 2026-11-30: "compute the inhaled dose from the
+  body weights"). The document prints each dose to two decimals; the books
+  divided by more figures. `pipeline.pdf_data.compute_inhaled_dose` computes
+  each group's dose the way the document says it was made: from the
+  study-day-0 body weights of the core animals and of the internal
+  concentration animals, by the document's formula, the two averaged. Every
+  number of the formula (0.0409, 1,000, 360 minutes, the coefficients of each
+  species) is read from the document's text.
+  - **The molecular weight is stated in no file.** It is solved: the value
+    under which the computed dose is the document's, to its printed decimals,
+    in every group. For both dichlorobenzenes that is 147.01, uniquely. If no
+    value fits, the check says the stated doses could not be reproduced
+    (worth a look) and the stated doses are used.
+  - **Found, not stated:** each set's mean body weight is taken to two
+    decimals of a gram. With that, all 22 doses of the two books are the
+    documents'; with unrounded means 21 are.
+  - The concentration table divides by the computed doses; its footnote and
+    the section's table print the document's values.
+  With the computed doses, all 156 cells of the new rows in the four
+  published tables (NIEHS-12 Tables 18, 19; NIEHS-13 Tables 19, 20) are the
+  book's. (With the stated two-decimal doses 141 were.)
 - A table reference in prose (`[[xref:id]]`) now takes its number from the
   nodes the report renders, in the HTML and the Word file; the Word file
   printed the token itself before, and the HTML the number of another tree.

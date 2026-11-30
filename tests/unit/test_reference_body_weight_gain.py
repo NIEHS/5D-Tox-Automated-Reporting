@@ -37,7 +37,9 @@ NB = " ± "
 
 def _ours(reference_session, report, dtxsid) -> dict[str, list[str]]:
     """{sex: [gain cell per dose]} from our body weight table — printed cells."""
-    session = reference_session(report, dtxsid)
+    # NIEHS-13's fixture also holds its mouse study's body weights (108020005).
+    session = reference_session(report, dtxsid,
+                                study="108020004" if report == "NIEHS-13" else "")
     table = build_body_weight_table_from_sidecar(find_sidecar_paths(str(session), "Body Weight"),
                                                  stats_rows=_table_rows(session, PROFILE[report]),
                                                  method=resolve(PROFILE[report]),

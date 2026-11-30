@@ -451,6 +451,49 @@ def _inhaled_dose_text(path: str) -> tuple[dict, list[str]]:
     return {"blocks": blocks, "notes": notes, "references": references}, problems
 
 
+# --- the calculation the inhaled dose document states --------------------------
+#
+#   Dose (mg/kg/day) = C [(mg/m³)/1,000] × Mv (L/min) × 360 min/day ÷ BW (kg)
+#   C (mg/m³) = 0.0409 × C (ppm) × molecular weight of test article
+#   LnMv = b0 + b1 × Ln(BW), b0 and b1 stated per species
+#
+# The form is the document's and is written here once; every number in it (the
+# conversion factor, the divisor, the minutes of exposure, the coefficients of
+# each species) is read from the document's text.  The molecular weight is the
+# one input the document does not state.
+
+_SPECIES_WORD = {"rats": "rat", "mice": "mouse"}
+_SIGNED = r"[−-]?\d+(?:\.\d+)?"
+
+
+def inhaled_dose_method(blocks: list[dict]) -> dict | None:
+    """The numbers of the document's calculation — {"ppm_to_mg_m3", "per",
+    "minutes", "coefficients": {species: (b0, b1)}} — or None when the text
+    does not state the calculation in the form above."""
+    text = " ".join(b.get("text", "") for b in blocks or [])
+    factor = re.search(r"C \(mg/m³\) = (\d+(?:\.\d+)?) × C \(ppm\) × molecular weight", text)
+    per = re.search(r"C \[\(mg/m³\)/([\d,]+)\)?\] × Mv \(L/min\) × (\d+) min/day", text)
+    stated = re.search(r"LnMv = b0 \+ b1 × Ln\(BW\)", text)
+    pairs = re.findall(rf"({_SIGNED}) and ({_SIGNED}) for (rats|mice)", text)
+    if not (factor and per and stated and pairs):
+        return None
+    signed = lambda v: float(v.replace("−", "-"))  # noqa: E731
+    return {"ppm_to_mg_m3": float(factor.group(1)), "per": _num(per.group(1)),
+            "minutes": float(per.group(2)),
+            "coefficients": {_SPECIES_WORD[sp]: (signed(b0), signed(b1)) for b0, b1, sp in pairs}}
+
+
+def theoretical_inhaled_dose(concentration: float, body_weight_kg: float,
+                             molecular_weight: float, method: dict, species: str) -> float:
+    """The document's calculation for one group of animals (mg/kg/day)."""
+    import math
+
+    b0, b1 = method["coefficients"][species]
+    minute_volume = math.exp(b0 + b1 * math.log(body_weight_kg))
+    c = method["ppm_to_mg_m3"] * concentration * molecular_weight
+    return c / method["per"] * minute_volume * method["minutes"] / body_weight_kg
+
+
 # ---------------------------------------------------------------------------
 # the blood and tissue concentration summary
 # ---------------------------------------------------------------------------

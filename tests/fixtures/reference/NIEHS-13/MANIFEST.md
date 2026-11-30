@@ -6,7 +6,9 @@ rats (0–800 ppm).  NIEHS-13 is the 2025 (G3) method — BMDExpress 3.20, Toxic
 Laplace model averaging, BMR 1 SD for apical endpoints, the NIEHS defined-
 category filter — the analysis this project's pipeline targets.  Files keep
 their CEBS names, so CEBS tooling runs on this directory as on a downloaded
-package.  Only the rat study is included (the mouse study is 108020005).
+package.  Only the rat study is included (the mouse study is 108020005), but
+for the mouse study's body weights; a test of the rat study names it
+(`study="108020004"`).
 
 Source: https://cebs.niehs.nih.gov/cebs/data/publication/NIEHS-13, downloaded
 2026-10-01; the full package is in `assets/cebs/NIEHS-13/` (untracked).
@@ -78,3 +80,10 @@ Reference for `tests/unit/test_reference_internal_concentration.py`
 Every published cell reproduces, including the three Dixon–Massey outlier
 exclusions of the mouse table.  The bundle's `108020005_…` workbook holds the
 same data and is not copied.
+
+- **Theoretical inhaled dose**: `Theoretical_Inhaled_Dose.pdf`, the document the
+  inhaled dose is read from and checked against, and by which the internal
+  concentration tables' mg/kg/day rows are computed —
+  `tests/unit/test_reference_internal_concentration.py`.
+- `108020005_Individual_Animal_Body_Weight_Data_Mice.xlsx`: the mouse study's body weights,
+  for its inhaled dose.

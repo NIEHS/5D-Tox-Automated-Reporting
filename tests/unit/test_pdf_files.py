@@ -282,3 +282,128 @@ def test_nobody_states_what_a_pdf_is():
     assert "cannot be stated" in classifications.problem(None, "tox_study", "pdf")
     for kind in (SAMPLE_SHEET, INHALED_DOSE, TISSUE_CONCENTRATION, DOCUMENT):
         assert kind in classifications.READ_FOR_ITSELF
+
+
+# --- the inhaled dose, computed from the study's body weights ------------------
+
+BLOCKS = [
+    {"kind": "indented", "text": "Dose (mg/kg/day) = C [(mg/m³)/1,000)] × Mv (L/min) × 360 "
+                                 "min/day exposure ÷ BW (kg)"},
+    {"kind": "indented", "text": "C (mg/m³) = 0.0409 × C (ppm) × molecular weight of test article"},
+    {"kind": "indented", "text": "Mv (L/min) is estimated as LnMv = b0 + b1 × Ln(BW) where b0 and "
+                                 "b1 are −0.578 and 0.821 for rats and 0.326 and 1.050 for mice, "
+                                 "respectively."},
+]
+
+
+def _weights(d, by_group, unit="grams", sex="female"):
+    """A body weight sidecar: {group: {selection: [day-0 weights]}}."""
+    animals, n = {}, 0
+    for group, sets in by_group.items():
+        for selection, weights in sets.items():
+            for w in weights:
+                n += 1
+                animals[str(n)] = {"dose": group, "selection": selection, "observations": [
+                    {"day": "SD0", "endpoint": "Body Weight", "value": str(w)},
+                    {"day": "SD5", "endpoint": "Body Weight", "value": str(w + 9)}]}
+    (d / "files").mkdir(parents=True, exist_ok=True)
+    (d / "files" / f"body_weight_truth_{sex}.sidecar.json").write_text(json.dumps({
+        "platform": "Body Weight", "sex": sex.capitalize(), "animals": animals,
+        "units": {"Body Weight": unit} if unit else {}}))
+
+
+GROUPS = {0.0: {"Core Animals": [190.0, 191.0], "Biosample Animals": [189.0]},
+          10.0: {"Core Animals": [188.0, 187.96], "Biosample Animals": [190.77]},
+          800.0: {"Core Animals": [186.9, 186.9], "Biosample Animals": [196.23]}}
+
+
+def _document(d, molecular_weight=147.01, change=None):
+    """The document a laboratory would write from these weights."""
+    from statistics import mean
+    method = reader.inhaled_dose_method(BLOCKS)
+    row = {0.0: 0.0}
+    for group, sets in GROUPS.items():
+        if group:
+            row[group] = round(mean(reader.theoretical_inhaled_dose(
+                group, round(mean(w), 2) / 1000, molecular_weight, method, "rat")
+                for w in sets.values()), 2)
+    row.update(change or {})
+    return {"blocks": BLOCKS, "by_species": {"rat": row},
+            "printed": {"rat": {g: f"{v:.2f}" if g else "0" for g, v in row.items()}}}
+
+
+def test_the_documents_numbers_are_read_from_its_text():
+    assert reader.inhaled_dose_method(BLOCKS) == {
+        "ppm_to_mg_m3": 0.0409, "per": 1000.0, "minutes": 360.0,
+        "coefficients": {"rat": (-0.578, 0.821), "mouse": (0.326, 1.05)}}
+    assert reader.inhaled_dose_method(BLOCKS[:2]) is None      # no coefficients: not read
+
+
+def test_the_dose_is_computed_from_the_day_0_weights_of_each_set_of_animals(tmp_path):
+    _weights(tmp_path, GROUPS)
+    doc = _document(tmp_path)
+    done = pdf_data.compute_inhaled_dose(tmp_path, "rat", doc)
+    assert done["status"] == "computed"
+    # The one input no file states, solved from the document's own doses.
+    assert done["molecular_weight"] == 147.01
+    assert done["sets"] == {"Biosample Animals": 1, "Core Animals": 2}
+    stated = doc["by_species"]["rat"]
+    assert {g: round(v, 2) for g, v in done["doses"].items()} == stated
+    # More figures than the document prints: what the division needs.
+    assert done["doses"][800.0] != stated[800.0]
+
+
+def test_doses_the_weights_cannot_give_are_not_reproduced(tmp_path):
+    _weights(tmp_path, GROUPS)
+    doc = _document(tmp_path, change={10.0: 17.5})                  # no weight gives both groups
+    done = pdf_data.compute_inhaled_dose(tmp_path, "rat", doc)
+    assert done["status"] == "not_reproduced" and "no molecular weight" in done["why"]
+
+
+@pytest.mark.parametrize("setup, why", [
+    (lambda d: None, "no body weights yet"),
+    (lambda d: _weights(d, GROUPS, unit=None), "unit of the study's body weights"),
+    (lambda d: (_weights(d, GROUPS), _weights(d, GROUPS, sex="male")), "both sexes"),
+    (lambda d: _weights(d, {g: s for g, s in GROUPS.items() if g != 800.0}), "800 group"),
+])
+def test_what_cannot_be_computed_says_why(tmp_path, setup, why):
+    setup(tmp_path)
+    done = pdf_data.compute_inhaled_dose(tmp_path, "rat", _document(tmp_path))
+    assert done["status"] == "not_computed" and why in done["why"]
+
+
+def test_a_document_that_does_not_state_its_calculation_is_not_computed(tmp_path):
+    _weights(tmp_path, GROUPS)
+    doc = {**_document(tmp_path), "blocks": []}
+    assert pdf_data.compute_inhaled_dose(tmp_path, "rat", doc)["status"] == "not_computed"
+    assert pdf_data.compute_inhaled_dose(tmp_path, "dog", _document(tmp_path))["status"] == "not_computed"
+
+
+def test_the_check_says_which_doses_are_used_and_the_tables_take_the_computed(study):
+    _weights(study.dir, GROUPS)
+    doc = _document(study.dir)
+    stated = PdfData(INHALED_DOSE, header={"test_article": "Testane"}, data={
+        "caption": "Table 1.", "unit": "mg/kg/day", "group_unit": "ppm",
+        "dose_groups": [0.0, 10.0, 800.0], "text": [], **doc})
+    structure = SimpleNamespace(study_number="108020004", dose_groups=[0.0, 10.0, 800.0], animals={})
+    fps, issues = study(structure, dose_pdf=stated)
+    [found] = issues
+    assert found["severity"] == "info" and found["details"]["computed"] == "computed"
+    assert "computed the same doses from the study-day-0 body weights" in found["message"]
+    assert "molecular weight of 147.01, which no file states" in found["message"]
+
+    pdf_data.apply(SID, fps, _Store(study.dir))
+    used = pdf_data.inhaled_dose_for(SID, study.dir)
+    assert used["computed"] is True and used["unit"] == "mg/kg/day"
+    assert round(used["doses"][800.0], 2) == doc["by_species"]["rat"][800.0]
+    assert used["doses"][800.0] != doc["by_species"]["rat"][800.0]
+    assert used["printed"][800.0] == doc["printed"]["rat"][800.0]     # the footnote's
+
+    # Doses the weights cannot give: worth a look, and the stated ones are used.
+    wrong = PdfData(INHALED_DOSE, header=stated.header, data={
+        **stated.data, **_document(study.dir, change={10.0: 17.5})})
+    fps, issues = study(structure, dose_pdf=wrong)
+    assert _types(issues, "warning") == ["inhaled_dose_not_reproduced"]
+    pdf_data.apply(SID, fps, _Store(study.dir))
+    used = pdf_data.inhaled_dose_for(SID, study.dir)
+    assert used["computed"] is False and used["doses"][10.0] == 17.5
