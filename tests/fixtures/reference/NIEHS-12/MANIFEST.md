@@ -34,3 +34,8 @@ report itself in `assets/cebs/_bookshelf/NIEHS-12/` (Table 2).
 Reference for `tests/unit/test_reference_internal_concentration.py`
 (`tooling.cebs_lab_concentration` → `tables.blood_tissue_concentration_table`).
 The bundle's `108020007_…` workbook holds the same data and is not copied.
+
+- **Theoretical inhaled dose**: `Theoretical_Inhaled_Dose.pdf`, the document the
+  inhaled dose is read from and checked against, and by which the internal
+  concentration tables' mg/kg/day rows are computed —
+  `tests/unit/test_reference_internal_concentration.py`.

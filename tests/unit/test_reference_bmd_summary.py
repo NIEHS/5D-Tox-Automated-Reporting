@@ -125,7 +125,7 @@ def _printed(value: str) -> str:
 
 
 def test_niehs13_rat_loel_and_noel_reproduced(reference_session):
-    rows = _table_rows(reference_session("NIEHS-13", "DTXSID1020431"), "ntp-5day-2025")["Female"]
+    rows = _table_rows(reference_session("NIEHS-13", "DTXSID1020431", study="108020004"), "ntp-5day-2025")["Female"]
     published = _published()
     got = {}
     for label in published:

@@ -107,43 +107,41 @@ def test_converter_reads_the_detection_limits_and_sampling():
 
 
 # --- the rows normalized by the theoretical inhaled dose ----------------------
+#
+# From the package alone: the inhaled dose document (its formula and its
+# numbers), the study's day-0 body weights, and the concentrations.  The doses
+# are computed (pipeline.pdf_data.compute_inhaled_dose); the document's own,
+# stated to two decimals, are what they are checked against and what the
+# footnote prints.
 
-# How many cells of each published table print one unit of a last figure away
-# from ours (15 of the 156).  The books' authors divided by an inhaled dose of
-# more figures than the two decimals the package states ("1.64", "2.46"); the
-# stated dose is what the study's files hold, so its rounding shows — in the
-# lowest groups, where it is largest.
-INHALED_DIFFER = {
-    ("NIEHS-13", "bookshelf_Table_19.json"): 7, ("NIEHS-13", "bookshelf_Table_20.json"): 4,
-    ("NIEHS-12", "bookshelf_Table_18.json"): 1, ("NIEHS-12", "bookshelf_Table_19.json"): 3,
-}
-# The most a cell may be off: a dose stated to two decimals is within 0.005 of
-# the one divided by, 0.3% of the lowest (1.62), and a cell is printed at three
-# significant figures.
-_ROUNDING = 0.006
+# report → (rat study, mouse study): each species' body weights are its study's.
+STUDIES = {"NIEHS-13": {"rat": "108020004", "mouse": "108020005"},
+           "NIEHS-12": {"rat": "108020006", "mouse": "108020007"}}
 
 
-def _mean_se(cell: str) -> tuple[float, float]:
-    mean, se = (float(x) for x in re.findall(r"\d+(?:\.\d+)?", cell.replace(",", ""))[:2])
-    return mean, se
+def _inhaled_dose(reference_session, report: str, species: str) -> dict:
+    from bmdx_pipe import pdf_data as reader
+    from pipeline.pdf_data import compute_inhaled_dose
 
-
-def _published_inhaled_dose(published: dict) -> tuple[dict, str]:
-    """The inhaled dose a published table's footnote states, in the shape the
-    study's inhaled dose table is handed to the builder in, and the footnote."""
-    note = next(f["text"] for f in published["footnotes"]
-                if f["text"].startswith("Theoretical inhaled doses"))
-    m = re.match(r"Theoretical inhaled doses estimated for the (.+?) ppm groups are (.+?) "
-                 r"mg/kg/day", note)
-    groups, doses = (re.findall(r"\d+(?:,\d{3})*(?:\.\d+)?", t) for t in m.groups())
-    return {"unit": "mg/kg/day",
-            "doses": {float(g): float(d.replace(",", "")) for g, d in zip(groups, doses)},
-            "printed": {float(g): d for g, d in zip(groups, doses)}}, note
+    doc = reader.read(str(REFERENCE_DIR / report / "Theoretical_Inhaled_Dose.pdf"))
+    assert doc.ok, doc.problems
+    weights = reference_session(report, "DTXSID_BW", study=STUDIES[report][species])
+    done = compute_inhaled_dose(weights, species, doc.data)
+    assert done["status"] == "computed", done
+    # The molecular weight no file states: the one value of two decimals under
+    # which every group's dose is the document's.
+    assert done["molecular_weight"] == 147.01
+    assert done["sets"] == {"Biosample Animals": 3, "Core Animals": 5}
+    stated = {g: v for g, v in doc.data["by_species"][species].items() if v is not None}
+    assert {g: round(v, 2) for g, v in done["doses"].items()} == stated
+    return {"unit": doc.data["unit"], "doses": done["doses"],
+            "printed": doc.data["printed"][species]}
 
 
 @pytest.mark.parametrize("report,study,species,table", CASES)
 def test_the_rows_normalized_by_the_inhaled_dose_match_published(
         reference_session, report, study, species, table):
+    inhaled = _inhaled_dose(reference_session, report, species)
     session = reference_session(report, "DTXSID_REF", study=study)
     if species == "mouse":
         from bmdx_pipe import tox_study_csv_to_pivot_txt
@@ -158,7 +156,6 @@ def test_the_rows_normalized_by_the_inhaled_dose_match_published(
         tox_study_csv_to_pivot_txt(str(csv), str(files), "Tissue Concentration", "tox_study",
                                    units=json.loads(csv.with_suffix(".units.json").read_text()))
     published = json.loads((REFERENCE_DIR / report / table).read_text())
-    inhaled, note = _published_inhaled_dose(published)
 
     built = build_tissue_concentration_table_from_sidecar(
         find_sidecar_paths(str(session), "Tissue Concentration"), "X", "ppm",
@@ -166,32 +163,28 @@ def test_the_rows_normalized_by_the_inhaled_dose_match_published(
     rows = built["table_data"]["Female"]
     doses = [h.split()[0] for h in published["header"][0][1:]]
 
-    # Every row of the published table now, the mg/kg/day rows above the ppm rows.
+    # Every row of the published table, the mg/kg/day rows above the ppm rows.
     assert [_clean(r["label"]).lower() for r in rows] == [
         _clean(r[0]).lower() for r in published["rows"]]
-    differ, day, cells, rows_by = {}, None, 0, {}
+    differ, day, cells = {}, None, 0
     for ours, pub in zip(rows, published["rows"]):
         if ours.get("is_heading"):
             day = int(pub[0].split()[-1]) if pub[0].startswith("Study Day") else day
             continue
         if "mg/kg/day" not in ours["label"]:
             continue
-        rows_by[(ours["label"], day)] = ours
         for dose, cell in zip(doses, pub[1:]):
             cells += 1
             mine = ours["values"].get(dose, "").replace("\u00a0", " ")
             if mine != _clean(cell):
-                differ[(table, ours["label"], dose, day)] = _clean(cell)
+                differ[(ours["label"], dose, day)] = (mine, _clean(cell))
     assert cells == 6 * len(doses)
-    assert len(differ) == INHALED_DIFFER[(report, table)]
-    for (_, label, dose, on_day), theirs in differ.items():
-        ours = rows_by[(label, on_day)]["values"][dose].replace("\u00a0", " ")
-        for mine, pub in zip(_mean_se(ours), _mean_se(theirs)):
-            assert abs(mine - pub) <= _ROUNDING * pub, (label, dose, on_day, ours, theirs)
-        assert float(dose) <= 10, (label, dose, on_day)
+    assert differ == {}
 
     # The footnotes the published table carries for them, in its words (the
     # books differ among themselves only in the serial comma).
+    note = next(f["text"] for f in published["footnotes"]
+                if f["text"].startswith("Theoretical inhaled doses"))
     texts = [f["text"] for f in built["footnotes"]]
     assert note.replace(" and ", ", and ").replace(",, and", ", and") in texts
     assert next(f["text"] for f in published["footnotes"]

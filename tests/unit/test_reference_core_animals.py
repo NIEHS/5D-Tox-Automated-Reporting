@@ -47,7 +47,7 @@ def test_niehs10_pivot_counts_the_published_n(reference_session):
 
 
 def test_niehs13_pivot_counts_the_published_n(reference_session):
-    session = reference_session("NIEHS-13", "DTXSID1020431")
+    session = reference_session("NIEHS-13", "DTXSID1020431", study="108020004")
     pdf = REFERENCE_DIR / "NIEHS-13" / "108020004_Mean_Body_Weight_Summary_Rats.pdf"
     text = unicodedata.normalize("NFKC", pypdf.PdfReader(pdf).pages[0].extract_text(extraction_mode="layout"))
     counts = _pivot_counts(session, "female")

@@ -250,10 +250,27 @@ def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
                 f"{_groups(missing)}.", [fid], filename=name, groups=missing)
             continue
         stated_dose = row
-        add("info", "pdf_read",
-            f"{name} states the theoretical inhaled dose ({unit}) of each of the "
-            f"{species} exposure groups ({_groups(row)}).",
-            [fid], filename=name, read_as=INHALED_DOSE, species=species)
+        # The same doses computed from the study's own body weights, by the
+        # document's calculation: the concentrations are normalized by these.
+        done = compute_inhaled_dose(session_dir, species, got.data)
+        says = (f"{name} states the theoretical inhaled dose ({unit}) of each of the "
+                f"{species} exposure groups ({_groups(row)}).")
+        if done["status"] == "computed":
+            sets = " and ".join(f"{n} {sel.lower()}" for sel, n in done["sets"].items())
+            says += (f" The application computed the same doses from the study-day-0 body "
+                     f"weights ({sets} per exposed group) by the document's formula; they "
+                     f"agree in every group to the decimals the document prints, with a "
+                     f"molecular weight of {done['molecular_weight']:g}, which no file states. "
+                     f"The computed doses are the ones used.")
+        elif done["status"] == "not_reproduced":
+            add("warning", "inhaled_dose_not_reproduced",
+                f"The doses {name} states could not be computed from this study's "
+                f"study-day-0 body weights by the document's formula: {done['why']}. "
+                f"The stated doses are used.", [fid], filename=name)
+        else:
+            says += f" They were not computed from the body weights: {done['why']}."
+        add("info", "pdf_read", says, [fid], filename=name, read_as=INHALED_DOSE,
+            species=species, computed=done["status"])
 
     # --- the concentration summary ---
     for fid, name, got in read.get(TISSUE_CONCENTRATION, []):
@@ -320,6 +337,14 @@ def apply(dtxsid: str, fps: dict, store) -> dict | None:
                 "header": got.header,
                 "data": _plain(got.data),
             }
+            if got.kind == INHALED_DOSE:
+                from pipeline.efdr_files import study_species
+                species = study_species(dtxsid, session_dir)
+                done = compute_inhaled_dose(session_dir, species, got.data) if species else None
+                if done and done["status"] == "computed":
+                    kept[name]["computed"] = _plain({
+                        "species": species, "doses": done["doses"],
+                        "molecular_weight": done["molecular_weight"], "sets": done["sets"]})
     target = session_dir / DATA_FILE
     if not kept:
         if target.exists():
@@ -363,11 +388,138 @@ def inhaled_dose_unit(session_dir) -> str | None:
     return ((table or {}).get("data") or {}).get("unit")
 
 
+# ---------------------------------------------------------------------------
+# the inhaled dose, computed
+# ---------------------------------------------------------------------------
+
+#: The day whose body weights the document's calculation uses ("Study day 0
+#: body weights (BW) were used"), as a body weight sidecar names it.
+_DAY_0 = "SD0"
+_TO_KG = {"g": 0.001, "grams": 0.001, "gram": 0.001, "kg": 1.0, "kilograms": 1.0}
+#: The decimals a group's mean body weight is taken to, in the unit the study
+#: records it in.  The document says "group mean body weight data" and no
+#: more.  Found, not stated: with means to two decimals (of a gram) every one
+#: of the 22 doses of NIEHS-12 and NIEHS-13 is the document's under one
+#: molecular weight; with unrounded means 21 are (the mouse 150 ppm group of
+#: NIEHS-13 comes to 368.165 against the stated 368.16).
+_MEAN_DECIMALS = 2
+
+
+def _day_0_weights(session_dir) -> tuple[dict | None, str | None]:
+    """({exposure group: {selection: mean body weight, kg}}, None) from the
+    study's body weights — each set's mean taken to ``_MEAN_DECIMALS`` of the
+    recorded unit — or (None, why not)."""
+    import json as _json
+
+    from tables.table_builder_common import find_sidecar_paths
+
+    paths = find_sidecar_paths(str(session_dir), platform="Body Weight")
+    if not paths:
+        return None, "the study has no body weights yet"
+    if len(paths) > 1:
+        return None, ("the study has animals of both sexes, and the document states one "
+                      "dose for a group")
+    try:
+        sidecar = _json.loads(Path(next(iter(paths.values()))).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, "the study's body weights could not be read"
+    to_kg = _TO_KG.get(str((sidecar.get("units") or {}).get("Body Weight") or "").strip().lower())
+    if to_kg is None:
+        return None, "the unit of the study's body weights is not recorded"
+    out: dict[float, dict[str, list[float]]] = {}
+    for animal in (sidecar.get("animals") or {}).values():
+        for obs in animal.get("observations") or []:
+            if obs.get("day") == _DAY_0 and obs.get("endpoint") == "Body Weight":
+                try:
+                    weight = float(obs.get("value"))
+                except (TypeError, ValueError):
+                    continue
+                out.setdefault(float(animal["dose"]), {}).setdefault(
+                    str(animal.get("selection") or ""), []).append(weight)
+    if not out:
+        return None, "the study has no body weights of study day 0"
+    counts = {g: {sel: len(w) for sel, w in sets.items()} for g, sets in out.items()}
+    means = {g: {sel: round(sum(w) / len(w), _MEAN_DECIMALS) * to_kg for sel, w in sets.items()}
+             for g, sets in out.items()}
+    return {"means": means, "counts": counts}, None
+
+
+def compute_inhaled_dose(session_dir, species: str, data: dict) -> dict:
+    """The inhaled dose of each exposure group, computed the way the document
+    says it was: from the study-day-0 body weights of each set of animals (the
+    core animals, the internal concentration animals), by the document's
+    formula with the document's numbers, the sets' doses averaged.  Each
+    set's mean body weight is taken to two decimals (``_MEAN_DECIMALS``).
+
+    The molecular weight is the one input no file of the study states.  It is
+    the value under which the computed doses are the document's own, to the
+    two decimals the document prints, in every group: a value of two decimals
+    when exactly one fits.  When none fits, the document's doses did not come
+    from these body weights by this formula.
+
+    {"status": "computed", "doses": {group: dose}, "molecular_weight", "sets":
+     {selection: animals}} | {"status": "not_computed", "why"} |
+    {"status": "not_reproduced", "why"}.
+    """
+    import math
+    from statistics import mean
+
+    method = _pdf.inhaled_dose_method(data.get("blocks") or [])
+    if not method or species not in method["coefficients"]:
+        return {"status": "not_computed",
+                "why": "the document does not state its calculation in a form the "
+                       "application reads"}
+    found, why = _day_0_weights(session_dir)
+    if found is None:
+        return {"status": "not_computed", "why": why}
+    weights = found["means"]
+    stated = {float(g): v for g, v in (data.get("by_species") or {}).get(species, {}).items()
+              if v is not None}
+    printed = {float(g): t for g, t in ((data.get("printed") or {}).get(species) or {}).items()}
+
+    def per_unit(group: float) -> float | None:
+        """The group's dose per unit of molecular weight."""
+        sets = weights.get(group)
+        if not sets:
+            return None
+        return mean(_pdf.theoretical_inhaled_dose(group, w, 1.0, method, species)
+                    for w in sets.values())
+
+    low, high, units = 0.0, math.inf, {}
+    for group, dose in stated.items():
+        if group == 0:
+            continue
+        unit = per_unit(group)
+        if unit is None:
+            return {"status": "not_computed",
+                    "why": f"the study has no study-day-0 body weights for the {group:g} group"}
+        units[group] = unit
+        # As far as the document prints the dose: half a unit of its last decimal.
+        text = str(printed.get(group, ""))
+        half = 0.5 * 10 ** -(len(text.split(".")[1]) if "." in text else 0 if text else 2)
+        low, high = max(low, (dose - half) / unit), min(high, (dose + half) / unit)
+    if not units:
+        return {"status": "not_computed", "why": "the document states no dose of an exposed group"}
+    if low > high:
+        return {"status": "not_reproduced",
+                "why": "no molecular weight gives the document's dose in every group"}
+    two = [round(n / 100, 2) for n in range(math.ceil(low * 100), math.floor(high * 100) + 1)]
+    weight = two[0] if len(two) == 1 else (low + high) / 2
+    doses = {0.0: 0.0} if 0.0 in stated else {}
+    doses.update({g: u * weight for g, u in units.items()})
+    return {"status": "computed", "doses": doses, "molecular_weight": weight,
+            "sets": dict(sorted(found["counts"][next(iter(units))].items()))}
+
+
 def inhaled_dose_for(dtxsid: str, session_dir) -> dict | None:
     """The study's theoretical inhaled dose, as the tables that normalize by
-    it take it — ``{"unit", "doses": {group: dose}, "printed": {group: text}}``
-    for the species of the study's animals — or None: no inhaled dose table
-    among the study's files, or none for its species."""
+    it take it — ``{"unit", "doses": {group: dose}, "printed": {group: text},
+    "computed": bool}`` for the species of the study's animals — or None: no
+    inhaled dose table among the study's files, or none for its species.
+
+    ``doses`` are the ones the file check computed from the study's body
+    weights (compute_inhaled_dose) where it could, else the document's;
+    ``printed`` is always the document's, which a footnote states."""
     from pipeline.efdr_files import study_species
 
     species = study_species(dtxsid, session_dir)
@@ -375,5 +527,11 @@ def inhaled_dose_for(dtxsid: str, session_dir) -> dict | None:
     unit = inhaled_dose_unit(session_dir)
     if not doses or not unit:
         return None
-    return {"unit": unit, "doses": doses, "species": species,
+    computed = (load(session_dir, INHALED_DOSE) or {}).get("computed") or {}
+    if computed.get("species") == species and computed.get("doses"):
+        own = {float(g): v for g, v in computed["doses"].items()}
+        if set(own) == set(doses):
+            return {"unit": unit, "doses": own, "species": species, "computed": True,
+                    "printed": inhaled_dose(session_dir, species, printed=True) or {}}
+    return {"unit": unit, "doses": doses, "species": species, "computed": False,
             "printed": inhaled_dose(session_dir, species, printed=True) or {}}

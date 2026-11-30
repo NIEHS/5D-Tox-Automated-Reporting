@@ -269,6 +269,11 @@ ISSUES: dict[str, Words] = {
         say="{message}",
         what_to_do="If it is another test article's table, remove it.",
         group="look"),
+    "inhaled_dose_not_reproduced": Words(
+        say="{message}",
+        what_to_do="Either the document is another study's, or the body weights "
+                   "of study day 0 are not the ones the laboratory used.",
+        group="look"),
     "concentration_arithmetic": Words(
         say="{message}",
         what_to_do="Compare the named values with the document. If the document "
