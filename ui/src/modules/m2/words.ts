@@ -242,7 +242,7 @@ export function acceptedWords(accepted: string[] = ACCEPTED_DEFAULT): string {
   return `A study's data comes as ${accepted.join(', ')}.`
 }
 
-const ACCEPTED_DEFAULT = ['.bm2', '.csv', '.txt', '.xlsx', '.zip']
+const ACCEPTED_DEFAULT = ['.bm2', '.csv', '.pdf', '.txt', '.xlsx', '.zip']
 
 export const ANSWERS = {
   title: 'These need an answer first',

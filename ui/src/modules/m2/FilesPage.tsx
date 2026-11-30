@@ -432,7 +432,7 @@ function FileDetail({ row, view }: { row: FileRow; view: FilesView }) {
     })
   }
   const table = row.tables[0]
-  if (table) {
+  if (table && table.measurements) {
     items.push({
       key: 'measurements',
       label: 'Its measurements',

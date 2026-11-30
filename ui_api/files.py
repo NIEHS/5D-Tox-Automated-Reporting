@@ -36,14 +36,14 @@ from ui_api.studies import StudyRefusal
 logger = logging.getLogger(__name__)
 
 #: What a study's files can be brought in as (no size limit: Q-M2-8).
-ACCEPTED = (".bm2", ".csv", ".txt", ".xlsx", ".zip", ".units.json")
+ACCEPTED = (".bm2", ".csv", ".pdf", ".txt", ".xlsx", ".zip", ".units.json")
 
 _SIDECAR = ".sidecar.json"
 _UNITS = ".units.json"
 
 #: A file's kind, from its ending, as a person speaks of it.
 KIND_SAY = {"workbook": "Study workbook", "table": "Study table",
-            "bm2": "BMDExpress project"}
+            "bm2": "BMDExpress project", "pdf": "PDF"}
 
 
 # ---------------------------------------------------------------------------
@@ -168,7 +168,7 @@ def _units_of(session: Path, name: str, kind: str, checked: bool,
               data_type: str | None) -> dict:
     """The units of a table's measurements, as the application recorded them."""
     from pipeline.classifications import READ_FOR_ITSELF
-    if kind in ("workbook", "bm2") or data_type in READ_FOR_ITSELF:
+    if kind in ("workbook", "bm2", "pdf") or data_type in READ_FOR_ITSELF:
         return {"state": "not_needed", "values": {}, "say": None}
     units = _read(session / "files" / f"{_stem(name)}{_UNITS}")
     if isinstance(units, dict) and units:
@@ -390,7 +390,10 @@ def _file_row(session: Path, name: str, files: dict[str, dict], fps: dict[str, d
         "added_at": fp.get("ts_added"),
         "companions": companions,
         "units": units,
-        "tables": _tables_of(fp) if kind != "bm2" else [],
+        # A PDF's groups and sexes are shown where it was read as data; a
+        # document, of which nothing is read, has none to show.
+        "tables": ([] if kind == "bm2" or (kind == "pdf" and not fp.get("dose_groups"))
+                   else _tables_of(fp)),
         "bm2": (_bm2_of(fp) if kind == "bm2" else None),
         "bm2_changes": None,       # what a project fills in or leaves out: not built yet
         "narrow_choices": None,    # keeping only this study's experiments: not built yet

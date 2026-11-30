@@ -74,7 +74,7 @@ opens `integrated.json`.
   "records": {"files": {"count": 27, "last_at": "…Z"}, "datasets": {"count": 3, "current": 3}},
   "integration": null | {"state": "current|out_of_date|unrecorded", "made_at": "…Z", "say": "…", "fix": "M3"},
   "classification_choices": {"table": [Choice], "workbook": [Choice], "bm2": [Choice]},
-  "limits": {"accepted": [".bm2", ".csv", ".txt", ".xlsx", ".zip", ".units.json"]}
+  "limits": {"accepted": [".bm2", ".csv", ".pdf", ".txt", ".xlsx", ".zip", ".units.json"]}
 }
 ```
 - `Verdict` = `{allowed, code, say}`, derived from `legal_actions`, `kind` and

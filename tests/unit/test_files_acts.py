@@ -57,10 +57,10 @@ def test_the_files_are_brought_in_and_the_page_is_told_what_happened(client, stu
 
 
 def test_a_file_that_is_not_study_data_is_refused_in_words(client, study):
-    r = send(client, ("notes.pdf", b"%PDF-1.4"), ("body_weight.txt", WIDE))
+    r = send(client, ("notes.docx", b"PK\x03\x04 a document"), ("body_weight.txt", WIDE))
     body = r.json()
 
-    refused = row(body, "notes.pdf")
+    refused = row(body, "notes.docx")
     assert refused["verdict"] == "refused" and refused["code"] == "file_type_refused"
     assert "not a data file" in refused["say"]
     # The rest of the batch still came in: a refusal is per file.
@@ -68,7 +68,7 @@ def test_a_file_that_is_not_study_data_is_refused_in_words(client, study):
 
 
 def test_a_batch_of_nothing_usable_brings_nothing_in(client, study):
-    r = send(client, ("notes.pdf", b"%PDF-1.4"))
+    r = send(client, ("notes.docx", b"PK\x03\x04 a document"))
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "batch_refused"
     assert list((study / "files").iterdir()) == []

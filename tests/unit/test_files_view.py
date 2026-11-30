@@ -314,3 +314,44 @@ def test_the_read_does_not_create_a_session_folder(sessions_dir):
     with pytest.raises(StudyRefusal):
         files_view("DTXSID_ABSENT")
     assert not (sessions_dir / "DTXSID_ABSENT").exists()
+
+
+# ---------------------------------------------------------------------------
+# A PDF (ADR-0041): three kinds are data, read by the check; the rest are not read
+# ---------------------------------------------------------------------------
+
+def _seed_pdfs(sessions_dir):
+    d = _seed(sessions_dir)
+    fps = dict(_FP)
+    for name, kind, groups in (("PA48.pdf", "tissue_concentration", [0.0, 100.0]),
+                               ("PA06_Organ_Weights.pdf", "document", [])):
+        (d / "files" / name).write_bytes(b"%PDF-1.7")
+        fps[name] = {"file_id": f"scan-{name}", "filename": name, "file_type": "pdf",
+                     "tier": 4, "platform": None, "data_type": kind,
+                     "detected_platform": None, "detected_data_type": kind,
+                     "sexes": ["Female"] if groups else [], "dose_groups": groups,
+                     "dose_unit": "ppm" if groups else None, "study_number": "108020006"}
+    (d / "_fingerprints.json").write_text(json.dumps(fps))
+    report = {**_REPORT, "fingerprints": {fp["file_id"]: fp for fp in fps.values()}}
+    (d / "validation_report.json").write_text(json.dumps(report))
+    return {row["name"]: row for row in files_view(DTX)["files"]}
+
+
+def test_a_pdf_is_a_row_read_by_the_application_and_waits_on_nobody(sessions_dir):
+    rows = _seed_pdfs(sessions_dir)
+    summary, document = rows["PA48.pdf"], rows["PA06_Organ_Weights.pdf"]
+
+    assert (summary["kind"], summary["kind_say"], summary["type"]) == ("pdf", "PDF", "pdf")
+    for row in (summary, document):
+        assert row["classification"]["status"] == "read_for_itself"
+        assert row["units"]["state"] == "not_needed" and row["pending"] == []
+    assert "kept for comparison" in summary["classification"]["say"]
+    assert "not read" in document["classification"]["say"]
+    # What was read of it: its groups. Nothing is shown of a document.
+    assert summary["tables"][0]["doses"] == [0.0, 100.0]
+    assert document["tables"] == []
+
+
+def test_the_page_says_a_pdf_can_be_brought_in(sessions_dir):
+    _seed(sessions_dir)
+    assert ".pdf" in files_view(DTX)["limits"]["accepted"]

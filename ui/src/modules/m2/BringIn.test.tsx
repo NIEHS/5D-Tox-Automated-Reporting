@@ -297,7 +297,7 @@ describe('bringing files in', () => {
     )
     await open(EMPTY)
     await screen.findByTestId('dropzone')
-    await userEvent.upload(chooser(), [file('notes.pdf')])
+    await userEvent.upload(chooser(), [file('notes.docx')])
     await userEvent.click(screen.getByTestId('bring-in-send'))
 
     expect(

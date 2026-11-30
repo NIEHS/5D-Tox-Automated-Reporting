@@ -549,7 +549,7 @@ checked; the first failing one is shown. **There is no size limit (Q-M2-8).**
 |---|---|---|
 | 1 | Not empty (size > 0) | "This file is empty." |
 | 2 | The name is a plain name: no leading `.`, no `/` or `\`, no control characters, at most 200 characters | "This file name can't be used: it starts with a dot." |
-| 3 | Ending is `.bm2`, `.csv`, `.txt`, `.xlsx`, `.zip`, or `.units.json` (case-insensitive) | "A .pdf is not a data file. The study's data comes as .bm2, .csv, .txt, .xlsx, or a .zip of these." `.docx`, `.pdf` and every other `.json` are refused this way |
+| 3 | Ending is `.bm2`, `.csv`, `.pdf`, `.txt`, `.xlsx`, `.zip`, or `.units.json` (case-insensitive) | "A .docx is not a data file. A study's data comes as .bm2, .csv, .pdf, .txt, .xlsx, or a zip of these." `.docx` and every other `.json` are refused this way. A `.pdf` is taken since 2026-11-30 (ADR-0041): the check reads three kinds as data and says of every other that it was not read |
 | 4 | Not `*.sidecar.json` | "This is a file the application writes itself (a sidecar). Bring in the table it belongs to instead." |
 | 5 | No two chosen files share a name | "Two of the chosen files are named body_weight_truth_male.csv. Keep one." |
 | 6 | A `.units.json` has a table of the same stem among the chosen files, or an unchecked one in the study | "This units file has no table: there is no body_weight_truth_female.csv. Bring them in together." |
@@ -649,7 +649,7 @@ unless stated.
 | `read_only_session` (M1) | 409 | "This is the published book's own content. It takes no data files." (M1) |
 | `takes_no_files` (NEW, R6) | 409 | "A report over several studies takes no files: its studies do. Bring the files into the rat or mouse study." (M1) |
 | `study_not_found` (M1) | 404 | M1's text |
-| `file_type_refused` | 400 | "{name}: a {ending} is not a data file. The study's data comes as .bm2, .csv, .txt, .xlsx, or a .zip of these." |
+| `file_type_refused` | 400 | "{name}: a {ending} is not a data file. The study's data comes as .bm2, .csv, .pdf, .txt, .xlsx, or a .zip of these." |
 | `sidecar_refused` | 400 | "{name} is a file the application writes itself. Bring in the table it belongs to instead." |
 | `empty_file` | 400 | "{name} is empty." |
 | `name_invalid` | 400 | "This file name can't be used: {why}." (today: "Not a pool file name: …") |
