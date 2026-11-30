@@ -345,11 +345,35 @@ def load(session_dir, kind: str) -> dict | None:
     return found[0] if len(found) == 1 else None
 
 
-def inhaled_dose(session_dir, species: str) -> dict[float, float] | None:
+def inhaled_dose(session_dir, species: str, printed: bool = False) -> dict | None:
     """{exposure group: theoretical inhaled dose} for a species, or None when
-    the study has no inhaled dose table (or none for the species)."""
+    the study has no inhaled dose table (or none for the species).
+    ``printed``: each value as the document prints it ("1,305.97")."""
     table = load(session_dir, INHALED_DOSE)
-    row = ((table or {}).get("data") or {}).get("by_species", {}).get(str(species).lower())
+    data = (table or {}).get("data") or {}
+    row = data.get("printed" if printed else "by_species", {}).get(str(species or "").lower())
     if not row:
         return None
     return {float(g): v for g, v in row.items() if v is not None}
+
+
+def inhaled_dose_unit(session_dir) -> str | None:
+    """The unit the study's inhaled dose table states ("mg/kg/day"), or None."""
+    table = load(session_dir, INHALED_DOSE)
+    return ((table or {}).get("data") or {}).get("unit")
+
+
+def inhaled_dose_for(dtxsid: str, session_dir) -> dict | None:
+    """The study's theoretical inhaled dose, as the tables that normalize by
+    it take it — ``{"unit", "doses": {group: dose}, "printed": {group: text}}``
+    for the species of the study's animals — or None: no inhaled dose table
+    among the study's files, or none for its species."""
+    from pipeline.efdr_files import study_species
+
+    species = study_species(dtxsid, session_dir)
+    doses = inhaled_dose(session_dir, species) if species else None
+    unit = inhaled_dose_unit(session_dir)
+    if not doses or not unit:
+        return None
+    return {"unit": unit, "doses": doses, "species": species,
+            "printed": inhaled_dose(session_dir, species, printed=True) or {}}

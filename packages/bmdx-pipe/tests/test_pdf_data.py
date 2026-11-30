@@ -77,6 +77,9 @@ def pdf(tmp_path, monkeypatch):
         lines = [[ln for ln in page.splitlines() if ln.strip()] for page in pages]
         monkeypatch.setattr(pdf_data, "page_lines",
                             lambda p, first=None: lines[:first])
+        # The prose around the inhaled dose table is read from positions in
+        # the file itself; these stand-in files have none.
+        monkeypatch.setattr(pdf_data, "_inhaled_dose_text", lambda p: ({}, []))
         pdf_data._read.cache_clear()
         return str(path)
     return make
@@ -205,5 +208,34 @@ def test_the_2026_packages_are_read_whole():
             assert len(got.data["tables"]) == 2 and got.data["inhaled_dose"]
         if got.kind == pdf_data.SAMPLE_SHEET:
             assert len(read_sample_sheet(path)) >= 175
+        if got.kind == pdf_data.INHALED_DOSE:
+            _the_inhaled_dose_document_is_read_as_it_is_laid_out(got.data)
     assert (kinds[pdf_data.SAMPLE_SHEET], kinds[pdf_data.TISSUE_CONCENTRATION],
             kinds[pdf_data.INHALED_DOSE]) == (4, 4, 2)
+
+
+def _the_inhaled_dose_document_is_read_as_it_is_laid_out(data):
+    """Paragraphs, the bulleted list, the indented formula and its terms; the
+    superscripts set apart (a reference number, an exponent); the notes under
+    the table; the references."""
+    kinds = [b["kind"] for b in data["blocks"]]
+    assert kinds == ["paragraph", "bullet", "bullet", "bullet", "paragraph",
+                     "indented", "paragraph", "indented", "indented"]
+    text = [b["text"] for b in data["blocks"]]
+    assert text[0].startswith("To provide information relevant for route-to-route")
+    assert text[0].endswith("theoretical inhaled doses shown in Table 1.")
+    assert "Inhalation Dosimetry[[ref:1]] as well as" in text[1]
+    assert text[1].endswith("Risk Assessment.[[ref:2]]")
+    assert text[4] == "The inhaled dose over a 6-hour exposure period was calculated as:"
+    assert text[5] == ("Dose (mg/kg/day) = C [(mg/m³)/1,000)] × Mv (L/min) × 360 min/day "
+                       "exposure ÷ BW (kg)")
+    assert text[6] == "where"
+    assert text[7] == "C (mg/m³) = 0.0409 × C (ppm) × molecular weight of test article"
+    assert text[8].endswith("for mice, respectively.[[ref:1]][[ref:2]]")
+    assert len(data["notes"]) == 2 and data["notes"][1] == "NA = not applicable."
+    assert data["notes"][0].startswith("Within each exposure group and species")
+    assert sorted(data["references"]) == ["1", "2"]
+    assert data["references"]["1"].startswith("U.S. Environmental Protection Agency (USEPA). Methods")
+    assert data["references"]["1"].endswith("application-inhalation-dosimetry")
+    assert "EPA/600/6-87/008" in data["references"]["2"]
+    assert data["printed"]["rat"][0.0] == "0" and "NA" not in data["printed"]["mouse"].values()

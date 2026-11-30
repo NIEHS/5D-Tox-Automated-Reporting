@@ -140,7 +140,15 @@ def _read(path: str, _mtime: float, _size: int) -> PdfData:
         return PdfData(DOCUMENT, problems=[f"it cannot be opened as a PDF ({exc})"])
     reader = {SAMPLE_SHEET: _read_sample_sheet, INHALED_DOSE: _read_inhaled_dose,
               TISSUE_CONCENTRATION: _read_tissue_concentration}[kind]
-    return reader(pages)
+    got = reader(pages)
+    if kind == INHALED_DOSE and not got.problems:
+        try:
+            text, problems = _inhaled_dose_text(path)
+        except Exception as exc:  # noqa: BLE001 — the table stands without its text
+            text, problems = {}, [f"its text could not be read ({exc})"]
+        got.data.update(text)
+        got.problems += problems
+    return got
 
 
 def read(path: str) -> PdfData:
@@ -232,7 +240,7 @@ _DOSE_ROW = re.compile(rf"^(?P<name>[A-Za-z][A-Za-z ]*?) (?P<values>{_VALUE}(?: 
 def _read_inhaled_dose(pages: list[list[str]]) -> PdfData:
     lines = [ln for p in pages for ln in p]
     out = PdfData(INHALED_DOSE, header={"test_article": lines[0]} if lines else {})
-    caption, groups, unit, by_species = [], [], None, {}
+    caption, groups, unit, by_species, printed = [], [], None, {}, {}
     at = next((i for i, ln in enumerate(lines) if re.match(r"^Table \d+\.", ln)), None)
     if at is None:
         out.problems.append("it has no table")
@@ -256,8 +264,9 @@ def _read_inhaled_dose(pages: list[list[str]]) -> PdfData:
                 f"the row of {m.group('name')} has {len(values)} values for "
                 f"{len(groups)} exposure groups")
             continue
-        by_species[m.group("name").strip().lower()] = {
-            g: (None if v == "NA" else _num(v)) for g, v in zip(groups, values)}
+        name = m.group("name").strip().lower()
+        by_species[name] = {g: (None if v == "NA" else _num(v)) for g, v in zip(groups, values)}
+        printed[name] = {g: v for g, v in zip(groups, values) if v != "NA"}
     if not by_species:
         out.problems.append("its table has no row of values")
     caption_text = " ".join(caption)
@@ -268,10 +277,178 @@ def _read_inhaled_dose(pages: list[list[str]]) -> PdfData:
         "group_unit": unit,
         "dose_groups": groups,
         "by_species": by_species,
+        # Each value as the document prints it ("1,305.97", "74.20").
+        "printed": printed,
         # The text the table stands in: how the dose was calculated.
         "text": lines[1:at],
     }
     return out
+
+
+# --- the text the inhaled dose table stands in --------------------------------
+#
+# The document is a page of prose: paragraphs, a bulleted list, an indented
+# formula with its terms, the table with its notes, and the references the
+# prose cites by superscript number.  Layout mode gives each printed line with
+# its words spaced, but runs a superscript into the word before it
+# ("Dosimetry1", "m3") and says nothing of where a paragraph ends.  The
+# positions of the same lines say both: a superscript is a short run printed
+# just above its line, and a paragraph ends where the next line is set further
+# down than a wrapped line is.
+
+_SUPERSCRIPT_DIGITS = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def _positioned_lines(page) -> list[dict]:
+    """A page's printed lines from the top: {"y", "x", "runs": [(x, text)],
+    "sups": [(x, text)]} — the superscripts set on a line apart from its runs."""
+    rows: dict[float, list[tuple[float, str]]] = {}
+
+    def visit(text, cm, tm, _font, _size):
+        if text.strip():
+            rows.setdefault(round(tm[5] + cm[5], 1), []).append((tm[4] + cm[4], text))
+
+    page.extract_text(visitor_text=visit)
+    ys = sorted(rows, reverse=True)
+    gaps = sorted(a - b for a, b in zip(ys, ys[1:]))
+    if not gaps:
+        return [{"y": y, "x": min(x for x, _ in rows[y]), "runs": sorted(rows[y]), "sups": []}
+                for y in ys]
+    # A wrapped line's distance: the commonest step down the page.
+    step = gaps[len(gaps) // 2]
+    lines, pending = [], []
+    for i, y in enumerate(ys):
+        below = ys[i] - ys[i + 1] if i + 1 < len(ys) else None
+        if below is not None and below < 0.5 * step:
+            pending += rows[y]          # set just above the next line: its superscripts
+            continue
+        lines.append({"y": y, "x": min(x for x, _ in rows[y]), "runs": sorted(rows[y]),
+                      "sups": sorted(pending)})
+        pending = []
+    return lines
+
+
+def _with_superscripts(text: str, line: dict, citable) -> str | None:
+    """A layout line with its superscripts set apart: a reference number as
+    ``[[ref:1]]`` (``[[ref:1]][[ref:2]]`` for "1,2"), an exponent as the
+    superscript digit ("m³").  None when a superscript cannot be placed."""
+    if not line["sups"]:
+        return text
+    squeeze = lambda t: re.sub(r"\s+", "", t)  # noqa: E731
+    # Where each superscript falls among the line's characters, blanks aside.
+    at, seen = [], 0
+    pieces = sorted([(x, t, False) for x, t in line["runs"]]
+                    + [(x, t, True) for x, t in line["sups"]])
+    for _, piece, is_sup in pieces:
+        if is_sup:
+            at.append((seen, squeeze(piece)))
+        seen += len(squeeze(piece))
+    out, count, marks = [], 0, dict(at)
+    i = 0
+    while i < len(text):
+        mark = marks.get(count)
+        if mark and not text[i].isspace():
+            if squeeze(text[i:i + len(mark) + 4])[:len(mark)] != mark:
+                return None
+            numbers = mark.split(",")
+            if all(citable(n) for n in numbers):
+                out.append("".join(f"[[ref:{n}]]" for n in numbers))
+            else:
+                out.append(mark.translate(_SUPERSCRIPT_DIGITS))
+            taken = 0
+            while taken < len(mark):          # past the mark in the layout line
+                taken += 0 if text[i].isspace() else 1
+                i += 1
+            count += len(mark)
+            del marks[count - len(mark)]
+            continue
+        if not text[i].isspace():
+            count += 1
+        out.append(text[i])
+        i += 1
+    return "".join(out) if not marks else None
+
+
+def _inhaled_dose_text(path: str) -> tuple[dict, list[str]]:
+    """({"blocks", "notes", "references"}, problems) of the inhaled dose
+    document's first page.
+
+    blocks:     [{"kind": "paragraph" | "bullet" | "indented", "text"}], the
+                prose above the table, in order;
+    notes:      the sentences printed under the table;
+    references: {"1": "U.S. Environmental Protection Agency …"}.
+    """
+    from pypdf import PdfReader
+
+    page = PdfReader(path).pages[0]
+    layout = [re.sub(r"\s+", " ", ln).strip()
+              for ln in (page.extract_text(extraction_mode="layout") or "").splitlines()]
+    layout = [ln for ln in layout if ln]
+    lines = _positioned_lines(page)
+    if len(lines) != len(layout):
+        return {}, [f"its text could not be laid out ({len(layout)} lines read one way, "
+                    f"{len(lines)} the other)"]
+    table = next((i for i, ln in enumerate(layout) if re.match(r"^Table \d+\.", ln)), None)
+    head = next((i for i, ln in enumerate(layout) if _DOSE_HEAD.match(ln)), None)
+    if table is None or head is None:
+        return {}, []          # the table's own reading says what is missing
+    after = head + 1
+    while after < len(layout) and _DOSE_ROW.match(layout[after]):
+        after += 1
+
+    # The references: each begins with its number, set as a superscript.
+    first_ref = next((i for i in range(after, len(lines))
+                      if lines[i]["sups"] and lines[i]["sups"][0][0] <= lines[i]["x"]), len(lines))
+    references: dict[str, str] = {}
+    number = None
+    for i in range(first_ref, len(lines)):
+        sups = lines[i]["sups"]
+        if sups and sups[0][0] <= lines[i]["x"]:
+            number = sups[0][1].strip()
+            text = layout[i]
+            # The number runs into the entry's first word in the layout line.
+            references[number] = text[len(number):].strip() if text.startswith(number) else text
+        elif number:
+            sep = "" if references[number].endswith(("-", "/")) else " "
+            references[number] += sep + layout[i]
+    citable = lambda n: n in references  # noqa: E731
+
+    problems: list[str] = []
+
+    def text_of(i: int) -> str:
+        got = _with_superscripts(layout[i], lines[i], citable)
+        if got is None:
+            problems.append(f"a superscript of the line {layout[i]!r} could not be placed")
+            return layout[i]
+        return got
+
+    # The prose: a block ends where the next line is set further down than a
+    # wrapped line.  The title lines (the test article, the heading) go first.
+    body = list(range(2, table))
+    steps = sorted(lines[a]["y"] - lines[b]["y"] for a, b in zip(body, body[1:]))
+    wrapped = steps[len(steps) // 2] if steps else 0
+    left = min((lines[i]["x"] for i in body), default=0)
+    blocks: list[dict] = []
+    for n, i in enumerate(body):
+        text = text_of(i)
+        starts = (n == 0 or lines[body[n - 1]]["y"] - lines[i]["y"] > 1.35 * wrapped
+                  or text.startswith("•"))
+        if starts:
+            kind = ("bullet" if text.startswith("•")
+                    else "indented" if lines[i]["x"] > left + 1 else "paragraph")
+            blocks.append({"kind": kind, "text": text.lstrip("• ").strip()})
+        else:
+            blocks[-1]["text"] += " " + text
+
+    # The notes under the table: sentences, an abbreviation's meaning its own.
+    notes: list[str] = []
+    for i in range(after, first_ref):
+        text = text_of(i)
+        if not notes or re.match(r"^[A-Z]{2,} ?= ?", text):
+            notes.append(text)
+        else:
+            notes[-1] += " " + text
+    return {"blocks": blocks, "notes": notes, "references": references}, problems
 
 
 # ---------------------------------------------------------------------------

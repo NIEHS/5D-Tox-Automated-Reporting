@@ -231,6 +231,22 @@ def resolve_xrefs_latex(text: str) -> str:
     return _resolve(text, render)
 
 
+def resolve_xrefs_text(text: str) -> str:
+    """
+    Resolve `[[xref:id]]` tokens to plain words ("Table 17", "Table B-1") — for
+    a surface that prints a reference as text (the Word file).
+    """
+    def render(node: DocNode | None, target_id: str) -> str:
+        if node is None:
+            num = _GENOMICS_TABLE_INDEX.get(target_id)
+            return f"Table {num}" if num is not None else _broken(target_id)
+        if node.node_type in _TABLE_TYPES:
+            num = node.table_label or (node.table_number if node.table_number is not None else "?")
+            return f"Table {num}"
+        return _broken(target_id)
+    return _resolve(text, render)
+
+
 def resolve_xrefs_html(text: str) -> str:
     """
     Resolve `[[xref:id]]` tokens to HTML cross-reference markup.  Run AFTER

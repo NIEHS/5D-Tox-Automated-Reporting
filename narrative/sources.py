@@ -11,6 +11,8 @@ A report cites sources of several origins (ADR-0038):
     (the statistical procedures, the software), kept in the definitions'
     source library (``templates/sources.yaml``);
   * sources a person added to a study (``sources.json`` in its session).
+  * the references of a document among the study's files that the report
+    prints (the inhaled dose document, rendering.inhaled_dose).
 
 Every source is one **record** with a stable ``slug``.  Text cites a source by
 its slug, as the token ``[[cite:<slug>]]``, never by a number: the numbers and
@@ -21,7 +23,8 @@ The record::
 
     {"slug": "s3fa9c1d2e0", "identity": "doi:10.1042/bcj20200768",
      "kind": "paper" | "website" | "report" | "book" | "dataset" | "software" | "other",
-     "origin": {"from": "knowledge_base" | "background" | "library" | "person", ...},
+     "origin": {"from": "knowledge_base" | "background" | "library" | "person"
+                        | "study_file", ...},
      "authors": [...], "title": ..., "container": ..., "year": ..., "volume": ...,
      "issue": ..., "pages": ..., "doi": ..., "url": ..., "accessed": ...,
      "text": <the entry as given, for a source recorded as one line>}
@@ -46,7 +49,7 @@ TOKEN_RE = re.compile(r"\[\[cite:([A-Za-z0-9_.\-]+)\]\]")
 RUN_RE = re.compile(r"\[\[cite:[A-Za-z0-9_.\-]+\]\](?:[ ,]{0,2}\[\[cite:[A-Za-z0-9_.\-]+\]\])*")
 
 KINDS = ("paper", "website", "report", "book", "dataset", "software", "other")
-ORIGINS = ("knowledge_base", "background", "library", "person")
+ORIGINS = ("knowledge_base", "background", "library", "person", "study_file")
 
 LIBRARY_FILE = "sources.yaml"            # in templates/, beside the definitions
 SESSION_FILE = "sources.json"            # a study's own, added by people

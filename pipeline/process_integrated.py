@@ -821,6 +821,7 @@ async def _get_sections(ctx):
         if dtxsid:
             from tables.table_builder_common import find_sidecar_paths as _find_sidecar
             from tables.tissue_concentration_table import build_tissue_concentration_table_from_sidecar
+            from pipeline import pdf_data as _pdf_data
 
             session_dir = str(_session_dir(dtxsid))
             tc_sidecar_paths = _find_sidecar(session_dir, platform="Tissue Concentration")
@@ -831,6 +832,10 @@ async def _get_sections(ctx):
                     dose_unit=dose_unit,
                     design=_design,
                     method=_method(ctx),
+                    # An inhaled study's theoretical inhaled dose, read from
+                    # the table among its files (ADR-0041): the day-layout
+                    # table normalizes by it as well as by the exposure.
+                    inhaled_dose=_pdf_data.inhaled_dose_for(dtxsid, session_dir),
                 )
                 if tc_result and tc_result.get("table_data"):
                     # A paragraph LIST, matching every other card's narrative shape
