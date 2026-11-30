@@ -45,8 +45,10 @@ Rules (the published tables' footnotes):
   control cell carries the trend marker, a treated cell its pairwise marker.
 * Normalized rows divide each animal's concentration by its group's nominal
   exposure, with no statistics; not applicable to the control.  The published
-  tables also normalize by the theoretical inhaled dose (mg/kg/day), which the
-  data do not record — those rows are not built.
+  tables also normalize by the theoretical inhaled dose (mg/kg/day): a row
+  above the other, built when the study has an inhaled dose table among its
+  files (pipeline.pdf_data, ADR-0041) with a dose for every exposed group,
+  and footnoted with the doses.  Without one those rows are not built.
 * n is the animals sampled on the day; a matrix with fewer samples, or an
   outlier left out, is footnoted ("n = 2 for lung").
 * Matrices in the order blood, then the tissues alphabetically.
@@ -62,6 +64,7 @@ from tables.table_builder_common import (
     apical_caption,
     definition_footnote,
     finalize_footnotes,
+    format_dose_label,
     format_mean_se_sig,
     js_dose_key,
     legend_footnote,
@@ -249,9 +252,14 @@ def _short_note(shorts: list[tuple[str, int, int]], n: int, outliers_noted: bool
 
 
 def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
-                           dose_unit: str, design: dict | None, method) -> dict:
+                           dose_unit: str, design: dict | None, method,
+                           inhaled_dose: dict | None = None) -> dict:
     """The study-day concentration table (module docstring) from {sex: sidecar},
-    under the study's resolved method (pipeline.method_profile.MethodSettings)."""
+    under the study's resolved method (pipeline.method_profile.MethodSettings).
+
+    ``inhaled_dose``: the study's theoretical inhaled dose —
+    ``{"unit": "mg/kg/day", "doses": {group: dose}, "printed": {group: "1.64"}}``
+    (pipeline.pdf_data) — or None."""
     from bmdx_pipe.ntp_stats import ntp_pairwise
     from pipeline.method_profile import family_of, marker_legend, statistics_sentence
 
@@ -267,6 +275,10 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
     # A note on a whole kind of cell is marked where it first applies, as the
     # books mark it: the statistics, the 0-group BD rule, "not applicable".
     first_marked: set[str] = set()
+    inhaled = dict((inhaled_dose or {}).get("doses") or {})
+    inhaled_unit = (inhaled_dose or {}).get("unit")
+    inhaled_groups: list[float] = []
+    matrix_units: dict[str, str] = {}
 
     def mark_first(row: dict, cell: str, fid: str) -> None:
         if fid not in first_marked:
@@ -298,6 +310,7 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
             short_by_dose: dict[float, list[tuple[str, int, int]]] = {}
             for matrix in sorted(matrices, key=_matrix_order):
                 unit = units.get(endpoint_of[matrix]) or UNIT_NOT_RECORDED.format(what="concentration")
+                matrix_units[matrix] = unit
                 values_by_dose = {}
                 for d in doses:
                     samples = groups.get(d, {}).get(matrix, [])
@@ -321,7 +334,11 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
                 elif control is not None and values_by_dose.get(control) is None:
                     control_bd = True
 
-                cells, normalized = {}, {}
+                # By the inhaled dose only when every exposed group has one:
+                # a row with a gap would state a dose the study does not.
+                by_inhaled = bool(inhaled_unit) and all(
+                    inhaled.get(d) for d in doses if d != control)
+                cells, normalized, per_inhaled = {}, {}, {}
                 for d in doses:
                     v = values_by_dose[d]
                     dk = js_dose_key(d)
@@ -334,10 +351,13 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
                         cells[dk] = _fmt(v, rules.sig_figs) + markers.get(d, "")
                         any_marker = any_marker or bool(markers.get(d))
                     if d == control:
-                        normalized[dk] = NOT_APPLICABLE
+                        normalized[dk] = per_inhaled[dk] = NOT_APPLICABLE
                     else:
                         normalized[dk] = cells[dk] if not v else _fmt([x / d for x in v],
                                                                       rules.sig_figs)
+                        if by_inhaled:
+                            per_inhaled[dk] = cells[dk] if not v else _fmt(
+                                [x / inhaled[d] for x in v], rules.sig_figs)
                 row(matrix, is_heading=True)
                 row(concentration_label(matrix, unit), cells, sig_figs=rules.sig_figs)
                 # The notes on a row's analysis sit on it (NIEHS-12/13): the
@@ -346,6 +366,14 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
                     mark_first(rows[-1], "label", "stats_method")
                 if control is not None and values_by_dose.get(control) is None:
                     mark_first(rows[-1], js_dose_key(control), "control_bd")
+                if by_inhaled and any(d != control for d in doses):
+                    inhaled_groups += [d for d in doses if d != control and d not in inhaled_groups]
+                    row(normalized_label(matrix, unit, f"({inhaled_unit})"),
+                        per_inhaled, sig_figs=rules.sig_figs)
+                    add_marker_ref(rows[-1], "label", "inhaled_dose")
+                    add_marker_ref(rows[-1], "label", "normalized")
+                    if control is not None:
+                        mark_first(rows[-1], js_dose_key(control), "not_applicable")
                 if any(d != control for d in doses):
                     any_normalized = True
                     row(normalized_label(matrix, unit, dose_unit),
@@ -406,10 +434,27 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
             f"When the 0 {dose_unit} group did not have over {share} of its values above the "
             "LOD, no mean or standard error was calculated, and no statistical analysis was "
             "performed.", "control_bd", target="cells"))
+    if inhaled_groups:
+        printed = (inhaled_dose or {}).get("printed") or {}
+        groups = sorted(inhaled_groups)
+        footnotes.append(lettered_footnote(
+            f"Theoretical inhaled doses estimated for the "
+            f"{_series([format_dose_label(d, dose_unit) for d in groups])} {dose_unit} groups are "
+            f"{_series([str(printed.get(d) or f'{inhaled[d]:,}') for d in groups])} "
+            f"{inhaled_unit}, respectively.", "inhaled_dose", target="cells"))
     if any_normalized:
+        # With an inhaled dose, the four published tables' sentence (NIEHS-12
+        # Tables 18, 19; NIEHS-13 Tables 19, 20), its units the data's.
+        blood = matrix_units.get("Blood")
+        tissue = {u for m, u in matrix_units.items() if m != "Blood"}
+        measured = (f"in either {blood} for blood or {next(iter(tissue))} for tissues "
+                    if blood and len(tissue) == 1 else "")
+        by = (f"{measured}by either the theoretical inhaled dose ({inhaled_unit}) or nominal "
+              f"exposure concentration ({dose_unit})" if inhaled_groups else
+              f"by the nominal exposure ({dose_unit})")
         footnotes.append(lettered_footnote(
             "Normalized concentrations were calculated by dividing the measured concentration "
-            f"by the nominal exposure ({dose_unit}). No statistical analysis was performed on "
+            f"{by}. No statistical analysis was performed on "
             "normalized endpoints.", "normalized", target="cells"))
         # Marked on the cell, so it says only what the cell means.
         footnotes.append(lettered_footnote("Not applicable.", "not_applicable", target="cells"))

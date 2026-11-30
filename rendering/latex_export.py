@@ -1132,6 +1132,10 @@ def _number_and_list(data: dict, dtxsid: str, view: str | None) -> None:
         data["genomics_sections"] = order_tissues(
             data["genomics_sections"], study_document_facts(dtxsid)["tissue_order"])
     data[DATA_KEY] = most_potent_gene_sets(data)
+    # An inhaled study's inhaled dose section, from the document among its
+    # files (or its studies' files): its prose, its table, its two references.
+    from rendering.inhaled_dose import attach_inhaled_dose
+    attach_inhaled_dose(data, dtxsid)
     # "Not collected" domains (section-level collapse): the render tree drops the
     # apical table nodes whose data domain this study did not collect, so numbering,
     # the List of Tables and the body stay contiguous.  data["apical_sections"]

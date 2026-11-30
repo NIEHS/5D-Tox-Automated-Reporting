@@ -59,9 +59,28 @@ The intake refused a PDF.
 
 - A package's PDFs can be brought in with the rest; a foreign one (another
   test article, study or species) blocks with one finding.
-- Not done here: the internal concentration table's dose-normalized rows
-  reading the inhaled dose, and the comparison of the computed table with the
-  PA48 summary. Both now have their input.
+- **The inhaled dose is used where the definition declares it** (added the
+  same day):
+  - the 2026 definition's "Theoretical Inhaled Dose" section, gated on the
+    inhaled route, is the inhaled dose document: its prose, its table (a
+    `data-table` node, a row per species of the report), its two references
+    as source records (`rendering/inhaled_dose.py`). The prose is read from
+    the document's layout — paragraphs, the bulleted list, the formula, the
+    superscripts — and nothing is written by a model;
+  - the study-day concentration table has a row per matrix normalized by the
+    inhaled dose, above the row normalized by the exposure, and the footnote
+    stating the doses (`tables/blood_tissue_concentration_table.py`).
+  Against the four published tables (NIEHS-12 Tables 18, 19; NIEHS-13 Tables
+  19, 20) 141 of the 156 cells of the new rows are the book's; 15 are one unit
+  of a last figure away, all in the 1 and 10 ppm groups. The books divided by
+  a dose of more figures than the two decimals the package states.
+- A table reference in prose (`[[xref:id]]`) now takes its number from the
+  nodes the report renders, in the HTML and the Word file; the Word file
+  printed the token itself before, and the HTML the number of another tree.
+- Not done here: the comparison of the computed concentration table with the
+  PA48 summary.
+- Not derived: whether a processed study is out of date because an inhaled
+  dose document arrived after Process. The rows appear at the next Process.
 - Not decided: whether the other PDFs (the laboratory's statistical tables,
   the "-BMD" summaries, the top-ten gene tables) are read as references to
   verify the application's computations against.

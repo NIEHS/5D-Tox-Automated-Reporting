@@ -254,8 +254,16 @@ changes:
     into: gene-sets
     at: first
   - insert:
-    - {id: theoretical-inhaled-dose, type: narrative+tables, title: Theoretical Inhaled Dose,
-       narrative_key: theoretical_inhaled_dose, requires_route: inhaled}
+    # Its prose and its table are the inhaled dose document's, read from the
+    # study's files (rendering.inhaled_dose, ADR-0041).
+    - id: theoretical-inhaled-dose
+      type: narrative+tables
+      title: Theoretical Inhaled Dose
+      narrative_key: theoretical_inhaled_dose
+      requires_route: inhaled
+      children:
+      - {id: table-inhaled-dose, type: data-table, title: Theoretical Inhaled Daily Dose,
+         data_key: theoretical_inhaled_dose_matrix}
     after: gene-bmd
   - move: internal-dose
     after: theoretical-inhaled-dose

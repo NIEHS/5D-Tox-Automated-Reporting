@@ -63,6 +63,7 @@ from docx.shared import Inches, Pt, RGBColor, Twips
 from document_model.cover_layouts import get_cover_layout
 from document_model.document_tree import DocNode, first_body_node_id, walk_tree
 from styling_export.freeform_content import pending_note as _freeform_pending_note
+from rendering.cross_references import resolve_xrefs_text
 from rendering.render_common import (
     node_data,
     supplied_files,
@@ -255,7 +256,8 @@ def _add_inline_runs(paragraph, content) -> None:
     for unit in normalize_inline(content):
         if isinstance(unit, str):
             if unit:
-                paragraph.add_run(_clean(unit))
+                # A reference to a table ("[[xref:id]]") reads "Table N" here.
+                paragraph.add_run(_clean(resolve_xrefs_text(unit)))
         elif unit.get("type") == INLINE_EXT_LINK:
             _add_hyperlink(paragraph, _clean(unit.get("text", "")), unit.get("href", ""))
         elif unit.get("type") in INLINE_STYLES:
@@ -2613,8 +2615,16 @@ def generate_docx(data: dict, tree: "list | None" = None) -> bytes:
     # The citations numbered as this report prints them (rendering.citations).
     from rendering.citations import numbered
     data = numbered(data, tree)
-    from document_model.document_tree import render_nodes
+    # The nodes this report renders, numbered: a cross-reference in the prose
+    # ("Table N") takes its number from them.
+    from document_model.document_tree import render_nodes, rendering_tree
     nodes = render_nodes(data, tree)
+    with rendering_tree(nodes):
+        return _generate_docx(data, tree, nodes)
+
+
+def _generate_docx(data: dict, tree: "list | None", nodes: list) -> bytes:
+    """The body of generate_docx, over the report's numbered nodes."""
     running_header = data.get("running_header") or data.get("title") or "5dToxReport"
     # Optional document-level style block (page geometry + base fonts); absent ⇒
     # the measured reference constants.  Same styles config the per-node layer

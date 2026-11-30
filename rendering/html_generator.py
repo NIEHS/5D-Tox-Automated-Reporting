@@ -1754,8 +1754,14 @@ def generate_html(
     from rendering.citations import numbered
     data = numbered(data, tree)
     set_genomics_table_index(build_genomics_table_index(data.get("genomics_sections")))
+    # The nodes this report renders, numbered: a cross-reference in the prose
+    # ("Table N") takes its number from them, not from the tree before its
+    # repeated sections were laid out.
+    from document_model.document_tree import render_nodes, rendering_tree
+    nodes = render_nodes(data, tree)
     try:
-        return _generate_html_body(data, section_filter, tree)
+        with rendering_tree(nodes):
+            return _generate_html_body(data, section_filter, tree, nodes)
     finally:
         set_genomics_table_index(None)
 
@@ -1764,10 +1770,9 @@ def _generate_html_body(
     data: dict,
     section_filter: Optional[str],
     tree: "list | None",
+    nodes: list,
 ) -> str:
     """The render body of generate_html, run inside the genomics-index scope."""
-    from document_model.document_tree import render_nodes
-    nodes = render_nodes(data, tree)
     # Fragment path — only emit the requested subtree.  The running header
     # for a fragment is the section's own title.
     if section_filter:

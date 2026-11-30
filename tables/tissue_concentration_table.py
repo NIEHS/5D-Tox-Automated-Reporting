@@ -220,9 +220,14 @@ def build_tissue_concentration_table_from_sidecar(
     dose_unit: str | None = None,
     design: dict | None = None,
     method=None,
+    inhaled_dose: dict | None = None,
 ) -> dict:
     """
     Build NIEHS Table 7 (Tissue Concentration) from sidecar data.
+
+    ``inhaled_dose``: an inhaled study's theoretical inhaled dose
+    (pipeline.pdf_data.inhaled_dose_for), by which the study-day table also
+    normalizes; None otherwise.
 
     Reads raw per-animal plasma concentration values from the sidecar JSON
     and computes mean ± SE per dose group per timepoint.  Only Biosampling
@@ -273,7 +278,8 @@ def build_tissue_concentration_table_from_sidecar(
     from tables.blood_tissue_concentration_table import build_day_layout_table, is_day_layout
 
     if is_day_layout(sidecar_data.values()):
-        return build_day_layout_table(sidecar_data, compound_name, dose_unit, design, method)
+        return build_day_layout_table(sidecar_data, compound_name, dose_unit, design, method,
+                                      inhaled_dose=inhaled_dose)
 
     # ── The groups: biosampling animals by timepoint and dose ────────────
     from tables.blood_tissue_concentration_table import Rules

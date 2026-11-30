@@ -723,6 +723,9 @@ def marshal_export_data(
                              or (_section_units.pop() if len(_section_units) == 1 else None))
     from rendering.genomics_summary import DATA_KEY, most_potent_gene_sets
     data.setdefault(DATA_KEY, most_potent_gene_sets(data))
+    # An inhaled study's inhaled dose section, from the document among its files.
+    from rendering.inhaled_dose import attach_inhaled_dose
+    attach_inhaled_dose(data, body.get("dtxsid"))
     from document_model.phrasing import phrasing_for
     from rendering.genomics_results import attach_genomics_results
     phrasing = phrasing_for(body.get("dtxsid"))
