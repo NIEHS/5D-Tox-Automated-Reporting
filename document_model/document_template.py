@@ -104,7 +104,8 @@ _COMPUTED_OR_SPECIAL = frozenset(
 )
 
 # ADR-0029: what a section may repeat over (document_tree.study_tree).
-_REPEATS = ("deposit_species", "study_species", "genomic_organs", "genomic_analyses")
+_REPEATS = ("deposit_species", "study_species", "genomic_organs", "genomic_analyses",
+            "study_analyses")
 # What generated prose may cite a node as (DocNode.cited_as).
 CITED_AS = ("supplemental-data", "gene-set-summary-table", "efdr-table",
             "genomic-figures-appendix", "organ-weight-descriptions")
@@ -1063,6 +1064,42 @@ def load_citation_style(name: str) -> str:
         raise ValueError(f"template {name!r}: citation_style must be one of "
                          f"{list(CITATION_STYLES)}, got {style!r}")
     return style
+
+
+# The form of the principal component analysis figures (``pca_figure:``).  The
+# books show the same analysis in two forms, each from its own plotting tool:
+#   rows    one figure for the study, a row of three panels per tissue and sex,
+#           each component oriented so its largest score is positive
+#           (NIEHS-07 … 10, Appendix C);
+#   corner  one figure per tissue and sex, three panels in a corner with the
+#           title and the legend in the fourth, a marker per dose group, the
+#           components oriented as the decomposition returns them, percentages
+#           to one decimal (NIEHS-12, 13, Figures D-1 …).
+PCA_FIGURE_STYLES = ("rows", "corner")
+DEFAULT_PCA_FIGURE = {"style": "rows", "legend_title": "Dose (${unit})", "notes": []}
+
+
+def load_pca_figure(name: str) -> dict:
+    """How the report draws its principal component analysis figures
+    (``pca_figure:`` — ``style``, ``legend_title`` with ``${unit}``, and the
+    ``notes`` printed under each figure).  The 2023 books' form when the
+    template says nothing."""
+    raw = _load_raw(name)
+    block = raw.get("pca_figure") if isinstance(raw, dict) else None
+    if block is None:
+        return dict(DEFAULT_PCA_FIGURE)
+    if not isinstance(block, dict) or set(block) - set(DEFAULT_PCA_FIGURE):
+        raise ValueError(f"template {name!r}: pca_figure states only "
+                         f"{sorted(DEFAULT_PCA_FIGURE)}, got {block!r}")
+    out = {**DEFAULT_PCA_FIGURE, **block}
+    if out["style"] not in PCA_FIGURE_STYLES:
+        raise ValueError(f"template {name!r}: pca_figure.style must be one of "
+                         f"{list(PCA_FIGURE_STYLES)}, got {out['style']!r}")
+    if not isinstance(out["legend_title"], str) or not (
+            isinstance(out["notes"], list) and all(isinstance(n, str) for n in out["notes"])):
+        raise ValueError(f"template {name!r}: pca_figure.legend_title is text and "
+                         f"notes a list of paragraphs")
+    return out
 
 
 def load_abstract_genes(name: str) -> bool:

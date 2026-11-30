@@ -339,9 +339,11 @@ def _has_repeats(nodes) -> bool:
 
 # What each repeat is over, and the node field a copy is scoped by (ADR-0029).
 _REPEAT_SCOPE = {"deposit_species": "scope_species", "study_species": "scope_species",
-                 "genomic_organs": "scope_organ", "genomic_analyses": "scope_analysis"}
+                 "genomic_organs": "scope_organ", "genomic_analyses": "scope_analysis",
+                 "study_analyses": "scope_analysis"}
 _REPEAT_VARIABLE = {"deposit_species": "species", "study_species": "species",
-                    "genomic_organs": "organ", "genomic_analyses": "organ"}
+                    "genomic_organs": "organ", "genomic_analyses": "organ",
+                    "study_analyses": "organ"}
 
 
 def analysis_key(organ, sex=None, study=None) -> str:
@@ -376,7 +378,8 @@ def _analysis_items(facts: dict, studies: list[dict]) -> list[dict]:
             base = designs.get(study, design)
             fields = caption_values(facts, {**base, "sexes": [sex]} if sex and not study
                                     else base)
-            out.append({"key": key, "title": organ[:1].upper() + organ[1:], "fields": fields})
+            out.append({"key": key, "title": organ[:1].upper() + organ[1:], "fields": fields,
+                        "study": study})
     return out
 
 
@@ -389,6 +392,7 @@ def repeat_items(facts: dict | None) -> dict[str, list[dict]]:
       titled with its animals ("Rats"; "Animals" before any are recorded);
       ``fields`` are the study's caption fields (caption_values);
     - genomic_organs: the tissues of the genomic analyses, in their order;
+    - study_analyses: the genomic analyses, study by study (below);
     - genomic_analyses: the genomic analyses, each tissue of one sex (and one
       study), titled with the tissue; ``fields`` name its animals ("Male
       Rats", caption_values)."""
@@ -406,11 +410,16 @@ def repeat_items(facts: dict | None) -> dict[str, list[dict]]:
         organ = (entry.get("organ") or "").strip()
         if organ and organ.lower() not in [o.lower() for o in organs]:
             organs.append(organ)
+    analyses = _analysis_items(facts, studies)
+    order = {s["key"]: i for i, s in enumerate(studies)}
     return {
         "deposit_species": list((facts.get("deposit") or {}).get("species") or []),
         "study_species": studies,
         "genomic_organs": [{"key": o.lower(), "title": o[:1].upper() + o[1:]} for o in organs],
-        "genomic_analyses": _analysis_items(facts, studies),
+        "genomic_analyses": analyses,
+        # The same analyses, a study's together: every tissue of the first
+        # study, then every tissue of the next (the 2026 books' Figures D-1 …).
+        "study_analyses": sorted(analyses, key=lambda a: order.get(a.get("study"), len(order))),
     }
 
 

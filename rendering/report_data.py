@@ -456,12 +456,15 @@ def marshal_export_data(
                 _pca = build_pca_figure(_json_pca.loads(_ip.read_text(encoding="utf-8")),
                                         dose_unit=required_unit(body.get("dose_unit"),
                                                                 "the request"),
-                                        tissue_order=_definition_fact(_dtxsid_roster or "", "tissue_order")) \
+                                        tissue_order=_definition_fact(_dtxsid_roster or "", "tissue_order"),
+                                        spec=_definition_fact(_dtxsid_roster or "", "pca_figure")) \
                     if _ip.exists() else None
             except Exception:  # noqa: BLE001 — leaves the figure's pending note
                 _pca = None
             if _pca:
                 data["appendix_pca_figure"] = _pca
+                from genomics.pca_figure import scope_by_analysis
+                scope_by_analysis(data)
 
     # ── BMD Analysis Configuration appendix: the report's provenance record for
     # the benchmark-dose analysis (exact BMDExpress version + settings from each

@@ -981,9 +981,10 @@ def load_session_data(
         from genomics.pca_figure import build_pca_figure
         if not session_dose_unit:
             raise ValueError("not processed: no dose unit")
+        _facts = study_document_facts(definition_of or dtxsid)
         _pca = build_pca_figure(_load_json(session_dir / "integrated.json") or {},
                                 dose_unit=session_dose_unit,
-                                tissue_order=study_document_facts(definition_of or dtxsid)["tissue_order"])
+                                tissue_order=_facts["tissue_order"], spec=_facts["pca_figure"])
     except Exception:  # noqa: BLE001 — a figure failure leaves the pending note
         _pca = None
     if _pca:
@@ -1092,6 +1093,10 @@ def load_session_data(
     # a no-op for a single-study session.
     from rendering.report_compose import compose_studies
     compose_studies(data, dtxsid, chemical_name, casrn, view)
+    # Per-tissue PCA figures (the 2026 form), keyed for the report's
+    # per-analysis figure nodes — each study's from that study's data.
+    from genomics.pca_figure import scope_by_analysis
+    scope_by_analysis(data)
 
     # ── The study's tree, its numbering and contents lists ────────────
     _number_and_list(data, dtxsid, view)

@@ -50,6 +50,27 @@ foreword:
 tissue_order: []
 # The abstract names gene sets, not individual genes (NIEHS-12, 13).
 abstract_genes: false
+# The principal component analysis figures (NIEHS-12, 13 Figures D-1 …): one
+# per tissue of each study, three panels in a corner, with this note under
+# each (genomics.pca_figure).  The books' note ends with a sentence on what
+# visual inspection of that study's plots showed; that is an author's reading
+# of one study's figures, so a study's own definition states it, not the format.
+pca_figure:
+  style: corner
+  legend_title: "Exposure Concentrations (${unit})"
+  notes:
+  - >-
+    A principal component analysis (PCA) plot enables visualization of global
+    transcriptional changes in two dimensions, with each plot showing a
+    different angle on the basis of the principal components plotted. Global
+    transcript data are shown for individual animals (dots) within each
+    exposure group (designated by color). Dots that are spatially closer to
+    each other indicate more similarity in global expression profiles; dots
+    that are farther apart indicate dissimilarity in global expression
+    profiles for those animals. The data represented in the plot are those
+    employed in dose response modeling (i.e., if outliers were identified in
+    the quality control process, they were removed from the data set and are
+    not present in the plot).
 
 # The wording of the prose the report writes from its data (ADR-0029 §11,
 # document_model.phrasing): the gene set and gene results
@@ -360,6 +381,16 @@ changes:
   - move: appendix-a-body
     into: appendix-a
   - remove: appendix-a-quantitation
+  # D.1 Gene Expression Quality Control: a figure per tissue of each study,
+  # the first study's tissues and then the next's (Figures D-1 … D-10), each
+  # with its note and no text before them.
+  - remove: appendix-c-qc-text
+  - remove: figure-c-pca
+  - insert:
+    - {id: figure-pca, type: figure, subtype: chart, repeat: study_analyses,
+       title: "A Principal Component Analysis of the Normalized Data from the ${organ} of ${subject}",
+       data_key: appendix_pca_figure}
+    into: appendix-c-qc
   # D.2 Empirical False Discovery Rate: the method and the results table, from
   # the study's synthetic-null analysis (rendering.genomics_appendix) — no
   # boxplots in these books.
