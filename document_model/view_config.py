@@ -265,7 +265,7 @@ def study_document_facts(dtxsid: str) -> dict:
     from document_model.document_template import (
         load_abstract_genes, load_book_meta, load_citation_style, load_dose_terms, load_foreword,
         load_object_position, load_organ_description_order, load_organ_descriptions,
-        load_packaging, load_phrasing, load_table_notes, load_tissue_order,
+        load_packaging, load_pca_figure, load_phrasing, load_table_notes, load_tissue_order,
     )
     name = definition_name(dtxsid)
     return {"book_meta": load_book_meta(name), "packaging": load_packaging(name),
@@ -278,7 +278,8 @@ def study_document_facts(dtxsid: str) -> dict:
             "organ_descriptions": load_organ_descriptions(name),
             "organ_description_order": load_organ_description_order(name),
             "table_notes": load_table_notes(name),
-            "citation_style": load_citation_style(name)}
+            "citation_style": load_citation_style(name),
+            "pca_figure": load_pca_figure(name)}
 
 
 # ---------------------------------------------------------------------------

@@ -56,7 +56,8 @@ PACKAGINGS = ("chunked", "single-file")
 _DEFINITION_KEYS = frozenset({"extends", "packaging", "object_position", "book_meta",
                               "phrasing", "tissue_order", "abstract_genes", "foreword",
                               "dose_terms", "organ_descriptions", "organ_description_order",
-                              "knowledge_base", "table_notes", "citation_style", "changes"})
+                              "knowledge_base", "table_notes", "citation_style", "pca_figure",
+                              "changes"})
 _OPS = ("set", "remove", "insert", "move")
 _PLACES = ("after", "before", "into")
 
@@ -109,6 +110,8 @@ def load_definition(name: str, _seen: tuple[str, ...] = ()) -> dict | list:
         out["abstract_genes"] = raw["abstract_genes"]
     if "citation_style" in raw:
         out["citation_style"] = raw["citation_style"]
+    if "pca_figure" in raw:
+        out["pca_figure"] = raw["pca_figure"]
     if "foreword" in raw:
         out["foreword"] = raw["foreword"]
     if "knowledge_base" in raw:
