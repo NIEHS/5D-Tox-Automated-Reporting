@@ -79,6 +79,12 @@ def _letters(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", str(name).lower())
 
 
+def _animal_order(animal: str) -> tuple[int, str]:
+    """Animals by number, "506R" after "506"."""
+    m = re.match(r"\d+", str(animal))
+    return (int(m.group(0)) if m else 0, str(animal))
+
+
 def _groups(values) -> str:
     return ", ".join(f"{v:g}" for v in sorted(values))
 
@@ -191,13 +197,13 @@ def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
         by_animal = {r["animal"]: r for r in rows}
         samples = [r for r in rows if r["fastq"]]
         if animals:
-            unknown = sorted((a for a in by_animal if a not in animals), key=int)
+            unknown = sorted((a for a in by_animal if a not in animals), key=_animal_order)
             if unknown:
                 add("error", "sample_sheet_animal_unknown",
                     f"{name} lists {len(unknown)} animal(s) the study's workbooks do not "
                     f"have: {_named(unknown)}.", [fid], filename=name, animals=unknown)
             moved = []
-            for a, r in sorted(by_animal.items(), key=lambda kv: int(kv[0])):
+            for a, r in sorted(by_animal.items(), key=lambda kv: _animal_order(kv[0])):
                 known = animals.get(a)
                 if not known:
                     continue

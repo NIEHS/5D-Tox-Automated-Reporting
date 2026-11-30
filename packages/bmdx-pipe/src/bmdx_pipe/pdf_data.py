@@ -162,10 +162,13 @@ def read(path: str) -> PdfData:
 # ---------------------------------------------------------------------------
 
 _SAMPLE_ROW = re.compile(
-    r"^(?P<animal>\d+) (?P<selection>\S+(?: \S+)*? Animals) (?P<group>.+?) "
+    r"^(?P<animal>\d+[A-Za-z]*) (?P<selection>\S+(?: \S+)*? Animals) (?P<group>.+?) "
     r"(?P<dose>\d+(?:\.\d+)?) (?P<survived>Yes|No)"
     r"(?: (?P<tissue>[A-Za-z][A-Za-z ]*?) (?P<fastq>NA|\S+\.f(?:ast)?q(?:\.gz)?))?$")
-_LOOKS_LIKE_A_ROW = re.compile(r"^\d+ \S+.* Animals\b")
+# An animal's number may carry a letter ("506R", a replacement animal).  Any
+# line that names a set of animals is a row: one not read is a problem, never
+# a row left out.
+_LOOKS_LIKE_A_ROW = re.compile(r"^\S+ (?:\S+ )*?Animals\b")
 
 
 def _read_sample_sheet(pages: list[list[str]]) -> PdfData:

@@ -208,6 +208,9 @@ def test_the_2026_packages_are_read_whole():
             assert len(got.data["tables"]) == 2 and got.data["inhaled_dose"]
         if got.kind == pdf_data.SAMPLE_SHEET:
             assert len(read_sample_sheet(path)) >= 175
+            # Every line of the document that names a set of animals is a row.
+            lines = [ln for page in pdf_data.page_lines(path) for ln in page]
+            assert sum(" Animals " in ln for ln in lines) == len(got.data["rows"])
         if got.kind == pdf_data.INHALED_DOSE:
             _the_inhaled_dose_document_is_read_as_it_is_laid_out(got.data)
     assert (kinds[pdf_data.SAMPLE_SHEET], kinds[pdf_data.TISSUE_CONCENTRATION],
@@ -239,3 +242,18 @@ def _the_inhaled_dose_document_is_read_as_it_is_laid_out(data):
     assert data["references"]["1"].endswith("application-inhalation-dosimetry")
     assert "EPA/600/6-87/008" in data["references"]["2"]
     assert data["printed"]["rat"][0.0] == "0" and "NA" not in data["printed"]["mouse"].values()
+
+
+def test_an_animal_whose_number_carries_a_letter_is_read(pdf):
+    """NIEHS-12's mouse study has a replacement animal, "506R": its five rows
+    were left out unread, and its samples went untraced."""
+    got = pdf_data.read(pdf(SHEET.replace(
+        "606 Biosample Animals 1,4-Dichlorobenzene 800 No None NA",
+        "506R Core Animals 1,4-Dichlorobenzene 800 Yes Heart 4DR6F506RHE_S12_R1_001.fastq.gz")))
+    assert got.ok and got.data["rows"][-1]["animal"] == "506R"
+    assert got.data["rows"][-1]["fastq"] == "4DR6F506RHE_S12_R1_001.fastq.gz"
+
+
+def test_a_line_naming_a_set_of_animals_that_is_not_read_is_a_problem(pdf):
+    got = pdf_data.read(pdf(SHEET.replace("606 Biosample Animals", "A/606 Biosample Animals")))
+    assert not got.ok and "could not be read" in got.problems[0]
