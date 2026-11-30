@@ -211,7 +211,7 @@ def test_a_tool_copy_says_what_its_chemical_would_get(sessions_dir):
 
 def test_a_member_is_written_in_its_reports_format(store):
     fmt = study_row("DTXSID1_rat")["format"]
-    assert fmt["say"] == "Written as part of the report DTXSID1, in its format."
+    assert fmt["say"] == "This is the rat study of the report DTXSID1. It makes no report of its own: its results are written into that report, in that report's format."
 
 
 # ---------------------------------------------------------------------------

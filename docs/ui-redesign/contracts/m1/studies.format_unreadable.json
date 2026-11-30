@@ -52,7 +52,7 @@
               "definition": "studies/DTXSID50469320/document",
               "source": "study",
               "era": "eras/niehs-2023",
-              "title": "NIEHS Report, as published in March 2023 (NIEHS-07 … 10)",
+              "title": "NIEHS Report, as published in March 2023 (the format of NIEHS-07 … 10)",
               "title_short": "NIEHS Report, March 2023",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-10 (March 2023). The study is written in that book's format: the NIEHS Report as published in March 2023, unaltered."
@@ -179,7 +179,7 @@
               "definition": "eras/niehs-2026",
               "source": "default",
               "era": "eras/niehs-2026",
-              "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+              "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
               "title_short": "NIEHS Report, 2026",
               "changes": 0,
               "say": "This session's id is not a chemical's DTXSID, so it uses the format for new studies. A study under DTXSID50469320 would use NIEHS-10's format."
@@ -254,7 +254,7 @@
               "definition": "eras/niehs-2026",
               "source": "default",
               "era": "eras/niehs-2026",
-              "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+              "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
               "title_short": "NIEHS Report, 2026",
               "changes": 0,
               "say": "No published report is on file for this chemical, so the study uses the format for new studies: the NIEHS Report as published in 2026."
@@ -332,7 +332,7 @@
               "definition": "studies/DTXSID1020431/document",
               "source": "study",
               "era": "eras/niehs-2026",
-              "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+              "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
               "title_short": "NIEHS Report, 2026",
               "changes": 1,
               "say": "This chemical has a published report, NIEHS-13 (April 2026). The report is written in that book's format: the NIEHS Report as published in 2026, with 1 change."
@@ -396,10 +396,10 @@
               "definition": "studies/DTXSID1020431/document",
               "source": "study",
               "era": "eras/niehs-2026",
-              "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+              "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
               "title_short": "NIEHS Report, 2026",
               "changes": 1,
-              "say": "Written as part of the report DTXSID1020431, in its format."
+              "say": "This is the rat study of the report DTXSID1020431. It makes no report of its own: its results are written into that report, in that report's format."
             },
             "published": {
               "report": "NIEHS-13",
@@ -539,7 +539,7 @@
               "definition": "studies/DTXSID6020430/document",
               "source": "study",
               "era": "eras/niehs-2026",
-              "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+              "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
               "title_short": "NIEHS Report, 2026",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-12 (April 2026). The report is written in that book's format: the NIEHS Report as published in 2026, unaltered."
@@ -605,10 +605,10 @@
               "definition": "studies/DTXSID6020430/document",
               "source": "study",
               "era": "eras/niehs-2026",
-              "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+              "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
               "title_short": "NIEHS Report, 2026",
               "changes": 0,
-              "say": "Written as part of the report DTXSID6020430, in its format."
+              "say": "This is the mouse study of the report DTXSID6020430. It makes no report of its own: its results are written into that report, in that report's format."
             },
             "published": {
               "report": "NIEHS-12",
@@ -671,10 +671,10 @@
               "definition": "studies/DTXSID6020430/document",
               "source": "study",
               "era": "eras/niehs-2026",
-              "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+              "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
               "title_short": "NIEHS Report, 2026",
               "changes": 0,
-              "say": "Written as part of the report DTXSID6020430, in its format."
+              "say": "This is the rat study of the report DTXSID6020430. It makes no report of its own: its results are written into that report, in that report's format."
             },
             "published": {
               "report": "NIEHS-12",
@@ -805,7 +805,7 @@
               "definition": "studies/DTXSID1022477/document",
               "source": "study",
               "era": "eras/niehs-2023",
-              "title": "NIEHS Report, as published in March 2023 (NIEHS-07 … 10)",
+              "title": "NIEHS Report, as published in March 2023 (the format of NIEHS-07 … 10)",
               "title_short": "NIEHS Report, March 2023",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-09 (March 2023). The study is written in that book's format: the NIEHS Report as published in March 2023, unaltered."
@@ -939,7 +939,7 @@
               "definition": "studies/DTXSID2029905/document",
               "source": "study",
               "era": "eras/niehs-2023",
-              "title": "NIEHS Report, as published in March 2023 (NIEHS-07 … 10)",
+              "title": "NIEHS Report, as published in March 2023 (the format of NIEHS-07 … 10)",
               "title_short": "NIEHS Report, March 2023",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-08 (March 2023). The study is written in that book's format: the NIEHS Report as published in March 2023, with its own series details."
@@ -1073,7 +1073,7 @@
               "definition": "studies/DTXSID00190950/document",
               "source": "study",
               "era": "eras/niehs-2023",
-              "title": "NIEHS Report, as published in March 2023 (NIEHS-07 … 10)",
+              "title": "NIEHS Report, as published in March 2023 (the format of NIEHS-07 … 10)",
               "title_short": "NIEHS Report, March 2023",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-07 (March 2023). The study is written in that book's format: the NIEHS Report as published in March 2023, with its own series details."
@@ -1207,7 +1207,7 @@
               "definition": "studies/DTXSID4021391/document",
               "source": "study",
               "era": "eras/niehs-2022",
-              "title": "NIEHS Report, as published in October 2022 (NIEHS-02 … 06), one file",
+              "title": "NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file",
               "title_short": "NIEHS Report, October 2022",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-06 (October 2022). The study is written in that book's format: the NIEHS Report as published in October 2022, unaltered."
@@ -1341,7 +1341,7 @@
               "definition": "studies/DTXSID4028880/document",
               "source": "study",
               "era": "eras/niehs-2022",
-              "title": "NIEHS Report, as published in October 2022 (NIEHS-02 … 06), one file",
+              "title": "NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file",
               "title_short": "NIEHS Report, October 2022",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-05 (October 2022). The study is written in that book's format: the NIEHS Report as published in October 2022, unaltered."
@@ -1475,7 +1475,7 @@
               "definition": "studies/DTXSID3025465/document",
               "source": "study",
               "era": "eras/niehs-2022",
-              "title": "NIEHS Report, as published in October 2022 (NIEHS-02 … 06), one file",
+              "title": "NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file",
               "title_short": "NIEHS Report, October 2022",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-04 (October 2022). The study is written in that book's format: the NIEHS Report as published in October 2022, with its own series details."
@@ -1609,7 +1609,7 @@
               "definition": "studies/DTXSID6024701/document",
               "source": "study",
               "era": "eras/niehs-2022",
-              "title": "NIEHS Report, as published in October 2022 (NIEHS-02 … 06), one file",
+              "title": "NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file",
               "title_short": "NIEHS Report, October 2022",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-03 (October 2022). The study is written in that book's format: the NIEHS Report as published in October 2022, with its own series details."
@@ -1743,7 +1743,7 @@
               "definition": "studies/DTXSID1025300/document",
               "source": "study",
               "era": "eras/niehs-2022",
-              "title": "NIEHS Report, as published in October 2022 (NIEHS-02 … 06), one file",
+              "title": "NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file",
               "title_short": "NIEHS Report, October 2022",
               "changes": 0,
               "say": "This chemical has a published report, NIEHS-02 (October 2022). The study is written in that book's format: the NIEHS Report as published in October 2022, with its own series details."
@@ -1877,7 +1877,7 @@
               "definition": "studies/DTXSID1021952/document",
               "source": "study",
               "era": "eras/ntp-rr-2018",
-              "title": "NTP Research Report, as published in December 2018 (RR-8)",
+              "title": "NTP Research Report, as published in December 2018 (the format of RR-8)",
               "title_short": "NTP Research Report, 2018",
               "changes": 0,
               "say": "This chemical has a published report, RR-8 (December 2018). The study is written in that book's format: the NTP Research Report as published in 2018, unaltered."
@@ -2011,7 +2011,7 @@
               "definition": "eras/niehs-2026",
               "source": "default",
               "era": "eras/niehs-2026",
-              "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+              "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
               "title_short": "NIEHS Report, 2026",
               "changes": 0,
               "say": "No published report is on file for this chemical, so the study uses the format for new studies: the NIEHS Report as published in 2026."

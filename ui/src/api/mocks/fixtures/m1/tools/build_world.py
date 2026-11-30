@@ -24,11 +24,11 @@ lst = load(M1 / "studies.contract.json")
 states = {p.name[len("state."):-len(".json")]: load(p) for p in REAL.glob("state.*.json")}
 
 FMT_2026 = {"definition": "eras/niehs-2026", "source": "default", "era": "eras/niehs-2026",
-            "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+            "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
             "title_short": "NIEHS Report, 2026", "changes": 0,
             "say": "No published report is on file for this chemical, so the study uses the format for new studies: the NIEHS Report as published in 2026."}
-ERA = {"eras/niehs-2023": ("NIEHS Report, as published in March 2023 (NIEHS-07 … 10)", "NIEHS Report, March 2023", "March 2023"),
-       "eras/niehs-2022": ("NIEHS Report, as published in October 2022 (NIEHS-02 … 06), one file", "NIEHS Report, October 2022", "October 2022")}
+ERA = {"eras/niehs-2023": ("NIEHS Report, as published in March 2023 (the format of NIEHS-07 … 10)", "NIEHS Report, March 2023", "March 2023"),
+       "eras/niehs-2022": ("NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file", "NIEHS Report, October 2022", "October 2022")}
 
 def stands(phase, processed):
     W = {"EMPTY": ("No files yet", "Bring in the study's files", "M2"),

@@ -292,28 +292,31 @@ def packaging_of(raw) -> str:
 # ---------------------------------------------------------------------------
 
 # What each era is called where a person chooses or reads a study's format.
-# ``title`` is the full name, ``short`` fits a table cell, ``phrase`` is the
+# ``title`` is the full name — the books in brackets are the ones published in
+# the format, said so ("the format of …"): read bare, "(NIEHS-12, 13)" beside a
+# study looked like the study belonged to both books (the maintainer,
+# 2026-11-30).  ``short`` fits a table cell, ``phrase`` is the
 # name inside a sentence ("… is written in <phrase>").  Declared here, beside
 # DEFAULT_DEFINITION, so no screen or route names a format itself.  An era
 # with no entry is named by its file (``era_title``), never guessed.
 ERA_TITLES: dict[str, dict[str, str]] = {
     "eras/ntp-rr-2018": {
-        "title": "NTP Research Report, as published in December 2018 (RR-8)",
+        "title": "NTP Research Report, as published in December 2018 (the format of RR-8)",
         "short": "NTP Research Report, 2018",
         "phrase": "the NTP Research Report as published in 2018",
     },
     "eras/niehs-2022": {
-        "title": "NIEHS Report, as published in October 2022 (NIEHS-02 … 06), one file",
+        "title": "NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file",
         "short": "NIEHS Report, October 2022",
         "phrase": "the NIEHS Report as published in October 2022",
     },
     "eras/niehs-2023": {
-        "title": "NIEHS Report, as published in March 2023 (NIEHS-07 … 10)",
+        "title": "NIEHS Report, as published in March 2023 (the format of NIEHS-07 … 10)",
         "short": "NIEHS Report, March 2023",
         "phrase": "the NIEHS Report as published in March 2023",
     },
     "eras/niehs-2026": {
-        "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13)",
+        "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13)",
         "short": "NIEHS Report, 2026",
         "phrase": "the NIEHS Report as published in 2026",
     },

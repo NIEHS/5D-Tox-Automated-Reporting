@@ -458,6 +458,14 @@ def _report_label(published: dict | None) -> str:
     return f"{published['report']} ({month_words(published.get('date'))})"
 
 
+def member_format_say(parent: str, key: str) -> str:
+    """What a member study's page says of its format: which study of which
+    report it is, and that its results are written into that one report."""
+    which = f"the {key} study" if key else "one of the studies"
+    return (f"This is {which} of the report {parent}. It makes no report of its own: its "
+            f"results are written into that report, in that report's format.")
+
+
 def format_summary(dtxsid: str, kind: str, relations: dict | None = None,
                    published: dict | None = None, *, prospective: bool = False) -> dict:
     """The report format a session is written in (the M1 contract's
@@ -480,7 +488,11 @@ def format_summary(dtxsid: str, kind: str, relations: dict | None = None,
     if kind == "member" and relations.get("parent"):
         parent = relations["parent"]
         out = format_summary(parent, "report", {}, published)
-        out["say"] = f"Written as part of the report {parent}, in its format."
+        # Said whole: a member study makes no report of its own (the maintainer,
+        # 2026-11-30: "as part of the report" beside a format naming two books
+        # read as two reports, one per species).
+        key = (member_key(dtxsid) or ("", ""))[1]
+        out["say"] = member_format_say(parent, key)
         return out
 
     if not prospective and session_document_path(dtxsid).is_file():

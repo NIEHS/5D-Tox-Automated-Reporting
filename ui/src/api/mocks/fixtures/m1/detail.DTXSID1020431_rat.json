@@ -29,10 +29,10 @@
       "definition": "studies/DTXSID1020431/document",
       "source": "study",
       "era": "eras/niehs-2026",
-      "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+      "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
       "title_short": "NIEHS Report, 2026",
       "changes": 1,
-      "say": "Written as part of the report DTXSID1020431, in its format."
+      "say": "This is the rat study of the report DTXSID1020431. It makes no report of its own: its results are written into that report, in that report's format."
     },
     "published": {
       "report": "NIEHS-13",
@@ -83,10 +83,10 @@
         "definition": "studies/DTXSID1020431/document",
         "source": "study",
         "era": "eras/niehs-2026",
-        "title": "NIEHS Report, as published in 2026 (NIEHS-12, 13): the format for new studies",
+        "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13): the format for new studies",
         "title_short": "NIEHS Report, 2026",
         "changes": 1,
-        "say": "Written as part of the report DTXSID1020431, in its format.",
+        "say": "This is the rat study of the report DTXSID1020431. It makes no report of its own: its results are written into that report, in that report's format.",
         "brings": [],
         "pin": {
           "mode": null,
