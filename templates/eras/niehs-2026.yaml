@@ -389,6 +389,7 @@ changes:
   - insert:
     - {id: figure-pca, type: figure, subtype: chart, repeat: study_analyses,
        title: "A Principal Component Analysis of the Normalized Data from the ${organ} of ${subject}",
+       caption: "A Principal Component Analysis of the Normalized Data from the ${organ} of ${subject}",
        data_key: appendix_pca_figure}
     into: appendix-c-qc
   # D.2 Empirical False Discovery Rate: the method and the results table, from

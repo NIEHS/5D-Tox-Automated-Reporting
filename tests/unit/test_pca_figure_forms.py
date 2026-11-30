@@ -104,3 +104,15 @@ def test_the_2026_format_declares_the_figures_study_by_study():
         "heart-rat-rats", "heart-mouse-mice", "kidney-rat-rats", "kidney-mouse-mice"]
     assert [i["key"] for i in items["study_analyses"]] == [
         "heart-rat-rats", "kidney-rat-rats", "heart-mouse-mice", "kidney-mouse-mice"]
+
+
+def test_each_figure_of_the_2026_format_is_captioned_with_its_tissue_and_animals():
+    """The Bookshelf surface prints a figure's caption, not its title: with
+    none declared, the ten figures were told apart by nothing."""
+    import yaml
+    from document_model.document_template import TEMPLATES_DIR
+    raw = yaml.safe_load((TEMPLATES_DIR / "eras" / "niehs-2026.yaml").read_text())
+    [node] = [n for change in raw["changes"] for n in (change.get("insert") or [])
+              if n.get("id") == "figure-pca"]
+    assert node["caption"] == node["title"]
+    assert "${organ}" in node["caption"] and "${subject}" in node["caption"]
