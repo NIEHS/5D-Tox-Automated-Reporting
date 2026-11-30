@@ -57,6 +57,9 @@ READ_FOR_ITSELF = {
     "excluded_values": "the values left out of the analysis",
     "study_facts": "the study facts no data file records",
     "efdr_null": "a synthetic-null analysis, from which the empirical false discovery rate is counted",
+    "inhaled_dose": "the theoretical inhaled dose of each exposure group",
+    "tissue_concentration": "a summary of blood and tissue concentrations, kept for comparison",
+    "document": "a table, figure or text made from the data; not read",
 }
 
 #: Which kinds of data each kind of file can hold.
@@ -73,6 +76,8 @@ def kind_of(file_type: str) -> str:
         return "workbook"
     if file_type == "bm2":
         return "bm2"
+    if file_type == "pdf":
+        return "pdf"
     return "table"
 
 
@@ -90,6 +95,8 @@ def problem(platform: str | None, data_type: str, kind: str) -> str | None:
     """
     if data_type not in DATA_TYPES:
         return f"{data_type!r} is not a kind of data this application knows."
+    if kind == "pdf":
+        return "A PDF is read for what it says; what it is cannot be stated."
     allowed = BY_KIND.get(kind)
     if allowed is None:
         return f"{kind!r} is not a kind of file this application knows."

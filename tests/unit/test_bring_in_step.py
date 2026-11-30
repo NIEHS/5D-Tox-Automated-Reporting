@@ -45,7 +45,7 @@ def test_the_files_the_plan_accepted_are_brought_in(study):
 
 def test_a_refused_file_is_not_written_into_the_study(study):
     session, batch = study
-    (batch / "notes.pdf").write_bytes(b"%PDF-1.4")
+    (batch / "notes.docx").write_bytes(b"PK\x03\x04 a document")
     (batch / "body_weight.txt").write_text(WIDE)
 
     out = run(batch)

@@ -50,10 +50,20 @@ def only(rows, name):
 # ---------------------------------------------------------------------------
 
 def test_a_file_that_is_not_data_is_refused_by_its_ending(study):
-    put(study, "notes.pdf", b"%PDF-1.4")
-    row = only(plan(study), "notes.pdf")
+    put(study, "notes.docx", b"PK\x03\x04 a document")
+    row = only(plan(study), "notes.docx")
     assert row.verdict == "refused" and row.code == "file_type_refused"
     assert "not a data file" in row.say
+
+
+def test_a_pdf_is_taken_for_the_check_to_say_what_it_is(study):
+    """Three kinds of a package's PDFs are data (pipeline.pdf_data); which a
+    PDF is shows in what it says, so the door takes any that is one."""
+    put(study, "PA48.pdf", b"%PDF-1.4")
+    put(study, "renamed.pdf", b"not a PDF at all")
+    rows = plan(study)
+    assert only(rows, "PA48.pdf").verdict == "add"
+    assert only(rows, "renamed.pdf").code == "content_mismatch"
 
 
 def test_an_empty_file_is_refused(study):
@@ -194,13 +204,16 @@ def test_a_zip_stands_for_the_files_inside_it(study):
 
 
 def test_what_a_package_carries_that_is_not_data_is_left_out(study):
-    """A real package carries PDFs and supplementary archives."""
+    """A real package carries documents and supplementary archives.  Its
+    PDFs come in with the data: the check says which of them are data."""
     _zip(study, "package.zip", {"p/body_weight.xlsx": XLSX,
                                 "p/metadata.pdf": b"%PDF-1.4",
+                                "p/README.docx": b"PK\x03\x04 a document",
                                 "p/read_counts.zip": b"PK\x03\x04 inner"})
     rows = plan(study)
     assert only(rows, "body_weight.xlsx").verdict == "add"
-    assert only(rows, "metadata.pdf").verdict == "left_out"
+    assert only(rows, "metadata.pdf").verdict == "add"
+    assert only(rows, "README.docx").verdict == "left_out"
     inner = only(rows, "read_counts.zip")
     assert inner.verdict == "left_out"
     assert "supplementary" in inner.say
@@ -231,7 +244,7 @@ def test_a_damaged_zip_is_refused(study):
 def test_planning_writes_nothing_into_the_study(study):
     already(study, "body_weight.csv")
     put(study, "body_weight.csv", "different")
-    put(study, "notes.pdf", b"%PDF")
+    put(study, "notes.docx", b"PK\x03\x04 a document")
     before = {p.name: p.read_bytes() for p in (study / "session" / "files").iterdir()}
 
     plan(study)
@@ -243,7 +256,7 @@ def test_the_counts_say_what_would_happen(study):
     already(study, "there.csv", WIDE)
     put(study, "there.csv", WIDE)
     put(study, "new.txt", "Dose\tLiver Weight\n0\t9.9\n")
-    put(study, "notes.pdf", b"%PDF")
+    put(study, "notes.docx", b"PK\x03\x04 a document")
     put(study, "replacing.csv", "Dose\tKidney Weight\n0\t1.4\n")
     already(study, "replacing.csv", "Dose\tKidney Weight\n0\t1.1\n")
 
