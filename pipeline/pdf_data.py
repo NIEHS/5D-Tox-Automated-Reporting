@@ -1,0 +1,355 @@
+"""
+pipeline.pdf_data — the study data a package deposits only as a PDF, among a
+study's files.
+
+The 2026 packages state three things in a PDF and nowhere else
+(bmdx_pipe.pdf_data reads them): which animal each genomic sample came from,
+the theoretical inhaled dose per exposure group, and the PA48 summary of blood
+and tissue concentrations.  They are data, so they arrive the way data does
+(ADR-0040): brought into the study with its other files, checked with them,
+replaced to be changed.
+
+    the file check recognizes each by      bmdx_pipe.pdf_data.read
+        what it says, reads it whole or
+        not at all, and holds it against
+        the study                          check()
+    what was read is kept for the          apply()     pdf_data.json
+        readers that need it               load(), inhaled_dose()
+
+The sample sheet needs nothing more: it is one of the study's sample sheets
+(workflow.steps._study_structure), so every genomic sample is traced to its
+animal by the check that already does that.  The inhaled dose and the
+concentration summary are kept in ``pdf_data.json`` — written by the check
+from the files, withdrawn with them, never edited.  Every other PDF is a
+report component made from the data; the check says it was not read.
+
+The concentration summary restates values the study's own files give
+(the laboratory's results workbook): it is kept to be compared with what the
+application computes, not combined into the study's data.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import logging
+import re
+from pathlib import Path
+
+from bmdx_pipe import pdf_data as _pdf
+from bmdx_pipe.pdf_data import DOCUMENT, INHALED_DOSE, SAMPLE_SHEET, TISSUE_CONCENTRATION
+
+logger = logging.getLogger(__name__)
+
+PLATFORM = "PDF"
+DATA_FILE = "pdf_data.json"
+
+#: The kinds kept in pdf_data.json (the sample sheet is read where sample
+#: sheets are).
+KEPT = (INHALED_DOSE, TISSUE_CONCENTRATION)
+
+_KIND_SAY = {
+    SAMPLE_SHEET: "a list of the animals and their genomic samples",
+    INHALED_DOSE: "a table of the theoretical inhaled dose",
+    TISSUE_CONCENTRATION: "a summary of blood and tissue concentrations",
+}
+_MAX_NAMED = 5
+
+
+def _fp_get(fp, key):
+    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
+
+
+def pdf_files(fps: dict) -> dict[str, str]:
+    """{file id: file name} of the study's PDFs."""
+    return {fid: _fp_get(fp, "filename") for fid, fp in fps.items()
+            if _fp_get(fp, "file_type") == "pdf"}
+
+
+def _same(a: float, b: float) -> bool:
+    return abs(float(a) - float(b)) <= 1e-9 * max(1.0, abs(float(a)), abs(float(b)))
+
+
+def _named(items) -> str:
+    items = [str(i) for i in items]
+    return ", ".join(items[:_MAX_NAMED]) + (" …" if len(items) > _MAX_NAMED else "")
+
+
+def _letters(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+
+def _groups(values) -> str:
+    return ", ".join(f"{v:g}" for v in sorted(values))
+
+
+def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
+    """The file check's findings about the study's PDFs, as ValidationIssue dicts.
+
+    Errors (each blocks combining the files):
+      pdf_unreadable — one of the three kinds, but not read whole;
+      pdf_other_substance, pdf_other_study, pdf_other_species — the file says
+          it is of another test article, study or species than this study;
+      pdf_other_groups — it has an exposure group the study does not;
+      pdf_twice — two files of one kind;
+      sample_sheet_animal_unknown, sample_sheet_group_mismatch — the sample
+          sheet against the animals of the study workbooks;
+      inhaled_dose_incomplete — no inhaled dose for this study's species, or
+          for one of its exposure groups;
+      concentration_arithmetic — a normalized value is not its measured value
+          divided by the exposure concentration or the inhaled dose;
+      inhaled_dose_disagrees — the concentration summary was normalized by
+          another inhaled dose than the inhaled dose table states.
+    Warning: inhaled_dose_named_otherwise — the inhaled dose table, which
+    carries no identifier, is headed with another name than the study's.
+    Information: what was read from each, and which PDFs were not read.
+    """
+    from bmdx_pipe.file_integrator import ValidationIssue
+    from pipeline.efdr_files import study_species
+
+    files = pdf_files(fps)
+    if not files:
+        return []
+    session_dir = Path(session_dir)
+    issues: list[ValidationIssue] = []
+
+    def add(severity, kind, message, fids, **details):
+        issues.append(ValidationIssue(
+            severity=severity, platform=PLATFORM, issue_type=kind, message=message,
+            files_involved=list(fids), details=details))
+
+    substance = re.match(r"DTXSID\d+", dtxsid)
+    substance = substance.group(0) if substance else None
+    species = study_species(dtxsid, session_dir)
+    study_number = getattr(structure, "study_number", None)
+    study_groups = list(getattr(structure, "dose_groups", None) or [])
+    animals = dict(getattr(structure, "animals", None) or {})
+    try:
+        study_name = json.loads((session_dir / "identity.json").read_text(encoding="utf-8")).get("name")
+    except (OSError, ValueError, AttributeError):
+        study_name = None
+
+    read: dict[str, list[tuple[str, str, object]]] = {}
+    documents = []
+    for fid, name in sorted(files.items(), key=lambda kv: str(kv[1])):
+        got = _pdf.read(str(session_dir / "files" / name))
+        if got.kind == DOCUMENT:
+            if got.problems:
+                add("error", "pdf_unreadable",
+                    f"{name} is named .pdf, but {got.problems[0]}.", [fid], filename=name)
+            else:
+                documents.append((fid, name))
+            continue
+        what = _KIND_SAY[got.kind]
+        if not got.ok:
+            add("error", "pdf_unreadable",
+                f"{name} is {what}, but it could not be read whole: "
+                f"{'; '.join(got.problems[:3])}"
+                f"{' …' if len(got.problems) > 3 else ''}. Nothing was taken from it.",
+                [fid], filename=name, problems=got.problems)
+            continue
+        # --- whose data the file says it is: another study's is one finding,
+        # and is held against nothing of this one ---
+        head = got.header
+        if substance and head.get("dtxsid") and head["dtxsid"] != substance:
+            add("error", "pdf_other_substance",
+                f"{name} says it is of {head.get('test_article') or 'another test article'} "
+                f"({head['dtxsid']}); this study is of {substance}.",
+                [fid], filename=name, stated=head["dtxsid"], study=substance)
+            continue
+        if study_number and head.get("study_number") and head["study_number"] != study_number:
+            add("error", "pdf_other_study",
+                f"{name} says it is of study {head['study_number']}; this study's "
+                f"workbooks are of study {study_number}.",
+                [fid], filename=name, stated=head["study_number"], study=study_number)
+            continue
+        if species and head.get("species") and head["species"] != species:
+            add("error", "pdf_other_species",
+                f"{name} is of {head['species']} animals; this study's animals are {species}.",
+                [fid], filename=name, stated=head["species"], study=species)
+            continue
+        read.setdefault(got.kind, []).append((fid, name, got))
+        if got.kind != INHALED_DOSE and study_groups:
+            extra = [g for g in got.data.get("dose_groups") or []
+                     if not any(_same(g, s) for s in study_groups)]
+            if extra:
+                add("error", "pdf_other_groups",
+                    f"{name} has the exposure group(s) {_groups(extra)}, which this study "
+                    f"does not have (its groups are {_groups(study_groups)}).",
+                    [fid], filename=name, groups=extra)
+
+    for kind, found in sorted(read.items()):
+        if len(found) > 1:
+            names = [n for _, n, _ in found]
+            add("error", "pdf_twice",
+                f"{' and '.join(names)} are each {_KIND_SAY[kind]}. Only one can be this study's.",
+                [f for f, _, _ in found], filenames=names, read_as=kind)
+
+    # --- the sample sheet against the study's animals ---
+    for fid, name, got in read.get(SAMPLE_SHEET, []):
+        rows = got.data["rows"]
+        by_animal = {r["animal"]: r for r in rows}
+        samples = [r for r in rows if r["fastq"]]
+        if animals:
+            unknown = sorted((a for a in by_animal if a not in animals), key=int)
+            if unknown:
+                add("error", "sample_sheet_animal_unknown",
+                    f"{name} lists {len(unknown)} animal(s) the study's workbooks do not "
+                    f"have: {_named(unknown)}.", [fid], filename=name, animals=unknown)
+            moved = []
+            for a, r in sorted(by_animal.items(), key=lambda kv: int(kv[0])):
+                known = animals.get(a)
+                if not known:
+                    continue
+                dose, selection = known.get("dose"), str(known.get("selection") or "")
+                if dose is not None and not _same(dose, r["dose"]):
+                    moved.append(f"animal {a} ({r['dose']:g} here, {dose:g} in the workbooks)")
+                elif selection and (selection.lower().startswith("core")
+                                    != r["selection"].lower().startswith("core")):
+                    moved.append(f"animal {a} ({r['selection']} here, {selection} in the workbooks)")
+            if moved:
+                add("error", "sample_sheet_group_mismatch",
+                    f"{name} puts {len(moved)} animal(s) in another group than the study's "
+                    f"workbooks do: {_named(moved)}.", [fid], filename=name, animals=moved)
+        tissues = sorted({r["tissue"] for r in samples if r["tissue"]})
+        add("info", "pdf_read",
+            f"{name} lists which animal each genomic sample came from: {len(samples)} "
+            f"sample(s) of {len({r['animal'] for r in samples})} animals "
+            f"({', '.join(t.lower() for t in tissues)}). The genomic samples are traced "
+            f"to their animals with it.",
+            [fid], filename=name, read_as=SAMPLE_SHEET, samples=len(samples))
+
+    # --- the inhaled dose ---
+    stated_dose: dict[float, float] | None = None
+    for fid, name, got in read.get(INHALED_DOSE, []):
+        by_species = got.data["by_species"]
+        unit = got.data.get("unit") or "inhaled dose"
+        # The table carries no identifier, only the name it is headed with.
+        headed = got.header.get("test_article")
+        if headed and study_name and _letters(headed) != _letters(study_name):
+            add("warning", "inhaled_dose_named_otherwise",
+                f"{name} is headed {headed!r}; this study's test article is "
+                f"{study_name!r}. If that is another name for it, nothing is wrong.",
+                [fid], filename=name, stated=headed, study=study_name)
+        if species and species not in by_species:
+            add("error", "inhaled_dose_incomplete",
+                f"{name} states an inhaled dose for {' and '.join(sorted(by_species))}, "
+                f"not for {species}, the animals of this study.", [fid], filename=name)
+            continue
+        if not species:
+            add("info", "pdf_read",
+                f"{name} states the theoretical inhaled dose ({unit}) for "
+                f"{' and '.join(sorted(by_species))}. It is used once the study's species "
+                f"is settled.", [fid], filename=name, read_as=INHALED_DOSE)
+            continue
+        row = {g: v for g, v in by_species[species].items() if v is not None}
+        missing = [g for g in study_groups if not any(_same(g, k) for k in row)]
+        if missing:
+            add("error", "inhaled_dose_incomplete",
+                f"{name} states no inhaled dose for this study's exposure group(s) "
+                f"{_groups(missing)}.", [fid], filename=name, groups=missing)
+            continue
+        stated_dose = row
+        add("info", "pdf_read",
+            f"{name} states the theoretical inhaled dose ({unit}) of each of the "
+            f"{species} exposure groups ({_groups(row)}).",
+            [fid], filename=name, read_as=INHALED_DOSE, species=species)
+
+    # --- the concentration summary ---
+    for fid, name, got in read.get(TISSUE_CONCENTRATION, []):
+        wrong = _pdf.arithmetic(got.data)
+        if wrong:
+            add("error", "concentration_arithmetic",
+                f"{name}: {len(wrong)} normalized value(s) are not the measured value "
+                f"divided by the exposure concentration or the inhaled dose — "
+                f"{_named(wrong[:3])}. Either the file was misread or the document is in error.",
+                [fid], filename=name, values=wrong)
+        legend = got.data.get("inhaled_dose") or {}
+        if stated_dose and legend:
+            differ = [f"{g:g}: {v:g} here, {stated_dose[k]:g} in the inhaled dose table"
+                      for g, v in sorted(legend.items())
+                      for k in stated_dose if _same(g, k) and not _same(v, stated_dose[k])]
+            if differ:
+                add("error", "inhaled_dose_disagrees",
+                    f"{name} was normalized by another inhaled dose than the study's "
+                    f"inhaled dose table states ({_named(differ)}).",
+                    [fid], filename=name, groups=differ)
+        days = ", ".join(str(d) for d in got.data["study_days"])
+        add("info", "pdf_read",
+            f"{name} summarizes the concentrations in "
+            f"{', '.join(m.lower() for m in got.data['matrices'])} on study day(s) {days}, "
+            f"per exposure group. It is kept to be compared with what the application "
+            f"computes from the study's own measurements; it is not combined with them.",
+            [fid], filename=name, read_as=TISSUE_CONCENTRATION)
+
+    if documents:
+        add("info", "pdf_not_read",
+            f"{len(documents)} PDF(s) are not read: each is a table, figure or text made "
+            f"from the study's data, not data itself ({_named(n for _, n in documents)}).",
+            [f for f, _ in documents], filenames=[n for _, n in documents])
+    return [dataclasses.asdict(i) for i in issues]
+
+
+# ---------------------------------------------------------------------------
+# what was read, kept
+# ---------------------------------------------------------------------------
+
+def _plain(value):
+    """JSON's form of what was read: a group's number is a key as "1", "0.5"."""
+    if isinstance(value, dict):
+        return {(f"{k:g}" if isinstance(k, float) else str(k)): _plain(v)
+                for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return value
+
+
+def apply(dtxsid: str, fps: dict, store) -> dict | None:
+    """Keep what the study's PDFs state (the inhaled dose, the concentration
+    summary) as pdf_data.json, each with the file it came from; withdraw it
+    when no such file is left.  A file not read whole gives nothing.  Returns
+    what is now kept, or None."""
+    session_dir = Path(store.session_dir(dtxsid))
+    kept: dict[str, dict] = {}
+    for fid, name in sorted(pdf_files(fps).items(), key=lambda kv: str(kv[1])):
+        got = _pdf.read(str(session_dir / "files" / name))
+        if got.kind in KEPT and got.ok:
+            kept[name] = {
+                "kind": got.kind,
+                "content_hash": _fp_get(fps[fid], "content_hash"),
+                "header": got.header,
+                "data": _plain(got.data),
+            }
+    target = session_dir / DATA_FILE
+    if not kept:
+        if target.exists():
+            target.unlink()
+            logger.info("%s: its PDFs of data are gone; what was read from them is withdrawn", dtxsid)
+        return None
+    out = {"files": kept}
+    if store.read_json(dtxsid, DATA_FILE) != out:
+        store.write_json(dtxsid, DATA_FILE, out)
+        logger.info("%s: data read from %d PDF(s)", dtxsid, len(kept))
+    return out
+
+
+def load(session_dir, kind: str) -> dict | None:
+    """What the study's PDF of this kind states ({"header", "data", …}), or
+    None.  Two files of one kind are an error of the file check, and give
+    nothing here."""
+    try:
+        kept = json.loads((Path(session_dir) / DATA_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    found = [f for f in (kept.get("files") or {}).values() if f.get("kind") == kind]
+    return found[0] if len(found) == 1 else None
+
+
+def inhaled_dose(session_dir, species: str) -> dict[float, float] | None:
+    """{exposure group: theoretical inhaled dose} for a species, or None when
+    the study has no inhaled dose table (or none for the species)."""
+    table = load(session_dir, INHALED_DOSE)
+    row = ((table or {}).get("data") or {}).get("by_species", {}).get(str(species).lower())
+    if not row:
+        return None
+    return {float(g): v for g, v in row.items() if v is not None}

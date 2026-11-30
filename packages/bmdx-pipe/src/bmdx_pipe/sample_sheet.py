@@ -10,7 +10,9 @@ publishes it with the genomic data:
   * NIEHS-07 … 10: ``per_sample_summary … .xlsx`` — "Sample name" → "Animal ID",
     "Tissue";
   * NIEHS-02 … 06: the microarray sample list — "GeneChip File Name" →
-    "Animal #".
+    "Animal #";
+  * NIEHS-12, 13: ``… Animal_and_Fastaq_Metadata … .pdf`` — "FASTQ File Name"
+    → "Animal Number", "Tissue", deposited only as a PDF (pdf_data).
 
 A sheet is recognised by its column names (a sample column and an animal
 column in one of its first rows), whatever the file is called.
@@ -64,6 +66,10 @@ def _columns(header: list) -> tuple[int | None, int | None, int | None]:
 def read_sample_sheet(path: str) -> dict[str, dict]:
     """{sample key: {"sample", "animal_id", "tissue"}} from a sample sheet; {}
     when the file has no sheet with a sample and an animal column."""
+    if str(path).lower().endswith(".pdf"):
+        from .pdf_data import sample_map
+        return sample_map(path)
+
     import openpyxl
 
     try:

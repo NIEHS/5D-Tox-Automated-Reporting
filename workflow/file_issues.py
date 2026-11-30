@@ -217,6 +217,68 @@ ISSUES: dict[str, Words] = {
         say="{message}",
         what_to_do="Remove the one that is not this study's.",
         group="fix"),
+    # --- the data deposited only as a PDF (pipeline.pdf_data) -----------------
+    "pdf_read": Words(
+        say="{message}",
+        group="expected"),
+    "pdf_not_read": Words(
+        say="{message}",
+        group="expected"),
+    "pdf_unreadable": Words(
+        say="{message}",
+        what_to_do="Bring in the file as it was deposited. If it is that file, "
+                   "the application cannot read it, and it has to be removed.",
+        group="fix"),
+    "pdf_other_substance": Words(
+        say="{message}",
+        what_to_do="Remove it. It belongs to the study of that test article.",
+        group="fix"),
+    "pdf_other_study": Words(
+        say="{message}",
+        what_to_do="Remove it. It belongs to that study.",
+        group="fix"),
+    "pdf_other_species": Words(
+        say="{message}",
+        what_to_do="Remove it here and bring it into the study of that species.",
+        group="fix"),
+    "pdf_other_groups": Words(
+        say="{message}",
+        what_to_do="Either it is another study's file, or a workbook of this "
+                   "study is missing a group. Remove the one that is wrong.",
+        group="fix"),
+    "pdf_twice": Words(
+        say="{message}",
+        what_to_do="Remove the one that is not this study's.",
+        group="fix"),
+    "sample_sheet_animal_unknown": Words(
+        say="{message}",
+        what_to_do="Either the list is another study's, or a study workbook is "
+                   "missing animals. Remove or replace the one that is wrong.",
+        group="fix"),
+    "sample_sheet_group_mismatch": Words(
+        say="{message}",
+        what_to_do="The list and the workbooks cannot both be right. Replace "
+                   "the one that is wrong.",
+        group="fix"),
+    "inhaled_dose_incomplete": Words(
+        say="{message}",
+        what_to_do="Bring in the inhaled dose table deposited with this study, "
+                   "or remove this one.",
+        group="fix"),
+    "inhaled_dose_named_otherwise": Words(
+        say="{message}",
+        what_to_do="If it is another test article's table, remove it.",
+        group="look"),
+    "concentration_arithmetic": Words(
+        say="{message}",
+        what_to_do="Compare the named values with the document. If the document "
+                   "prints them so, it is in error and has to be removed.",
+        group="fix"),
+    "inhaled_dose_disagrees": Words(
+        say="{message}",
+        what_to_do="One of the two files is another study's or an older version. "
+                   "Replace it.",
+        group="fix"),
     "excluded_values_unreadable": Words(
         say="{files} names the values left out of the analysis, but it cannot "
             "be read: {message}",

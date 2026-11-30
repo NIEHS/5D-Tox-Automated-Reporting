@@ -278,6 +278,14 @@ def validate_step(dtxsid: str, store: PoolStore) -> dict:
     report_dict["issues"] = report_dict["issues"] + efdr_files.check(
         fps, dtxsid, store.session_dir(dtxsid))
 
+    # The data a package deposits only as a PDF (the sample sheet, the inhaled
+    # dose, the concentration summary): read whole or not at all, held against
+    # the study, and kept for the readers that need it.
+    from pipeline import pdf_data
+    report_dict["issues"] = report_dict["issues"] + pdf_data.check(
+        fps, dtxsid, store.session_dir(dtxsid), structure)
+    pdf_data.apply(dtxsid, fps, store)
+
     store.write_json(dtxsid, "validation_report.json", report_dict)
     return report_dict
 

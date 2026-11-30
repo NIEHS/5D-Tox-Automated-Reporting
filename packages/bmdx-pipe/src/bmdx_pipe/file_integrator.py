@@ -62,6 +62,8 @@ logger = logging.getLogger(__name__)
 TIER_XLSX = 1
 TIER_TXT_CSV = 2
 TIER_BM2 = 3
+# A PDF is read for what it states; it is never one of a platform's tiers.
+TIER_PDF = 4
 
 # Platform detection patterns — maps filename substrings (case-insensitive)
 # to (platform, data_type) tuples.  The order matters: more specific patterns
@@ -559,8 +561,9 @@ class FileFingerprint:
     Fields:
       file_id       — UUID from upload (links back to _bm2_uploads/_data_uploads)
       filename      — original filename as uploaded
-      file_type     — "xlsx", "txt", "csv", or "bm2"
-      tier          — precedence rank: 1=xlsx, 2=txt/csv, 3=bm2
+      file_type     — "xlsx", "txt", "csv", "bm2", or "pdf"
+      tier          — precedence rank: 1=xlsx, 2=txt/csv, 3=bm2 (4: a PDF,
+                      which is no tier of a platform)
 
       ts_added      — ISO 8601 timestamp when file entered the pool
       ts_filesystem — ISO 8601 file mtime from the OS (None if unavailable)
@@ -583,7 +586,9 @@ class FileFingerprint:
                       "study_facts" (study_facts: what no data file records,
                       stated in a workbook; no platform), or
                       "excluded_values" (excluded_values: the values the package
-                      says were left out of the analysis; no platform)
+                      says were left out of the analysis; no platform), or,
+                      of a PDF (pdf_data): "sample_sheet", "inhaled_dose",
+                      "tissue_concentration", or "document" (not read)
       endpoint_names — e.g., ["SD0", "SD5"] or ["Liver Weight Absolute", ...]
       animal_ids    — e.g., ["101", "102", ...] — for cross-tier count comparison
       n_animals_by_dose — {0.0: 10, 4.0: 8, ...} — animals per dose group
@@ -1836,6 +1841,32 @@ def derived_source(path: str) -> str | None:
     return None
 
 
+def fingerprint_pdf(file_id: str, filename: str, path: str, ts_added: str) -> FileFingerprint:
+    """A PDF: what it is (pdf_data) and, for the three kinds read as data,
+    what it says of the study — its number, species, sexes and groups.
+
+    ``data_type`` is the kind: "sample_sheet", "inhaled_dose",
+    "tissue_concentration", or "document" (a report component made from the
+    data, of which nothing is read).  No platform: a PDF is never combined
+    with the study's tables.
+    """
+    from .pdf_data import read
+
+    fp = FileFingerprint(
+        file_id=file_id, filename=filename, file_type="pdf", tier=TIER_PDF,
+        ts_added=ts_added, ts_filesystem=_get_filesystem_timestamp(path),
+    )
+    got = read(path)
+    fp.platform, fp.data_type = None, got.kind
+    fp.study_number = got.header.get("study_number")
+    fp.species = got.header.get("species")
+    if got.ok:
+        fp.sexes = list(got.data.get("sexes") or [])
+        fp.dose_groups = list(got.data.get("dose_groups") or [])
+        fp.dose_unit = got.data.get("dose_unit") or got.data.get("group_unit")
+    return fp
+
+
 def fingerprint_file(
     file_id: str,
     filename: str,
@@ -1869,6 +1900,8 @@ def fingerprint_file(
         fp.dose_unit = fp.dose_unit or sidecar_dose_unit(path)
     elif file_type == "bm2":
         fp = fingerprint_bm2(file_id, filename, path, ts_added, bm2_json)
+    elif file_type == "pdf":
+        fp = fingerprint_pdf(file_id, filename, path, ts_added)
     else:
         # Unknown file type — return a minimal fingerprint
         logger.warning("Unknown file type '%s' for %s", file_type, filename)
@@ -2457,6 +2490,10 @@ def _check_redundancy(
     seen: dict[tuple, str] = {}  # signature → first file_id
 
     for fid, fp in fingerprints.items():
+        if fp.file_type == "pdf":
+            # No measurements are fingerprinted of a PDF, so every two "look
+            # alike"; two of one kind are the PDF check's finding.
+            continue
         if fp.data_type == EFDR_NULL:
             # Generated null data: every such project has no animals, sexes or
             # measurements read, so all of them "look alike" and none is a copy.

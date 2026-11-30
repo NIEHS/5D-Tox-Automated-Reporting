@@ -299,6 +299,7 @@ dependencies = [
     { name = "lmdb" },
     { name = "openpyxl" },
     { name = "orjson" },
+    { name = "pypdf" },
     { name = "python-docx" },
     { name = "scipy" },
 ]
@@ -308,6 +309,7 @@ requires-dist = [
     { name = "lmdb", specifier = ">=1.7.5" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "orjson", specifier = ">=3.11.7" },
+    { name = "pypdf", specifier = ">=7.1.0" },
     { name = "python-docx", specifier = ">=1.2.0" },
     { name = "scipy", specifier = ">=1.14.0" },
 ]

@@ -42,7 +42,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 #: What a study's data comes in (no size limit).
-ACCEPTED = (".bm2", ".csv", ".txt", ".xlsx", ".zip", ".units.json")
+ACCEPTED = (".bm2", ".csv", ".pdf", ".txt", ".xlsx", ".zip", ".units.json")
 
 #: Files the application writes beside a table; never brought in.
 WRITTEN_BY_THE_APPLICATION = (".sidecar.json",)
@@ -55,6 +55,7 @@ _MAX_UNPACKED = 4 * 1024 * 1024 * 1024
 #: The first bytes each kind of file begins with.
 _BM2_HEADER = b"\xac\xed\x00\x05"      # a Java serialized stream
 _ZIP_HEADER = b"PK\x03\x04"
+_PDF_HEADER = b"%PDF-"
 
 
 @dataclass
@@ -129,6 +130,8 @@ def looks_like(path: Path, ending: str) -> bool:
         return head.startswith(_BM2_HEADER)
     if ending in (".xlsx", ".zip"):
         return head.startswith(_ZIP_HEADER)
+    if ending == ".pdf":
+        return _PDF_HEADER in head[:1024]
     if ending in (".csv", ".txt", _UNITS):
         if b"\x00" in head:
             return False
@@ -335,7 +338,7 @@ def _row_for(name: str, path: Path, from_zip: str | None, already: dict,
                    say=(f"Left out: a {kind} is not a data file."
                         if from_zip else
                         f"A {kind} is not a data file. A study's data comes as .bm2, "
-                        f".csv, .txt, .xlsx, or a zip of these."),
+                        f".csv, .pdf, .txt, .xlsx, or a zip of these."),
                    from_zip=from_zip, path=path)
     if not looks_like(path, ending):
         return _refused(path, "content_mismatch",

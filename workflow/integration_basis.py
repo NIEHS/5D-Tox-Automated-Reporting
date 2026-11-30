@@ -73,6 +73,11 @@ def compute_basis(report: dict | None, precedence: list | None) -> str | None:
         d = _fp_dict(fp)
         if d.get("data_type") == EFDR_NULL:
             continue
+        # A PDF is read for what it states and kept beside the dataset
+        # (pipeline.pdf_data), except the sample sheet, which the dataset's
+        # samples are traced with.
+        if d.get("file_type") == "pdf" and d.get("data_type") != "sample_sheet":
+            continue
         files[str(d.get("filename"))] = {k: v for k, v in sorted(d.items())
                                          if k not in VOLATILE_FP_FIELDS}
     coverage = {}

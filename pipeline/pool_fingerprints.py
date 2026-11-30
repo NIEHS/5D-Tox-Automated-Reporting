@@ -96,7 +96,7 @@ def fingerprint_and_store(
         file_id:   UUID from upload.
         filename:  Original filename.
         path:      Absolute path to the file on disk.
-        file_type: "xlsx", "txt", "csv", or "bm2".
+        file_type: "xlsx", "txt", "csv", "bm2", or "pdf".
         dtxsid:    The DTXSID session this file belongs to.
         bm2_json:  Pre-loaded BMDProject dict (optional, for bm2 files).
 
@@ -480,7 +480,7 @@ def ensure_fingerprints(dtxsid: str, force: bool = False) -> dict:
         if not data_file.is_file() or data_file.name in fingerprinted:
             continue
         ext = data_file.suffix.lower().lstrip(".")
-        if ext not in ("xlsx", "txt", "csv", "bm2"):
+        if ext not in ("xlsx", "txt", "csv", "bm2", "pdf"):
             continue
         fid = f"scan-{data_file.name}"
         fingerprint_and_store(fid, data_file.name, str(data_file), ext, dtxsid)
