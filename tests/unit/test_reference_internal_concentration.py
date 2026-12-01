@@ -181,6 +181,23 @@ def test_the_rows_normalized_by_the_inhaled_dose_match_published(
     assert cells == 6 * len(doses)
     assert differ == {}
 
+    # The laboratory's own summary of the same concentrations (the PA48 PDF of
+    # the package): every cell of it — value, significance mark, animals — is
+    # the computed table's.  NIEHS-12's mouse summary prints five standard
+    # errors with one figure fewer ("0.80" for "0.800"), as its book does.
+    from bmdx_pipe import pdf_data as reader
+    from pipeline.pdf_compare import compare_concentration
+
+    summary = reader.read(str(REFERENCE_DIR / report / (
+        f"{STUDIES[report][species]}_PA48_Blood_and_Tissue_Concentration.pdf")))
+    assert summary.ok, summary.problems
+    compared = compare_concentration(built["table_data"], summary.data)
+    assert compared["differences"] == []
+    assert compared["cells"] == 18 * len(doses)
+    otherwise = 5 if (report, species) == ("NIEHS-12", "mouse") else 0
+    assert len(compared["printed_otherwise"]) == otherwise
+    assert compared["same"] == compared["cells"] - otherwise
+
     # The footnotes the published table carries for them, in its words (the
     # books differ among themselves only in the serial comma).
     note = next(f["text"] for f in published["footnotes"]

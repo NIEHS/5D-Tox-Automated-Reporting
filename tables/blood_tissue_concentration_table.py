@@ -359,7 +359,11 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
                             per_inhaled[dk] = cells[dk] if not v else _fmt(
                                 [x / inhaled[d] for x in v], rules.sig_figs)
                 row(matrix, is_heading=True)
-                row(concentration_label(matrix, unit), cells, sig_figs=rules.sig_figs)
+                # The animals behind each value, for what compares the table
+                # with another's (pipeline.pdf_compare); no surface prints it.
+                counted = {js_dose_key(d): len(v) for d, v in values_by_dose.items() if v}
+                row(concentration_label(matrix, unit), cells, sig_figs=rules.sig_figs,
+                    n=counted)
                 # The notes on a row's analysis sit on it (NIEHS-12/13): the
                 # statistics on its label, the 0-group BD rule on that BD.
                 if markers:
@@ -369,7 +373,7 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
                 if by_inhaled and any(d != control for d in doses):
                     inhaled_groups += [d for d in doses if d != control and d not in inhaled_groups]
                     row(normalized_label(matrix, unit, f"({inhaled_unit})"),
-                        per_inhaled, sig_figs=rules.sig_figs)
+                        per_inhaled, sig_figs=rules.sig_figs, n=counted)
                     add_marker_ref(rows[-1], "label", "inhaled_dose")
                     add_marker_ref(rows[-1], "label", "normalized")
                     if control is not None:
@@ -377,7 +381,7 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
                 if any(d != control for d in doses):
                     any_normalized = True
                     row(normalized_label(matrix, unit, dose_unit),
-                        normalized, sig_figs=rules.sig_figs)
+                        normalized, sig_figs=rules.sig_figs, n=counted)
                     add_marker_ref(rows[-1], "label", "normalized")
                     if control is not None:
                         mark_first(rows[-1], js_dose_key(control), "not_applicable")

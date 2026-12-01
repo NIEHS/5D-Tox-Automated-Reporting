@@ -87,3 +87,6 @@ same data and is not copied.
   `tests/unit/test_reference_internal_concentration.py`.
 - `108020005_Individual_Animal_Body_Weight_Data_Mice.xlsx`: the mouse study's body weights,
   for its inhaled dose.
+- **PA48 concentration summaries**: `*_PA48_Blood_and_Tissue_Concentration.pdf`,
+  the laboratory's summary the computed internal concentration table is compared
+  with, cell by cell (`pipeline.pdf_compare`).

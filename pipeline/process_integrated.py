@@ -837,6 +837,11 @@ async def _get_sections(ctx):
                     # table normalizes by it as well as by the exposure.
                     inhaled_dose=_pdf_data.inhaled_dose_for(dtxsid, session_dir),
                 )
+                # The table held against the laboratory's own summary of the
+                # same concentrations, where the study's files have it (the
+                # PA48 PDF, ADR-0041): every cell compared, the result kept.
+                from pipeline.pdf_compare import record_concentration_comparison
+                record_concentration_comparison(session_dir, (tc_result or {}).get("table_data"))
                 if tc_result and tc_result.get("table_data"):
                     # A paragraph LIST, matching every other card's narrative shape
                     # (generate_platform_narrative returns list[str]). A bare string
