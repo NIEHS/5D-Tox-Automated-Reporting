@@ -273,6 +273,12 @@ REFUSALS: dict[str, Refusal] = {
         "study's NOEL and LOEL would suggest ({keys}). For each, a reviewer decides "
         "whether it is an unreliable estimate of potency (UREP) or a reliable one, and "
         "says why; then run Process again, and publish."), "bmd_review"),
+    "comparison_differs": Refusal(409, (
+        "The report can't be published yet: a table the application computed differs "
+        "from the laboratory's own summary of it among the study's files ({keys}). "
+        "Each difference is listed with the result of Process. Either the data or the "
+        "summary is not this study's as analyzed; replace the one that is wrong and "
+        "run Process again, then publish."), "process"),
     "citations_not_checked": Refusal(409, (
         "The report can't be published yet: its citations have not been checked. "
         "Check the citations (the last step before publishing), then publish."), "citations"),
