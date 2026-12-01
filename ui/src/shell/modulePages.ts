@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { ReviewPage } from '../modules/d1'
+import { SetupPage } from '../modules/d5'
 import { WritingPage } from '../modules/d2'
 import { FilesPage } from '../modules/m2'
 import { CombinedData } from '../modules/m3'
@@ -21,6 +22,7 @@ export const MODULE_PAGES: Record<string, ComponentType> = {
   process: ProcessPage, // P1 Process (the demo path's S2)
   writing: WritingPage, // D2 Written sections and its Citations tab (S3, S4)
   review: ReviewPage, // D1 Review the report: the Bookshelf view, approvals, the Word document (S5)
+  setup: SetupPage, // D5 Report setup, first version: who wrote the report and how it is published
 }
 
 /** Whether the module of this route segment has a page (not the placeholder). */

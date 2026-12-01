@@ -29,7 +29,7 @@ export const MODULES: readonly ModuleInfo[] = [
   { id: 'D2', slug: 'writing', title: 'Written sections', purpose: 'Draft the Background, the Summary and the other written text.', group: 'document' },
   { id: 'D3', slug: 'preview', title: 'Preview and downloads', purpose: 'See the report as it will be delivered, and download it.', group: 'document' },
   { id: 'D4', slug: 'handoff', title: 'Word and Overleaf', purpose: 'Hand the report out for editing, bring the edits back, see what changed.', group: 'document' },
-  { id: 'D5', slug: 'setup', title: 'Report setup', purpose: 'The report structure, its styles, its authors and publication details.', group: 'document' },
+  { id: 'D5', slug: 'setup', title: 'Report setup', purpose: 'Who wrote the report and how it is published: its authors, contributors and publication details.', group: 'document' },
   { id: 'D6', slug: 'bookshelf', title: 'Bookshelf', purpose: 'The report as it will look on NCBI Bookshelf.', group: 'document' },
 ]
 

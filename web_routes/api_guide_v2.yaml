@@ -406,6 +406,40 @@ groups:
 
   - key: facts
     operations:
+      - op: GET /api/v2/studies/{dtxsid}/report-details
+        title: Show who wrote the report and how it is published (new interface)
+        does: >
+          The authors and contributors, the publication details (report
+          number, DOI, date) and the strain designation of the title, as they
+          are on record, with the lines the report prints from them. It says
+          which of them the session states: a report over several studies
+          states the people and the publication details, each of its studies
+          its own strain designation; a published book's content states none.
+        reads: "`front_matter.json`."
+        code:
+          - ui_api.setup.details_view
+          - pipeline.report_details.load
+          - pipeline.report_details.printed
+        notebook: 9. State what the data doesn't record
+      - op: PUT /api/v2/studies/{dtxsid}/report-details
+        title: State who wrote the report and how it is published (new interface)
+        does: >
+          Typed by a person: these are details of the report, not of the
+          data, and no data file records them. What is stated is checked
+          whole and written whole: a row names its person, a person is listed
+          once, a DOI is a DOI; with anything wrong nothing is saved and the
+          answer says what and where. Only the parts that are the session's
+          to state are taken. Nothing computed changes; every view of the
+          report prints the new details from then on.
+        reads: "`front_matter.json`."
+        writes: >
+          `front_matter.json`; the file as it was, under
+          `history/_report_details/`.
+        code:
+          - ui_api.setup.save_details
+          - safeguards.guarded.record_report_details
+          - pipeline.report_details.record
+        notebook: 9. State what the data doesn't record
       - op: GET /api/v2/vocabularies
         title: List the permitted values for study facts
         does: >
