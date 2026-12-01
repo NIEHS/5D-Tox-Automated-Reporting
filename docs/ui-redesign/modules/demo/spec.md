@@ -224,6 +224,15 @@ Backend:
   It takes no run parameters: the study's declarations decide (Gate 0 Q11's
   direction).
 - `GET /api/workflow/{id}/study-parameters` (exists).
+- `GET /api/v2/studies/{id}/comparisons` (built 2026-12-01, ADR-0041): where the
+  study's files hold the laboratory's own summary of a table the analysis
+  computes (the PA48 concentration summary), a card says whether the two agree,
+  each difference in a sentence, and the cells printed with other figures (not
+  a difference). **A difference holds publishing** (the publish checklist's
+  `comparison.differs` item, cleared here; a report's item names the study and
+  links to that study's Process). Nothing on the page settles one: the file
+  that is wrong is replaced on Study files and the analysis run again. The
+  summary's row on Study files says the same in one line (`row.comparison`).
 
 ### S3. Written sections (`writing`): how each was written, and under which prompt
 
