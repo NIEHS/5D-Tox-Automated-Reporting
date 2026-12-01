@@ -111,3 +111,102 @@ def test_process_keeps_the_comparison_and_withdraws_it_with_the_summary(tmp_path
     (tmp_path / "pdf_data.json").unlink()
     assert pdf_compare.record_concentration_comparison(tmp_path, _table()) is None
     assert pdf_compare.load(tmp_path) is None
+
+
+# --- what a person reads of it, and what holds publishing ----------------------
+
+def _kept(content_hash="h"):
+    return {"files": {"PA48.pdf": {"kind": "tissue_concentration", "content_hash": content_hash,
+                                   "header": {}, "data": _summary()}}}
+
+
+def _record(table, content_hash="h"):
+    return {"tissue_concentration": {"against": "PA48.pdf", "content_hash": content_hash,
+                                     **compare_concentration(table, _summary())}}
+
+
+def test_a_study_without_the_summary_has_no_comparison():
+    assert pdf_compare.status_of(None, None) is None
+    assert pdf_compare.status_of({"files": {}}, _record(_table())) is None
+    assert pdf_compare.blocking(None, None) == []
+
+
+def test_a_comparison_not_made_or_made_against_a_replaced_file_says_so_and_does_not_block():
+    for records in (None, _record(_table(), content_hash="an earlier file")):
+        got = pdf_compare.status_of(_kept(), records)
+        assert got["state"] == "not_made" and "Process makes the comparison" in got["say"]
+        assert pdf_compare.blocking(_kept(), records) == []
+
+
+def test_agreement_is_said_with_what_was_compared():
+    got = pdf_compare.status_of(_kept(), _record(_table()))
+    assert got["state"] == "agrees" and got["cells"] == 9
+    assert got["say"] == ("The computed concentration table agrees with PA48.pdf in all 9 "
+                          "cells: the value, the significance mark and the number of animals "
+                          "of each.")
+    assert pdf_compare.blocking(_kept(), _record(_table())) == []
+
+
+def test_the_same_numbers_with_other_figures_do_not_block_and_are_said():
+    records = _record(_change(_table(), 4, "1", "92.8 ± 6.7"))
+    got = pdf_compare.status_of(_kept(), records)
+    assert got["state"] == "agrees"
+    assert "1 of them print the same numbers with other figures (for example 92.8 ± 6.7 and " \
+           "92.8 ± 6.70)" in got["say"]
+    assert got["printed_otherwise"] == [
+        "Blood concentration normalized by the inhaled dose, study day 4, group 1: "
+        "computed 92.8 ± 6.7, the summary states 92.8 ± 6.70."]
+    assert pdf_compare.blocking(_kept(), records) == []
+
+
+def test_a_real_difference_is_said_in_words_and_holds_publishing():
+    records = _record(_change(_table(), 3, "1", "153 ± 11.0*"))
+    got = pdf_compare.status_of(_kept(), records)
+    assert got["state"] == "differs" and "This holds publishing." in got["say"]
+    assert got["differences"] == [
+        "Blood concentration, study day 4, group 1: the value differs — computed 153 ± 11.0, "
+        "the summary states 152 ± 11.0."]
+    assert pdf_compare.blocking(_kept(), records) == [{
+        "section_key": "comparison:tissue_concentration", "reason": "comparison_differs",
+        "count": 1, "against": "PA48.pdf"}]
+
+
+class _Store:
+    """The reads the publish verdict makes, from a dict of sessions' files."""
+
+    def __init__(self, sessions):
+        self.sessions = sessions
+
+    def read_json(self, dtxsid, name):
+        return self.sessions.get(dtxsid, {}).get(name)
+
+    def read_section_dicts(self, dtxsid):
+        return {}
+
+
+def test_the_publish_verdict_is_held_by_a_difference_in_a_study_of_the_report(monkeypatch):
+    from rendering import citations_validate
+    from safeguards.publish import require_publishable
+    from safeguards.refusals import Refused
+    from workflow.engine import WorkflowEngine
+
+    monkeypatch.setattr(citations_validate, "status", lambda *a, **k: {"state": citations_validate.PASSED})
+    differs = _record(_change(_table(), 3, "1", "153 ± 11.0*"))
+    store = _Store({
+        "DTXSID9000077": {"studies.json": {"rat": "DTXSID9000077_rat"}},
+        "DTXSID9000077_rat": {"pdf_data.json": _kept(), "pdf_comparison.json": differs},
+    })
+    verdict = WorkflowEngine("DTXSID9000077", store).publish_readiness()
+    assert verdict == {"can_publish": False, "blocking": [{
+        "section_key": "comparison:DTXSID9000077_rat:tissue_concentration",
+        "reason": "comparison_differs", "count": 1, "against": "PA48.pdf",
+        "session": "DTXSID9000077_rat"}]}
+    try:
+        require_publishable("DTXSID9000077", store)
+    except Refused as refused:
+        assert refused.code == "comparison_differs" and "1 cell(s)" in str(refused)
+    else:
+        raise AssertionError("published over a difference")
+
+    store.sessions["DTXSID9000077_rat"]["pdf_comparison.json"] = _record(_table())
+    assert WorkflowEngine("DTXSID9000077", store).publish_readiness()["can_publish"] is True

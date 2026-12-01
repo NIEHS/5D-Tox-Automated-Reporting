@@ -17,6 +17,11 @@ study-day concentration table (tables.blood_tissue_concentration_table).
         Process's: the comparison kept as pdf_comparison.json, with the file it
         was made against; withdrawn when the study has no such summary.
     load(session_dir) -> the kept comparisons, or None
+    status(session_dir) -> the comparison as a person reads it: its state
+        ("agrees", "differs", "not_made"), counts, and each difference in words
+    blocking(kept, records) -> the comparisons that hold publishing: a real
+        difference does (the maintainer, 2026-12-01); the same numbers printed
+        with other figures do not
 
 A cell is one group's value in one row: the measured concentration, or it
 normalized by the inhaled dose or by the exposure concentration, of one matrix
@@ -207,3 +212,87 @@ def load(session_dir) -> dict | None:
         return json.loads((Path(session_dir) / RECORD_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+_BASIS_SAY = {"measured": "concentration",
+              "per_dose": "concentration normalized by the inhaled dose",
+              "per_concentration": "concentration normalized by the exposure"}
+_KIND_SAY = {"value": "the value", "mark": "the significance mark",
+             "n": "the number of animals", "state": "whether there is a value"}
+
+
+def difference_say(one: dict) -> str:
+    """One difference (or one cell printed otherwise) in words."""
+    where = (f"{one.get('matrix', '')} {_BASIS_SAY.get(one.get('basis'), one.get('basis') or '')}, "
+             f"study day {one.get('study_day')}").strip()
+    if one.get("group") is not None:
+        where += f", group {one['group']:g}"
+    if one.get("kind") == "missing":
+        return f"{where}: {one.get('say')}."
+    what = _KIND_SAY.get(one.get("kind"))
+    lead = f"{where}: " + (f"{what} differs — " if what else "")
+    return f"{lead}computed {one.get('computed')}, the summary states {one.get('stated')}."
+
+
+def status(session_dir) -> dict | None:
+    """The concentration comparison as a person reads it, or None when the
+    study has no PA48 summary among its files.
+
+    {"state": "agrees" | "differs" | "not_made", "against", "cells", "same",
+     "printed_otherwise": [words], "differences": [words], "say"}.
+    "not_made": the summary is there and Process has not run since it came, or
+    the summary was replaced after the comparison was made."""
+    from pipeline import pdf_data
+
+    def read(name):
+        try:
+            return json.loads((Path(session_dir) / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+
+    return status_of(read(pdf_data.DATA_FILE), read(RECORD_FILE))
+
+
+def status_of(kept: dict | None, records: dict | None) -> dict | None:
+    """``status`` from the two files' contents: what the study's PDFs state
+    (pdf_data.json) and the comparisons Process kept (pdf_comparison.json)."""
+    from pipeline import pdf_data
+
+    found = [f for f in ((kept or {}).get("files") or {}).values()
+             if f.get("kind") == pdf_data.TISSUE_CONCENTRATION]
+    summary = found[0] if len(found) == 1 else None
+    if not summary:
+        return None
+    record = (records or {}).get("tissue_concentration")
+    if not record or record.get("content_hash") != summary.get("content_hash"):
+        return {"state": "not_made", "against": (record or {}).get("against"), "cells": 0,
+                "same": 0, "printed_otherwise": [], "differences": [],
+                "say": ("The computed concentration table has not been compared with the "
+                        "laboratory's summary yet. Process makes the comparison.")}
+    differences = [difference_say(d) for d in record.get("differences") or []]
+    otherwise = [difference_say(d) for d in record.get("printed_otherwise") or []]
+    cells, name = record.get("cells", 0), record.get("against") or "the laboratory's summary"
+    if differences:
+        say = (f"The computed concentration table differs from {name} in "
+               f"{len(differences)} of {cells} cells. This holds publishing.")
+    else:
+        say = (f"The computed concentration table agrees with {name} in all {cells} cells: "
+               f"the value, the significance mark and the number of animals of each.")
+        if otherwise:
+            say += (f" {len(otherwise)} of them print the same numbers with other figures "
+                    f"(for example {record['printed_otherwise'][0]['computed']} and "
+                    f"{record['printed_otherwise'][0]['stated']}).")
+    return {"state": "differs" if differences else "agrees", "against": record.get("against"),
+            "cells": cells, "same": record.get("same", 0), "printed_otherwise": otherwise,
+            "differences": differences, "say": say}
+
+
+def blocking(kept: dict | None, records: dict | None) -> list[dict]:
+    """What of the study's comparisons holds publishing, as publish-gate
+    entries ``{section_key, reason, count, against}`` — from the two files'
+    contents (``status_of``)."""
+    got = status_of(kept, records)
+    if not got or got["state"] != "differs":
+        return []
+    return [{"section_key": "comparison:tissue_concentration", "reason": "comparison_differs",
+             "count": len(got["differences"]), "against": got["against"]}]
