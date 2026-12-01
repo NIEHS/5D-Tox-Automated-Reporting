@@ -39,3 +39,6 @@ The bundle's `108020007_…` workbook holds the same data and is not copied.
   inhaled dose is read from and checked against, and by which the internal
   concentration tables' mg/kg/day rows are computed —
   `tests/unit/test_reference_internal_concentration.py`.
+- **PA48 concentration summaries**: `*_PA48_Blood_and_Tissue_Concentration.pdf`,
+  the laboratory's summary the computed internal concentration table is compared
+  with, cell by cell (`pipeline.pdf_compare`).

@@ -95,8 +95,16 @@ The intake refused a PDF.
 - A table reference in prose (`[[xref:id]]`) now takes its number from the
   nodes the report renders, in the HTML and the Word file; the Word file
   printed the token itself before, and the HTML the number of another tree.
-- Not done here: the comparison of the computed concentration table with the
-  PA48 summary.
+- **The computed concentration table is compared with the PA48 summary**
+  (`pipeline/pdf_compare.py`, 2026-12-01): every cell's printed mean ±
+  standard error, significance mark and number of animals. Process makes the
+  comparison and keeps it in `pdf_comparison.json`, with the file it was made
+  against. A cell is the same, printed otherwise (the same numbers with other
+  figures), or a difference, which is named with its kind. Across NIEHS-12 and
+  NIEHS-13, rat and mouse, 468 cells: no difference; 5 cells of NIEHS-12's
+  mouse summary print a standard error with one figure fewer.
+  Not decided: where a difference is shown to a person, and whether one
+  blocks.
 - Not derived: whether a processed study is out of date because an inhaled
   dose document arrived after Process. The rows appear at the next Process.
 - Not decided: whether the other PDFs (the laboratory's statistical tables,
