@@ -231,6 +231,92 @@ describe('the act', () => {
   })
 })
 
+describe('a computed table against the laboratory’s summary', () => {
+  const comparison = {
+    what: 'tissue_concentration',
+    title: 'Blood and tissue concentrations',
+    against: 'PA48_Summary.pdf',
+    cells: 126,
+  }
+  const served = (one: object) =>
+    server.use(
+      http.get(`/api/v2/studies/${DEMO_LIVE_RAT}/comparisons`, () =>
+        HttpResponse.json({ id: DEMO_LIVE_RAT, comparisons: [{ ...comparison, ...one }] }),
+      ),
+    )
+
+  it('is not shown for a study without such a summary', async () => {
+    setDemoStage('processed')
+    await open(DEMO_LIVE_RAT)
+    await screen.findByTestId('pins')
+    expect(screen.queryByTestId('comparisons')).not.toBeInTheDocument()
+  })
+
+  it('says the two agree, and lists the cells printed with other figures as no difference', async () => {
+    setDemoStage('processed')
+    served({
+      state: 'agrees',
+      say: 'The computed concentration table agrees with PA48_Summary.pdf in all 126 cells.',
+      same: 125,
+      differences: [],
+      printed_otherwise: ['Blood measured, study day 4, group 10: computed 0.8, the summary states 0.80.'],
+      blocks_publishing: false,
+    })
+    await open(DEMO_LIVE_RAT)
+    const card = await screen.findByTestId('comparison-tissue_concentration')
+    expect(card).toHaveTextContent('Agrees')
+    expect(card).toHaveTextContent('against PA48_Summary.pdf')
+    expect(card).toHaveTextContent('in all 126 cells')
+    expect(screen.queryByTestId('comparison-differs-tissue_concentration')).not.toBeInTheDocument()
+    const otherwise = screen.getByTestId('comparison-otherwise-tissue_concentration')
+    expect(otherwise).toHaveTextContent('not a difference, and it does not hold publishing')
+    expect(otherwise).toHaveTextContent('computed 0.8, the summary states 0.80')
+  })
+
+  it('lists each difference, says it holds publishing, and that a file settles it', async () => {
+    setDemoStage('processed')
+    served({
+      state: 'differs',
+      say: 'The computed concentration table differs from PA48_Summary.pdf in 2 of 126 cells. This holds publishing.',
+      same: 124,
+      differences: [
+        'Blood measured, study day 4, group 100: computed 1.2 ± 0.1, the summary states 1.3 ± 0.1.',
+        'Liver measured, study day 4, group 10: the number of animals differs — computed 5, the summary states 4.',
+      ],
+      printed_otherwise: [],
+      blocks_publishing: true,
+    })
+    await open(DEMO_LIVE_RAT)
+    const differs = await screen.findByTestId('comparison-differs-tissue_concentration')
+    expect(differs).toHaveTextContent('in 2 of 126 cells. This holds publishing.')
+    const cells = within(differs).getByRole('list', { name: 'The cells that differ' })
+    expect(within(cells).getAllByRole('listitem')).toHaveLength(2)
+    expect(cells).toHaveTextContent('computed 1.2 ± 0.1, the summary states 1.3 ± 0.1')
+    expect(differs).toHaveTextContent('The report cannot be published while the two differ.')
+    expect(within(differs).getByRole('link', { name: 'Study files' })).toHaveAttribute('href', `/studies/${DEMO_LIVE_RAT}/files`)
+    // Nothing on the page settles it: the only button is the act.
+    expect(within(differs).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('says so when the summary is there and no analysis has run since', async () => {
+    setDemoStage('combined')
+    served({
+      state: 'not_made',
+      against: null,
+      cells: 0,
+      say: 'The computed concentration table has not been compared with the laboratory’s summary yet. Process makes the comparison.',
+      same: 0,
+      differences: [],
+      printed_otherwise: [],
+      blocks_publishing: false,
+    })
+    await open(DEMO_LIVE_RAT)
+    const card = await screen.findByTestId('comparison-tissue_concentration')
+    expect(card).toHaveTextContent('Not compared yet')
+    expect(card).toHaveTextContent('Process makes the comparison.')
+  })
+})
+
 describe('the finished side of the pair, and a report', () => {
   it('offers no act on the finished report, and links to the same page of the live copy', async () => {
     await open(DEMO_FINISHED_RAT)

@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Descriptions, Skeleton, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { runAnalysis, type KnowledgeBaseUse, type ProcessSummary, type StudyParameters } from '../../api/demoData'
+import { runAnalysis, type Comparison, type KnowledgeBaseUse, type ProcessSummary, type StudyParameters } from '../../api/demoData'
 import type { ExistingStudyState } from '../../api/types'
 import { ItemList } from '../../kit/ItemList'
 import { moduleById, moduleRoute } from '../../kit/modules'
@@ -11,7 +11,7 @@ import { Refusal } from '../../kit/Refusal'
 import { useStudyState } from '../../kit/useStudyState'
 import { Wait } from '../../kit/Wait'
 import { ApiPageLink, FinishedNotice, StudyChoice, isFinishedSide } from '../m3'
-import { useKnowledgeBase, useStudyParameters } from './queries'
+import { useComparisons, useKnowledgeBase, useStudyParameters } from './queries'
 import { PARAMETER_ORDER, RUN_LABEL, RUN_NOTE, knowledgeBaseSourceWords, parameterWords, pinModeWords, pinnedByWords, reviewWhyWords } from './words'
 
 /**
@@ -207,6 +207,77 @@ function KnowledgeBaseCard({ kb }: { kb: KnowledgeBaseUse }) {
   )
 }
 
+const COMPARISON_TAG: Record<Comparison['state'], { label: string; color: string }> = {
+  agrees: { label: 'Agrees', color: 'green' },
+  differs: { label: 'Differs', color: 'red' },
+  not_made: { label: 'Not compared yet', color: 'default' },
+}
+
+/**
+ * What the analysis computed, held against the laboratory's own summary of
+ * it among the study's files: whether they agree, each difference in the
+ * backend's sentence, and the cells printed with other figures. A difference
+ * holds publishing and is settled by a file, never here.
+ */
+function ComparisonsCard({ comparisons, studyId }: { comparisons: Comparison[]; studyId: string }) {
+  if (comparisons.length === 0) return null
+  return (
+    <Card size="small" title="Computed tables against the laboratory's summaries" data-testid="comparisons">
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        {comparisons.map((c) => (
+          <Space key={c.what} orientation="vertical" size="small" style={{ width: '100%' }} data-testid={`comparison-${c.what}`}>
+            <Space wrap size="small">
+              <Typography.Text strong>{c.title}</Typography.Text>
+              <Tag color={COMPARISON_TAG[c.state].color}>{COMPARISON_TAG[c.state].label}</Tag>
+              {c.against && <Typography.Text type="secondary">against {c.against}</Typography.Text>}
+            </Space>
+            {c.state === 'differs' ? (
+              <Alert
+                type="error"
+                showIcon
+                data-testid={`comparison-differs-${c.what}`}
+                title={c.say}
+                description={
+                  <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                    <ItemList
+                      dense
+                      aria-label="The cells that differ"
+                      items={c.differences}
+                      rowKey={(_, i) => `d-${i}`}
+                      render={(say) => <Typography.Text>{say}</Typography.Text>}
+                    />
+                    <Typography.Text>
+                      The report cannot be published while the two differ. One of them is wrong: the data files the table is computed from, or the
+                      summary. The file that is wrong is replaced on <Link to={moduleRoute('M2', studyId) ?? '#'}>Study files</Link>, and the analysis is
+                      run again.
+                    </Typography.Text>
+                  </Space>
+                }
+              />
+            ) : (
+              <Typography.Text type={c.state === 'agrees' ? undefined : 'secondary'}>{c.say}</Typography.Text>
+            )}
+            {c.printed_otherwise.length > 0 && (
+              <Space orientation="vertical" size={2} style={{ width: '100%' }} data-testid={`comparison-otherwise-${c.what}`}>
+                <Typography.Text type="secondary">
+                  Printed with other figures (the same numbers; not a difference, and it does not hold publishing):
+                </Typography.Text>
+                <ItemList
+                  dense
+                  aria-label="The cells printed with other figures"
+                  items={c.printed_otherwise}
+                  rowKey={(_, i) => `o-${i}`}
+                  render={(say) => <Typography.Text type="secondary">{say}</Typography.Text>}
+                />
+              </Space>
+            )}
+          </Space>
+        ))}
+      </Space>
+    </Card>
+  )
+}
+
 function NextStep({ state }: { state: ExistingStudyState }) {
   const next = state.stands.next
   const m = moduleById(next?.fix)
@@ -371,6 +442,7 @@ function ProcessOf({ id }: { id: string }) {
   const isStudy = Boolean(state?.exists && state.kind !== 'report')
   const parameters = useStudyParameters(isStudy ? id : undefined)
   const kb = useKnowledgeBase(isStudy ? id : undefined)
+  const comparisons = useComparisons(isStudy ? id : undefined)
 
   if (!state?.exists) return null
   if (state.kind === 'report') return <StudyChoice state={state} slug="process" />
@@ -417,6 +489,12 @@ function ProcessOf({ id }: { id: string }) {
             title="The analysis has been run on this study."
             description={<NextStep state={state} />}
           />
+        ) : null}
+
+        {comparisons.data ? (
+          <ComparisonsCard comparisons={comparisons.data.comparisons} studyId={id} />
+        ) : comparisons.isError ? (
+          <Refusal error={comparisons.error} studyId={id} title="The comparisons with the laboratory's summaries could not be read" />
         ) : null}
 
         <Card size="small" title="What the analysis is computed from" extra={<Typography.Text type="secondary">shown here, changed elsewhere</Typography.Text>}>

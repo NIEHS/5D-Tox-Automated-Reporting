@@ -344,6 +344,26 @@ groups:
 
   - key: process
     operations:
+      - op: GET /api/v2/studies/{dtxsid}/comparisons
+        title: See how a computed table compares with the laboratory's own summary of it (new interface)
+        does: >
+          Where the study's files hold the laboratory's summary of the blood
+          and tissue concentrations (a PDF), the analysis holds the table it
+          computed against it, cell by cell: the value, the significance
+          mark and the number of animals. The answer says whether they
+          agree, each cell that differs in a sentence, and the cells that
+          print the same numbers with other figures. A difference holds
+          publishing; it is settled by replacing the file that is wrong and
+          running the analysis again. The list is empty for a study without
+          such a summary.
+        reads: >
+          `pdf_data.json` (what the file check read of the study's PDFs) and
+          `pdf_comparison.json` (what the last analysis kept).
+        code:
+          - ui_api.dataset.comparisons
+          - pipeline.pdf_compare.status
+          - pipeline.pdf_compare.compare_concentration
+        notebook: 12. Process
       - op: POST /api/v2/studies/{dtxsid}/process
         title: Run the analysis, then write the results sections and the Summary (new interface)
         does: >
@@ -363,7 +383,8 @@ groups:
         writes: >
           the results of each unit of work, the results sections
           (`bm2_*.json`), `summary.json`, `references.json`, the study's
-          database.
+          database, and `pdf_comparison.json` where the laboratory's summary
+          of a computed table is among the files.
         code:
           - ui_api.process_run.start_process
           - workflow.steps.process_step

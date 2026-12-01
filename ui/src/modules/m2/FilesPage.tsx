@@ -1,6 +1,6 @@
 import { Alert, Button, Card, Collapse, Descriptions, Empty, Skeleton, Space, Steps, Table, Tag, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import type { Companion, CoverageRow, FileRow, Finding, FilesView } from '../../api/files'
 import { getRemovalPreview, getResetPreview, removeFile, resetFiles, runCheck } from '../../api/files'
 import { ConfirmAct } from '../../kit/ConfirmAct'
@@ -28,6 +28,7 @@ import {
   EMPTY_FILES,
   EMPTY_FILES_EXPLAIN,
   GROUPS,
+  COMPARISON_MARK,
   GUESS_LABEL,
   LEDE,
   NOT_CHECKED,
@@ -227,6 +228,20 @@ function Files({ view }: { view: FilesView }) {
                         <Typography.Text data-testid={`molecular-weight-${row.name}`}>
                           {row.read.molecular_weight.say}
                         </Typography.Text>
+                      )}
+                    </Space>
+                  )}
+                  {row.comparison && (
+                    <Space orientation="vertical" size={0} data-testid={`comparison-${row.name}`}>
+                      <Space size={4} wrap>
+                        <Tag color={COMPARISON_MARK[row.comparison.state].tone}>{COMPARISON_MARK[row.comparison.state].label}</Tag>
+                        {row.comparison.blocks_publishing && <Tag color="red">Holds publishing</Tag>}
+                      </Space>
+                      <Typography.Text type={row.comparison.blocks_publishing ? 'danger' : 'secondary'}>{row.comparison.say}</Typography.Text>
+                      {row.comparison.state !== 'agrees' && (
+                        <Link to={`/studies/${encodeURIComponent(view.id)}/process`}>
+                          {row.comparison.state === 'differs' ? 'See each difference on the Process page' : 'Go to Process'}
+                        </Link>
                       )}
                     </Space>
                   )}

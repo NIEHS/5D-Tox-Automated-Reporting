@@ -16,6 +16,7 @@ export const demoDataPaths = {
   integrate: (id: string) => `${API_V2}/studies/${enc(id)}/integrate`,
   tables: (id: string) => `${API_V2}/studies/${enc(id)}/tables`,
   tableSources: (id: string, key: string) => `${API_V2}/studies/${enc(id)}/tables/${enc(key)}/sources`,
+  comparisons: (id: string) => `${API_V2}/studies/${enc(id)}/comparisons`,
   process: (id: string) => `${API_V2}/studies/${enc(id)}/process`,
   studyParameters: (id: string) => `/api/workflow/${enc(id)}/study-parameters`,
   knowledgeBase: (id: string) => `/api/session/${enc(id)}/knowledge-base`,
@@ -294,6 +295,36 @@ export interface KnowledgeBaseUse {
   problem: string | null
   capabilities?: string[]
   processed_with?: { name: string | null; sha256?: string | null } | null
+}
+
+/**
+ * A table the analysis computed, held against the laboratory's own summary
+ * of it among the study's files. Every sentence is the backend's.
+ */
+export interface Comparison {
+  what: string
+  title: string
+  /** not_made: the summary is among the files and no analysis has run since it came */
+  state: 'agrees' | 'differs' | 'not_made'
+  say: string
+  /** the file it was held against */
+  against: string | null
+  cells: number
+  same: number
+  /** each cell that differs, in a sentence */
+  differences: string[]
+  /** each cell that prints the same numbers with other figures */
+  printed_otherwise: string[]
+  blocks_publishing: boolean
+}
+
+export interface Comparisons {
+  id: string
+  comparisons: Comparison[]
+}
+
+export function getComparisons(id: string, signal?: AbortSignal): Promise<Comparisons> {
+  return getJson<Comparisons>(demoDataPaths.comparisons(id), signal)
 }
 
 export function getKnowledgeBase(id: string, signal?: AbortSignal): Promise<KnowledgeBaseUse> {

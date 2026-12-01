@@ -134,6 +134,16 @@ export interface FileRow {
   tables: FileTable[]
   /** What the check read of a PDF, and the molecular weight it solved. */
   read?: { say: string; molecular_weight: { value: number; say: string } | null } | null
+  /** For the laboratory's concentration summary: how the computed table compared with it. */
+  comparison?: {
+    state: 'agrees' | 'differs' | 'not_made'
+    say: string
+    differences: number
+    printed_otherwise: number
+    cells: number
+    blocks_publishing: boolean
+    fix: string
+  } | null
   bm2: Bm2 | null
   bm2_changes: null
   narrow_choices: null

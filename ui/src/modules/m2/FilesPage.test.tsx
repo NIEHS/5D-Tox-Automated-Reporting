@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { server } from '../../api/mocks/node'
 import { renderApp } from '../../test/render'
 import { API_V2 } from '../../api/client'
+import type { FilesView } from '../../api/files'
 import { FILES_BY_ID } from '../../api/mocks/m2'
 
 /**
@@ -257,5 +258,54 @@ describe('a PDF among the study’s files', () => {
     const sayable = view.files.filter((row) => row.acts.classify.code !== 'read_for_itself')
     expect(screen.queryAllByRole('button', { name: 'Say what it is' })).toHaveLength(sayable.length)
     expect(sayable.length).toBe(view.files.length - 1)
+  })
+
+  /** The laboratory's concentration summary, with how the computed table compared with it. */
+  function withSummary(comparison: NonNullable<FilesView['files'][number]['comparison']>) {
+    const view = withPdf()
+    const row = view.files[view.files.length - 1]!
+    row.name = 'PA48_Summary.pdf'
+    row.read = { say: 'Blood; study day(s) 4', molecular_weight: null }
+    row.comparison = comparison
+    server.use(http.get(`${API_V2}/studies/${CHECKED}/files`, () => HttpResponse.json(view)))
+  }
+
+  it('says on the summary’s row that the computed table agrees with it', async () => {
+    withSummary({
+      state: 'agrees',
+      say: 'The computed concentration table agrees with PA48_Summary.pdf in all 126 cells.',
+      differences: 0,
+      printed_otherwise: 0,
+      cells: 126,
+      blocks_publishing: false,
+      fix: 'P1',
+    })
+    await open(CHECKED)
+    const said = await screen.findByTestId('comparison-PA48_Summary.pdf')
+    expect(said).toHaveTextContent('Computed table agrees')
+    expect(said).toHaveTextContent('in all 126 cells')
+    expect(said).not.toHaveTextContent('Holds publishing')
+    expect(within(said).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('says a difference holds publishing, and sends the reader to where each one is listed', async () => {
+    withSummary({
+      state: 'differs',
+      say: 'The computed concentration table differs from PA48_Summary.pdf in 2 of 126 cells. This holds publishing.',
+      differences: 2,
+      printed_otherwise: 0,
+      cells: 126,
+      blocks_publishing: true,
+      fix: 'P1',
+    })
+    await open(CHECKED)
+    const said = await screen.findByTestId('comparison-PA48_Summary.pdf')
+    expect(said).toHaveTextContent('Computed table differs')
+    expect(said).toHaveTextContent('Holds publishing')
+    expect(said).toHaveTextContent('in 2 of 126 cells')
+    expect(within(said).getByRole('link', { name: 'See each difference on the Process page' })).toHaveAttribute(
+      'href',
+      `/studies/${CHECKED}/process`,
+    )
   })
 })

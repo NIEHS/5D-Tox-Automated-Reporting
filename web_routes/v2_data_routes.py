@@ -6,6 +6,7 @@ web_routes/v2_data_routes.py — the new interface's "Combined data" and
   POST /api/v2/studies/{id}/integrate             combine the files, then account for the animals
   GET  /api/v2/studies/{id}/tables                the report's results tables
   GET  /api/v2/studies/{id}/tables/{key}/sources  one table followed back to its files
+  GET  /api/v2/studies/{id}/comparisons           computed tables against the laboratory's summaries
   POST /api/v2/studies/{id}/process               run the analysis, write its sections
 
 Thin drivers over ui_api.dataset and ui_api.process_run.  The reads change
@@ -61,6 +62,14 @@ def api_v2_table_sources(dtxsid: str, key: str):
     and where its benchmark doses come from (ui_api.dataset.table_sources)."""
     from ui_api.dataset import table_sources
     return JSONResponse(table_sources(dtxsid, key))
+
+
+@router.get("/studies/{dtxsid}/comparisons")
+def api_v2_comparisons(dtxsid: str):
+    """What the analysis computed, held against the laboratory's own summary
+    of it among the study's files (ui_api.dataset.comparisons)."""
+    from ui_api.dataset import comparisons
+    return JSONResponse(comparisons(dtxsid))
 
 
 @router.post("/studies/{dtxsid}/process")

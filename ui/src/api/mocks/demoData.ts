@@ -223,6 +223,9 @@ export function createDemoDataHandlers({ stepDelayMs = 0 }: { stepDelayMs?: numb
       act(String(params.id), 'PROCESS', REFUSAL_LIVE_VALIDATED_PROCESS, () => (stage === 'processed' ? STREAM_PROCESS_WARM : STREAM_PROCESS_LIVE), 'processed'),
     ),
 
+    // No study of the demonstration pair holds a laboratory's summary in these answers.
+    http.get(`${API_V2}/studies/:id/comparisons`, ({ params }) => HttpResponse.json({ id: String(params.id), comparisons: [] })),
+
     // Routes older than the new interface (outside /api/v2).
     http.get('/api/workflow/:id/study-parameters', ({ params }) => {
       const a = answersFor(String(params.id))

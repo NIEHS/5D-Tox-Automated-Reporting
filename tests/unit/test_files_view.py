@@ -362,6 +362,45 @@ def test_a_pdf_row_says_what_was_read_and_the_molecular_weight_that_was_solved(s
     assert document["read"] is None
 
 
+def _summary_kept(sessions_dir):
+    """What the check kept of the summary (pdf_data.json)."""
+    (sessions_dir / DTX / "pdf_data.json").write_text(json.dumps({"files": {"PA48.pdf": {
+        "kind": "tissue_concentration", "content_hash": "h1"}}}))
+
+
+def _compared(sessions_dir, differences=()):
+    """What Process kept of holding the computed table against the summary."""
+    d = sessions_dir / DTX
+    (d / "pdf_comparison.json").write_text(json.dumps({"tissue_concentration": {
+        "against": "PA48.pdf", "content_hash": "h1", "cells": 126,
+        "same": 126 - len(differences), "printed_otherwise": [],
+        "differences": list(differences)}}))
+
+
+def test_the_summary_row_says_how_the_computed_table_compared_with_it(sessions_dir):
+    _seed_pdfs(sessions_dir)
+    _summary_kept(sessions_dir)
+    rows = {r["name"]: r for r in files_view(DTX)["files"]}
+    # Before Process: the summary is there and nothing was compared.
+    assert rows["PA48.pdf"]["comparison"]["state"] == "not_made"
+    assert rows["PA48.pdf"]["comparison"]["blocks_publishing"] is False
+    assert rows["Inhaled_Dose.pdf"]["comparison"] is None
+
+    _compared(sessions_dir)
+    row = {r["name"]: r for r in files_view(DTX)["files"]}["PA48.pdf"]
+    assert row["comparison"]["state"] == "agrees"
+    assert "all 126 cells" in row["comparison"]["say"]
+
+    _compared(sessions_dir, [{"kind": "value", "sex": "Female", "row": "Blood (ng/mL)",
+                              "matrix": "Blood", "basis": "measured", "study_day": 4,
+                              "group": 100.0, "computed": "1.2 ± 0.1", "stated": "1.3 ± 0.1"}])
+    row = {r["name"]: r for r in files_view(DTX)["files"]}["PA48.pdf"]
+    assert row["comparison"] == {
+        "state": "differs", "say": row["comparison"]["say"], "differences": 1,
+        "printed_otherwise": 0, "cells": 126, "blocks_publishing": True, "fix": "P1"}
+    assert "1 of 126 cells" in row["comparison"]["say"]
+
+
 def test_nobody_is_offered_to_say_what_a_file_the_application_reads_is(sessions_dir):
     rows = _seed_pdfs(sessions_dir)
     for name in ("PA48.pdf", "Inhaled_Dose.pdf", "PA06_Organ_Weights.pdf"):

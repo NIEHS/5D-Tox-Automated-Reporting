@@ -289,6 +289,32 @@ def _left_out(session: Path) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# GET …/comparisons
+# ---------------------------------------------------------------------------
+
+def comparisons(dtxsid: str) -> dict:
+    """What the analysis computed, held against the laboratory's own summary
+    of it among the study's files (pipeline.pdf_compare): one entry per
+    comparison the study's files allow, none when they allow none.
+
+    Each: ``what``, ``title``, ``state`` ("agrees" | "differs" | "not_made"),
+    ``say``, ``against`` (the file), ``cells``, ``same``, ``differences`` and
+    ``printed_otherwise`` (each a list of sentences), ``blocks_publishing``.
+    A difference is never settled here: the file that is wrong is replaced
+    and the analysis run again."""
+    from pipeline import pdf_compare
+
+    session = _session(dtxsid)
+    out = []
+    got = pdf_compare.status(session)
+    if got:
+        out.append({"what": "tissue_concentration",
+                    "title": "Blood and tissue concentrations",
+                    **got, "blocks_publishing": got["state"] == "differs"})
+    return {"id": dtxsid, "comparisons": out}
+
+
+# ---------------------------------------------------------------------------
 # GET …/dataset
 # ---------------------------------------------------------------------------
 

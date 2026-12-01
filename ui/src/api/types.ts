@@ -229,6 +229,11 @@ export interface ReadinessItem {
   section?: string
   /** the backend's reason code (e.g. "data_changed") */
   reason?: string | null
+  /** for a report: the study of it the item was found in (the link goes there) */
+  study?: string
+  /** comparison.differs: how many cells differ, and from which file */
+  count?: number
+  against?: string | null
 }
 
 /** One thing a readiness verdict looked at. */

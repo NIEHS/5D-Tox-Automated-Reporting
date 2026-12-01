@@ -401,6 +401,21 @@ def _file_row(session: Path, name: str, files: dict[str, dict], fps: dict[str, d
         if details.get("groups") and tables:
             tables[0]["doses"] = list(details["groups"])
 
+    # The laboratory's concentration summary is what the computed table is
+    # held against at Process: the row says how that came out. A difference
+    # holds publishing; the Process page lists each one.
+    comparison = None
+    if kind == "pdf" and (fp.get("detected_data_type")
+                          or fp.get("data_type")) == "tissue_concentration":
+        from pipeline import pdf_compare
+        got = pdf_compare.status(session)
+        if got:
+            comparison = {"state": got["state"], "say": got["say"],
+                          "differences": len(got["differences"]),
+                          "printed_otherwise": len(got["printed_otherwise"]),
+                          "cells": got["cells"], "blocks_publishing": got["state"] == "differs",
+                          "fix": "P1"}
+
     # Nobody states what a file the application reads for itself is.
     classify = acts["classify"]
     if classification["status"] == "read_for_itself":
@@ -420,6 +435,7 @@ def _file_row(session: Path, name: str, files: dict[str, dict], fps: dict[str, d
         # document, of which nothing is read, has none to show.
         "tables": tables,
         "read": read,
+        "comparison": comparison,
         "bm2": (_bm2_of(fp) if kind == "bm2" else None),
         "bm2_changes": None,       # what a project fills in or leaves out: not built yet
         "narrow_choices": None,    # keeping only this study's experiments: not built yet

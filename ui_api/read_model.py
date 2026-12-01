@@ -479,6 +479,8 @@ PUBLISH_CHECKS: dict[str, str] = {
                            "date with the study's data."),
     "citations": ("Whether the report's citations were checked on the report as it stands, "
                   "and the check found no error."),
+    "comparisons": ("Whether a table the application computed agrees with the laboratory's "
+                    "own summary of it among the study's files."),
 }
 
 # Whether PUBLISH_CHECKS is everything publishing needs. It is not, until C6
@@ -505,10 +507,28 @@ _CITATIONS_SAY = {
 }
 
 
+def _comparison_item(b: dict) -> dict:
+    """A table that differs from the laboratory's summary, as a block item.
+    Its ``study`` is the member study it was found in (a report's own entry
+    names none); the Process page of that study lists each difference."""
+    count = b.get("count") or 0
+    name = b.get("against") or "the laboratory's summary"
+    cells = "1 cell" if count == 1 else f"{count} cells"
+    say = (f"The computed concentration table differs from {name} in {cells}. Each "
+           "difference is listed on the Process page. A difference is settled by "
+           "replacing the file that is wrong and processing again.")
+    item = {"id": "comparison.differs", "level": "block", "reason": b.get("reason"),
+            "count": count, "against": b.get("against"), "say": say, "fix": "P1"}
+    if b.get("session"):
+        item["study"] = b["session"]
+    return item
+
+
 def publish_readiness_state(engine, citations: bool = True) -> dict:
     """``publish_readiness()`` as the checklist the interface shows: one block
-    item per stale LLM section and one for the citation check, each saying why
-    and where it is cleared.
+    item per stale LLM section, one for the citation check and one per table
+    that differs from the laboratory's summary, each saying why and where it
+    is cleared.
 
     ``citations=False`` leaves the citation check out: for a study of a report
     and for a published book's content, where the check is not made (the
@@ -518,7 +538,8 @@ def publish_readiness_state(engine, citations: bool = True) -> dict:
     verdict = engine.publish_readiness()
     blocking = [b for b in verdict.get("blocking", [])
                 if citations or b.get("section_key") != "citations"]
-    items = [{
+    items = [_comparison_item(b)
+             if str(b.get("section_key", "")).startswith("comparison:") else {
         "id": "citations.check",
         "level": "block",
         "reason": b.get("reason"),

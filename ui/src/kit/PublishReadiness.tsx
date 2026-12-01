@@ -23,16 +23,18 @@ export function PublishReadiness({ readiness, studyId }: { readiness?: Readiness
           dense
           aria-label="What stops publishing"
           items={readiness.items}
-          rowKey={(item, i) => `${item.id}-${item.section ?? i}`}
+          rowKey={(item, i) => `${item.id}-${item.section ?? item.study ?? i}`}
           render={(item) => {
             const m = moduleById(item.fix)
-            const to = m ? moduleRoute(m.id, studyId) : undefined
+            // A report's item found in one of its studies is cleared in that study.
+            const to = m ? moduleRoute(m.id, item.study ?? studyId) : undefined
             return (
               <Space orientation="vertical" size={0}>
                 <Space>
                   <Tag color={item.level === 'block' ? 'red' : 'gold'}>{item.level === 'block' ? 'Blocks' : 'Check'}</Tag>
                   <Typography.Text>
                     {item.section ? <Typography.Text strong>{item.section}: </Typography.Text> : null}
+                    {item.study ? <Typography.Text strong>{item.study}: </Typography.Text> : null}
                     {item.say}
                   </Typography.Text>
                 </Space>

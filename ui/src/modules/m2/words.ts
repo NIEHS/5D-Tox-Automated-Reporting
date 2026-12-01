@@ -363,3 +363,10 @@ export function checkRanWords(summary: { files?: number; fix?: number; look?: nu
   if (fix) return `${files} checked. ${count(fix, 'problem')} must be fixed before anything is combined.`
   return `${files} checked. Nothing blocks.`
 }
+
+/** How the computed table compared with the laboratory's summary, as the row's mark. */
+export const COMPARISON_MARK: Record<'agrees' | 'differs' | 'not_made', { label: string; tone: string }> = {
+  agrees: { label: 'Computed table agrees', tone: 'green' },
+  differs: { label: 'Computed table differs', tone: 'red' },
+  not_made: { label: 'Not compared yet', tone: 'default' },
+}

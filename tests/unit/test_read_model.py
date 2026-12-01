@@ -256,7 +256,7 @@ def test_publish_readiness_is_a_checklist_of_stale_llm_sections(session):
     assert publish["ready"] is False
     # What "ready" covered, in words, and that it is not everything (until C6).
     assert [c["id"] for c in publish["checks"]] == list(PUBLISH_CHECKS) == [
-        "stale_llm_sections", "citations"]
+        "stale_llm_sections", "citations", "comparisons"]
     assert all(c["say"] for c in publish["checks"])
     assert publish["complete"] is PUBLISH_CHECKS_COMPLETE is False
     # The citations have not been checked (ADR-0038): its own item, cleared on
@@ -290,6 +290,31 @@ def _pin_method(session, name, *, by="user", mode="fixed", hash_=None):
            "mode": mode, "series": "ntp-5day", "pinned_at": "2026-10-14T00:00:00+00:00",
            "pinned_by": by}
     (session / mp.PIN_FILE).write_text(json.dumps(pin))
+
+
+def test_a_table_that_differs_from_the_laboratorys_summary_is_its_own_item():
+    """The gate's ``comparison:`` entry is not a stale section: it says how
+    many cells differ from which file, is cleared on the Process page, and a
+    member study's names that study (so the link goes to its Process page)."""
+    from ui_api.read_model import publish_readiness_state
+
+    class Engine:
+        def publish_readiness(self):
+            return {"can_publish": False, "blocking": [
+                {"section_key": "comparison:tissue_concentration",
+                 "reason": "comparison_differs", "count": 1, "against": "PA48.pdf"},
+                {"section_key": "comparison:X_mouse:tissue_concentration", "session": "X_mouse",
+                 "reason": "comparison_differs", "count": 3, "against": "PA48_Mice.pdf"}]}
+
+    publish = publish_readiness_state(Engine(), citations=False)
+    assert publish["ready"] is False
+    own, member = publish["items"]
+    assert own["id"] == member["id"] == "comparison.differs"
+    assert own["level"] == "block" and own["fix"] == "P1" and "study" not in own
+    assert "PA48.pdf in 1 cell." in own["say"] and "section" not in own
+    assert member["study"] == "X_mouse" and member["count"] == 3
+    assert "PA48_Mice.pdf in 3 cells." in member["say"]
+    assert [c["id"] for c in publish["checks"]] == ["stale_llm_sections", "comparisons"]
 
 
 def test_method_pin_reports_deviations_without_running_the_machine_check(session, monkeypatch):
@@ -440,7 +465,7 @@ def test_members_are_listed_with_their_own_publish_readiness(sessions_dir, sessi
     assert mouse_m == {"key": "mouse", "id": f"{ID}_mouse", "exists": False}
     # A study of a report is never asked for a citation check: the report
     # prints the list, and its check covers its studies' text.
-    assert [c["id"] for c in rat_m["readiness"]["publish"]["checks"]] == ["stale_llm_sections"]
+    assert [c["id"] for c in rat_m["readiness"]["publish"]["checks"]] == ["stale_llm_sections", "comparisons"]
     # Not folded into the report's own verdict (that is C6): the report's own
     # block is its citation check, which has not been made.
     assert [i["id"] for i in state["readiness"]["publish"]["items"]] == ["citations.check"]

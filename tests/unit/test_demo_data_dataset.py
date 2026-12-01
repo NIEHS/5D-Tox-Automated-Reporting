@@ -389,6 +389,39 @@ def test_the_routes_answer_and_refuse_in_the_envelope(processed, client):
     assert r.status_code == 400 and r.json()["error"]["code"] == "invalid_study_id"
 
 
+def test_the_comparisons_of_a_study_are_served_in_words(processed, client, sessions_dir):
+    """A study without the laboratory's summary has nothing to compare; with
+    it, the read says whether the computed table agrees, each difference in a
+    sentence, and that a difference holds publishing."""
+    url = f"/api/v2/studies/{ID}/comparisons"
+    assert client.get(url).json() == {"id": ID, "comparisons": []}
+
+    session = sessions_dir / ID
+    _write(session, "pdf_data.json", {"files": {"PA48.pdf": {
+        "kind": "tissue_concentration", "content_hash": "h1"}}})
+    (one,) = client.get(url).json()["comparisons"]
+    assert (one["what"], one["state"], one["blocks_publishing"]) == (
+        "tissue_concentration", "not_made", False)
+
+    record = {"against": "PA48.pdf", "content_hash": "h1", "cells": 126, "same": 125,
+              "printed_otherwise": [],
+              "differences": [{"kind": "value", "matrix": "Blood", "basis": "measured",
+                               "study_day": 4, "group": 100.0,
+                               "computed": "1.2 ± 0.1", "stated": "1.3 ± 0.1"}]}
+    _write(session, "pdf_comparison.json", {"tissue_concentration": record})
+    (one,) = client.get(url).json()["comparisons"]
+    assert one["state"] == "differs" and one["blocks_publishing"] is True
+    assert one["against"] == "PA48.pdf" and (one["cells"], one["same"]) == (126, 125)
+    assert len(one["differences"]) == 1 and "the summary states 1.3 ± 0.1" in one["differences"][0]
+
+    _write(session, "pdf_comparison.json", {"tissue_concentration": {**record, "same": 126,
+                                                                     "differences": []}})
+    (one,) = client.get(url).json()["comparisons"]
+    assert one["state"] == "agrees" and one["blocks_publishing"] is False
+
+    assert client.get("/api/v2/studies/DTXSID0000999/comparisons").status_code == 404
+
+
 def test_the_new_refusals_address_nobody():
     import re
 
