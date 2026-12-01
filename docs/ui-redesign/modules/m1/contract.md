@@ -316,6 +316,34 @@ moved to core (Q-M1-4 decides rmtree vs a bin).
 - 409: `changed_since_preview`, `read_only_session`, `member_of_report`,
   `run_in_flight`.
 
+#### A report over several studies, and a study of one (decided 2026-12-01)
+
+The maintainer's rule: *there should be an umbrella delete, and delete for each
+sub-study, with warnings for what is being deleted*; a person chooses each time
+what goes; a study taken out leaves a report that covers one fewer.
+
+- **§2.8 for a report** adds `confirm.parts`: the report (`role: "umbrella"`)
+  and each of its studies that exists (`role: "sub_study"`, `key`), each with
+  `label`, `deletes`, `approvals_lost`, `cost`, `kept_say` (what follows when
+  the part is left), `allowed` and `why_not` (a run in flight on the part).
+  Nothing is chosen for the person. The token covers every part.
+- **§2.9 for a report** takes `delete`: the ids of the parts that go, any
+  combination; empty, or an id that is no part, is 400 `delete_choice_invalid`.
+  Absent, the report alone goes and its studies stay (as before).
+- **A study of a report may be deleted** (`member_of_report` is no longer
+  served here), from the report's dialog or its own page. It is taken out of
+  the report in the same act (`pipeline.report_members.release_member`): the
+  report's `studies.json` loses it, and the report's written text is marked
+  out of date (`studies_changed`) and blocks publishing until a person
+  approves it again. The study's own preview says so first
+  (`deletes[0].what == "membership"`).
+- **Response** adds `deleted_all` (every session deleted) and `released_from`
+  (the report a study was taken out of, when that report stays). When the
+  page's own session stays, the page stays open on it.
+- Not decided: a study left behind by a deleted report still reads as an
+  "other session" (its id carries a suffix), not as a study. An umbrella over
+  something other than species is noted, not designed.
+
 ---
 
 ## 3. Derivation rules the backend owns (proposed; one function each)
