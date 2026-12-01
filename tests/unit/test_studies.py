@@ -231,6 +231,21 @@ def test_the_list_groups_by_chemical(store):
     assert [r["id"] for r in out["unassigned"]] == ["DTXSID_TEST"]   # no empty folder, no _prompts
 
 
+def test_a_published_books_content_alone_is_not_listed(store, sessions_dir):
+    """Only studies are listed. A book's content stands beside the studies of
+    its chemical; where every study of the chemical is gone, so is the row."""
+    import shutil
+    for sid in ("DTXSID2", "DTXSID2_nb"):
+        shutil.rmtree(sessions_dir / sid)
+    assert (sessions_dir / "DTXSID2_published").is_dir()
+    out = list_studies()
+    assert "DTXSID2" not in {c["dtxsid"] for c in out["chemicals"]}
+    assert all(r["id"] != "DTXSID2_published" for r in out["unassigned"])
+    # Beside a study it is still listed.
+    by_chem = {c["dtxsid"]: c for c in out["chemicals"]}
+    assert "DTXSID1_published" in [r["id"] for r in by_chem["DTXSID1"]["sessions"]]
+
+
 def test_a_chemical_with_only_a_tool_copy_offers_creation(sessions_dir):
     _session(sessions_dir, "DTXSID4_nb", name="X")
     chem = list_studies()["chemicals"][0]

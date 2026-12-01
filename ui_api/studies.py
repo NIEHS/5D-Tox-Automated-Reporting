@@ -837,7 +837,8 @@ def list_studies() -> dict:
     sessions}], unassigned, partitions, generated_at}``. Chemicals by their
     newest change, most recent first; within one, the primary session (the
     study, or the report), then its member studies, its published content,
-    other sessions.
+    other sessions. A chemical of which the store holds only a published
+    book's content is not listed: that is no study.
 
     ``partitions``: the sessions a person set apart (ui_api.demo: a finished
     report and its live copy, as "Demo"), ``[{name, sessions: [{id, role,
@@ -870,6 +871,11 @@ def list_studies() -> dict:
 
     chemicals = []
     for chem, sessions in groups.items():
+        # A published book's content is not a study: it is listed beside the
+        # studies of its chemical, never by itself. A store with no study
+        # lists nothing (the Bookshelf is where the books are read).
+        if all(r["kind"] == "companion" for r in sessions):
+            continue
         sessions.sort(key=lambda r: (_KIND_ORDER.get(r["kind"], 9), r["id"]))
         primary = next((r for r in sessions if r["id"] == chem and r["kind"] in ("study", "report")),
                        None)
