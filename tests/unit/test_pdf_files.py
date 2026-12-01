@@ -103,6 +103,9 @@ def test_the_three_kinds_are_read_and_the_rest_are_said_not_to_be(study):
     assert "(mg/kg/day) of each of the rat exposure groups (0, 10)" in said[INHALED_DOSE]
     assert "not combined with them" in said[TISSUE_CONCENTRATION]
     assert "2 PDF(s) are not read" in said[None]
+    short = {i["details"].get("read_as"): i["details"].get("read") for i in issues}
+    assert short[SAMPLE_SHEET] == "2 samples of 2 animals"
+    assert short[TISSUE_CONCENTRATION] == "Blood; study day(s) 4"
 
 
 def test_a_kind_not_read_whole_blocks_and_gives_nothing(study):
@@ -391,6 +394,11 @@ def test_the_check_says_which_doses_are_used_and_the_tables_take_the_computed(st
     assert found["severity"] == "info" and found["details"]["computed"] == "computed"
     assert "computed the same doses from the study-day-0 body weights" in found["message"]
     assert "molecular weight of 147.01, which no file states" in found["message"]
+    # What a row of the files shows: a few words, the study's own groups, and
+    # the molecular weight the application solved.
+    assert found["details"]["read"].startswith("Doses computed from the study-day-0")
+    assert found["details"]["groups"] == [0.0, 10.0, 800.0]
+    assert found["details"]["molecular_weight"] == 147.01
 
     pdf_data.apply(SID, fps, _Store(study.dir))
     used = pdf_data.inhaled_dose_for(SID, study.dir)
