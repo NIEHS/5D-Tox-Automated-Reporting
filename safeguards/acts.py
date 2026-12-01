@@ -58,14 +58,19 @@ def require_data_session(dtxsid: str, store=None) -> None:
                            {"id": dtxsid, "members": ids})
 
 
-def require_deletable(dtxsid: str) -> None:
+def require_deletable(dtxsid: str, releasing: bool = False) -> None:
     """Refuse removing a session's folder when it is a published book's
     companion (``read_only_session``: a tool rebuilds it from the book) or one
     of the studies a report over several studies composes
     (``member_of_report``: deleting it would break that report). A report
     session may be deleted (its member studies stay), and so may any other
     session. Reads two small files and the reports' ``studies.json``; writes
-    nothing. Every route or step that removes a session's folder calls this."""
+    nothing. Every route or step that removes a session's folder calls this.
+
+    ``releasing=True`` is the caller's word that it takes the member out of
+    its report in the same act (pipeline.report_members.release_member: the
+    report then covers one study fewer and its written text is marked out of
+    date), so nothing is left broken; a member may then be deleted."""
     import common.paths
     from common.session_files import read_json_file
     from document_model.document_definition import report_of_member
@@ -78,7 +83,7 @@ def require_deletable(dtxsid: str) -> None:
                            f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
                            "it is not deleted here", 409, {"id": dtxsid})
     parent = report_of_member(dtxsid)
-    if parent and parent != dtxsid:
+    if parent and parent != dtxsid and not releasing:
         listed = read_json_file(common.paths.SESSIONS_DIR / parent / STUDIES_FILE) or {}
         key = next((str(k) for k, v in listed.items() if v == dtxsid), "")
         raise StudyRefusal("member_of_report",
