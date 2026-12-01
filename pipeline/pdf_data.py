@@ -223,7 +223,8 @@ def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
             f"sample(s) of {len({r['animal'] for r in samples})} animals "
             f"({', '.join(t.lower() for t in tissues)}). The genomic samples are traced "
             f"to their animals with it.",
-            [fid], filename=name, read_as=SAMPLE_SHEET, samples=len(samples))
+            [fid], filename=name, read_as=SAMPLE_SHEET, samples=len(samples),
+            read=f"{len(samples)} samples of {len({r['animal'] for r in samples})} animals")
 
     # --- the inhaled dose ---
     stated_dose: dict[float, float] | None = None
@@ -261,6 +262,12 @@ def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
         done = compute_inhaled_dose(session_dir, species, got.data)
         says = (f"{name} states the theoretical inhaled dose ({unit}) of each of the "
                 f"{species} exposure groups ({_groups(row)}).")
+        # What a row of the files shows of it, in a few words.
+        short = {"computed": "Doses computed from the study-day-0 body weights; they agree "
+                             "with the document in every group.",
+                 "not_reproduced": "The document's doses could not be computed from the "
+                                   "body weights; the document's are used."}.get(
+            done["status"], f"Doses not computed from the body weights: {done.get('why')}.")
         if done["status"] == "computed":
             sets = " and ".join(f"{n} {sel.lower()}" for sel, n in done["sets"].items())
             says += (f" The application computed the same doses from the study-day-0 body "
@@ -276,7 +283,8 @@ def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
         else:
             says += f" They were not computed from the body weights: {done['why']}."
         add("info", "pdf_read", says, [fid], filename=name, read_as=INHALED_DOSE,
-            species=species, computed=done["status"])
+            species=species, computed=done["status"], read=short, groups=sorted(row),
+            molecular_weight=done.get("molecular_weight"))
 
     # --- the concentration summary ---
     for fid, name, got in read.get(TISSUE_CONCENTRATION, []):
@@ -303,7 +311,9 @@ def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
             f"{', '.join(m.lower() for m in got.data['matrices'])} on study day(s) {days}, "
             f"per exposure group. It is kept to be compared with what the application "
             f"computes from the study's own measurements; it is not combined with them.",
-            [fid], filename=name, read_as=TISSUE_CONCENTRATION)
+            [fid], filename=name, read_as=TISSUE_CONCENTRATION,
+            read=f"{', '.join(m.capitalize() for m in got.data['matrices'])}; "
+                 f"study day(s) {days}")
 
     if documents:
         add("info", "pdf_not_read",
