@@ -49,7 +49,8 @@ function hay(...xs: (string | null | undefined)[]): string {
   return xs.filter(Boolean).join(' ').toLowerCase()
 }
 
-function sessionMatches(r: StudyRow, q: string): boolean {
+/** Whether a session matches a search (lower-cased, trimmed) by its id, name, CASRN or chemical. */
+export function sessionMatches(r: StudyRow, q: string): boolean {
   return hay(r.id, r.identity.name, r.identity.casrn, r.chemical_dtxsid).includes(q)
 }
 

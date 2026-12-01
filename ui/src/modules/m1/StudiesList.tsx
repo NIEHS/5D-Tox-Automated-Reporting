@@ -10,7 +10,7 @@ import { Refusal } from '../../kit/Refusal'
 import { setOnlyPartition, useOnlyPartition } from './onlyPartition'
 import { Partitions } from './Partitions'
 import { useStudies } from './queries'
-import { UNASSIGNED_KEY, buildRows, searchRows, type ListRow } from './rows'
+import { UNASSIGNED_KEY, buildRows, searchRows, sessionMatches, type ListRow } from './rows'
 import { KIND_COLOURS, childCount, exactTime, formatUnreadSay, kindLabel, publishedLabel, relativeTime } from './words'
 
 /**
@@ -163,6 +163,7 @@ export function StudiesList() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<readonly React.Key[]>([])
+  const [opened, setOpened] = useState<string[]>([])
 
   const all = useMemo(() => (data ? buildRows(data) : []), [data])
   const { rows, expand } = useMemo(() => searchRows(all, query), [all, query])
@@ -220,6 +221,8 @@ export function StudiesList() {
   // that no longer exists reduces nothing.
   const chosen = useOnlyPartition()
   const only = chosen && partitions.some((p) => p.name === chosen) ? chosen : null
+  const q = query.trim().toLowerCase()
+  const hasApart = Boolean(data && ((data.orphaned?.length ?? 0) > 0 || (data.published?.length ?? 0) > 0))
   const empty = data && data.chemicals.length === 0 && data.unassigned.length === 0 && partitions.length === 0
   // Set apart from the studies, each in a section that is closed until opened.
   const apart = [
@@ -235,7 +238,22 @@ export function StudiesList() {
       say: 'The content of each published book, built to compare a generated report with. They are read on the Bookshelf, take no files, and are not changed or deleted here.',
       rows: data?.published ?? [],
     },
-  ].filter((s) => s.rows.length > 0)
+  ]
+    .filter((s) => s.rows.length > 0)
+    // The search reaches into the sections: each keeps its matches, and one with a match opens.
+    .map((s) => ({ ...s, total: s.rows.length, rows: q ? s.rows.filter((r) => sessionMatches(r, q)) : s.rows }))
+    .filter((s) => s.rows.length > 0)
+  const openKeys = q ? apart.map((s) => s.key) : opened
+  const searchBox = (
+    <Input.Search
+      allowClear
+      aria-label="Find a study"
+      placeholder="Find by name, CASRN or DTXSID"
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+      style={{ maxWidth: 420, display: only ? 'none' : undefined }}
+    />
+  )
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -253,11 +271,17 @@ export function StudiesList() {
       ) : isPending ? (
         <Skeleton active paragraph={{ rows: 8 }} data-testid="studies-loading" />
       ) : empty ? (
-        <Empty description="No studies yet">
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => void navigate('/studies/new')}>
-            New study
-          </Button>
-        </Empty>
+        <>
+          <Empty description="No studies yet">
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => void navigate('/studies/new')}>
+              New study
+            </Button>
+          </Empty>
+          {hasApart && searchBox}
+          {hasApart && q && apart.length === 0 && (
+            <Typography.Text type="secondary" data-testid="nothing-matches">{`Nothing matches "${query.trim()}".`}</Typography.Text>
+          )}
+        </>
       ) : (
         <>
           <Partitions partitions={only ? partitions.filter((p) => p.name === only) : partitions} only={only} />
@@ -269,15 +293,8 @@ export function StudiesList() {
               </Button>
             </Typography.Text>
           )}
-          <Input.Search
-            allowClear
-            aria-label="Find a study"
-            placeholder="Find by name, CASRN or DTXSID"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            style={{ maxWidth: 420, display: only ? 'none' : undefined }}
-          />
-          {!only && <Table<ListRow>
+          {searchBox}
+          {!only && (!q || rows.length > 0 || apart.length === 0) && <Table<ListRow>
             rowKey="key"
             size="middle"
             columns={columns}
@@ -293,11 +310,15 @@ export function StudiesList() {
       {!only && apart.length > 0 && (
         <Collapse
           data-testid="set-apart"
+          activeKey={openKeys}
+          onChange={(keys) => {
+            if (!q) setOpened(Array.isArray(keys) ? keys : [keys])
+          }}
           items={apart.map((s) => ({
             key: s.key,
             label: (
               <span data-testid={`section-${s.key}`}>
-                <Typography.Text strong>{s.title}</Typography.Text> <Typography.Text type="secondary">({s.rows.length})</Typography.Text>
+                <Typography.Text strong>{s.title}</Typography.Text> <Typography.Text type="secondary">({q ? `${s.rows.length} of ${s.total}` : s.rows.length})</Typography.Text>
               </span>
             ),
             children: (

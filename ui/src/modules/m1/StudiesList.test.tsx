@@ -119,6 +119,31 @@ describe('S1 the studies list', () => {
     expect(document.querySelectorAll('tr.m1-chemical-row')).toHaveLength(LISTED.length + 1)
   })
 
+  it('2026-12-01: the search reaches into the two sections: one with a match opens and shows its matches alone', async () => {
+    const { user } = await openList()
+    const search = screen.getByRole('searchbox', { name: 'Find a study' })
+    await user.type(search, 'DTXSID1020431')
+    // the report in the list, and the book's content in its section, opened by the search
+    expect([...document.querySelectorAll('tr.m1-chemical-row')].map((r) => r.getAttribute('data-row-key'))).toEqual(['chem:DTXSID1020431'])
+    expect(screen.getByTestId('section-published')).toHaveTextContent(/Published studies \(1 of \d+\)/)
+    const books = await screen.findByRole('table', { name: 'Published studies' })
+    expect(within(books).getByText('DTXSID1020431_published')).toBeInTheDocument()
+    expect(within(books).queryByText('DTXSID50469320_published')).not.toBeInTheDocument()
+    // a section with no match is not shown
+    expect(screen.queryByTestId('section-orphaned')).not.toBeInTheDocument()
+
+    // a match in a section alone: the list of studies gives way to it
+    await user.clear(search)
+    await user.type(search, 'DTXSID8031865_scratch')
+    expect(await screen.findByRole('table', { name: 'Orphaned studies' })).toHaveTextContent('DTXSID8031865_scratch')
+    expect(document.querySelectorAll('tr.m1-chemical-row')).toHaveLength(0)
+
+    // cleared: both sections are back, and closed
+    await user.clear(search)
+    expect(screen.getByTestId('section-orphaned')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('table', { name: 'Published studies' })).not.toBeInTheDocument())
+  })
+
   it('AC9: no row has a delete control', async () => {
     const { user } = await openList()
     for (const c of LISTED) if (c.sessions.filter((s) => s.kind !== 'companion' && s.kind !== 'other').length > 1) await expand(`chem:${c.dtxsid}`, user)
