@@ -210,5 +210,5 @@ outranks it.
 | D2 Narrative generation | not started | | | | |
 | D3 Preview and deliverables | not started; **carry:** a pending identity previews as "Test Article" / "000-00-0" (`rendering/preview_surface.py:139-140`); must be "[… pending]" | | | | |
 | D4 Hand-off and return | not started | | | | |
-| D5 Configurator | not started | | | | |
+| D5 Report setup (`ui/src/modules/d5`; `ui_api/setup.py`; core `pipeline/report_details.py`) | FIRST VERSION built 2026-12-01: who wrote the report and how it is published (authors, contributors, report number, DOI, date, strain designation), typed on the page by the maintainer's decision (details of the report, not of the data); a report over several studies states the people and the publication, each of its studies its strain designation. NOT built: the report's structure, layout styles, saved views, the deposited files | | | | |
 | D6 Bookshelf hook-up | not started | | | | Q17 |

@@ -28,7 +28,8 @@ export const PUBLICATION_WHY =
   'The report number and the DOI are assigned at publication. Until they are stated the report prints "to be assigned upon publication".'
 export const STRAIN_TITLE = 'Strain designation'
 export const PRINTED_TITLE = 'What the report prints'
-export const PRINTED_WHY = 'From what is saved. Changes made above show here once they are saved.'
+export const PRINTED_WHY =
+  'From what is saved, as the Word document lists them. Changes made above show here once they are saved. The Bookshelf view lists the same people by affiliation and contribution.'
 export const SAVE = 'Save the details'
 export const DISCARD = 'Discard the changes'
 export const UNSAVED = 'There are changes that are not saved.'
