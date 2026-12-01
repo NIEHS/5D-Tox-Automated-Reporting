@@ -358,6 +358,8 @@ import web_routes.v2_pins_routes as v2_pins_routes  # Method and report definiti
 app.include_router(v2_pins_routes.router)
 import web_routes.v2_setup_routes as v2_setup_routes  # Report setup (D5): the report's details
 app.include_router(v2_setup_routes.router)
+import web_routes.v2_review_data_routes as v2_review_data_routes  # Data review (M6)
+app.include_router(v2_review_data_routes.router)
 
 import web_routes.v2_data_routes as v2_data_routes  # Combined data and Process (the demo path)
 app.include_router(v2_data_routes.router)

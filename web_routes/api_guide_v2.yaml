@@ -354,6 +354,28 @@ groups:
           - ui_api.dataset.table_sources
           - tables.apical_bmds.apical_bmd_method
 
+      - op: GET /api/v2/studies/{dtxsid}/data-review
+        title: Review the data before anything is computed from it (new interface)
+        does: >
+          Every animal the study's workbooks name, with its group, its set
+          (core, biosample) and the assays that hold data for it; the gene
+          expression samples, each traced to its animal by the sample sheet
+          or said not to be; for each assay, the animals with data in each
+          group beside the group's size; an animal the files give two sexes
+          or two doses; the values the study's own package left out; and what
+          the earlier steps settled, each with the page that settles it. It
+          keeps animals and samples apart, which the animal accounting on
+          record does not. It informs and stops nothing.
+        reads: >
+          `animal_report.json`, `validation_report.json` (the study
+          structure and the file check's findings), the converted tables'
+          `.sidecar.json` files, and the study facts and method as their own
+          pages read them.
+        code:
+          - ui_api.data_review.data_review
+          - bmdx_pipe.sample_sheet.resolve_sample
+        notebook: "11. Approve the data: the animal report"
+
   - key: process
     operations:
       - op: GET /api/v2/studies/{dtxsid}/comparisons

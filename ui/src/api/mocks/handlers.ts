@@ -19,6 +19,7 @@ import { createM2Handlers } from './m2'
 import { createM4Handlers } from './m4'
 import { createD5Handlers, resetD5Db } from './d5'
 import { createM5Handlers, resetM5Db } from './m5'
+import { createM6Handlers } from './m6'
 import { running } from './runs'
 
 /** The backend's session-id gate (common.dtxsid.DTXSID_RE). */
@@ -92,6 +93,7 @@ export function createHandlers({ stepDelayMs = 0, lookupDelayMs = 0 }: MockOptio
     ...createM4Handlers(),
     ...createM5Handlers(),
     ...createD5Handlers(),
+    ...createM6Handlers(),
     ...createDemoDataHandlers({ stepDelayMs }),
     // The Written sections page and its citations (the demo path): the finished
     // NIEHS-12 report and its live copy, with their own state.

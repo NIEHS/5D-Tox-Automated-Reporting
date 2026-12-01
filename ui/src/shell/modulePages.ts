@@ -6,6 +6,7 @@ import { FilesPage } from '../modules/m2'
 import { CombinedData } from '../modules/m3'
 import { FactsPage } from '../modules/m4'
 import { PinsPage } from '../modules/m5'
+import { DataReviewPage } from '../modules/m6'
 import { ProcessPage } from '../modules/p1'
 
 /**
@@ -19,6 +20,7 @@ export const MODULE_PAGES: Record<string, ComponentType> = {
   dataset: CombinedData, // M3 Combined data (the demo path's S1)
   facts: FactsPage, // M4 Study facts: where each comes from; the study facts workbook, out and back in
   pins: PinsPage, // M5 Method and report definition: a person's choice of the method; the definition fixed or followed
+  'data-review': DataReviewPage, // M6 Data review: the animals, the samples, each assay's coverage; informs, stops nothing
   process: ProcessPage, // P1 Process (the demo path's S2)
   writing: WritingPage, // D2 Written sections and its Citations tab (S3, S4)
   review: ReviewPage, // D1 Review the report: the Bookshelf view, approvals, the Word document (S5)

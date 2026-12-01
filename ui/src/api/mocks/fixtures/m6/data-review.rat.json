@@ -1,0 +1,1716 @@
+{
+ "id": "DTXSID6020430_rat",
+ "phase": "APPROVED",
+ "accounted": true,
+ "say": "2 things to look at before the analysis is run.",
+ "gate_say": "Nothing on this page stops the analysis. It is here to be read before the analysis is run: what is wrong with the data is cheaper to find now than in the report.",
+ "next": {
+  "say": "Review the report's sections",
+  "fix": "D1"
+ },
+ "study_number": "108020006",
+ "dose_unit": "ppm",
+ "summary": {
+  "animals": 61,
+  "sets": [
+   {
+    "set": "Biosample",
+    "animals": 21
+   },
+   {
+    "set": "Core",
+    "animals": 40
+   }
+  ],
+  "samples": 198,
+  "samples_traced": 0,
+  "from_workbooks": true,
+  "recorded_total": 259
+ },
+ "groups": [
+  {
+   "dose": 0.0,
+   "dose_key": "0",
+   "sex": "Female",
+   "animals": 13,
+   "sets": {
+    "Core": 10,
+    "Biosample": 3
+   }
+  },
+  {
+   "dose": 1.0,
+   "dose_key": "1",
+   "sex": "Female",
+   "animals": 8,
+   "sets": {
+    "Core": 5,
+    "Biosample": 3
+   }
+  },
+  {
+   "dose": 10.0,
+   "dose_key": "10",
+   "sex": "Female",
+   "animals": 8,
+   "sets": {
+    "Core": 5,
+    "Biosample": 3
+   }
+  },
+  {
+   "dose": 30.0,
+   "dose_key": "30",
+   "sex": "Female",
+   "animals": 8,
+   "sets": {
+    "Core": 5,
+    "Biosample": 3
+   }
+  },
+  {
+   "dose": 100.0,
+   "dose_key": "100",
+   "sex": "Female",
+   "animals": 8,
+   "sets": {
+    "Core": 5,
+    "Biosample": 3
+   }
+  },
+  {
+   "dose": 250.0,
+   "dose_key": "250",
+   "sex": "Female",
+   "animals": 8,
+   "sets": {
+    "Core": 5,
+    "Biosample": 3
+   }
+  },
+  {
+   "dose": 500.0,
+   "dose_key": "500",
+   "sex": "Female",
+   "animals": 8,
+   "sets": {
+    "Core": 5,
+    "Biosample": 3
+   }
+  }
+ ],
+ "assays": [
+  {
+   "assay": "Body Weight",
+   "title": "Body Weight",
+   "animals": 61,
+   "of": 61,
+   "kinds": [
+    {
+     "kind": "xlsx",
+     "say": "workbook",
+     "ids": 61
+    },
+    {
+     "kind": "txt_csv",
+     "say": "table",
+     "ids": 40
+    }
+   ],
+   "by_group": [
+    {
+     "dose_key": "0",
+     "sex": "Female",
+     "with_data": 13,
+     "of": 13
+    },
+    {
+     "dose_key": "1",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "10",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "30",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "100",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "250",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "500",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    }
+   ],
+   "note": null,
+   "say": "All 40 core animals; all 21 biosample animals."
+  },
+  {
+   "assay": "Clinical",
+   "title": "Clinical Observations",
+   "animals": 61,
+   "of": 61,
+   "kinds": [
+    {
+     "kind": "xlsx",
+     "say": "workbook",
+     "ids": 61
+    }
+   ],
+   "by_group": [
+    {
+     "dose_key": "0",
+     "sex": "Female",
+     "with_data": 13,
+     "of": 13
+    },
+    {
+     "dose_key": "1",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "10",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "30",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "100",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "250",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    },
+    {
+     "dose_key": "500",
+     "sex": "Female",
+     "with_data": 8,
+     "of": 8
+    }
+   ],
+   "note": null,
+   "say": "All 40 core animals; all 21 biosample animals."
+  },
+  {
+   "assay": "Clinical Chemistry",
+   "title": "Clinical Chemistry",
+   "animals": 40,
+   "of": 61,
+   "kinds": [
+    {
+     "kind": "xlsx",
+     "say": "workbook",
+     "ids": 40
+    },
+    {
+     "kind": "txt_csv",
+     "say": "table",
+     "ids": 40
+    }
+   ],
+   "by_group": [
+    {
+     "dose_key": "0",
+     "sex": "Female",
+     "with_data": 10,
+     "of": 13
+    },
+    {
+     "dose_key": "1",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "10",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "30",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "100",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "250",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "500",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    }
+   ],
+   "note": null,
+   "say": "All 40 core animals; none of the 21 biosample animals."
+  },
+  {
+   "assay": "Gene Expression",
+   "title": "Gene Expression",
+   "animals": 0,
+   "of": 61,
+   "kinds": [
+    {
+     "kind": "bm2",
+     "say": "BMDExpress project",
+     "ids": 198
+    }
+   ],
+   "by_group": [
+    {
+     "dose_key": "0",
+     "sex": "Female",
+     "with_data": 0,
+     "of": 13
+    },
+    {
+     "dose_key": "1",
+     "sex": "Female",
+     "with_data": 0,
+     "of": 8
+    },
+    {
+     "dose_key": "10",
+     "sex": "Female",
+     "with_data": 0,
+     "of": 8
+    },
+    {
+     "dose_key": "30",
+     "sex": "Female",
+     "with_data": 0,
+     "of": 8
+    },
+    {
+     "dose_key": "100",
+     "sex": "Female",
+     "with_data": 0,
+     "of": 8
+    },
+    {
+     "dose_key": "250",
+     "sex": "Female",
+     "with_data": 0,
+     "of": 8
+    },
+    {
+     "dose_key": "500",
+     "sex": "Female",
+     "with_data": 0,
+     "of": 8
+    }
+   ],
+   "note": "198 samples of 0 animals.",
+   "say": "None of the 40 core animals; none of the 21 biosample animals."
+  },
+  {
+   "assay": "Organ Weight",
+   "title": "Organ Weight",
+   "animals": 40,
+   "of": 61,
+   "kinds": [
+    {
+     "kind": "xlsx",
+     "say": "workbook",
+     "ids": 40
+    },
+    {
+     "kind": "txt_csv",
+     "say": "table",
+     "ids": 40
+    }
+   ],
+   "by_group": [
+    {
+     "dose_key": "0",
+     "sex": "Female",
+     "with_data": 10,
+     "of": 13
+    },
+    {
+     "dose_key": "1",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "10",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "30",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "100",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "250",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    },
+    {
+     "dose_key": "500",
+     "sex": "Female",
+     "with_data": 5,
+     "of": 8
+    }
+   ],
+   "note": null,
+   "say": "All 40 core animals; none of the 21 biosample animals."
+  },
+  {
+   "assay": "Tissue Concentration",
+   "title": "Tissue Concentration",
+   "animals": 42,
+   "of": 61,
+   "kinds": [
+    {
+     "kind": "xlsx",
+     "say": "workbook",
+     "ids": 42
+    },
+    {
+     "kind": "txt_csv",
+     "say": "table",
+     "ids": 42
+    }
+   ],
+   "by_group": [
+    {
+     "dose_key": "0",
+     "sex": "Female",
+     "with_data": 6,
+     "of": 13
+    },
+    {
+     "dose_key": "1",
+     "sex": "Female",
+     "with_data": 6,
+     "of": 8
+    },
+    {
+     "dose_key": "10",
+     "sex": "Female",
+     "with_data": 6,
+     "of": 8
+    },
+    {
+     "dose_key": "30",
+     "sex": "Female",
+     "with_data": 6,
+     "of": 8
+    },
+    {
+     "dose_key": "100",
+     "sex": "Female",
+     "with_data": 6,
+     "of": 8
+    },
+    {
+     "dose_key": "250",
+     "sex": "Female",
+     "with_data": 6,
+     "of": 8
+    },
+    {
+     "dose_key": "500",
+     "sex": "Female",
+     "with_data": 6,
+     "of": 8
+    }
+   ],
+   "note": null,
+   "say": "21 of the 40 core animals; all 21 biosample animals."
+  }
+ ],
+ "animals": [
+  {
+   "id": "1",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "2",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "3",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "4",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "5",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "6",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "7",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "8",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "9",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "10",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "11",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "12",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "13",
+   "sex": "Female",
+   "dose": 0.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "101",
+   "sex": "Female",
+   "dose": 1.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "102",
+   "sex": "Female",
+   "dose": 1.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "103",
+   "sex": "Female",
+   "dose": 1.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "104",
+   "sex": "Female",
+   "dose": 1.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "105",
+   "sex": "Female",
+   "dose": 1.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "106",
+   "sex": "Female",
+   "dose": 1.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "107",
+   "sex": "Female",
+   "dose": 1.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "108",
+   "sex": "Female",
+   "dose": 1.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "201",
+   "sex": "Female",
+   "dose": 10.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "202",
+   "sex": "Female",
+   "dose": 10.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "203",
+   "sex": "Female",
+   "dose": 10.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "204",
+   "sex": "Female",
+   "dose": 10.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "205",
+   "sex": "Female",
+   "dose": 10.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "206",
+   "sex": "Female",
+   "dose": 10.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "207",
+   "sex": "Female",
+   "dose": 10.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "208",
+   "sex": "Female",
+   "dose": 10.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "301",
+   "sex": "Female",
+   "dose": 30.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "302",
+   "sex": "Female",
+   "dose": 30.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "303",
+   "sex": "Female",
+   "dose": 30.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "304",
+   "sex": "Female",
+   "dose": 30.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "305",
+   "sex": "Female",
+   "dose": 30.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "306",
+   "sex": "Female",
+   "dose": 30.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "307",
+   "sex": "Female",
+   "dose": 30.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "308",
+   "sex": "Female",
+   "dose": 30.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "401",
+   "sex": "Female",
+   "dose": 100.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "402",
+   "sex": "Female",
+   "dose": 100.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "403",
+   "sex": "Female",
+   "dose": 100.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "404",
+   "sex": "Female",
+   "dose": 100.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "405",
+   "sex": "Female",
+   "dose": 100.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "406",
+   "sex": "Female",
+   "dose": 100.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "407",
+   "sex": "Female",
+   "dose": 100.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "408",
+   "sex": "Female",
+   "dose": 100.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "501",
+   "sex": "Female",
+   "dose": 250.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "502",
+   "sex": "Female",
+   "dose": 250.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "503",
+   "sex": "Female",
+   "dose": 250.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "504",
+   "sex": "Female",
+   "dose": 250.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "505",
+   "sex": "Female",
+   "dose": 250.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "506",
+   "sex": "Female",
+   "dose": 250.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "507",
+   "sex": "Female",
+   "dose": 250.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "508",
+   "sex": "Female",
+   "dose": 250.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "601",
+   "sex": "Female",
+   "dose": 500.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "602",
+   "sex": "Female",
+   "dose": 500.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "603",
+   "sex": "Female",
+   "dose": 500.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "604",
+   "sex": "Female",
+   "dose": 500.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "605",
+   "sex": "Female",
+   "dose": 500.0,
+   "set": "Core Animals",
+   "disposition": "Scheduled Removal (Terminal)",
+   "removal_day": "SD5",
+   "assays": {
+    "Body Weight": true,
+    "Clinical Chemistry": true,
+    "Clinical": true,
+    "Organ Weight": true
+   },
+   "samples": [],
+   "set_say": "Core"
+  },
+  {
+   "id": "606",
+   "sex": "Female",
+   "dose": 500.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "607",
+   "sex": "Female",
+   "dose": 500.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  },
+  {
+   "id": "608",
+   "sex": "Female",
+   "dose": 500.0,
+   "set": "Biosample Animals",
+   "disposition": "Biological Sampling",
+   "removal_day": "SD4",
+   "assays": {
+    "Tissue Concentration": true,
+    "Body Weight": true,
+    "Clinical": true
+   },
+   "samples": [],
+   "set_say": "Biosample"
+  }
+ ],
+ "samples_untraced": [
+  "2DR1F10HE_S92_R1_001",
+  "2DR1F10KI_S92_R1_001",
+  "2DR1F10LI_S100_R1_001",
+  "2DR1F10LU_S100_R1_001",
+  "2DR1F10OV_S26_R1_001",
+  "2DR1F1HE_S78_R1_001",
+  "2DR1F1LI_S86_R1_001",
+  "2DR1F1LU_S86_R1_001",
+  "2DR1F1OV_S12_R1_001",
+  "2DR1F2HE_S109_R1_001",
+  "2DR1F2KI_S109_R1_001",
+  "2DR1F2LI_S77_R1_001",
+  "2DR1F2LU_S77_R1_001",
+  "2DR1F2OV_S3_R1_001",
+  "2DR1F3HE_S91_R1_001",
+  "2DR1F3KI_S91_R1_001",
+  "2DR1F3LI_S99_R1_001",
+  "2DR1F3LU_S99_R1_001",
+  "2DR1F3OV_S25_R1_001",
+  "2DR1F4HE_S88_R1_001",
+  "2DR1F4KI_S88_R1_001",
+  "2DR1F4LI_S96_R1_001",
+  "2DR1F4LU_S96_R1_001",
+  "2DR1F4OV_S22_R1_001",
+  "2DR1F5HE_S98_R1_001",
+  "2DR1F5KI_S98_R1_001",
+  "2DR1F5LI_S106_R1_001",
+  "2DR1F5LU_S106_R1_001",
+  "2DR1F5OV_S32_R1_001",
+  "2DR1F6HE_S99_R1_001",
+  "2DR1F6KI_S99_R1_001",
+  "2DR1F6LI_S107_R1_001",
+  "2DR1F6LU_S107_R1_001",
+  "2DR1F6OV_S33_R1_001",
+  "2DR1F7HE_S86_R1_001",
+  "2DR1F7KI_S86_R1_001",
+  "2DR1F7LI_S94_R1_001",
+  "2DR1F7LU_S94_R1_001",
+  "2DR1F7OV_S20_R1_001",
+  "2DR1F8HE_S110_R1_001",
+  "2DR1F8KI_S110_R1_001",
+  "2DR1F8LI_S78_R1_001",
+  "2DR1F8LU_S78_R1_001",
+  "2DR1F8OV_S4_R1_001",
+  "2DR1F9HE_S93_R1_001",
+  "2DR1F9KI_S93_R1_001",
+  "2DR1F9LI_S101_R1_001",
+  "2DR1F9LU_S101_R1_001",
+  "2DR1F9OV_S27_R1_001",
+  "2DR2F101HE_S100_R1_001",
+  "2DR2F101KI_S100_R1_001",
+  "2DR2F101LI_S108_R1_001",
+  "2DR2F101LU_S108_R1_001",
+  "2DR2F101OV_S34_R1_001",
+  "2DR2F102HE_S112_R1_001",
+  "2DR2F102KI_S112_R1_001",
+  "2DR2F102LI_S80_R1_001",
+  "2DR2F102LU_S80_R1_001",
+  "2DR2F102OV_S6_R1_001",
+  "2DR2F103HE_S104_R1_001",
+  "2DR2F103KI_S104_R1_001",
+  "2DR2F103LI_S112_R1_001",
+  "2DR2F103LU_S112_R1_001",
+  "2DR2F103OV_S38_R1_001",
+  "2DR2F104HE_S79_R1_001",
+  "2DR2F104KI_S79_R1_001",
+  "2DR2F104LI_S87_R1_001",
+  "2DR2F104LU_S87_R1_001",
+  "2DR2F104OV_S13_R1_001",
+  "2DR2F105HE_S73_R1_001",
+  "2DR2F105KI_S73_R1_001",
+  "2DR2F105LI_S81_R1_001",
+  "2DR2F105LU_S81_R1_001",
+  "2DR2F105OV_S7_R1_001",
+  "2DR3F201HE_S89_R1_001",
+  "2DR3F201KI_S89_R1_001",
+  "2DR3F201LI_S97_R1_001",
+  "2DR3F201LU_S97_R1_001",
+  "2DR3F201OV_S23_R1_001",
+  "2DR3F202HE_S83_R1_001",
+  "2DR3F202KI_S83_R1_001",
+  "2DR3F202LI_S91_R1_001",
+  "2DR3F202LU_S91_R1_001",
+  "2DR3F202OV_S17_R1_001",
+  "2DR3F203HE_S94_R1_001",
+  "2DR3F203KI_S94_R1_001",
+  "2DR3F203LI_S102_R1_001",
+  "2DR3F203LU_S102_R1_001",
+  "2DR3F203OV_S28_R1_001",
+  "2DR3F204HE_S111_R1_001",
+  "2DR3F204KI_S111_R1_001",
+  "2DR3F204LI_S79_R1_001",
+  "2DR3F204LU_S79_R1_001",
+  "2DR3F204OV_S5_R1_001",
+  "2DR3F205HE_S90_R1_001",
+  "2DR3F205KI_S90_R1_001",
+  "2DR3F205LI_S98_R1_001",
+  "2DR3F205LU_S98_R1_001",
+  "2DR3F205OV_S24_R1_001",
+  "2DR4F301HE_S95_R1_001",
+  "2DR4F301KI_S95_R1_001",
+  "2DR4F301LI_S103_R1_001",
+  "2DR4F301LU_S103_R1_001",
+  "2DR4F301OV_S29_R1_001",
+  "2DR4F302HE_S74_R1_001",
+  "2DR4F302KI_S74_R1_001",
+  "2DR4F302LI_S82_R1_001",
+  "2DR4F302LU_S82_R1_001",
+  "2DR4F302OV_S8_R1_001",
+  "2DR4F303HE_S103_R1_001",
+  "2DR4F303KI_S103_R1_001",
+  "2DR4F303LI_S111_R1_001",
+  "2DR4F303LU_S111_R1_001",
+  "2DR4F303OV_S37_R1_001",
+  "2DR4F304HE_S76_R1_001",
+  "2DR4F304KI_S76_R1_001",
+  "2DR4F304LI_S84_R1_001",
+  "2DR4F304LU_S84_R1_001",
+  "2DR4F304OV_S10_R1_001",
+  "2DR4F305HE_S81_R1_001",
+  "2DR4F305KI_S81_R1_001",
+  "2DR4F305LI_S89_R1_001",
+  "2DR4F305LU_S89_R1_001",
+  "2DR4F305OV_S15_R1_001",
+  "2DR5F401HE_S106_R1_001",
+  "2DR5F401KI_S106_R1_001",
+  "2DR5F401LI_S114_R1_001",
+  "2DR5F401LU_S114_R1_001",
+  "2DR5F401OV_S40_R1_001",
+  "2DR5F402HE_S108_R1_001",
+  "2DR5F402KI_S108_R1_001",
+  "2DR5F402LI_S76_R1_001",
+  "2DR5F402LU_S76_R1_001",
+  "2DR5F402OV_S2_R1_001",
+  "2DR5F403HE_S97_R1_001",
+  "2DR5F403KI_S97_R1_001",
+  "2DR5F403LI_S105_R1_001",
+  "2DR5F403LU_S105_R1_001",
+  "2DR5F403OV_S31_R1_001",
+  "2DR5F404HE_S77_R1_001",
+  "2DR5F404KI_S77_R1_001",
+  "2DR5F404LI_S85_R1_001",
+  "2DR5F404LU_S85_R1_001",
+  "2DR5F404OV_S11_R1_001",
+  "2DR5F405HE_S87_R1_001",
+  "2DR5F405KI_S87_R1_001",
+  "2DR5F405LI_S95_R1_001",
+  "2DR5F405LU_S95_R1_001",
+  "2DR5F405OV_S21_R1_001",
+  "2DR6F501HE_S105_R1_001",
+  "2DR6F501KI_S105_R1_001",
+  "2DR6F501LI_S113_R1_001",
+  "2DR6F501LU_S113_R1_001",
+  "2DR6F501OV_S39_R1_001",
+  "2DR6F502HE_S107_R1_001",
+  "2DR6F502KI_S107_R1_001",
+  "2DR6F502LI_S115_R1_001",
+  "2DR6F502LU_S115_R1_001",
+  "2DR6F502OV_S41_R1_001",
+  "2DR6F503HE_S75_R1_001",
+  "2DR6F503KI_S75_R1_001",
+  "2DR6F503LI_S83_R1_001",
+  "2DR6F503LU_S83_R1_001",
+  "2DR6F503OV_S9_R1_001",
+  "2DR6F504HE_S101_R1_001",
+  "2DR6F504KI_S101_R1_001",
+  "2DR6F504LI_S109_R1_001",
+  "2DR6F504LU_S109_R1_001",
+  "2DR6F504OV_S35_R1_001",
+  "2DR6F505HE_S96_R1_001",
+  "2DR6F505KI_S96_R1_001",
+  "2DR6F505LI_S104_R1_001",
+  "2DR6F505LU_S104_R1_001",
+  "2DR6F505OV_S30_R1_001",
+  "2DR7F601HE_S84_R1_001",
+  "2DR7F601KI_S84_R1_001",
+  "2DR7F601LI_S92_R1_001",
+  "2DR7F601OV_S18_R1_001",
+  "2DR7F602HE_S80_R1_001",
+  "2DR7F602KI_S80_R1_001",
+  "2DR7F602LI_S88_R1_001",
+  "2DR7F602LU_S88_R1_001",
+  "2DR7F602OV_S14_R1_001",
+  "2DR7F603HE_S82_R1_001",
+  "2DR7F603KI_S82_R1_001",
+  "2DR7F603LI_S90_R1_001",
+  "2DR7F603LU_S90_R1_001",
+  "2DR7F603OV_S16_R1_001",
+  "2DR7F604HE_S102_R1_001",
+  "2DR7F604KI_S102_R1_001",
+  "2DR7F604LI_S110_R1_001",
+  "2DR7F604LU_S110_R1_001",
+  "2DR7F604OV_S36_R1_001",
+  "2DR7F605HE_S85_R1_001",
+  "2DR7F605KI_S85_R1_001",
+  "2DR7F605LI_S93_R1_001",
+  "2DR7F605LU_S93_R1_001",
+  "2DR7F605OV_S19_R1_001"
+ ],
+ "problems": [],
+ "left_out": [
+  {
+   "animal_id": "202",
+   "assay": "Clinical Chemistry",
+   "sex": "Female",
+   "dose": 10.0,
+   "endpoint": "Bile salts/acids",
+   "day": "SD5",
+   "value": "0",
+   "reason": "as published",
+   "reason_say": "the published report left it out",
+   "note": "NIEHS-12 Table 4 prints the bile salts/acids of the 10 ppm rats as 9.3 \u00b1 3.0 (4), four of the five animals; footnote c: \"Clinical chemistry data not reported were removed as outliers or were due to preanalytical or analytical conditions or errors, including but not limited to below linearity, short sample, quantity not sufficient, or extreme hemolysis.\" The deposited workbook records 0 for this animal. Without it the group prints as published and the benchmark dose is the published 143.8 (45.9) ppm.",
+   "stated_in": "NIEHS-12_Excluded_Values_Rats.csv"
+  }
+ ],
+ "checklist": [
+  {
+   "id": "files",
+   "state": "attention",
+   "say": "The file check found nothing to fix, and 2 things worth a look.",
+   "fix": "M2"
+  },
+  {
+   "id": "combined",
+   "state": "ok",
+   "say": "The files are combined into one dataset.",
+   "fix": "M3"
+  },
+  {
+   "id": "animals",
+   "state": "ok",
+   "say": "No animal is given two sexes or two doses by the files.",
+   "fix": "M6"
+  },
+  {
+   "id": "samples",
+   "state": "attention",
+   "say": "198 of the 198 gene expression samples are not traced to an animal. A sample sheet among the study's files names each sample's animal.",
+   "fix": "M2"
+  },
+  {
+   "id": "facts",
+   "state": "ok",
+   "say": "All 8 facts are settled.",
+   "fix": "M4"
+  },
+  {
+   "id": "method",
+   "state": "ok",
+   "say": "The analysis method is chosen: ntp-5day-2025.1.",
+   "fix": "M5"
+  },
+  {
+   "id": "left_out",
+   "state": "ok",
+   "say": "1 value left out of the analysis by the study's own package (listed below).",
+   "fix": "M6"
+  }
+ ]
+}

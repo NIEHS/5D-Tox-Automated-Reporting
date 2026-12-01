@@ -22,7 +22,7 @@ export const MODULES: readonly ModuleInfo[] = [
   { id: 'M3', slug: 'dataset', title: 'Combined data', purpose: 'Combine the files into one dataset and review what it says.', group: 'data' },
   { id: 'M4', slug: 'facts', title: 'Study facts', purpose: 'State what the data cannot say: the design, the dose unit, the short name.', group: 'data' },
   { id: 'M5', slug: 'pins', title: 'Method and report definition', purpose: 'Choose the analysis method and the report definition.', group: 'data' },
-  { id: 'M6', slug: 'data-review', title: 'Data review', purpose: 'Check that every animal is accounted for.', group: 'data' },
+  { id: 'M6', slug: 'data-review', title: 'Data review', purpose: 'Check that every animal is accounted for, and which assays hold data for it.', group: 'data' },
   { id: 'P1', slug: 'process', title: 'Process', purpose: 'Compute the statistics, the BMDs and the draft text.', group: 'computation' },
   { id: 'P2', slug: 'impact', title: 'What a change affects', purpose: 'See what a change would redo or undo before making it.', group: 'computation' },
   { id: 'D1', slug: 'review', title: 'Review the report', purpose: 'Read and approve each section; see what stops publishing.', group: 'document' },

@@ -233,7 +233,7 @@ describe('the study frame', () => {
 })
 
 /** The modules whose page is built (modulePages.ts); each has its own tests. The rest show the placeholder. */
-const BUILT = new Set(['files', 'dataset', 'facts', 'pins', 'process', 'writing', 'review', 'setup'])
+const BUILT = new Set(['files', 'dataset', 'facts', 'pins', 'process', 'writing', 'review', 'setup', 'data-review'])
 
 describe('the routes', () => {
   it.each(MODULES.filter((m) => m.slug && !BUILT.has(m.slug)).map((m) => [m.id, m.slug, m.title] as const))(
