@@ -42,7 +42,8 @@ describe('the first page', () => {
   it('counts the studies by the stage the backend serves, a report over studies not among them', async () => {
     renderApp('/')
     const standing = await screen.findByTestId('home-standing')
-    const studies = [...M1_STUDIES.chemicals.flatMap((c) => c.sessions), ...M1_STUDIES.unassigned].filter((s) => s.kind !== 'report')
+    // published content is no study; an orphaned study is one still
+    const studies = [...M1_STUDIES.chemicals.flatMap((c) => c.sessions), ...M1_STUDIES.unassigned].filter((s) => s.kind !== 'report' && s.kind !== 'companion')
     const says = new Set(studies.map((s) => s.stands.say))
     for (const say of says) expect(await within(standing).findByText(say)).toBeInTheDocument()
     const first = [...says][0]!

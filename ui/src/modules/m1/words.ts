@@ -26,7 +26,7 @@ export function kindLabel(row: Pick<StudyRow, 'kind' | 'relations'>, memberKey?:
     case 'companion':
       return 'Published content'
     case 'other':
-      return 'Other session'
+      return 'Orphaned study'
     default:
       return `Unknown kind ("${row.kind}")`
   }
@@ -61,7 +61,7 @@ export function childCount(rows: Pick<StudyRow, 'kind'>[]): string {
     ['report', 'report', 'reports'],
     ['member', 'study of the report', 'studies of the report'],
     ['companion', 'published content', 'published contents'],
-    ['other', 'other session', 'other sessions'],
+    ['other', 'orphaned study', 'orphaned studies'],
   ]
   const parts: string[] = []
   for (const [kind, one, many] of order) {

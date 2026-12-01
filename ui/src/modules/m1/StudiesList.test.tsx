@@ -10,13 +10,23 @@ import { DAMAGED_NOTE, expand, openList, queryRow, row } from './testing'
 
 /** S1 Studies list: M1 spec §12 criteria 1, 3–11 (2 needs the real backend). */
 
+/** The chemicals the list shows: those with a study, a report, or a study of a report. */
+const LISTED = M1_STUDIES.chemicals.filter((c) => c.sessions.some((s) => s.kind !== 'companion' && s.kind !== 'other'))
+const every = M1_STUDIES.chemicals.flatMap((c) => c.sessions)
+
+/** Open one of the two sections under the list, which are closed until opened. */
+async function openSection(user: Awaited<ReturnType<typeof openList>>['user'], key: 'orphaned' | 'published') {
+  await user.click(screen.getByTestId(`section-${key}`))
+  return screen.findByRole('table', { name: key === 'orphaned' ? 'Orphaned studies' : 'Published studies' })
+}
+
 describe('S1 the studies list', () => {
   it('AC1: one row per chemical, in the backend\'s order, and a last group for sessions tied to no chemical', async () => {
     await openList()
     const tops = [...document.querySelectorAll('tr.m1-chemical-row')].map((r) => r.getAttribute('data-row-key'))
-    expect(tops).toEqual([...M1_STUDIES.chemicals.map((c) => `chem:${c.dtxsid}`), 'unassigned'])
+    expect(tops).toEqual([...LISTED.map((c) => `chem:${c.dtxsid}`), 'unassigned'])
     expect(row('unassigned')).toHaveTextContent('Sessions not tied to a chemical')
-    expect(row('unassigned')).toHaveTextContent('+ 1 other session')
+    expect(row('unassigned')).toHaveTextContent('+ 1 orphaned study')
     expect(document.body).not.toHaveTextContent('_prompts')
   })
 
@@ -30,41 +40,60 @@ describe('S1 the studies list', () => {
     expect(screen.getAllByTestId('phase')[0]).toHaveTextContent(triclosan.stands.say)
   })
 
-  it('AC4, AC5: a report over two studies shows no phase and no "No files yet"; its rat, mouse and published content as children', async () => {
+  it('AC4, AC5: a report over two studies shows no phase and no "No files yet"; its rat and mouse studies as children', async () => {
     const { user } = await openList()
     const top = row('chem:DTXSID1020431')
     expect(top).toHaveTextContent('Report over 2 studies')
     expect(top).toHaveTextContent('NIEHS-13 · 2026 Apr')
     expect(top).not.toHaveTextContent('No files yet')
     expect(within(top).getByTestId('phase')).toHaveAttribute('data-phase', 'none')
-    expect(top).toHaveTextContent('+ 2 studies of the report, 1 published content')
+    expect(top).toHaveTextContent('+ 2 studies of the report')
+    expect(top).not.toHaveTextContent('published content')
     expect(queryRow('DTXSID1020431_rat')).toBeNull()
     await expand('chem:DTXSID1020431', user)
     expect(row('DTXSID1020431_rat')).toHaveTextContent('Rat study, part of a report')
     expect(row('DTXSID1020431_rat')).toHaveTextContent('Animals accounted for')
     expect(row('DTXSID1020431_rat')).toHaveTextContent("Next: Review the report's sections")
     expect(row('DTXSID1020431_mouse')).toHaveTextContent('Mouse study, part of a report')
-    const comp = row('DTXSID1020431_published')
-    expect(comp).toHaveTextContent('Published content')
-    expect(within(comp).getByTestId('phase')).toHaveAttribute('data-phase', 'none')
-    expect(comp).not.toHaveTextContent(/No files yet|Next:/)
+    expect(queryRow('DTXSID1020431_published')).toBeNull()
+  })
+
+  it('2026-12-01: published content and orphaned studies are not among the studies; each has a section, closed until opened', async () => {
+    const { user } = await openList()
+    const published = every.filter((s) => s.kind === 'companion')
+    const orphaned = every.filter((s) => s.kind === 'other')
+    expect(screen.getByTestId('section-published')).toHaveTextContent(`Published studies (${published.length})`)
+    expect(screen.getByTestId('section-orphaned')).toHaveTextContent(`Orphaned studies (${orphaned.length})`)
+    // closed: none of their rows is on the page
+    expect(screen.queryByRole('table', { name: 'Published studies' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Orphaned studies' })).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('DTXSID1020431_published')
+
+    const books = await openSection(user, 'published')
+    for (const s of published) expect(within(books).getByText(s.id)).toBeInTheDocument()
+    expect(within(books).getAllByTestId('kind')[0]).toHaveTextContent('Published content')
+    expect(screen.getByTestId('set-apart')).toHaveTextContent('They are read on the Bookshelf')
+
+    const orphans = await openSection(user, 'orphaned')
+    for (const s of orphaned) expect(within(orphans).getByRole('link', { name: `Open ${s.id}` })).toHaveAttribute('href', `/studies/${s.id}`)
+    expect(screen.getByTestId('set-apart')).toHaveTextContent('left behind when the report over them was deleted')
   })
 
   it('AC5: every published-content and report row shows no phase', async () => {
     const { user } = await openList()
-    await expand('chem:DTXSID50469320', user)
-    await expand('chem:DTXSID1020431', user)
+    await openSection(user, 'published')
     for (const id of ['DTXSID50469320_published', 'DTXSID1020431_published']) {
-      expect(within(row(id)).getByTestId('phase')).toHaveAttribute('data-phase', 'none')
-      expect(row(id)).not.toHaveTextContent('No files yet')
+      expect(within(row(`published:${id}`)).getByTestId('phase')).toHaveAttribute('data-phase', 'none')
+      expect(row(`published:${id}`)).not.toHaveTextContent(/No files yet|Next:/)
     }
+    expect(within(row('chem:DTXSID1020431')).getByTestId('phase')).toHaveAttribute('data-phase', 'none')
   })
 
-  it('AC6: PFHxSAm\'s notebook build is an "Other session" under the chemical, with a warning', async () => {
+  it('AC6: PFHxSAm\'s notebook build is among the orphaned studies, with a warning', async () => {
     const { user } = await openList()
-    await expand('chem:DTXSID50469320', user)
-    const nb = row('DTXSID50469320_nb')
-    expect(nb).toHaveTextContent('Other session')
+    await openSection(user, 'orphaned')
+    const nb = row('orphaned:DTXSID50469320_nb')
+    expect(nb).toHaveTextContent('Orphaned study')
     expect(within(nb).getByLabelText(/Note: Made by a tool/)).toBeInTheDocument()
   })
 
@@ -87,14 +116,16 @@ describe('S1 the studies list', () => {
     expect([...document.querySelectorAll('tr.m1-chemical-row')].map((r) => r.getAttribute('data-row-key'))).toEqual(['chem:DTXSID1020431'])
     expect(row('DTXSID1020431_rat')).toBeVisible()
     await user.clear(search)
-    expect(document.querySelectorAll('tr.m1-chemical-row')).toHaveLength(M1_STUDIES.chemicals.length + 1)
+    expect(document.querySelectorAll('tr.m1-chemical-row')).toHaveLength(LISTED.length + 1)
   })
 
   it('AC9: no row has a delete control', async () => {
     const { user } = await openList()
-    for (const c of M1_STUDIES.chemicals) if (c.sessions.length > 1) await expand(`chem:${c.dtxsid}`, user)
+    for (const c of LISTED) if (c.sessions.filter((s) => s.kind !== 'companion' && s.kind !== 'other').length > 1) await expand(`chem:${c.dtxsid}`, user)
+    await openSection(user, 'published')
     expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
-    expect(document.body).not.toHaveTextContent(/delete/i)
+    // the only mention is the published section's note that nothing there is deleted
+    expect(screen.getByRole('table', { name: 'Published studies' })).not.toHaveTextContent(/delete/i)
   })
 
   it('AC10: with an empty store, says "No studies yet" and offers New study', async () => {
@@ -120,13 +151,11 @@ describe('S1 the studies list', () => {
     }
   })
 
-  it('a chemical with no study says so and offers to create one with the DTXSID filled in', async () => {
-    const { user, router } = await openList()
-    const top = row('chem:DTXSID8031865')
-    expect(top).toHaveTextContent('No study of this chemical yet')
-    await user.click(within(top).getByRole('button', { name: /Create a study/ }))
-    await waitFor(() => expect(router.state.location.search).toBe('?dtxsid=DTXSID8031865'))
-    expect(await screen.findByRole('textbox', { name: "The chemical's DTXSID" })).toHaveValue('DTXSID8031865')
+  it('a chemical with nothing but an orphaned study is not among the studies', async () => {
+    const { user } = await openList()
+    expect(queryRow('chem:DTXSID8031865')).toBeNull()
+    await openSection(user, 'orphaned')
+    expect(row('orphaned:DTXSID8031865_scratch')).toBeInTheDocument()
   })
 
   it('a missing name or CASRN is a pending mark, never blank', async () => {

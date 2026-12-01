@@ -596,6 +596,14 @@ export interface StudiesList {
   chemicals: ChemicalGroup[]
   /** sessions whose id names no chemical */
   unassigned: StudyRow[]
+  /**
+   * sessions of a chemical that are neither its study, its report, nor a study
+   * of its report (left behind when their report was deleted, or made by a
+   * tool); not listed under their chemical
+   */
+  orphaned?: StudyRow[]
+  /** the content of published books; not listed under their chemical */
+  published?: StudyRow[]
   /** sessions a person set apart; they are not listed again under their chemical */
   partitions?: Partition[]
   generated_at: string

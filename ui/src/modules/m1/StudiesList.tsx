@@ -1,5 +1,5 @@
 import { ExportOutlined, PlusOutlined, WarningFilled } from '@ant-design/icons'
-import { Button, Empty, Input, Popover, Skeleton, Space, Table, Tag, Tooltip, Typography, type TableColumnsType } from 'antd'
+import { Button, Collapse, Empty, Input, Popover, Skeleton, Space, Table, Tag, Tooltip, Typography, type TableColumnsType } from 'antd'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { StudyRow } from '../../api/types'
@@ -221,6 +221,21 @@ export function StudiesList() {
   const chosen = useOnlyPartition()
   const only = chosen && partitions.some((p) => p.name === chosen) ? chosen : null
   const empty = data && data.chemicals.length === 0 && data.unassigned.length === 0 && partitions.length === 0
+  // Set apart from the studies, each in a section that is closed until opened.
+  const apart = [
+    {
+      key: 'orphaned',
+      title: 'Orphaned studies',
+      say: 'Studies that belong to no report: left behind when the report over them was deleted, or made by a tool. Each can be opened, and deleted from its own page.',
+      rows: data?.orphaned ?? [],
+    },
+    {
+      key: 'published',
+      title: 'Published studies',
+      say: 'The content of each published book, built to compare a generated report with. They are read on the Bookshelf, take no files, and are not changed or deleted here.',
+      rows: data?.published ?? [],
+    },
+  ].filter((s) => s.rows.length > 0)
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -274,6 +289,33 @@ export function StudiesList() {
             locale={{ emptyText: <Empty description={`Nothing matches "${query.trim()}".`} /> }}
           />}
         </>
+      )}
+      {!only && apart.length > 0 && (
+        <Collapse
+          data-testid="set-apart"
+          items={apart.map((s) => ({
+            key: s.key,
+            label: (
+              <span data-testid={`section-${s.key}`}>
+                <Typography.Text strong>{s.title}</Typography.Text> <Typography.Text type="secondary">({s.rows.length})</Typography.Text>
+              </span>
+            ),
+            children: (
+              <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                <Typography.Text type="secondary">{s.say}</Typography.Text>
+                <Table<ListRow>
+                  rowKey="key"
+                  size="small"
+                  aria-label={s.title}
+                  columns={columns.map((c) => ({ ...c, sorter: undefined }))}
+                  dataSource={s.rows.map((row) => ({ key: `${s.key}:${row.id}`, row, group: null }))}
+                  pagination={false}
+                  scroll={{ x: 1180 }}
+                />
+              </Space>
+            ),
+          }))}
+        />
       )}
     </Space>
   )

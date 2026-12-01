@@ -223,37 +223,43 @@ def test_the_list_groups_by_chemical(store):
     by_chem = {c["dtxsid"]: c for c in out["chemicals"]}
     assert set(by_chem) == {"DTXSID1", "DTXSID2", "DTXSID3"}
     assert [r["id"] for r in by_chem["DTXSID1"]["sessions"]] == [
-        "DTXSID1", "DTXSID1_mouse", "DTXSID1_rat", "DTXSID1_published"]
-    assert [r["id"] for r in by_chem["DTXSID2"]["sessions"]] == [
-        "DTXSID2", "DTXSID2_published", "DTXSID2_nb"]
+        "DTXSID1", "DTXSID1_mouse", "DTXSID1_rat"]
+    assert [r["id"] for r in by_chem["DTXSID2"]["sessions"]] == ["DTXSID2"]
     assert by_chem["DTXSID1"]["primary"] == "DTXSID1" and by_chem["DTXSID1"]["can_create"] is False
     assert by_chem["DTXSID1"]["name"] == "Dichloro" and by_chem["DTXSID1"]["casrn"] == "106-46-7"
     assert [r["id"] for r in out["unassigned"]] == ["DTXSID_TEST"]   # no empty folder, no _prompts
 
 
-def test_a_published_books_content_alone_is_not_listed(store, sessions_dir):
-    """Only studies are listed. A book's content stands beside the studies of
-    its chemical; where every study of the chemical is gone, so is the row."""
+def test_published_content_and_orphaned_sessions_are_served_apart(store, sessions_dir):
+    """The list of studies holds studies only. A published book's content and
+    a session that is no study of its chemical are each served in a list of
+    their own, and a chemical with nothing else is not listed."""
     import shutil
-    for sid in ("DTXSID2", "DTXSID2_nb"):
-        shutil.rmtree(sessions_dir / sid)
-    assert (sessions_dir / "DTXSID2_published").is_dir()
     out = list_studies()
-    assert "DTXSID2" not in {c["dtxsid"] for c in out["chemicals"]}
-    assert all(r["id"] != "DTXSID2_published" for r in out["unassigned"])
-    # Beside a study it is still listed.
-    by_chem = {c["dtxsid"]: c for c in out["chemicals"]}
-    assert "DTXSID1_published" in [r["id"] for r in by_chem["DTXSID1"]["sessions"]]
+    assert [r["id"] for r in out["published"]] == ["DTXSID1_published", "DTXSID2_published"]
+    assert [r["id"] for r in out["orphaned"]] == ["DTXSID2_nb"]
+    listed = {r["id"] for c in out["chemicals"] for r in c["sessions"]}
+    assert not listed & {"DTXSID1_published", "DTXSID2_published", "DTXSID2_nb"}
+
+    # A report deleted: its studies are orphaned, and its chemical is no longer listed.
+    shutil.rmtree(sessions_dir / "DTXSID1")
+    out = list_studies()
+    assert "DTXSID1" not in {c["dtxsid"] for c in out["chemicals"]}
+    assert [r["id"] for r in out["orphaned"]] == ["DTXSID1_mouse", "DTXSID1_rat", "DTXSID2_nb"]
+    assert [r["kind"] for r in out["orphaned"]] == ["other"] * 3
+    assert [r["id"] for r in out["published"]] == ["DTXSID1_published", "DTXSID2_published"]
 
 
-def test_a_chemical_with_only_a_tool_copy_offers_creation(sessions_dir):
+def test_a_store_with_no_study_lists_none(sessions_dir):
     _session(sessions_dir, "DTXSID4_nb", name="X")
-    chem = list_studies()["chemicals"][0]
-    assert chem["primary"] is None and chem["can_create"] is True
+    out = list_studies()
+    assert out["chemicals"] == [] and [r["id"] for r in out["orphaned"]] == ["DTXSID4_nb"]
 
 
 def test_delete_is_refused_for_a_companion_and_offered_for_a_study_of_a_report(store):
-    rows = {r["id"]: r for c in list_studies()["chemicals"] for r in c["sessions"]}
+    out = list_studies()
+    rows = {r["id"]: r for c in out["chemicals"] for r in c["sessions"]}
+    rows.update({r["id"]: r for r in out["published"]})
     assert rows["DTXSID1_published"]["actions"]["delete"]["code"] == "read_only_session"
     # A study of a report may go: the delete takes it out of its report.
     assert rows["DTXSID1_rat"]["actions"]["delete"] == {"allowed": True, "code": None, "say": None}
@@ -270,7 +276,9 @@ def test_a_damaged_file_names_itself_and_the_list_goes_on(store):
 
 
 def test_the_bookshelf_cell(store):
-    rows = {r["id"]: r for c in list_studies()["chemicals"] for r in c["sessions"]}
+    out = list_studies()
+    rows = {r["id"]: r for c in out["chemicals"] for r in c["sessions"]}
+    rows.update({r["id"]: r for r in out["published"]})
     assert rows["DTXSID1_rat"]["bookshelf"] == {"on_shelf": False, "url": "/Bookshelf/DTXSID1",
                                                "say": "Part of DTXSID1's book"}
     assert rows["DTXSID2_published"]["bookshelf"]["on_shelf"] is True

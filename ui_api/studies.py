@@ -837,11 +837,15 @@ _KIND_ORDER = {"study": 0, "report": 0, "member": 1, "companion": 2, "other": 3}
 def list_studies() -> dict:
     """Every session, grouped by the chemical it is about (the M1 contract
     §2.1): ``{chemicals: [{dtxsid, name, casrn, primary, can_create,
-    sessions}], unassigned, partitions, generated_at}``. Chemicals by their
+    sessions}], unassigned, orphaned, published, partitions, generated_at}``. Chemicals by their
     newest change, most recent first; within one, the primary session (the
-    study, or the report), then its member studies, its published content,
-    other sessions. A chemical of which the store holds only a published
-    book's content is not listed: that is no study.
+    study, or the report), then its member studies.
+
+    Two kinds of session are no study of the list and are served apart:
+    ``orphaned`` (a session of a chemical that is neither its study, its
+    report, nor a study of its report: left behind when its report was
+    deleted, or made by a tool) and ``published`` (a published book's
+    content). A chemical with nothing but these is not listed.
 
     ``partitions``: the sessions a person set apart (ui_api.demo: a finished
     report and its live copy, as "Demo"), ``[{name, sessions: [{id, role,
@@ -868,17 +872,24 @@ def list_studies() -> dict:
     rows = [r for r in rows if r["id"] not in taken]
     groups: dict[str, list[dict]] = {}
     unassigned: list[dict] = []
+    # Set apart from the studies, so the list of studies holds studies only:
+    # a published book's content (no study: the Bookshelf is where it is
+    # read), and a session of a chemical that is neither its study, its
+    # report, nor a study of its report (left behind when its report was
+    # deleted, or made by a tool).
+    published: list[dict] = []
+    orphaned: list[dict] = []
     for row in rows:
         chem = row["chemical_dtxsid"]
-        (groups.setdefault(chem, []) if chem else unassigned).append(row)
+        if row["kind"] == "companion":
+            published.append(row)
+        elif row["kind"] == "other" and chem:
+            orphaned.append(row)
+        else:
+            (groups.setdefault(chem, []) if chem else unassigned).append(row)
 
     chemicals = []
     for chem, sessions in groups.items():
-        # A published book's content is not a study: it is listed beside the
-        # studies of its chemical, never by itself. A store with no study
-        # lists nothing (the Bookshelf is where the books are read).
-        if all(r["kind"] == "companion" for r in sessions):
-            continue
         sessions.sort(key=lambda r: (_KIND_ORDER.get(r["kind"], 9), r["id"]))
         primary = next((r for r in sessions if r["id"] == chem and r["kind"] in ("study", "report")),
                        None)
@@ -895,7 +906,10 @@ def list_studies() -> dict:
     newest = lambda rs: max((r["last_changed"] or "" for r in rs), default="")  # noqa: E731
     chemicals.sort(key=lambda c: newest(c["sessions"]), reverse=True)
     unassigned.sort(key=lambda r: r["last_changed"] or "", reverse=True)
-    return {"chemicals": chemicals, "unassigned": unassigned, "partitions": set_apart,
+    orphaned.sort(key=lambda r: r["id"])
+    published.sort(key=lambda r: ((r["identity"]["name"] or "").lower(), r["id"]))
+    return {"chemicals": chemicals, "unassigned": unassigned,
+            "orphaned": orphaned, "published": published, "partitions": set_apart,
             "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
@@ -1025,7 +1039,7 @@ def require_study_id(dtxsid: str) -> str:
 
 
 _RELATED_SAY = {"companion": "The published book's content",
-                "other": "Other session",
+                "other": "Orphaned study",
                 "report": "A report over several studies",
                 "study": "A study"}
 

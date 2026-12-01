@@ -25,7 +25,8 @@ function everySession(list: StudiesList, only: string | null): StudyRow[] {
     }
   }
   if (only !== null) return set
-  return [...set, ...list.chemicals.flatMap((c) => c.sessions), ...list.unassigned]
+  // An orphaned study is a study still; published content is not one.
+  return [...set, ...list.chemicals.flatMap((c) => c.sessions), ...list.unassigned, ...(list.orphaned ?? [])]
 }
 
 /** How many studies stand at each stage, in the words the backend serves. */

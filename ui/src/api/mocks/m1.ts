@@ -181,8 +181,15 @@ function withRunGuard<T extends StudyRow>(row: T): T {
 
 function list(): StudiesList {
   const chemicals: ChemicalGroup[] = []
+  // Set apart from the studies, as the backend does: published content, and
+  // a chemical's sessions that are no study of it.
+  const orphaned: StudyRow[] = []
+  const published: StudyRow[] = []
   for (const c of db.chemicals) {
-    const sessions = c.ids.filter(exists).map((id) => rowOf(db.details.get(id)!))
+    const every = c.ids.filter(exists).map((id) => rowOf(db.details.get(id)!))
+    published.push(...every.filter((r) => r.kind === 'companion'))
+    orphaned.push(...every.filter((r) => r.kind === 'other'))
+    const sessions = every.filter((r) => r.kind !== 'companion' && r.kind !== 'other')
     if (sessions.length === 0) continue
     const primary = sessions.find((r) => r.kind === 'study' || r.kind === 'report')?.id ?? null
     chemicals.push({ dtxsid: c.dtxsid, name: c.name, casrn: c.casrn, primary, can_create: primary === null, sessions })
@@ -190,6 +197,8 @@ function list(): StudiesList {
   return {
     chemicals,
     unassigned: db.unassigned.filter(exists).map((id) => rowOf(db.details.get(id)!)),
+    orphaned,
+    published,
     generated_at: new Date().toISOString(),
   }
 }

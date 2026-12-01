@@ -156,12 +156,15 @@ class TestReads:
         resp = api.get("/api/v2/studies")
         assert resp.status_code == 200, resp.text
         body = resp.json()
-        assert set(body) == {"chemicals", "unassigned", "partitions", "generated_at"}
+        assert set(body) == {"chemicals", "unassigned", "orphaned", "published", "partitions",
+                             "generated_at"}
         assert body["partitions"] == []  # nothing is set apart in this store
         chems = {c["dtxsid"]: c for c in body["chemicals"]}
         assert set(chems) == {"DTXSID1", "DTXSID2"}
         assert [r["kind"] for r in chems["DTXSID1"]["sessions"]] == [
-            "report", "member", "member", "companion"]
+            "report", "member", "member"]
+        assert {r["kind"] for r in body["published"]} == {"companion"}
+        assert {r["kind"] for r in body["orphaned"]} <= {"other"}
         assert [r["id"] for r in body["unassigned"]] == ["DTXSID_TEST"]
         row = chems["DTXSID2"]["sessions"][0]
         assert set(row) == {"id", "kind", "chemical_dtxsid", "chemical_dtxsid_from", "identity",
