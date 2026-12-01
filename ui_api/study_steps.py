@@ -521,7 +521,8 @@ def _contents(dtxsid: str, folder: Path) -> tuple[list[dict], list[str]]:
                                + f" ({titles}); {state}"})
     seen_cats: dict[str, list[str]] = {}
     for name in names:
-        if name in ("files", "_originals", "history", "meta.json") or \
+        # studies.json: a report's list of its studies, which the dialog names by itself
+        if name in ("files", "_originals", "history", "meta.json", "studies.json") or \
                 name[:-5] in section_keys:
             continue
         cat = next((c for c, test, _ in _DELETE_CATEGORIES if test(name)), "other")
@@ -644,8 +645,9 @@ def _dry_run(dtxsid: str, folder: Path) -> dict:
             folders = [session_folder(p["id"]) for p in parts]
         else:
             parts = None
-    parent = relations.get("parent")
-    if kind == "member" and parent:
+    parent = relations.get("parent") if kind == "member" else None
+    remaining: list[dict] = []
+    if parent:
         # Deleting a study of a report takes it out of the report in the same act.
         from ui_api.studies import session_kind
         listed = session_kind(parent)["relations"]["members"]
@@ -677,7 +679,9 @@ def _dry_run(dtxsid: str, folder: Path) -> dict:
         keeps.append({"what": "companion",
                       "say": f"The published book's content, {relations['companion']}"})
     if parent:
-        keeps.append({"what": "report", "say": f"The report {parent} and its other studies"})
+        keeps.append({"what": "report",
+                      "say": f"The report {parent}" + (" and its other studies" if remaining
+                                                        else ", which then covers no study")})
     if not parts:   # with parts, each part says whether it stays
         for m in relations.get("members", []):
             keeps.append({"what": "member", "say": f"The {m['key']} study {m['id']}"})
@@ -686,7 +690,7 @@ def _dry_run(dtxsid: str, folder: Path) -> dict:
         keeps.append({"what": "others",
                       "say": ("The other session of this chemical, " if len(others) == 1
                               else "The other sessions of this chemical, ") + ", ".join(others)})
-    if not keeps:   # the dialog always says what stays
+    if not keeps and not parts:   # the dialog always says what stays (each part says its own)
         keeps.append({"what": "nothing_else", "say": "Nothing outside the study is affected"})
 
     size = _dir_bytes(folder)
