@@ -155,6 +155,22 @@ def pin_definition(dtxsid: str, mode: str, store=None) -> dict:
     return dp.pin_definition(dtxsid, mode, by="user")
 
 
+def record_report_details(dtxsid: str, given: dict, store, *, parts: tuple[str, ...]) -> dict:
+    """A person's statement of who wrote the report and how it is published
+    (pipeline.report_details). Legal in every phase: it changes no data and
+    nothing computed. Not done on a published book's companion, whose content
+    is the book's."""
+    import common.paths
+    from pipeline import report_details
+    from rendering.published_clone import CLONE_FILE
+    from safeguards.refusals import StudyRefusal
+    if (common.paths.SESSIONS_DIR / dtxsid / CLONE_FILE).is_file():
+        raise StudyRefusal("read_only_session",
+                           f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
+                           "its details are the book's", 409, {"id": dtxsid})
+    return report_details.record(dtxsid, given, store, parts=parts)
+
+
 def review_bmds(dtxsid: str, decisions: dict, store) -> dict:
     """A reviewer's decisions on the apical BMDs the last Process flagged
     (pipeline.bmd_review): each ``{key: {decision, reason}}``, "unreliable"
