@@ -5,6 +5,8 @@ import type {
   CreateStudyRequest,
   CreationCheck,
   DeletePreview,
+  DryRun,
+  DryRunPart,
   ErrorEnvelope,
   ExistingStudyState,
   RecordIdentityRequest,
@@ -23,7 +25,6 @@ import {
   M1_DELETE_PREVIEW_PFHXSAM,
   M1_DETAILS,
   M1_REFUSAL_CHANGED,
-  M1_REFUSAL_MEMBER,
   M1_REFUSAL_STUDY_EXISTS,
   M1_REFUSAL_SUFFIX,
   M1_STUDIES,
@@ -113,11 +114,22 @@ function constructedStates(): Map<string, ExistingStudyState> {
   return m
 }
 
+/**
+ * A study of a report may be deleted (it is taken out of its report); the
+ * captured answers predate that rule and refuse it. CONSTRUCTED.
+ */
+function membersDeletable(d: StudyDetail): StudyDetail {
+  const ok = { allowed: true, code: null, say: null }
+  const open = <T extends { actions: StudyRow['actions'] }>(r: T): T =>
+    r.actions.delete.code === 'member_of_report' ? { ...r, actions: { ...r.actions, delete: ok } } : r
+  return open(d)
+}
+
 function freshDb(list: StudiesList = M1_STUDIES): Db {
   return {
     chemicals: list.chemicals.map((c) => ({ dtxsid: c.dtxsid, name: c.name, casrn: c.casrn, ids: c.sessions.map((r) => r.id) })),
     unassigned: list.unassigned.map((r) => r.id),
-    details: new Map(Object.values(clone(M1_DETAILS)).map((d) => [d.id, d])),
+    details: new Map(Object.values(clone(M1_DETAILS)).map((d) => [d.id, membersDeletable(d)])),
     states: constructedStates(),
     deleted: new Set(),
     version: new Map(),
@@ -220,10 +232,40 @@ function checkFor(dtxsid: string): CreationCheck {
   return { ...clone(base), dtxsid, exists: existing !== null, existing, related_sessions: related, format }
 }
 
+/** The report's studies that exist, as the mock store has them now. */
+function liveMembers(report: string): { key: string; id: string }[] {
+  return (db.details.get(report)?.relations.members ?? []).filter((m) => exists(m.id))
+}
+
+function partOf(id: string, role: 'umbrella' | 'sub_study', key: string | null): DryRunPart {
+  const state = STATES_BY_ID[id] ?? db.states.get(id)
+  const approved = (state?.sections ?? []).filter((s) => s.approved).map((s) => s.title ?? s.key)
+  return {
+    id,
+    role,
+    key,
+    label: role === 'umbrella' ? `The report ${id}` : `The ${key} study ${id}`,
+    deletes:
+      role === 'umbrella'
+        ? [{ what: 'report', say: "The report's list of its studies (studies.json)" }, { what: 'identity', say: 'The chemical identity' }]
+        : [{ what: 'files', say: "The study's data files" }, { what: 'dataset', say: 'The combined dataset' }],
+    approvals_lost: approved,
+    cost: { say: '0.1 MB will be freed.' },
+    kept_say:
+      role === 'umbrella'
+        ? 'The report stays. If a study of it is deleted, the report covers the remaining studies only and its written text (Background) is marked out of date, to be read and approved again.'
+        : `The ${key} study stays, with its files and its results. If the report is deleted, it shows as a session of its own.`,
+    allowed: !running.has(id),
+    why_not: running.has(id) ? 'Process is running on this study. Wait for it to finish.' : null,
+  }
+}
+
 function previewFor(id: string): DeletePreview {
   const d = db.details.get(id)!
   const base = clone(M1_DELETE_PREVIEW_PFHXSAM)
-  const token = `sha256:mock-${id}-v${db.version.get(id) ?? 0}`
+  const members = d.kind === 'report' ? liveMembers(id) : []
+  const versions = [id, ...members.map((m) => m.id)].map((x) => db.version.get(x) ?? 0).join('.')
+  const token = `sha256:mock-${id}-v${versions}`
   if (id === 'DTXSID50469320') return { ...base, type_to_confirm: id, preview_token: token }
   const state = STATES_BY_ID[id] ?? db.states.get(id)
   const approved = (state?.sections ?? []).filter((s) => s.approved).map((s) => s.key)
@@ -250,23 +292,40 @@ function previewFor(id: string): DeletePreview {
       ],
       approvals_lost: approved,
       cost: d.published ? { say: `This study reproduces ${d.published.report}. It can be rebuilt only from the command line (tooling.build_published_reports), not from this interface.` } : null,
+      ...(members.length > 0 ? { parts: [partOf(id, 'umbrella', null), ...members.map((m) => partOf(m.id, 'sub_study', m.key))] } : {}),
+      ...(d.kind === 'member' && d.relations.parent ? memberPreview(id, d.relations.parent) : {}),
     },
     type_to_confirm: id,
     preview_token: token,
   }
 }
 
+/** What deleting a study of a report says first, and that its report stays. CONSTRUCTED in the backend's words. */
+function memberPreview(id: string, parent: string): Pick<DryRun, 'deletes' | 'keeps'> {
+  const rest = liveMembers(parent).filter((m) => m.id !== id)
+  const covers = rest.length === 0 ? 'no study' : rest.length === 1 ? `the ${rest[0]!.key} study only` : `the ${rest.map((m) => m.key).join(' and ')} studies only`
+  return {
+    deletes: [
+      { what: 'membership', say: `Its place in the report ${parent}: the report then covers ${covers}, and the report's written text (Background) is marked out of date, to be read and approved again` },
+      { what: 'files', say: "The study's data files" },
+    ],
+    keeps: [{ what: 'report', say: `The report ${parent} and its other studies` }],
+  }
+}
+
+/** Take a study out of the report that lists it, as the backend's delete does. */
+function release(report: string, id: string) {
+  const r = db.details.get(report)
+  if (!r) return
+  r.relations.members = r.relations.members.filter((m) => m.id !== id)
+  if (r.detail.members) r.detail.members = r.detail.members.filter((m) => m.id !== id)
+  touchMockStudy(report)
+}
+
 function deleteGuard(id: string): Response | null {
   const d = db.details.get(id)!
   if (d.kind === 'companion') {
     return refusal('read_only_session', 409, "This is the published book's own content, made by a tool. It can't be changed or deleted here.", `${id} is published content`)
-  }
-  if (d.kind === 'member') {
-    const parent = d.relations.parent ?? ''
-    const key = db.details.get(parent)?.relations.members.find((m) => m.id === id)?.key ?? 'member'
-    return m1Envelope({
-      error: { ...M1_REFUSAL_MEMBER.error, message: `${id} is listed in ${parent}/studies.json`, say: `This is the ${key} study of the report ${parent}. Deleting it would break that report.`, details: { parent, key } },
-    })
   }
   const since = running.get(id)
   if (since) {
@@ -425,15 +484,28 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
       if (!exists(id)) return notFound(id)
       const guard = deleteGuard(id)
       if (guard) return guard
-      const req = (await request.json()) as { confirm_id?: string; preview_token?: string }
+      const req = (await request.json()) as { confirm_id?: string; preview_token?: string; delete?: string[] }
       if (req.confirm_id !== id) return refusal('confirm_mismatch', 400, "The id you typed doesn't match this study's id. Nothing was deleted.", `confirm_id ${String(req.confirm_id)} != ${id}`)
       const token = previewFor(id).preview_token
       if (req.preview_token !== token) {
         return m1Envelope({ error: { ...M1_REFUSAL_CHANGED.error, message: `preview token ${String(req.preview_token)} does not match ${token}` } })
       }
       const kept = previewFor(id).confirm.keeps.filter((k) => k.what === 'output')
-      dropStudy(id)
-      return HttpResponse.json({ deleted: id, kept, say: `${id} was deleted.` })
+      const d = db.details.get(id)!
+      const members = d.kind === 'report' ? liveMembers(id).map((m) => m.id) : []
+      const chosen = req.delete ?? [id]
+      if (chosen.length === 0 || chosen.some((c) => c !== id && !members.includes(c))) {
+        return refusal('delete_choice_invalid', 400, 'Nothing was chosen to delete, or what was chosen is not a part of this report. Nothing was deleted.', `delete=${JSON.stringify(req.delete)}`)
+      }
+      // the report a study is taken out of, when that report stays
+      const report = d.kind === 'member' ? d.relations.parent : d.kind === 'report' && !chosen.includes(id) ? id : null
+      for (const c of chosen) {
+        if (report) release(report, c)
+        dropStudy(c)
+      }
+      const names = chosen.length === 1 ? chosen[0] : `${chosen.slice(0, -1).join(', ')} and ${chosen[chosen.length - 1]}`
+      const say = `${names} ${chosen.length === 1 ? 'was' : 'were'} deleted.${report ? ` The report ${report} no longer covers ${chosen.length === 1 ? 'it' : 'them'}.` : ''}`
+      return HttpResponse.json({ deleted: chosen.includes(id) ? id : chosen[0], deleted_all: chosen, released_from: report, kept, say })
     }),
 
     http.put(`${API_V2}/studies/:id/identity`, async ({ params, request }) => {

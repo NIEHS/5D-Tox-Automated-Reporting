@@ -590,23 +590,137 @@ def test_the_dry_run_refusals(sessions_dir):
         delete_study_dry_run("DTXSID404")
     assert e.value.code == "study_not_found"
     assert not (sessions_dir / "DTXSID404").exists()
-    _folder(sessions_dir, "DTXSID1", studies__json={"rat": "DTXSID1_rat"})
-    _folder(sessions_dir, "DTXSID1_rat", meta__json={})
-    with pytest.raises(StudyRefusal) as e:
-        delete_study_dry_run("DTXSID1_rat")
-    assert e.value.code == "member_of_report" and e.value.details["parent"] == "DTXSID1"
     _folder(sessions_dir, "DTXSID1_published", published_clone__json={"twin": "DTXSID1"})
     with pytest.raises(StudyRefusal) as e:
         delete_study_dry_run("DTXSID1_published")
     assert e.value.code == "read_only_session"
 
 
-def test_a_report_keeps_its_studies(sessions_dir, output_dir):
+# ---------------------------------------------------------------------------
+# A report over several studies: a person chooses which of its parts go; a
+# study of it may be deleted by itself, and is taken out of the report
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def umbrella(sessions_dir, output_dir):
+    """The report DTXSID1 over a rat and a mouse study; an approved Background
+    on the report, a file and an approved table in each study."""
+    report = _folder(sessions_dir, "DTXSID1", identity__json={"name": "X"}, meta__json={},
+                     studies__json={"rat": "DTXSID1_rat", "mouse": "DTXSID1_mouse"},
+                     background__json={"approved": True, "paragraphs": ["Over both."]})
+    for key in ("rat", "mouse"):
+        d = _folder(sessions_dir, f"DTXSID1_{key}", meta__json={}, identity__json={"name": "X"},
+                    **{"bm2_body-weight__json": {"title": "Body Weight", "approved": True}})
+        (d / "files").mkdir()
+        (d / "files" / f"{key}.txt").write_text("x")
+    return report
+
+
+def _studies(report):
+    return json.loads((report / "studies.json").read_text())
+
+
+def test_the_dry_run_of_a_report_lists_each_part_and_chooses_none(umbrella):
+    out = delete_study_dry_run("DTXSID1")
+    parts = out["confirm"]["parts"]
+    assert [(p["id"], p["role"], p["key"]) for p in parts] == [
+        ("DTXSID1", "umbrella", None), ("DTXSID1_rat", "sub_study", "rat"),
+        ("DTXSID1_mouse", "sub_study", "mouse")]
+    assert all(p["allowed"] and "chosen" not in p for p in parts)   # nothing is chosen for a person
+    report, rat, _ = parts
+    assert report["label"] == "The report DTXSID1" and report["deletes"][0]["what"] == "report"
+    assert report["approvals_lost"] == ["Background"]
+    assert "covers the remaining studies only" in report["kept_say"]
+    assert "(Background) is marked out of date" in report["kept_say"]
+    assert rat["label"] == "The rat study DTXSID1_rat"
+    assert rat["deletes"][0] == {"what": "files", "say": "The study's 1 data file"}
+    assert rat["approvals_lost"] == ["Body Weight"]
+    assert rat["kept_say"].startswith("The rat study stays, with its files and its results.")
+    assert rat["cost"]["say"].endswith("will be freed.")
+    # Each part says whether it stays; the list of what is kept does not repeat them.
+    assert not [k for k in out["confirm"]["keeps"] if k["what"] == "member"]
+    # A change in a study of the report is a change of what was reviewed.
+    (umbrella.parent / "DTXSID1_rat" / "files" / "new.txt").write_text("y")
+    assert delete_study_dry_run("DTXSID1")["preview_token"] != out["preview_token"]
+
+
+def test_a_report_with_no_study_left_is_one_thing_to_delete(sessions_dir, output_dir):
     _folder(sessions_dir, "DTXSID1", studies__json={"rat": "DTXSID1_rat"}, identity__json={})
-    _folder(sessions_dir, "DTXSID1_rat", meta__json={})
     c = delete_study_dry_run("DTXSID1")["confirm"]
-    assert c["deletes"][0]["what"] == "report"
-    assert {"what": "member", "say": "The rat study DTXSID1_rat"} in c["keeps"]
+    assert "parts" not in c and c["deletes"][0]["what"] == "report"
+
+
+def test_the_whole_report_goes_when_every_part_is_chosen(umbrella):
+    token = delete_study_dry_run("DTXSID1")["preview_token"]
+    out = delete_study_step("DTXSID1", "DTXSID1", token,
+                            delete=["DTXSID1", "DTXSID1_rat", "DTXSID1_mouse"])
+    assert out["deleted"] == "DTXSID1" and out["released_from"] is None
+    assert out["deleted_all"] == ["DTXSID1", "DTXSID1_rat", "DTXSID1_mouse"]
+    assert out["say"] == "DTXSID1, DTXSID1_rat and DTXSID1_mouse were deleted."
+    assert [p.name for p in umbrella.parent.iterdir() if p.name.startswith("DTXSID1")] == []
+
+
+def test_the_report_alone_goes_and_its_studies_stay(umbrella):
+    token = delete_study_dry_run("DTXSID1")["preview_token"]
+    out = delete_study_step("DTXSID1", "DTXSID1", token, delete=["DTXSID1"])
+    assert out["deleted_all"] == ["DTXSID1"] and not umbrella.exists()
+    assert (umbrella.parent / "DTXSID1_rat" / "files" / "rat.txt").is_file()
+    assert (umbrella.parent / "DTXSID1_mouse").is_dir()
+
+
+def test_one_study_goes_and_the_report_covers_one_fewer(umbrella):
+    token = delete_study_dry_run("DTXSID1")["preview_token"]
+    out = delete_study_step("DTXSID1", "DTXSID1", token, delete=["DTXSID1_mouse"])
+    assert out["deleted"] == "DTXSID1_mouse" and out["released_from"] == "DTXSID1"
+    assert out["say"] == "DTXSID1_mouse was deleted. The report DTXSID1 no longer covers it."
+    assert not (umbrella.parent / "DTXSID1_mouse").exists()
+    assert _studies(umbrella) == {"rat": "DTXSID1_rat"}
+    background = json.loads((umbrella / "background.json").read_text())
+    assert background["stale"] is True
+    assert background["regenerated"] == {"reason": "studies_changed"}
+    assert background["paragraphs"] == ["Over both."]
+
+
+@pytest.mark.parametrize("choice", [[], ["DTXSID9"], ["DTXSID1", "DTXSID1_published"]])
+def test_a_choice_that_is_no_part_of_the_report_deletes_nothing(umbrella, choice):
+    token = delete_study_dry_run("DTXSID1")["preview_token"]
+    with pytest.raises(StudyRefusal) as e:
+        delete_study_step("DTXSID1", "DTXSID1", token, delete=choice)
+    assert e.value.code == "delete_choice_invalid" and e.value.status_code == 400
+    assert umbrella.is_dir() and _studies(umbrella) == {"rat": "DTXSID1_rat",
+                                                        "mouse": "DTXSID1_mouse"}
+
+
+def test_a_study_of_a_report_is_deleted_from_its_own_page(umbrella):
+    preview = delete_study_dry_run("DTXSID1_mouse")
+    first = preview["confirm"]["deletes"][0]
+    assert first["what"] == "membership"
+    assert first["say"] == ("Its place in the report DTXSID1: the report then covers the rat "
+                            "study only, and the report's written text (Background) is marked "
+                            "out of date, to be read and approved again")
+    assert {"what": "report", "say": "The report DTXSID1 and its other studies"} in \
+        preview["confirm"]["keeps"]
+    assert "parts" not in preview["confirm"]
+    out = delete_study_step("DTXSID1_mouse", "DTXSID1_mouse", preview["preview_token"])
+    assert out["deleted_all"] == ["DTXSID1_mouse"] and out["released_from"] == "DTXSID1"
+    assert not (umbrella.parent / "DTXSID1_mouse").exists()
+    assert _studies(umbrella) == {"rat": "DTXSID1_rat"}
+    assert json.loads((umbrella / "background.json").read_text())["stale"] is True
+    # The last one out leaves a report over no study.
+    last = delete_study_dry_run("DTXSID1_rat")
+    assert "the report then covers no study" in last["confirm"]["deletes"][0]["say"]
+    delete_study_step("DTXSID1_rat", "DTXSID1_rat", last["preview_token"])
+    assert _studies(umbrella) == {} and umbrella.is_dir()
+
+
+def test_a_study_of_a_report_is_not_deleted_on_a_stale_review(umbrella):
+    token = delete_study_dry_run("DTXSID1_mouse")["preview_token"]
+    # The report came to cover something else after the review.
+    (umbrella / "studies.json").write_text(json.dumps({"mouse": "DTXSID1_mouse"}))
+    with pytest.raises(StudyRefusal) as e:
+        delete_study_step("DTXSID1_mouse", "DTXSID1_mouse", token)
+    assert e.value.code == "changed_since_preview"
+    assert (umbrella.parent / "DTXSID1_mouse").is_dir()
 
 
 def test_delete_removes_the_folder_and_keeps_the_deliverables(study, output_dir):
@@ -642,13 +756,15 @@ def test_delete_refuses_after_a_change(study):
     assert study.is_dir()
 
 
-def test_delete_refuses_a_member_even_with_a_token(sessions_dir):
+def test_delete_refuses_a_member_without_the_token_of_its_review(sessions_dir):
     _folder(sessions_dir, "DTXSID1", studies__json={"rat": "DTXSID1_rat"})
     _folder(sessions_dir, "DTXSID1_rat", meta__json={})
     with pytest.raises(StudyRefusal) as e:
         delete_study_step("DTXSID1_rat", "DTXSID1_rat", "sha256:anything")
-    assert e.value.code == "member_of_report"
+    assert e.value.code == "changed_since_preview"
     assert (sessions_dir / "DTXSID1_rat").is_dir()
+    assert json.loads((sessions_dir / "DTXSID1" / "studies.json").read_text()) == {
+        "rat": "DTXSID1_rat"}
 
 
 def test_the_request_log_does_not_change_the_token(study):

@@ -55,6 +55,9 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "to finish."), "process"),
     "confirm_mismatch": Refusal(400, (
         "The id you typed doesn't match this study's id. Nothing was deleted."), None),
+    "delete_choice_invalid": Refusal(400, (
+        "Nothing was chosen to delete, or what was chosen is not a part of this "
+        "report. Nothing was deleted."), None),
     "changed_since_preview": Refusal(409, (
         "The study changed after you reviewed what would be deleted. Nothing was "
         "deleted; review the list again."), None),

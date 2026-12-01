@@ -70,14 +70,14 @@ describe('S3 the study page', () => {
     expect(await screen.findByText('Study files is not offered here.')).toBeInTheDocument()
   })
 
-  it('AC29: a rat study names its report and its mouse sibling, with links; delete disabled with the reason beside it', async () => {
+  it('AC29: a rat study names its report and its mouse sibling, with links; deleting it says it leaves its report', async () => {
     await openStudyPage('DTXSID1020431_rat')
     const b = screen.getByTestId('kind-banner')
     expect(b).toHaveTextContent('This is the rat study of the report DTXSID1020431')
     expect(within(b).getByRole('link', { name: /The report DTXSID1020431/ })).toHaveAttribute('href', '/studies/DTXSID1020431')
     expect(within(b).getByRole('link', { name: /DTXSID1020431_mouse/ })).toHaveAttribute('href', '/studies/DTXSID1020431_mouse')
-    expect(screen.getByRole('button', { name: 'Delete this study…' })).toBeDisabled()
-    expect(screen.getByTestId('delete-card')).toHaveTextContent('This is the rat study of the report DTXSID1020431. Deleting it would break that report.')
+    expect(screen.getByRole('button', { name: 'Delete this study…' })).toBeEnabled()
+    expect(screen.getByTestId('delete-card')).toHaveTextContent('takes it out of the report DTXSID1020431. The report and its other studies stay.')
   })
 
   it('AC30: the report lists its two member studies, each with where it stands and Open', async () => {
@@ -509,6 +509,79 @@ describe('S4 delete', () => {
     expect(await within(dialog).findByText("The id you typed doesn't match this study's id. Nothing was deleted.")).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Show the technical details' }))
     expect(within(dialog).getByTestId('refusal-details')).toHaveTextContent('confirm_id x != y')
+  })
+})
+
+describe('S4 delete: a report over several studies, and a study of one', () => {
+  const REPORT = 'DTXSID1020431'
+  const RAT = `${REPORT}_rat`
+  const MOUSE = `${REPORT}_mouse`
+
+  async function openChoice() {
+    const r = await openStudyPage(REPORT)
+    expect(screen.getByTestId('delete-card')).toHaveTextContent('The report and each of its studies are deleted separately')
+    await r.user.click(screen.getByRole('button', { name: 'Choose what to delete…' }))
+    const dialog = await screen.findByRole('dialog')
+    const tick = (name: RegExp) => within(dialog).getByRole('checkbox', { name })
+    return { ...r, dialog, tick, typed: () => within(dialog).getByLabelText('Type the study id to confirm'), ok: () => within(dialog).getByRole('button', { name: 'Delete for good' }) }
+  }
+
+  it('lists the report and each study, ticks none, and deletes nothing until one is ticked', async () => {
+    const { user, dialog, tick, typed, ok } = await openChoice()
+    expect(dialog).toHaveTextContent(`Delete ${REPORT} or its studies for good?`)
+    for (const name of [/the report DTXSID1020431$/, /the rat study/, /the mouse study/]) expect(tick(name)).not.toBeChecked()
+    expect(within(dialog).getByTestId('nothing-chosen')).toBeInTheDocument()
+    // what is left says what follows for it; nothing is listed as deleted yet
+    expect(within(dialog).getByTestId(`part-${RAT}`)).toHaveTextContent('The rat study stays, with its files and its results.')
+    expect(within(dialog).getByTestId(`part-${REPORT}`)).toHaveTextContent('The report stays.')
+    expect(dialog).not.toHaveTextContent('It will delete:')
+    await user.type(typed(), REPORT)
+    expect(ok()).toBeDisabled()
+
+    await user.click(tick(/the mouse study/))
+    const mouse = within(dialog).getByTestId(`part-${MOUSE}`)
+    expect(mouse).toHaveTextContent('It will delete:')
+    expect(mouse).toHaveTextContent("The study's data files")
+    expect(mouse).not.toHaveTextContent('The mouse study stays')
+    expect(within(dialog).getByTestId(`part-${RAT}`)).not.toHaveTextContent('It will delete:')
+    expect(ok()).toBeEnabled()
+  })
+
+  it('one study ticked: it goes, the report stays open and covers one fewer', async () => {
+    const { user, tick, typed, ok } = await openChoice()
+    await user.click(tick(/the mouse study/))
+    await user.type(typed(), REPORT)
+    await user.click(ok())
+    expect(await screen.findByText(`${MOUSE} was deleted. The report ${REPORT} no longer covers it.`)).toBeInTheDocument()
+    // still on the report's page, which lists the rat study alone
+    const members = await screen.findByTestId('members')
+    await waitFor(() => expect(within(members).queryByText(MOUSE)).not.toBeInTheDocument())
+    expect(within(members).getByText(RAT)).toBeInTheDocument()
+    expect(screen.getByTestId('delete-card')).toBeInTheDocument()
+  })
+
+  it('everything ticked: the report and both studies go, and the list no longer has them', async () => {
+    const { user, tick, typed, ok } = await openChoice()
+    for (const name of [/the report DTXSID1020431$/, /the rat study/, /the mouse study/]) await user.click(tick(name))
+    await user.type(typed(), REPORT)
+    await user.click(ok())
+    expect(await screen.findByText(`${REPORT}, ${RAT} and ${MOUSE} were deleted.`)).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Studies' })
+    await waitFor(() => expect(screen.queryByText(RAT)).not.toBeInTheDocument())
+  })
+
+  it('a study of a report, from its own page: the dialog says first what follows for the report', async () => {
+    const { user } = await openStudyPage(MOUSE)
+    await user.click(screen.getByRole('button', { name: 'Delete this study…' }))
+    const dialog = await screen.findByRole('dialog')
+    const del = within(dialog).getByRole('region', { name: 'It will delete' })
+    expect(del).toHaveTextContent(`Its place in the report ${REPORT}: the report then covers the rat study only`)
+    expect(del).toHaveTextContent('marked out of date, to be read and approved again')
+    expect(within(dialog).getByRole('region', { name: 'It will keep' })).toHaveTextContent(`The report ${REPORT} and its other studies`)
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Type the study id to confirm'), MOUSE)
+    await user.click(within(dialog).getByRole('button', { name: 'Delete for good' }))
+    expect(await screen.findByText(`${MOUSE} was deleted. The report ${REPORT} no longer covers it.`)).toBeInTheDocument()
   })
 })
 

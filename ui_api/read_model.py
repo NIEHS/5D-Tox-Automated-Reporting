@@ -492,6 +492,9 @@ PUBLISH_CHECKS_COMPLETE = False
 _STALE_SAY = {
     "data_changed": ("The study's data changed after this section was written. Read it "
                      "again against the current data, then approve it again."),
+    "studies_changed": ("A study was taken out of this report after this section was "
+                        "written. Read it again for the studies the report covers now, "
+                        "then approve it again."),
 }
 _STALE_SAY_DEFAULT = ("This section is out of date with the study's data. Read it again, "
                       "then approve it again.")

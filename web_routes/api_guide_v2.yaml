@@ -48,12 +48,24 @@ groups:
         writes: "`identity.json`."
       - op: GET /api/v2/studies/{dtxsid}/delete-preview
         title: Show what deleting a study would delete, keep and lose
-        does: A rehearsal; nothing is deleted.
+        does: >
+          A rehearsal; nothing is deleted. For a report over several studies
+          it lists the parts a person may choose among: the report itself and
+          each of its studies, each with what goes if it is chosen and what
+          follows if it is left. For a study of such a report it says that
+          the report then covers one study fewer and which of the report's
+          written sections are marked out of date.
       - op: POST /api/v2/studies/{dtxsid}/delete
         title: Delete a study for good
         does: >
           Accepted only with the study's identifier typed out and the token of
-          the rehearsal above, so that what is deleted is what was shown.
+          the rehearsal above, so that what is deleted is what was shown. For
+          a report over several studies the request names which parts go
+          (`delete`): the report, any of its studies, or all of them; with
+          none named, the report alone goes and its studies stay. A study
+          that goes while its report stays is taken out of the report in the
+          same act: the report covers the rest, and its written text is
+          marked out of date, to be read and approved again.
 
       - op: GET /api/v2/demo/{report}/reset-preview
         title: Show what putting a report's live copy back would delete and keep

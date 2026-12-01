@@ -78,8 +78,13 @@ export async function getDeleteDryRun(id: string, signal?: AbortSignal): Promise
 }
 
 /** §2.9 delete, with the id the person typed and the token of the list they reviewed. */
-export function deleteStudy(id: string, confirmId: string, previewToken: string): Promise<DeleteResult> {
-  return sendJson<DeleteResult>('POST', m1Paths.delete(id), { confirm_id: confirmId, preview_token: previewToken })
+export function deleteStudy(id: string, confirmId: string, previewToken: string, chosen?: string[]): Promise<DeleteResult> {
+  return sendJson<DeleteResult>('POST', m1Paths.delete(id), {
+    confirm_id: confirmId,
+    preview_token: previewToken,
+    // a report over several studies: the parts the person chose (§2.9)
+    ...(chosen ? { delete: chosen } : {}),
+  })
 }
 
 /** What putting a report's live copy back to its start state would delete and keep (§4.3). */

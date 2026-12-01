@@ -539,9 +539,10 @@ class TestDelete:
         assert api.get("/api/v2/studies/DTXSID2/state").json() == {"id": "DTXSID2", "exists": False}
 
     def test_preview_refusals(self, store, api):
-        err = _envelope(api.get("/api/v2/studies/DTXSID1_rat/delete-preview"), "member_of_report", 409)
-        assert err["details"]["parent"] == "DTXSID1"
-        assert err["say"] == "This is the rat study of the report DTXSID1. Deleting it would break that report."
+        # A study of a report may be deleted: the preview says what follows for the report.
+        rat = api.get("/api/v2/studies/DTXSID1_rat/delete-preview").json()["confirm"]
+        assert rat["deletes"][0]["what"] == "membership"
+        assert "Its place in the report DTXSID1" in rat["deletes"][0]["say"]
         _envelope(api.get("/api/v2/studies/DTXSID2_published/delete-preview"), "read_only_session", 409)
         _envelope(api.get("/api/v2/studies/DTXSID404/delete-preview"), "study_not_found", 404)
         assert not (store / "DTXSID404").exists()
@@ -558,7 +559,12 @@ class TestDelete:
                   "changed_since_preview", 409)
         _envelope(api.post("/api/v2/studies/DTXSID1_rat/delete",
                            json={"confirm_id": "DTXSID1_rat", "preview_token": token}),
-                  "member_of_report", 409)
+                  "changed_since_preview", 409)
+        _envelope(api.post("/api/v2/studies/DTXSID1/delete",
+                           json={"confirm_id": "DTXSID1", "delete": [], "preview_token":
+                                 api.get("/api/v2/studies/DTXSID1/delete-preview").json()[
+                                     "preview_token"]}),
+                  "delete_choice_invalid", 400)
         _envelope(api.post("/api/v2/studies/DTXSID404/delete",
                            json={"confirm_id": "DTXSID404", "preview_token": token}),
                   "study_not_found", 404)
@@ -582,6 +588,18 @@ class TestDelete:
                         json={"confirm_id": "DTXSID1", "preview_token": token}).status_code == 200
         rat = api.get("/api/v2/studies/DTXSID1_rat").json()
         assert rat["kind"] == "other" and rat["actions"]["delete"]["allowed"] is True
+
+    def test_a_person_chooses_which_parts_of_a_report_go(self, store, api):
+        preview = api.get("/api/v2/studies/DTXSID1/delete-preview").json()
+        ids = [p["id"] for p in preview["confirm"]["parts"]]
+        assert ids[0] == "DTXSID1" and "DTXSID1_rat" in ids
+        out = api.post("/api/v2/studies/DTXSID1/delete",
+                       json={"confirm_id": "DTXSID1", "preview_token": preview["preview_token"],
+                             "delete": ["DTXSID1_rat"]})
+        assert out.status_code == 200 and out.json()["released_from"] == "DTXSID1"
+        assert not (store / "DTXSID1_rat").exists() and (store / "DTXSID1").is_dir()
+        members = api.get("/api/v2/studies/DTXSID1").json()["relations"]["members"]
+        assert "DTXSID1_rat" not in [m["id"] for m in members]
 
     def test_a_delete_that_loses_the_race_is_not_found(self, store, api, monkeypatch):
         """F3: the second of two delete POSTs reaches its dry run while the

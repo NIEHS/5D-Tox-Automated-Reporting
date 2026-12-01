@@ -1,8 +1,8 @@
-import { Alert, Button, Input, Modal, Space, Typography, type ButtonProps } from 'antd'
+import { Alert, Button, Checkbox, Input, Modal, Space, Typography, type ButtonProps } from 'antd'
 import { useState } from 'react'
 import { getDryRun, noopOf } from '../api/client'
 import { ApiError } from '../api/errors'
-import type { DryRun, Noop } from '../api/types'
+import type { DryRun, DryRunPart, Noop } from '../api/types'
 import { Refusal } from './Refusal'
 import { useStudyMutation, useStudyState } from './useStudyState'
 
@@ -26,6 +26,12 @@ import { useStudyMutation, useStudyState } from './useStudyState'
  * again, clears the typed id, and says why. The typed id is compared with
  * the dry run's `type_to_confirm` (the study id when absent), ignoring spaces
  * at either end; case matters.
+ *
+ * When the dry run lists `parts` (a report over several studies: the report
+ * and each of its studies), the person ticks the parts that go. None is
+ * ticked for them, and the act is closed until one is. A ticked part shows
+ * what it deletes and the approvals lost with it; a part left unticked shows
+ * what follows for it. The act receives the ticked ids.
  */
 
 /** What the act receives: the reason, the dry run's token, and the id the person typed. */
@@ -33,6 +39,8 @@ export interface ConfirmInput {
   reason?: string
   previewToken?: string
   typedId?: string
+  /** the ids of the parts the person ticked, when the dry run lists parts */
+  chosen?: string[]
 }
 
 export interface ConfirmActProps {
@@ -76,7 +84,78 @@ function isIrreversible(dry: DryRun): boolean {
   return dry.strength === 'irreversible' || !KNOWN_STRENGTHS.has(dry.strength)
 }
 
+function Part({ part, checked, onChange }: { part: DryRunPart; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <section aria-label={part.label} data-testid={`part-${part.id}`} style={{ borderInlineStart: `3px solid ${checked ? '#ff4d4f' : '#d9d9d9'}`, paddingInlineStart: 12 }}>
+      <Checkbox checked={checked} disabled={!part.allowed} onChange={(e) => onChange(e.target.checked)}>
+        <Typography.Text strong>Delete {part.label.replace(/^The /, 'the ')}</Typography.Text>
+      </Checkbox>
+      {!part.allowed && part.why_not && (
+        <div>
+          <Typography.Text type="secondary">{part.why_not}</Typography.Text>
+        </div>
+      )}
+      {checked ? (
+        <div style={{ marginTop: 4 }}>
+          <Typography.Text type="danger">It will delete:</Typography.Text>
+          <ul style={{ margin: '4px 0 0' }}>
+            {part.deletes.map((d) => (
+              <li key={d.what}>{d.say || d.what}</li>
+            ))}
+          </ul>
+          {part.approvals_lost.length > 0 && (
+            <Typography.Paragraph type="danger" style={{ margin: '4px 0 0' }}>
+              {part.approvals_lost.length === 1 ? 'This approval will be lost: ' : `These ${part.approvals_lost.length} approvals will be lost: `}
+              {part.approvals_lost.join(', ')}.
+            </Typography.Paragraph>
+          )}
+          {part.cost?.say && <Typography.Text type="secondary">{part.cost.say}</Typography.Text>}
+        </div>
+      ) : (
+        <div style={{ marginTop: 4 }}>
+          <Typography.Text type="secondary">{part.kept_say}</Typography.Text>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Parts({ parts, chosen, onChange }: { parts: DryRunPart[]; chosen: string[]; onChange: (ids: string[]) => void }) {
+  return (
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      <Alert type="error" showIcon title="This cannot be undone." />
+      <Typography.Text>Tick what is to be deleted. Nothing is ticked beforehand, and what is left unticked stays.</Typography.Text>
+      {parts.map((part) => (
+        <Part
+          key={part.id}
+          part={part}
+          checked={chosen.includes(part.id)}
+          onChange={(on) => onChange(parts.map((p) => p.id).filter((id) => (id === part.id ? on : chosen.includes(id))))}
+        />
+      ))}
+      {chosen.length === 0 && (
+        <Typography.Text type="secondary" data-testid="nothing-chosen">
+          Nothing is ticked, so nothing would be deleted.
+        </Typography.Text>
+      )}
+    </Space>
+  )
+}
+
 function Consequences({ dry, sectionTitle }: { dry: DryRun; sectionTitle: (key: string) => string | null }) {
+  if (dry.parts && dry.parts.length > 0) {
+    // The parts say what goes and what stays; only what lies outside them is listed here.
+    return dry.keeps.length > 0 ? (
+      <section aria-label="It will keep">
+        <Typography.Text strong>Whatever is chosen, it will keep:</Typography.Text>
+        <ul style={{ margin: '4px 0 0' }}>
+          {dry.keeps.map((k) => (
+            <li key={k.what}>{k.say || k.what}</li>
+          ))}
+        </ul>
+      </section>
+    ) : null
+  }
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {isIrreversible(dry) ? (
@@ -147,6 +226,7 @@ export function ConfirmAct({
   const [phase, setPhase] = useState<Phase>({ at: 'idle' })
   const [reason, setReason] = useState('')
   const [typedId, setTypedId] = useState('')
+  const [chosen, setChosen] = useState<string[]>([])
   const [dryError, setDryError] = useState<ApiError | null>(null)
   const [changed, setChanged] = useState<ApiError | null>(null)
   // The section titles, for the approvals that would be lost (read, never computed).
@@ -161,6 +241,7 @@ export function ConfirmAct({
     setPhase({ at: 'done', dry, noop: noopOf(result) })
     setReason('')
     setTypedId('')
+    setChosen([])
     setChanged(null)
     onDone?.(result)
   }
@@ -178,6 +259,7 @@ export function ConfirmAct({
   // What was reviewed changed: read the dry run again, and make the person review and type again.
   const reviewAgain = async (err: ApiError) => {
     setTypedId('')
+    setChosen([])
     const dry = await fetchDry()
     doAct.reset()
     if (!dry) return
@@ -191,6 +273,7 @@ export function ConfirmAct({
     if (dry.reason_required) input.reason = reason.trim()
     if (dry.preview_token !== undefined) input.previewToken = dry.preview_token
     if (isIrreversible(dry)) input.typedId = typedId.trim()
+    if (dry.parts && dry.parts.length > 0) input.chosen = chosen
     setChanged(null)
     doAct.mutate(input, {
       onSuccess: (result) => finish(dry, result),
@@ -207,6 +290,7 @@ export function ConfirmAct({
     setPhase({ at: 'loading' })
     const dry = await fetchDry()
     if (!dry) return
+    setChosen([])
     if (needsDialog(dry, Boolean(undo))) {
       setPhase({ at: 'dialog', dry })
     } else {
@@ -220,7 +304,9 @@ export function ConfirmAct({
   const reasonOk = !dialog?.reason_required || reason.trim().length > 0
   const expectedId = dialog?.type_to_confirm ?? studyId
   const idOk = !dialog || !isIrreversible(dialog) || typedId.trim() === expectedId
-  const canConfirm = reasonOk && idOk && !doAct.isPending
+  const hasParts = Boolean(dialog?.parts && dialog.parts.length > 0)
+  const chosenOk = !hasParts || chosen.length > 0
+  const canConfirm = reasonOk && idOk && chosenOk && !doAct.isPending
 
   return (
     <div>
@@ -284,6 +370,7 @@ export function ConfirmAct({
           setPhase({ at: 'idle' })
           setReason('')
           setTypedId('')
+          setChosen([])
           setChanged(null)
           doAct.reset()
         }}
@@ -304,6 +391,7 @@ export function ConfirmAct({
                 description={changed.say}
               />
             )}
+            {dialog.parts && dialog.parts.length > 0 && <Parts parts={dialog.parts} chosen={chosen} onChange={setChosen} />}
             <Consequences dry={dialog} sectionTitle={sectionTitle} />
             {dialog.reason_required && (
               <label style={{ display: 'block' }}>

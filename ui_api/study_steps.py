@@ -492,16 +492,9 @@ def delete_study_dry_run(dtxsid: str) -> dict:
     return out
 
 
-def _dry_run(dtxsid: str, folder: Path) -> dict:
-    """delete_study_dry_run's listing, over a folder known to exist."""
-    import hashlib
-
-    import common.paths
-    from ui_api.studies import published_record, report_of
-
-    info = require_deletable(dtxsid)
-    kind, relations = info["kind"], info["relations"]
-
+def _contents(dtxsid: str, folder: Path) -> tuple[list[dict], list[str]]:
+    """What deleting one session's folder deletes, in the dialog's words, and
+    the approvals lost with it: ``(deletes, approved)``."""
     names = sorted(p.name for p in folder.iterdir())
     deletes: list[dict] = []
     n_files = _count_files(folder / "files")
@@ -552,10 +545,120 @@ def _dry_run(dtxsid: str, folder: Path) -> dict:
         deletes.append({"what": "history",
                         "say": f"The history of every section and pin ({n_hist} "
                                + ("entry" if n_hist == 1 else "entries") + ")"})
+    return deletes, approved
+
+
+def _listing_token(folders: list[Path], also: str = "") -> str:
+    """The token of what a dry run listed: every path of each folder with its
+    size and modification time, and ``also`` (what else the list was read
+    from). The request log (.provenance.jsonl) is left out: every request
+    that reaches a step appends to it, a refused delete included, so it would
+    refuse the retry that follows."""
+    import hashlib
+
+    listing = hashlib.sha256()
+    for folder in folders:
+        listing.update(f"{folder.name}\n".encode())
+        for p in sorted(folder.rglob("*")):
+            if p.name == _PROVENANCE_LOG and p.parent == folder:
+                continue
+            st = p.lstat()
+            listing.update(f"{p.relative_to(folder)}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+    listing.update(also.encode())
+    return "sha256:" + listing.hexdigest()
+
+
+def _written_words(report: str) -> str:
+    """The report's own written sections that taking a study out of it marks
+    out of date, as the dialog names them ("Background"); "" when none."""
+    from pipeline.report_members import written_over_the_studies
+    from ui_api.read_model import study_state
+
+    keys = set(written_over_the_studies(report))
+    rows = [r for r in study_state(report).get("sections", []) if r["key"] in keys]
+    return ", ".join(_section_words(r) for r in rows)
+
+
+def _covers_words(remaining: list[dict]) -> str:
+    """"the rat study only" / "the rat and mouse studies only" / "no study"."""
+    keys = [m["key"] for m in remaining]
+    if not keys:
+        return "no study"
+    if len(keys) == 1:
+        return f"the {keys[0]} study only"
+    return "the " + ", ".join(keys[:-1]) + f" and {keys[-1]} studies only"
+
+
+def _parts(dtxsid: str, relations: dict) -> list[dict]:
+    """A report over several studies as the parts a person may delete, each
+    with what goes if it is chosen and what follows if it is left: the report
+    itself, then each of its studies that exists. A person chooses; nothing
+    is chosen for them. A part with a run in flight cannot be chosen."""
+    from ui_api.studies import delete_verdict, session_exists, session_folder
+
+    written = _written_words(dtxsid)
+    stale = (f" and its written text ({written}) is marked out of date, to be read and "
+             "approved again") if written else ""
+    out = []
+    rows = [{"id": dtxsid, "role": "umbrella", "key": None}] + [
+        {"id": m["id"], "role": "sub_study", "key": m["key"]}
+        for m in relations.get("members", []) if session_exists(m["id"])]
+    for row in rows:
+        folder = session_folder(row["id"])
+        deletes, approved = _contents(row["id"], folder)
+        verdict = delete_verdict(row["id"])
+        if row["role"] == "umbrella":
+            label = f"The report {dtxsid}"
+            deletes.insert(0, {"what": "report",
+                               "say": "The report's list of its studies (studies.json)"})
+            kept = ("The report stays. If a study of it is deleted, the report covers the "
+                    f"remaining studies only{stale}.")
+        else:
+            label = f"The {row['key']} study {row['id']}"
+            kept = (f"The {row['key']} study stays, with its files and its results. If the "
+                    "report is deleted, it shows as a session of its own.")
+        out.append({**row, "label": label, "deletes": deletes, "approvals_lost": approved,
+                    "cost": {"say": f"{_megabytes(_dir_bytes(folder))} will be freed."},
+                    "kept_say": kept,
+                    "allowed": verdict["allowed"], "why_not": verdict["say"]})
+    return out
+
+
+def _dry_run(dtxsid: str, folder: Path) -> dict:
+    """delete_study_dry_run's listing, over a folder known to exist."""
+    import common.paths
+    from ui_api.studies import published_record, report_of, session_folder
+
+    info = require_deletable(dtxsid)
+    kind, relations = info["kind"], info["relations"]
+
+    deletes, approved = _contents(dtxsid, folder)
+    folders, also = [folder], ""
+    parts: list[dict] | None = None
     if kind == "report":
         deletes.insert(0, {"what": "report",
                            "say": "The report's list of its studies (studies.json); its studies "
                                   "stay and then show as sessions of their own"})
+        parts = _parts(dtxsid, relations)
+        if len(parts) > 1:   # a report whose studies are all gone is one thing to delete
+            folders = [session_folder(p["id"]) for p in parts]
+        else:
+            parts = None
+    parent = relations.get("parent")
+    if kind == "member" and parent:
+        # Deleting a study of a report takes it out of the report in the same act.
+        from ui_api.studies import session_kind
+        listed = session_kind(parent)["relations"]["members"]
+        key = next((m["key"] for m in listed if m["id"] == dtxsid), "member")
+        remaining = [m for m in listed if m["id"] != dtxsid]
+        written = _written_words(parent)
+        say = (f"Its place in the report {parent}: the report then covers "
+               f"{_covers_words(remaining)}")
+        if written:
+            say += (f", and the report's written text ({written}) is marked out of date, "
+                    "to be read and approved again")
+        deletes.insert(0, {"what": "membership", "say": say})
+        also = f"{parent}:{key}:" + ",".join(m["id"] for m in listed) + f":{written}"
 
     keeps: list[dict] = []
     out_dir = common.paths.OUTPUT_DIR / dtxsid
@@ -573,8 +676,11 @@ def _dry_run(dtxsid: str, folder: Path) -> dict:
     if relations.get("companion"):
         keeps.append({"what": "companion",
                       "say": f"The published book's content, {relations['companion']}"})
-    for m in relations.get("members", []):
-        keeps.append({"what": "member", "say": f"The {m['key']} study {m['id']}"})
+    if parent:
+        keeps.append({"what": "report", "say": f"The report {parent} and its other studies"})
+    if not parts:   # with parts, each part says whether it stays
+        for m in relations.get("members", []):
+            keeps.append({"what": "member", "say": f"The {m['key']} study {m['id']}"})
     others = relations.get("others", [])
     if others:
         keeps.append({"what": "others",
@@ -591,21 +697,14 @@ def _dry_run(dtxsid: str, folder: Path) -> dict:
                 "It can be rebuilt only from the command line (tooling.build_published_reports), "
                 "not from this interface. " + cost)
 
-    # The token covers the study's content. The request log (.provenance.jsonl)
-    # is left out: every request that reaches a step appends to it, a refused
-    # delete included, so it would refuse the retry that follows.
-    listing = hashlib.sha256()
-    for p in sorted(folder.rglob("*")):
-        if p.name == _PROVENANCE_LOG and p.parent == folder:
-            continue
-        st = p.lstat()
-        listing.update(f"{p.relative_to(folder)}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
-    return {"confirm": {"act": "delete_study", "strength": "irreversible",
-                        "deletes": deletes, "keeps": keeps,
-                        "approvals_lost": approved, "cost": {"say": cost},
-                        "reason_required": False},
-            "type_to_confirm": dtxsid,
-            "preview_token": "sha256:" + listing.hexdigest()}
+    confirm = {"act": "delete_study", "strength": "irreversible",
+               "deletes": deletes, "keeps": keeps,
+               "approvals_lost": approved, "cost": {"say": cost},
+               "reason_required": False}
+    if parts:
+        confirm["parts"] = parts
+    return {"confirm": confirm, "type_to_confirm": dtxsid,
+            "preview_token": _listing_token(folders, also)}
 
 
 def _take_away(dtxsid: str, folder: Path) -> Path:
@@ -636,7 +735,8 @@ def _remove(dtxsid: str, doomed: Path) -> None:
 
 
 @step_provenance
-def delete_study_step(dtxsid: str, confirm_id: str, preview_token: str) -> dict:
+def delete_study_step(dtxsid: str, confirm_id: str, preview_token: str,
+                      delete: list[str] | None = None) -> dict:
     """Delete a study for good, after a person reviewed the dry run and typed
     its id (module M1; Q-M1-4: permanent). Re-runs the dry run (so its refusals
     hold here too), then checks the typed id (``confirm_mismatch``: equal to
@@ -645,12 +745,40 @@ def delete_study_step(dtxsid: str, confirm_id: str, preview_token: str) -> dict:
     the server holds in memory for it. What lies outside the folder (its
     deliverables in output/, a study definition, other sessions) stays.
 
-    One delete at a time per study (``_study_lock``): of two requests sent by
-    a double click, one deletes and the other is ``study_not_found``.
-    Returns ``{"deleted", "kept", "say"}``."""
-    from ui_api.studies import StudyRefusal
+    ``delete``: for a report over several studies, which of its parts go: the
+    report, any of its studies, in any combination a person chose (the dry
+    run's ``parts``; ``delete_choice_invalid`` for an id that is no part, for
+    an empty choice, and for a part with a run in flight). Absent, the session
+    itself alone. A study of a report that goes while its report stays is
+    taken out of the report in the same act (pipeline.report_members: the
+    report covers the rest, its written text is marked out of date); so is a
+    member study deleted from its own page.
 
-    with _study_lock(dtxsid) as folder:
+    One delete at a time per study (``_study_lock``, on every session the act
+    touches, in one order): of two requests sent by a double click, one
+    deletes and the other is ``study_not_found``.
+    Returns ``{"deleted", "deleted_all", "released_from", "kept", "say"}``."""
+    from contextlib import ExitStack
+
+    from pipeline.report_members import release_member
+    from ui_api.studies import StudyRefusal, session_kind
+
+    info = session_kind(dtxsid)
+    kind, relations = info["kind"], info["relations"]
+    members = [m["id"] for m in relations.get("members", [])] if kind == "report" else []
+    chosen = list(dict.fromkeys(delete)) if delete is not None else [dtxsid]
+    if not chosen or any(c != dtxsid and c not in members for c in chosen):
+        raise StudyRefusal("delete_choice_invalid",
+                           f"{dtxsid}: delete={delete!r} is not a choice among {[dtxsid, *members]}",
+                           400, {"id": dtxsid})
+    # The report a study is taken out of: its own (a member's page), or the
+    # report itself when it stays while studies of it go.
+    report = relations.get("parent") if kind == "member" else (
+        dtxsid if kind == "report" and dtxsid not in chosen else None)
+
+    with ExitStack() as held:
+        folders = {sid: held.enter_context(_study_lock(sid))
+                   for sid in sorted({dtxsid, *chosen, *([report] if report else [])})}
         preview = delete_study_dry_run(dtxsid)
         if (confirm_id or "").strip() != dtxsid:
             raise StudyRefusal("confirm_mismatch", f"typed {confirm_id!r}, the study is {dtxsid}",
@@ -659,8 +787,21 @@ def delete_study_step(dtxsid: str, confirm_id: str, preview_token: str) -> dict:
             raise StudyRefusal("changed_since_preview",
                                f"preview token {preview_token} does not match "
                                f"{preview['preview_token']}", 409)
-        doomed = _take_away(dtxsid, folder)
-    _remove(dtxsid, doomed)
-    logger.info("Deleted study %s (folder removed)", dtxsid)
-    return {"deleted": dtxsid, "kept": preview["confirm"]["keeps"],
-            "say": f"{dtxsid} was deleted."}
+        for sid in chosen:
+            if sid != dtxsid:
+                require_deletable(sid)   # a run in flight on a part
+        doomed = []
+        for sid in chosen:
+            if report:
+                release_member(report, sid)
+            doomed.append((sid, _take_away(sid, folders[sid])))
+    for sid, folder in doomed:
+        _remove(sid, folder)
+        logger.info("Deleted study %s (folder removed)", sid)
+    names = chosen[0] if len(chosen) == 1 else ", ".join(chosen[:-1]) + f" and {chosen[-1]}"
+    say = f"{names} {'was' if len(chosen) == 1 else 'were'} deleted."
+    if report:
+        say += f" The report {report} no longer covers " + \
+               ("it." if len(chosen) == 1 else "them.")
+    return {"deleted": dtxsid if dtxsid in chosen else chosen[0], "deleted_all": chosen,
+            "released_from": report, "kept": preview["confirm"]["keeps"], "say": say}

@@ -64,6 +64,8 @@ class RecordIdentity(BaseModel):
 class DeleteStudy(BaseModel):
     confirm_id: str = ""
     preview_token: str = Field(default="")
+    # for a report over several studies: which of its parts go (the dry run's ``parts``)
+    delete: list[str] | None = None
 
 
 @router.get("/studies")
@@ -140,5 +142,6 @@ def api_v2_delete_preview(dtxsid: str):
 def api_v2_delete_study(dtxsid: str, body: DeleteStudy):
     """Delete a study for good, with the typed id and the dry run's token."""
     from ui_api.study_steps import delete_study_step
-    return JSONResponse(delete_study_step(dtxsid, body.confirm_id, body.preview_token))
+    return JSONResponse(delete_study_step(dtxsid, body.confirm_id, body.preview_token,
+                                          delete=body.delete))
 

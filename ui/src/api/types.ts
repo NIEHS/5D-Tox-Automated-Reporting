@@ -357,6 +357,28 @@ export interface DryRunItem {
   say?: string
 }
 
+/**
+ * One part of what an act may delete, when a person chooses among parts (a
+ * report over several studies: the report, each of its studies). Nothing is
+ * chosen for the person. Every sentence is the backend's.
+ */
+export interface DryRunPart {
+  id: string
+  role: 'umbrella' | 'sub_study' | (string & {})
+  key: string | null
+  /** "The rat study DTXSID…_rat" */
+  label: string
+  /** what goes if the part is chosen */
+  deletes: DryRunItem[]
+  approvals_lost: string[]
+  cost?: { say: string } | null
+  /** what follows if the part is left */
+  kept_say: string
+  /** whether the part may be chosen now; `why_not` says why not */
+  allowed: boolean
+  why_not?: string | null
+}
+
 export interface DryRun {
   act: string
   strength: ActStrength
@@ -374,6 +396,8 @@ export interface DryRun {
   preview_token?: string
   /** what the person must type to confirm an irreversible act (the study id when absent) */
   type_to_confirm?: string
+  /** the parts a person chooses among; when present, `deletes` and `approvals_lost` are each part's */
+  parts?: DryRunPart[]
 }
 
 // ---------------------------------------------------------------------------
@@ -742,6 +766,10 @@ export interface DeletePreview {
 /** POST /api/v2/studies/{id}/delete (contract §2.9) */
 export interface DeleteResult {
   deleted: string
+  /** every session that was deleted (a report's chosen parts) */
+  deleted_all?: string[]
+  /** the report a deleted study was taken out of, when that report stays */
+  released_from?: string | null
   kept: DryRunItem[]
   say: string
 }

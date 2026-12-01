@@ -719,12 +719,15 @@ def _refusal_say(code: str, **fields) -> str:
 def delete_verdict(dtxsid: str) -> dict:
     """Whether the session may be deleted here, and if not, why: the
     safeguards' rule for removing a session's folder (a companion is the
-    book's, a member belongs to its report: safeguards.acts.require_deletable),
-    and a study with a run in flight is busy. ``{allowed, code, say, details}``."""
+    book's: safeguards.acts.require_deletable; a study of a report may go,
+    since the delete takes it out of its report), and a study with a run in
+    flight is busy. ``{allowed, code, say, details}``."""
     from safeguards.acts import require_deletable
 
     try:
-        require_deletable(dtxsid)
+        # A member is deleted by an act that takes it out of its report
+        # (ui_api.study_steps.delete_study_step), so it may go.
+        require_deletable(dtxsid, releasing=True)
     except StudyRefusal as e:
         return {"allowed": False, "code": e.code, "say": _refusal_say(e.code, **e.details),
                 "details": dict(e.details)}

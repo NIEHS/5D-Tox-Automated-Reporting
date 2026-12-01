@@ -320,27 +320,40 @@ function DeleteCard({ d }: { d: StudyDetail }) {
   const qc = useQueryClient()
   const { message } = App.useApp()
   const del = d.actions.delete
+  const isReport = d.kind === 'report'
+  const parent = d.kind === 'member' ? d.relations.parent : null
   return (
-    <Card title="Delete this study" size="small" style={{ borderColor: '#ff4d4f' }} data-testid="delete-card">
+    <Card title={isReport ? 'Delete this report or its studies' : 'Delete this study'} size="small" style={{ borderColor: '#ff4d4f' }} data-testid="delete-card">
       <Space orientation="vertical" size="small" style={{ width: '100%' }}>
         <Typography.Text type="secondary">
-          Deleting removes the study and everything in it for good. It can't be undone.
+          {isReport
+            ? 'This report covers several studies, and each holds its own files and results. The report and each of its studies are deleted separately: the next step lists them, and what is ticked there is deleted for good. It can\'t be undone.'
+            : parent
+              ? `Deleting removes this study and everything in it for good, and takes it out of the report ${parent}. The report and its other studies stay. It can't be undone.`
+              : "Deleting removes the study and everything in it for good. It can't be undone."}
         </Typography.Text>
         <ConfirmAct
           studyId={d.id}
           act="delete_study"
-          label="Delete this study…"
-          dialogTitle={`Delete ${d.id} for good?`}
+          label={isReport ? 'Choose what to delete…' : 'Delete this study…'}
+          dialogTitle={isReport ? `Delete ${d.id} or its studies for good?` : `Delete ${d.id} for good?`}
           confirmLabel="Delete for good"
           buttonProps={{ danger: true }}
           disabled={!del.allowed}
           disabledReason={del.say ?? 'The application does not allow deleting this session now.'}
           loadDryRun={(signal) => getDeleteDryRun(d.id, signal)}
-          perform={async ({ typedId, previewToken }) => {
-            const r = await deleteStudy(d.id, typedId ?? '', previewToken ?? '')
-            void navigate('/studies')
+          perform={async ({ typedId, previewToken, chosen }) => {
+            const r = await deleteStudy(d.id, typedId ?? '', previewToken ?? '', chosen)
+            const gone = r.deleted_all ?? [r.deleted]
             void message.success(r.say)
-            qc.removeQueries({ queryKey: studyKey(d.id) })
+            for (const id of gone) if (id !== d.id) qc.removeQueries({ queryKey: studyKey(id) })
+            if (gone.includes(d.id)) {
+              void navigate('/studies')
+              qc.removeQueries({ queryKey: studyKey(d.id) })
+            } else {
+              // the report stays, over fewer studies: read it again
+              await qc.invalidateQueries({ queryKey: studyKey(d.id) })
+            }
             await qc.invalidateQueries({ queryKey: STUDIES_KEY })
             return r
           }}

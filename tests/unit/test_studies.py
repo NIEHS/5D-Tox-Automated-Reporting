@@ -252,12 +252,11 @@ def test_a_chemical_with_only_a_tool_copy_offers_creation(sessions_dir):
     assert chem["primary"] is None and chem["can_create"] is True
 
 
-def test_delete_is_refused_for_companions_and_members(store):
+def test_delete_is_refused_for_a_companion_and_offered_for_a_study_of_a_report(store):
     rows = {r["id"]: r for c in list_studies()["chemicals"] for r in c["sessions"]}
     assert rows["DTXSID1_published"]["actions"]["delete"]["code"] == "read_only_session"
-    rat = rows["DTXSID1_rat"]["actions"]["delete"]
-    assert rat["allowed"] is False and rat["code"] == "member_of_report"
-    assert rat["say"] == "This is the rat study of the report DTXSID1. Deleting it would break that report."
+    # A study of a report may go: the delete takes it out of its report.
+    assert rows["DTXSID1_rat"]["actions"]["delete"] == {"allowed": True, "code": None, "say": None}
     assert rows["DTXSID2"]["actions"]["delete"] == {"allowed": True, "code": None, "say": None}
 
 
