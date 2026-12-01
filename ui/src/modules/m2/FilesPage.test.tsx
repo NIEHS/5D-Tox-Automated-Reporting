@@ -193,3 +193,69 @@ describe('what the step does not settle', () => {
     expect(said).toHaveTextContent('the application does not choose between them')
   })
 })
+
+describe('a PDF among the study’s files', () => {
+  /** The checked study, with an inhaled dose document the application read. */
+  function withPdf() {
+    const view = structuredClone(served(CHECKED))
+    const like = view.files[0]!
+    view.files.push({
+      ...like,
+      name: 'Theoretical_Inhaled_Dose.pdf',
+      kind: 'pdf',
+      kind_say: 'PDF',
+      type: 'pdf',
+      bm2: null,
+      tables: [{ ...(like.tables[0] ?? ({} as never)), sexes: [], doses: [0, 1, 10], dose_unit: 'ppm', animals: 0, measurements: 0, measurement_sample: [] }],
+      read: {
+        say: 'Doses computed from the study-day-0 body weights; they agree with the document in every group.',
+        molecular_weight: {
+          value: 147.01,
+          say: 'Molecular weight 147.01, solved from the document’s doses; no file states it.',
+        },
+      },
+      classification: {
+        ...like.classification,
+        status: 'read_for_itself',
+        say: 'the theoretical inhaled dose of each exposure group',
+        guess: null,
+      },
+      acts: {
+        ...like.acts,
+        classify: {
+          allowed: false,
+          code: 'read_for_itself',
+          say: 'Nobody states what this file is: the application reads it.',
+        },
+      },
+    })
+    server.use(http.get(`${API_V2}/studies/${CHECKED}/files`, () => HttpResponse.json(view)))
+    return view
+  }
+
+  it('says what was read of it and the molecular weight that was solved', async () => {
+    withPdf()
+    await open(CHECKED)
+    const name = 'Theoretical_Inhaled_Dose.pdf'
+
+    expect(await screen.findByTestId(`mark-${name}`)).toHaveTextContent('Read by the application')
+    expect(screen.getByTestId(`read-${name}`)).toHaveTextContent(
+      'Doses computed from the study-day-0 body weights',
+    )
+    expect(screen.getByTestId(`molecular-weight-${name}`)).toHaveTextContent(
+      'Molecular weight 147.01, solved from the document’s doses; no file states it.',
+    )
+    expect(screen.getByText('3 dose groups (ppm)')).toBeInTheDocument()
+  })
+
+  it('does not offer to say what it is, and still offers to remove it', async () => {
+    const view = withPdf()
+    await open(CHECKED)
+    await screen.findByTestId('mark-Theoretical_Inhaled_Dose.pdf')
+
+    // One "Say what it is" for each file a person can speak for, none for the PDF.
+    const sayable = view.files.filter((row) => row.acts.classify.code !== 'read_for_itself')
+    expect(screen.queryAllByRole('button', { name: 'Say what it is' })).toHaveLength(sayable.length)
+    expect(sayable.length).toBe(view.files.length - 1)
+  })
+})

@@ -146,6 +146,10 @@ export function SayWhatItIs({ row, view }: { row: FileRow; view: FilesView }) {
     }
   }
 
+  // Nobody states what a file the application reads for itself is (a PDF, a
+  // sample sheet, the excluded values): there is nothing to offer.
+  if (act.code === 'read_for_itself') return null
+
   return (
     <>
       <Button

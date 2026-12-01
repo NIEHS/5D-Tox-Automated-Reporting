@@ -381,6 +381,32 @@ def _file_row(session: Path, name: str, files: dict[str, dict], fps: dict[str, d
                         "say": "[not confirmed]" if classification["status"] != "not_recognized"
                                else "[not recognized]", "fix": "M2"})
 
+    # What the check read of a PDF, in the few words its finding carries: the
+    # row says it, with the study's own groups and, for the inhaled dose, the
+    # molecular weight the application solved (no file states it).
+    read = None
+    tables = ([] if kind == "bm2" or (kind == "pdf" and not fp.get("dose_groups"))
+              else _tables_of(fp))
+    if kind == "pdf":
+        found = next((one for one in issues if name in one["files"]
+                      and one.get("type") == "pdf_read"), None)
+        details = (found or {}).get("details") or {}
+        if details.get("read"):
+            weight = details.get("molecular_weight")
+            read = {"say": details["read"],
+                    "molecular_weight": None if weight is None else {
+                        "value": weight,
+                        "say": f"Molecular weight {weight:g}, solved from the document's "
+                               f"doses; no file states it."}}
+        if details.get("groups") and tables:
+            tables[0]["doses"] = list(details["groups"])
+
+    # Nobody states what a file the application reads for itself is.
+    classify = acts["classify"]
+    if classification["status"] == "read_for_itself":
+        classify = {"allowed": False, "code": "read_for_itself",
+                    "say": "Nobody states what this file is: the application reads it."}
+
     return {
         "name": name,
         "kind": kind,
@@ -392,8 +418,8 @@ def _file_row(session: Path, name: str, files: dict[str, dict], fps: dict[str, d
         "units": units,
         # A PDF's groups and sexes are shown where it was read as data; a
         # document, of which nothing is read, has none to show.
-        "tables": ([] if kind == "bm2" or (kind == "pdf" and not fp.get("dose_groups"))
-                   else _tables_of(fp)),
+        "tables": tables,
+        "read": read,
         "bm2": (_bm2_of(fp) if kind == "bm2" else None),
         "bm2_changes": None,       # what a project fills in or leaves out: not built yet
         "narrow_choices": None,    # keeping only this study's experiments: not built yet
@@ -402,7 +428,7 @@ def _file_row(session: Path, name: str, files: dict[str, dict], fps: dict[str, d
         "classification": classification,
         "issues": [one["id"] for one in issues if name in one["files"]],
         "pending": pending,
-        "acts": {"remove": acts["remove"], "classify": acts["classify"], "narrow": None},
+        "acts": {"remove": acts["remove"], "classify": classify, "narrow": None},
     }
 
 

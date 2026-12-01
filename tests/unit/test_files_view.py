@@ -324,6 +324,7 @@ def _seed_pdfs(sessions_dir):
     d = _seed(sessions_dir)
     fps = dict(_FP)
     for name, kind, groups in (("PA48.pdf", "tissue_concentration", [0.0, 100.0]),
+                               ("Inhaled_Dose.pdf", "inhaled_dose", [0.0, 100.0, 500.0]),
                                ("PA06_Organ_Weights.pdf", "document", [])):
         (d / "files" / name).write_bytes(b"%PDF-1.7")
         fps[name] = {"file_id": f"scan-{name}", "filename": name, "file_type": "pdf",
@@ -332,9 +333,42 @@ def _seed_pdfs(sessions_dir):
                      "sexes": ["Female"] if groups else [], "dose_groups": groups,
                      "dose_unit": "ppm" if groups else None, "study_number": "108020006"}
     (d / "_fingerprints.json").write_text(json.dumps(fps))
-    report = {**_REPORT, "fingerprints": {fp["file_id"]: fp for fp in fps.values()}}
+    found = [{"severity": "info", "platform": "PDF", "issue_type": "pdf_read",
+              "message": "Inhaled_Dose.pdf states the theoretical inhaled dose.",
+              "files_involved": ["scan-Inhaled_Dose.pdf"],
+              "details": {"read": "Doses computed from the study-day-0 body weights.",
+                          "groups": [0.0, 100.0], "molecular_weight": 147.01}},
+             {"severity": "info", "platform": "PDF", "issue_type": "pdf_read",
+              "message": "PA48.pdf summarizes the concentrations.",
+              "files_involved": ["scan-PA48.pdf"],
+              "details": {"read": "Blood; study day(s) 4"}}]
+    report = {**_REPORT, "fingerprints": {fp["file_id"]: fp for fp in fps.values()},
+              "issues": _REPORT["issues"] + found}
     (d / "validation_report.json").write_text(json.dumps(report))
     return {row["name"]: row for row in files_view(DTX)["files"]}
+
+
+def test_a_pdf_row_says_what_was_read_and_the_molecular_weight_that_was_solved(sessions_dir):
+    rows = _seed_pdfs(sessions_dir)
+    dose, summary, document = (rows["Inhaled_Dose.pdf"], rows["PA48.pdf"],
+                               rows["PA06_Organ_Weights.pdf"])
+    assert dose["read"]["say"] == "Doses computed from the study-day-0 body weights."
+    assert dose["read"]["molecular_weight"] == {
+        "value": 147.01,
+        "say": "Molecular weight 147.01, solved from the document's doses; no file states it."}
+    # The document covers both species; the row shows this study's groups.
+    assert dose["tables"][0]["doses"] == [0.0, 100.0]
+    assert summary["read"] == {"say": "Blood; study day(s) 4", "molecular_weight": None}
+    assert document["read"] is None
+
+
+def test_nobody_is_offered_to_say_what_a_file_the_application_reads_is(sessions_dir):
+    rows = _seed_pdfs(sessions_dir)
+    for name in ("PA48.pdf", "Inhaled_Dose.pdf", "PA06_Organ_Weights.pdf"):
+        act = rows[name]["acts"]["classify"]
+        assert (act["allowed"], act["code"]) == (False, "read_for_itself")
+    # A study workbook is still a person's to confirm or correct.
+    assert rows["108020006_Body_Weight.xlsx"]["acts"]["classify"]["code"] != "read_for_itself"
 
 
 def test_a_pdf_is_a_row_read_by_the_application_and_waits_on_nobody(sessions_dir):

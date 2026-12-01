@@ -132,6 +132,8 @@ export interface FileRow {
   companions: Companion[]
   units: { state: string; values: Record<string, string>; say: string | null }
   tables: FileTable[]
+  /** What the check read of a PDF, and the molecular weight it solved. */
+  read?: { say: string; molecular_weight: { value: number; say: string } | null } | null
   bm2: Bm2 | null
   bm2_changes: null
   narrow_choices: null

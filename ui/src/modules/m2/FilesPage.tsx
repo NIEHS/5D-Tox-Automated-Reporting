@@ -220,6 +220,16 @@ function Files({ view }: { view: FilesView }) {
                       {mark.label}
                     </Tag>
                   </Tooltip>
+                  {row.read && (
+                    <Space orientation="vertical" size={0} data-testid={`read-${row.name}`}>
+                      <Typography.Text type="secondary">{row.read.say}</Typography.Text>
+                      {row.read.molecular_weight && (
+                        <Typography.Text data-testid={`molecular-weight-${row.name}`}>
+                          {row.read.molecular_weight.say}
+                        </Typography.Text>
+                      )}
+                    </Space>
+                  )}
                   {row.classification.guess && (
                     <Space size={4} wrap data-testid={`guess-${row.name}`}>
                       <Typography.Text type="secondary">
