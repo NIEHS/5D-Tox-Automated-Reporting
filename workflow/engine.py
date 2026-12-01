@@ -254,6 +254,10 @@ class WorkflowEngine:
         check made on the report as it stands has passed:
         ``citations_not_checked``, ``citations_out_of_date`` (the report
         changed after the check) or ``citations_failed``.
+
+        And a table that differs from the laboratory's own summary of it among
+        the study's files blocks, as ``comparison:<what>`` (a member study's:
+        ``comparison:<member session>:<what>``), ``comparison_differs``.
         """
         from workflow.reprocess import blocking_llm_sections
 
@@ -287,4 +291,19 @@ class WorkflowEngine:
         if check["state"] != PASSED:
             blocking.append({"section_key": "citations",
                              "reason": f"citations_{check['state']}"})
+        # What the application computed is held against what a package's PDF
+        # states of the same thing (pipeline.pdf_compare, ADR-0041): a real
+        # difference blocks, in the study it is of.
+        from pipeline.pdf_compare import RECORD_FILE as COMPARISONS, blocking as differing
+        from pipeline.pdf_data import DATA_FILE as PDF_DATA
+
+        for session in [self.dtxsid, *members.values()]:
+            prefix = "" if session == self.dtxsid else f"{session}:"
+            for item in differing(self.store.read_json(session, PDF_DATA),
+                                  self.store.read_json(session, COMPARISONS)):
+                entry = {**item, "section_key": item["section_key"].replace(
+                    "comparison:", f"comparison:{prefix}", 1)}
+                if prefix:
+                    entry["session"] = session
+                blocking.append(entry)
         return {"can_publish": not blocking, "blocking": blocking}

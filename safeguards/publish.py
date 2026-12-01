@@ -1,8 +1,10 @@
 """
 safeguards.publish — the publish gate: the report ships only when every
 section a data change regenerated has been read and accepted again, every
-flagged apical BMD is reviewed, and its citations, checked on the report as it
-stands, passed (rendering.citations_validate; the last act before publishing).
+flagged apical BMD is reviewed, no computed table differs from the laboratory's
+own summary of it (pipeline.pdf_compare), and its citations, checked on the
+report as it stands, passed (rendering.citations_validate; the last act before
+publishing).
 
 Readiness is derived state (workflow.engine.WorkflowEngine.publish_readiness,
 from section currency); refusing to ship on it is the safeguard. Every route
@@ -42,6 +44,17 @@ def require_publishable(dtxsid: str, store=None, *, draft: bool = False) -> dict
         logger.warning("publish gate closed for %s (%s): rendering anyway, as a draft",
                        dtxsid, keys)
         return readiness
+    differing = [b for b in blocking if str(b.get("section_key", "")).startswith("comparison:")]
+    if differing:
+        # A computed table that is not the laboratory's own summary of it: an
+        # error of the data or of the computation, before anything else.
+        cells = sum(b.get("count") or 0 for b in differing)
+        raise Refused(
+            "comparison_differs",
+            f"Report is not publishable: a computed table differs from the laboratory's "
+            f"summary among the study's files ({cells} cell(s))",
+            status_code=409, details={"keys": ", ".join(b["section_key"] for b in differing),
+                                      "blocking": blocking})
     citations = [b for b in blocking if b.get("section_key") == "citations"]
     if citations and len(citations) == len(blocking):
         # Everything else is settled: the citation check is the last act.
