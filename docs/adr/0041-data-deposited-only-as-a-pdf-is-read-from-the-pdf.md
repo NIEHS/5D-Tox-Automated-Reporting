@@ -103,8 +103,18 @@ The intake refused a PDF.
   figures), or a difference, which is named with its kind. Across NIEHS-12 and
   NIEHS-13, rat and mouse, 468 cells: no difference; 5 cells of NIEHS-12's
   mouse summary print a standard error with one figure fewer.
-  Not decided: where a difference is shown to a person, and whether one
-  blocks.
+  **A difference blocks publishing** (decided by the maintainer,
+  2026-12-01: "show it on both. a real difference blocks publishing"):
+  `WorkflowEngine.publish_readiness` lists it (`comparison:<what>`, for a
+  report `comparison:<member session>:<what>`; reason `comparison_differs`)
+  and `safeguards.publish` refuses with it. A cell printed otherwise is not
+  a difference and blocks nothing. A comparison not made yet (the summary
+  came after the last Process, or was replaced since) blocks nothing either:
+  nothing is known to differ. A difference is settled only by replacing the
+  file that is wrong and running Process again; no person overrides it.
+  The new interface shows it in three places: the Process page (each
+  difference in a sentence), the summary's row on Study files, and the
+  publish checklist.
 - Not derived: whether a processed study is out of date because an inhaled
   dose document arrived after Process. The rows appear at the next Process.
 - Not decided: whether the other PDFs (the laboratory's statistical tables,
