@@ -425,6 +425,36 @@ groups:
           - workflow.steps.materialize_result_sections
           - workflow.steps.materialize_summary
         notebook: 12. Process
+      - op: GET /api/v2/studies/{dtxsid}/impact
+        title: What each kind of change would redo or undo, before it is made (new interface)
+        does: >
+          For the study as it stands now, each kind of change a person can
+          make: a file brought in, replaced or removed, the files started
+          over, a study fact changed, another analysis method, the report
+          definition fixed or followed, Process run again, the study deleted.
+          For each: what is cleared, what must be run again, which approvals
+          are to be given again or lost, which written sections are marked
+          out of date, what is kept, whether it can be undone, whether it can
+          be done now, and the page where it is made. Every statement is read
+          from the derivation the act itself uses; where there is none, it
+          says the application cannot say in advance. A report over several
+          studies answers for the report itself and lists its studies; a
+          published book's content answers that nothing can be changed. It
+          changes nothing.
+        reads: >
+          The session's folder (which of `validation_report.json`,
+          `integrated.json`, `animal_report.json`, the `_cache_*.json` files
+          and the section files exist, and each section's approval and
+          currency), the two pins, `studies.json` of a report, and the dry
+          runs of starting the files over and of deleting the study.
+        code:
+          - ui_api.impact.impact_view
+          - ui_api.files_acts.reset_dry_run
+          - ui_api.study_steps.delete_study_dry_run
+          - ui_api.pins.pins_view
+          - workflow.reprocess.should_stale_on_reprocess
+          - pipeline.pool_state.invalidate_pool_artifacts
+        notebook: 17. Where things stand
 
   - key: facts
     operations:
@@ -733,3 +763,137 @@ groups:
         code: workflow.section_writes.section_history
       - op: GET /api/v2/studies/{dtxsid}/sections/{key}/history/{version}
         title: Show one version of a section
+
+  - key: report
+    operations:
+      - op: GET /api/v2/studies/{dtxsid}/deliverables
+        title: List the report's deliverables, draft or final (new interface)
+        does: >
+          Each form the report is delivered in: the Word document, its PDF,
+          the PDF typeset with LaTeX, the Bookshelf page, the content view and
+          the Bookshelf files. For each: what it is, where it is fetched, and
+          whether a rendered copy is kept and still matches the report. All of
+          them are labeled a draft while anything stops publishing or the
+          check is partial, with what stops it. A study of a report is sent to
+          its report; a study not processed yet is told what it waits for; a
+          published book's content is shown as published. Nothing is rendered.
+        reads: >
+          the session and the studies it covers; the kept renders under
+          `output/_kept_renders/<id>/`.
+        code:
+          - ui_api.preview.deliverables_view
+          - ui_api.read_model.publish_readiness_state
+          - rendering.kept_render.report_fingerprint
+        notebook: 15. Render the deliverables
+      - op: GET /api/v2/studies/{dtxsid}/deliverables/{key}/file
+        title: Fetch one deliverable as a file (new interface)
+        does: >
+          The kept copy while the report is unchanged, else rendered now,
+          which takes a minute or more for a report over several studies.
+          Downloaded under a name that carries the draft or final label;
+          `?inline=1` shows a PDF or a web page in the browser. Refused for a
+          study of a report (the report has the files), for a study not
+          processed yet, and when the conversion to PDF or LaTeX fails.
+        reads: the session and the studies it covers.
+        writes: >
+          the kept copy and how long the render took, under
+          `output/_kept_renders/<id>/`; nothing in the session.
+        code:
+          - ui_api.preview.deliverable_file
+          - rendering.preview_surface.render_preview
+          - rendering.kept_render.kept
+          - rendering.latex_export
+        notebook: 15. Render the deliverables
+      - op: GET /api/v2/studies/{dtxsid}/bookshelf-page
+        title: Show what is needed to read a study's Bookshelf view knowingly (new interface)
+        does: >
+          Whether the study has a book on the Bookshelf and its address;
+          whether the view is a draft, with each thing that stops publishing
+          and the page where it is cleared; how many of the sections that are
+          approved one by one are approved; the Word document and the PDF of
+          the view, labeled as the view is; and the published book's content
+          kept beside the report. A study of a report is told that it is part
+          of its report's book. A published book's content is shown as the
+          published book, with no draft notice. The report is not rendered by
+          asking: the Bookshelf prepares the view when it is opened. Nothing
+          is changed by asking.
+        reads: >
+          the section files of the report and of each study it covers,
+          `studies.json`, `published_clone.json`, and the record of the
+          citation check.
+        code:
+          - ui_api.bookshelf_page.bookshelf_page
+          - ui_api.read_model.publish_readiness_state
+          - ui_api.review.review
+        notebook: 15. Render the deliverables
+
+  - key: outside
+    operations:
+      - op: GET /api/v2/studies/{dtxsid}/handoff
+        title: Show what can be handed out to Word or Overleaf, and what was (new interface)
+        does: >
+          Whether the session hands a report out (a study that is a report by
+          itself and a report over several studies do; a study of a report, a
+          published book's content and a study not yet processed do not, with
+          the reason), whether the report is a draft and what the publish
+          checks found, the hand-outs on record with whether the report has
+          changed since each, whether a returned report body can be compared,
+          what the automatic exchange with Overleaf needs and what of it is in
+          place (local checks only), and what the page does not do yet.
+          Writes nothing.
+        reads: >
+          `history/_handouts/`, `_repo_binding.json`, `_document_overrides.json`,
+          the session's files (for the report's fingerprint).
+        code:
+          - ui_api.handoff.handoff_view
+          - ui_api.handoff.overleaf_state
+          - rendering.kept_render.content_fingerprint
+        notebook: 15. Render the deliverables
+      - op: POST /api/v2/studies/{dtxsid}/handoff/handouts
+        title: Hand the report out as a Word document or as LaTeX source for Overleaf (new interface)
+        does: >
+          Renders the report as a Word document (`kind: word`) or as the LaTeX
+          project Overleaf takes (`kind: latex`) and records the hand-out:
+          when, which kind, a fingerprint of the report it was made from and of
+          the file, and whether the report was a draft. The LaTeX record keeps
+          the report body as handed out, which a returned version is compared
+          with. Nothing is recorded when the report changes while the file is
+          made. The report itself is not changed.
+        reads: "The report's sessions, as every render does."
+        writes: >
+          `history/_handouts/` (one record per hand-out); the rendered file
+          under the kept renders, outside the session.
+        code:
+          - ui_api.handoff.hand_out
+          - rendering.preview_surface.render_preview
+          - rendering.latex_export._assemble_bundle_files
+          - pipeline.session_store.archive_document
+        notebook: 15. Render the deliverables
+      - op: GET /api/v2/studies/{dtxsid}/handoff/handouts/{n}/file
+        title: Download the file of one hand-out (new interface)
+        does: >
+          The Word document or the LaTeX project as it was handed out. Refused
+          once the report has changed since the hand-out, or when the file
+          made now is not the one the record names: the report is handed out
+          again for the report as it is now.
+        reads: "`history/_handouts/`; the kept render."
+        code:
+          - ui_api.handoff.handout_file
+          - rendering.kept_render.kept
+        notebook: 15. Render the deliverables
+      - op: POST /api/v2/studies/{dtxsid}/handoff/returned
+        title: Compare a report body that came back from Overleaf with the one handed out (new interface)
+        does: >
+          Takes a returned report.tex, or the source archive Overleaf gives
+          (multipart), and compares it with the report body of a LaTeX
+          hand-out (the latest, or `handout`), part by part: the parts whose
+          text changed with the lines that differ, and what could not be
+          compared part by part (section marks removed, parts rearranged).
+          Shown and nothing else: no section is written, no approval is
+          touched, nothing is kept. A Word document is refused: reading one
+          is not built.
+        reads: "`history/_handouts/`."
+        code:
+          - ui_api.handoff.compare_returned
+          - roundtrip.reconcile.reconcile
+        notebook: 15. Render the deliverables

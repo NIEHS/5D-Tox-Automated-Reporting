@@ -21,8 +21,8 @@ import { createD5Handlers, resetD5Db } from './d5'
 import { createM5Handlers, resetM5Db } from './m5'
 import { createM6Handlers } from './m6'
 import { createP2Handlers } from './p2'
-import { createD3Handlers } from './d3'
-import { createD4Handlers } from './d4'
+import { createD3Handlers, resetD3Db } from './d3'
+import { createD4Handlers, resetD4Db } from './d4'
 import { createD6Handlers } from './d6'
 import { running } from './runs'
 
@@ -50,6 +50,8 @@ export function resetMockDb(): void {
   resetM1Db()
   resetM5Db()
   resetD5Db()
+  resetD3Db()
+  resetD4Db()
   resetDemoDataDb()
   resetDemoReviewDb()
 }

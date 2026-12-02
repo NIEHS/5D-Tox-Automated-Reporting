@@ -1,8 +1,13 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { resetMockDb } from '../api/mocks/handlers'
 import { server } from '../api/mocks/node'
+
+// A page's first render takes over a second when every test file runs at
+// once (the first test of a file loads the whole application): the wait for
+// what a page shows allows for that. A thing that never appears still fails.
+configure({ asyncUtilTimeout: 5000 })
 
 // antd needs these, which jsdom lacks.
 if (!window.matchMedia) {

@@ -71,15 +71,15 @@ describe('the first page', () => {
     for (const say of others) if (!mine.has(say)) expect(within(standing).queryByText(say)).toBeNull()
   })
 
-  it('lists every step of a report with its purpose, and says which have no page yet', async () => {
+  it('lists every step of a report with its purpose; every step has its page', async () => {
     renderApp('/')
     const steps = await screen.findByTestId('home-steps')
     for (const m of MODULES.filter((m) => m.slug)) {
       expect(within(steps).getByText(m.title)).toBeInTheDocument()
       expect(within(steps).getByText(m.purpose)).toBeInTheDocument()
     }
-    for (const built of ['files', 'dataset', 'facts', 'pins', 'process', 'writing', 'review', 'setup', 'data-review']) expect(screen.queryByTestId(`home-not-built-${built}`)).toBeNull()
-    expect(screen.getByTestId('home-not-built-preview')).toHaveTextContent('page not built yet')
+    for (const built of ['files', 'dataset', 'facts', 'pins', 'process', 'writing', 'review', 'setup', 'data-review', 'impact', 'preview', 'handoff', 'bookshelf']) expect(screen.queryByTestId(`home-not-built-${built}`)).toBeNull()
+    expect(screen.queryByText('page not built yet')).not.toBeInTheDocument()
   })
 
   it('says so when the studies cannot be read, and still shows the rest', async () => {

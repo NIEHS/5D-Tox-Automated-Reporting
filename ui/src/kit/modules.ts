@@ -29,8 +29,8 @@ export const MODULES: readonly ModuleInfo[] = [
   { id: 'D5', slug: 'setup', title: 'Report setup', purpose: 'Who wrote the report and how it is published: its authors, contributors and publication details.', group: 'document' },
   { id: 'D1', slug: 'review', title: 'Review the report', purpose: 'Read and approve each section; see what stops publishing.', group: 'document' },
   { id: 'D3', slug: 'preview', title: 'Preview and downloads', purpose: 'See the report as it will be delivered, and download it.', group: 'document' },
-  { id: 'D4', slug: 'handoff', title: 'Word and Overleaf', purpose: 'Hand the report out for editing, bring the edits back, see what changed.', group: 'document' },
-  { id: 'D6', slug: 'bookshelf', title: 'Bookshelf', purpose: "The study's own page for its Bookshelf view. Until it is built, the Bookshelf is opened from the top of every page and from Review the report.", group: 'document' },
+  { id: 'D4', slug: 'handoff', title: 'Word and Overleaf', purpose: 'Hand the report out to Word or Overleaf, and see what changed in a version that comes back.', group: 'document' },
+  { id: 'D6', slug: 'bookshelf', title: 'Bookshelf', purpose: 'Read the report as the Bookshelf would show it, with whether it is a draft and what stops publishing.', group: 'document' },
 ]
 
 const BY_ID = new Map<string, ModuleInfo>(MODULES.map((m) => [m.id, m]))
