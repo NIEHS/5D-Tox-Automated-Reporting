@@ -189,7 +189,40 @@
           "B6D2F1"
         ],
         "value": "Sprague-Dawley",
-        "recorded": null
+        "recorded": null,
+        "choices": [
+          {
+            "label": "Sprague Dawley (Hsd:Sprague Dawley® SD®)",
+            "strain": "Sprague-Dawley",
+            "designation": "(Hsd:Sprague Dawley® SD®)"
+          },
+          {
+            "label": "Sprague Dawley",
+            "strain": "Sprague-Dawley",
+            "designation": null
+          },
+          {
+            "label": "Wistar",
+            "strain": "Wistar",
+            "designation": null
+          },
+          {
+            "label": "Long-Evans",
+            "strain": "Long-Evans",
+            "designation": null
+          },
+          {
+            "label": "Fischer 344",
+            "strain": "Fischer 344",
+            "designation": null
+          },
+          {
+            "label": "Brown Norway",
+            "strain": "Brown Norway",
+            "designation": null
+          }
+        ],
+        "designation": null
       },
       {
         "key": "articleRoute",

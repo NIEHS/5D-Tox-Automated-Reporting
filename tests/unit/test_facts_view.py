@@ -251,3 +251,48 @@ def test_the_facts_are_filled_in_on_the_page_and_saved_whole(sessions_dir):
     with pytest.raises(StudyRefusal) as locked:
         save_facts(sid, {"fields": {"dosingDays": 4}})
     assert locked.value.code == "study_facts_from_workbook"
+
+
+def test_the_strain_list_names_each_strain_with_its_designation_and_a_choice_states_both(sessions_dir):
+    import json
+
+    import pytest
+    from ui_api.facts import facts_view, save_facts
+    from ui_api.studies import StudyRefusal
+
+    sid = "DTXSID7000403"
+    session = sessions_dir / sid
+    (session / "files").mkdir(parents=True)
+    (session / "identity.json").write_text(json.dumps({"dtxsid": sid, "name": "Test article"}))
+
+    def strain(view):
+        return next(f for f in view["form"]["fields"] if f["key"] == "strain")
+
+    field = strain(facts_view(sid))
+    labels = [c["label"] for c in field["choices"]]
+    # no species known yet: every strain, the designated ones first and in full
+    assert labels[:2] == ["Sprague Dawley (Hsd:Sprague Dawley® SD®)", "B6D2F1/Crl"]
+    assert "Sprague Dawley" in labels and "B6D2F1" in labels and field["designation"] is None
+
+    out = save_facts(sid, {"fields": {"species": "mouse", "strain": "B6D2F1"},
+                           "details": {}, "designation": "/Crl"})
+    assert out["changed"] is True
+    field = strain(out["view"])
+    assert field["value"] == "B6D2F1" and field["designation"] == "/Crl"
+    # the species is known now: its strains only
+    assert [c["label"] for c in field["choices"]][0] == "B6D2F1/Crl"
+    assert not any("Sprague" in c["label"] for c in field["choices"])
+    assert json.loads((session / "front_matter.json").read_text())["strain_designation"] == "/Crl"
+
+    # a save that does not name the designation leaves it; one that empties it clears it
+    save_facts(sid, {"fields": {"species": "mouse", "strain": "B6D2F1"}, "details": {}})
+    assert strain(facts_view(sid))["designation"] == "/Crl"
+    save_facts(sid, {"fields": {"species": "mouse", "strain": "B6D2F1"}, "details": {},
+                     "designation": None})
+    assert strain(facts_view(sid))["designation"] is None
+
+    with pytest.raises(StudyRefusal) as bad:
+        save_facts(sid, {"fields": {"species": "mouse", "strain": "CD-1"}, "details": {},
+                         "designation": "/Crl"})
+    assert "is not a designation the published reports print for CD-1" in bad.value.details["problems"]
+    assert strain(facts_view(sid))["value"] == "B6D2F1"            # nothing was saved

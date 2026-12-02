@@ -16,6 +16,7 @@ import {
   CHECK_NOTE,
   CHECK_RUNNING,
   CONTRADICTION_TITLE,
+  DESIGNATION_ONLY,
   FORM_TITLE,
   FORM_WHY,
   IMPORT,
@@ -192,9 +193,12 @@ function FactsForm({ view }: { view: FactsView }) {
   const [details, setDetails] = useState<Record<string, string | null>>(() =>
     Object.fromEntries((form?.details ?? []).map((d) => [d.key, d.value])),
   )
+  // the strain's supplier designation: chosen with the strain, from the one list
+  const strainField = form?.fields.find((f) => f.choices)
+  const [designation, setDesignation] = useState<string | null>(strainField?.designation ?? null)
   const [said, setSaid] = useState<string | null>(null)
   const save = useMutation<SavedFacts, ApiError>({
-    mutationFn: () => saveFacts(view.id, { fields, details }),
+    mutationFn: () => saveFacts(view.id, { fields, details, ...(strainField ? { designation } : {}) }),
     onSuccess: (saved) => {
       setSaid(saved.say)
       // The save answers with the page as it now stands; the study's other reads follow.
@@ -221,7 +225,29 @@ function FactsForm({ view }: { view: FactsView }) {
                   {f.label}
                 </Typography.Text>
                 <div>
-                  {f.recorded !== null ? (
+                  {f.choices && (f.recorded === null || f.choices.length > 1) ? (
+                    // the strain: one list names each strain with its supplier designation
+                    <Select
+                      aria-labelledby={labelId}
+                      style={{ minWidth: 340 }}
+                      allowClear
+                      disabled={off}
+                      placeholder={NOT_STATED}
+                      value={
+                        f.choices.find(
+                          (c) => c.strain === (f.recorded ?? fields[f.key]) && (c.designation ?? null) === (designation ?? null),
+                        )?.label
+                      }
+                      options={f.choices.map((c) => ({ value: c.label, label: c.label }))}
+                      onChange={(label: string | undefined) => {
+                        const picked = f.choices?.find((c) => c.label === label)
+                        setSaid(null)
+                        setDesignation(picked?.designation ?? null)
+                        // a strain the study's own files record is not stated again
+                        if (f.recorded === null) setFields((was) => ({ ...was, [f.key]: picked?.strain ?? null }))
+                      }}
+                    />
+                  ) : f.recorded !== null ? (
                     <Typography.Text type="secondary">{recordedSay(f.recorded)}</Typography.Text>
                   ) : f.kind === 'choice' ? (
                     <Select
@@ -265,7 +291,9 @@ function FactsForm({ view }: { view: FactsView }) {
                     />
                   )}
                 </div>
-                <Typography.Text type="secondary">{f.help}</Typography.Text>
+                <Typography.Text type="secondary">
+                  {f.choices && f.recorded !== null && f.choices.length > 1 ? `${recordedSay(f.recorded)} ${DESIGNATION_ONLY}` : f.help}
+                </Typography.Text>
               </div>
             )
           })}

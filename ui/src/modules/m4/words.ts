@@ -62,3 +62,5 @@ export const DETAILS_LABEL = 'Details the Materials and Methods print'
 export function detailsTitle(stated: number, of: number): string {
   return `${DETAILS_LABEL} (${stated} of ${of} stated)`
 }
+
+export const DESIGNATION_ONLY = 'Its supplier designation, which the title prints, is chosen here.'

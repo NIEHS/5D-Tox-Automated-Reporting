@@ -125,8 +125,36 @@ def _details_rows(session: Path) -> list[dict]:
             for d in DETAILS]
 
 
+def _strain_choices(species: str | None, recorded: str | None) -> list[dict]:
+    """The strain list as a report names its strains: each strain with a
+    supplier designation the published reports print first, in full
+    ("Sprague Dawley (Hsd:Sprague Dawley® SD®)", "B6D2F1/Crl"), then every
+    strain on its own.  Of the study's species when it is known; of the strain
+    the study's own files record when they record one (the designation is
+    then all there is to choose)."""
+    from bmdx_pipe import VOCABULARIES
+    from pipeline.study_design import STRAIN_DESIGNATIONS, designated_strain
+
+    by_species = VOCABULARIES.get("strain") or {}
+    strains = (list(by_species.get(species) or []) if species in by_species
+               else [s for values in by_species.values() for s in values])
+    if recorded is not None:
+        strains = [recorded]
+    named = [{"label": designated_strain(s, d), "strain": s, "designation": d}
+             for s in strains for d in STRAIN_DESIGNATIONS.get(s, ())]
+    return named + [{"label": designated_strain(s), "strain": s, "designation": None}
+                    for s in strains]
+
+
+def _designation(session: Path) -> str | None:
+    """The strain's supplier designation on record (front_matter.json: what
+    the Report setup page states, and the title prints)."""
+    from pipeline import report_details as rd
+    return rd.load(session)[rd.STRAIN] or None
+
+
 def _form(stated: dict, recorded: dict, details: list[dict], workbook: str | None,
-          there: bool) -> dict:
+          there: bool, designation: str | None = None) -> dict:
     """What the page's form holds: one entry per fact a person may state,
     with its allowed values, what is stated now and what the study's own files
     record (then nothing is stated: a statement never overrides the record);
@@ -143,6 +171,12 @@ def _form(stated: dict, recorded: dict, details: list[dict], workbook: str | Non
             "allowed": allowed.get(key),
             "value": None if recorded.get(key) is not None else stated.get(key),
             "recorded": recorded.get(key)})
+        if key == "strain":
+            # One list for the strain and its supplier designation: a choice
+            # states both (the designation is the title's, front_matter.json).
+            species = recorded.get("species") or stated.get("species")
+            fields[-1]["choices"] = _strain_choices(species, recorded.get("strain"))
+            fields[-1]["designation"] = designation
     locked = bool(workbook and there)
     return {
         "editable": not locked,
@@ -323,7 +357,7 @@ def facts_view(dtxsid: str) -> dict:
         "combined": combined,
         "details": details,
         "details_say": details_say,
-        "form": _form(stated, recorded, details, workbook, there),
+        "form": _form(stated, recorded, details, workbook, there, _designation(session)),
         "bring_in": {"allowed": "ADD_FILES" in legal,
                      "say": None if "ADD_FILES" in legal else
                      "Files cannot be brought into this study now."},
@@ -392,6 +426,21 @@ def save_facts(dtxsid: str, given: dict | None) -> dict:
     fields = given.get("fields") if isinstance(given.get("fields"), dict) else {}
     details = given.get("details") if isinstance(given.get("details"), dict) else {}
     before = (_stated(_session(dtxsid))[0], _stated_details(_session(dtxsid)))
+    # The strain's supplier designation, when the request says (absent: left
+    # as it is): one the published reports print for the strain in force.
+    designation, designated = None, "designation" in given
+    if designated:
+        from pipeline.study_design import STRAIN_DESIGNATIONS
+        designation = " ".join(str(given.get("designation") or "").split())
+        view = facts_view(dtxsid)
+        strain = fields.get("strain") or next(
+            (f["recorded"] for f in view["form"]["fields"] if f["key"] == "strain"), None)
+        if designation and designation not in STRAIN_DESIGNATIONS.get(strain, ()):
+            problems = (f"Strain: {designation!r} is not a designation the published "
+                        f"reports print for {strain or 'no strain'}.")
+            raise StudyRefusal("study_facts_invalid", problems, 422,
+                               {"problems": problems, "items": [problems]})
+        was = _designation(_session(dtxsid)) or ""
     try:
         out = guarded.state_study_facts(dtxsid, fields, details, store)
     except Refused as bad:
@@ -413,6 +462,10 @@ def save_facts(dtxsid: str, given: dict | None) -> dict:
         raise StudyRefusal("study_facts_invalid", bad.message, 422,
                            {"problems": " ".join(problems), "items": problems}) from None
     changed = (out["fields"], out["details"]) != before
+    if designated and designation != was:
+        guarded.record_report_details(dtxsid, {"strain_designation": designation}, store,
+                                      parts=("strain_designation",))
+        changed = True
     n = len(out["fields"]) + len(out["details"])
     say = ("Nothing was changed: the facts are as they were." if not changed else
            f"Saved: {n} fact{'' if n == 1 else 's'} and detail{'' if n == 1 else 's'} "

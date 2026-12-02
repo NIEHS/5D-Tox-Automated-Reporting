@@ -1,4 +1,5 @@
 import { API_V2, getJson, sendJson } from './client'
+import type { StrainChoice } from './types'
 
 /**
  * The "Study facts" page (M4). The backend is web_routes/v2_facts_routes.py
@@ -58,6 +59,14 @@ export interface FormField {
   value: string | number | null
   /** what the study's own files record: then nothing is stated */
   recorded: string | number | null
+  /**
+   * the strain's list, as a report names its strains: one with a supplier
+   * designation is listed in full, and choosing it states the strain and
+   * that designation
+   */
+  choices?: StrainChoice[]
+  /** the strain's supplier designation on record (the title's) */
+  designation?: string | null
 }
 
 /** What the page's form holds, and whether it can be filled in here. */
@@ -75,6 +84,8 @@ export interface FactsForm {
 export interface FactsStatement {
   fields: Record<string, string | number | null>
   details: Record<string, string | null>
+  /** the strain's supplier designation; left out, it stays as it is */
+  designation?: string | null
 }
 
 export interface SavedFacts {

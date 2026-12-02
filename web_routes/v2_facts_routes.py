@@ -41,6 +41,8 @@ def api_v2_facts(dtxsid: str):
 class StudyFacts(BaseModel):
     fields: dict | None = None
     details: dict | None = None
+    # The strain's supplier designation (the title's); absent: left as it is.
+    designation: str | None = None
 
 
 @router.put("/studies/{dtxsid}/facts")
@@ -49,7 +51,7 @@ def api_v2_save_facts(dtxsid: str, body: StudyFacts):
     data file records, and the details the Materials and Methods print.
     Checked whole and written whole: with anything wrong, nothing is saved."""
     from ui_api.facts import save_facts
-    return JSONResponse(save_facts(dtxsid, body.model_dump(exclude_none=True)))
+    return JSONResponse(save_facts(dtxsid, body.model_dump(exclude_unset=True)))
 
 
 @router.get("/studies/{dtxsid}/facts/workbook")

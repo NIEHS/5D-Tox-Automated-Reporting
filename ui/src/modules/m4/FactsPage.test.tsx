@@ -56,6 +56,20 @@ describe('the study’s facts', () => {
     expect(form.getByRole('textbox', { name: 'Dose selection rationale' })).toHaveValue('')
   })
 
+  it('lists each strain with its supplier designation in full, and saves the strain and the designation', async () => {
+    const user = userEvent.setup()
+    await open(STATED)
+    const form = within(await screen.findByTestId('facts-form'))
+    // the fixture states the plain strain, with no designation on record
+    await user.click(form.getByRole('combobox', { name: 'Strain' }))
+    await user.click(await screen.findByTitle('Sprague Dawley (Hsd:Sprague Dawley® SD®)'))
+    await user.click(form.getByTestId('facts-save'))
+    expect(await screen.findByTestId('facts-saved')).toBeInTheDocument()
+    const sent = SAVED[SAVED.length - 1]
+    expect(sent?.statement.fields.strain).toBe('Sprague-Dawley')
+    expect(sent?.statement.designation).toBe('(Hsd:Sprague Dawley® SD®)')
+  })
+
   it('saves the facts and the details together, as one statement', async () => {
     const user = userEvent.setup()
     await open(STATED)

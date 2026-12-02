@@ -162,7 +162,95 @@
           "B6D2F1"
         ],
         "value": null,
-        "recorded": null
+        "recorded": null,
+        "choices": [
+          {
+            "label": "Sprague Dawley (Hsd:Sprague Dawley® SD®)",
+            "strain": "Sprague-Dawley",
+            "designation": "(Hsd:Sprague Dawley® SD®)"
+          },
+          {
+            "label": "B6D2F1/Crl",
+            "strain": "B6D2F1",
+            "designation": "/Crl"
+          },
+          {
+            "label": "Sprague Dawley",
+            "strain": "Sprague-Dawley",
+            "designation": null
+          },
+          {
+            "label": "Wistar",
+            "strain": "Wistar",
+            "designation": null
+          },
+          {
+            "label": "Long-Evans",
+            "strain": "Long-Evans",
+            "designation": null
+          },
+          {
+            "label": "Fischer 344",
+            "strain": "Fischer 344",
+            "designation": null
+          },
+          {
+            "label": "Brown Norway",
+            "strain": "Brown Norway",
+            "designation": null
+          },
+          {
+            "label": "C57BL/6",
+            "strain": "C57BL/6",
+            "designation": null
+          },
+          {
+            "label": "BALB/c",
+            "strain": "BALB/c",
+            "designation": null
+          },
+          {
+            "label": "CD-1",
+            "strain": "CD-1",
+            "designation": null
+          },
+          {
+            "label": "FVB/N",
+            "strain": "FVB/N",
+            "designation": null
+          },
+          {
+            "label": "129",
+            "strain": "129",
+            "designation": null
+          },
+          {
+            "label": "DBA/2",
+            "strain": "DBA/2",
+            "designation": null
+          },
+          {
+            "label": "NOD",
+            "strain": "NOD",
+            "designation": null
+          },
+          {
+            "label": "SCID",
+            "strain": "SCID",
+            "designation": null
+          },
+          {
+            "label": "B6C3F1",
+            "strain": "B6C3F1",
+            "designation": null
+          },
+          {
+            "label": "B6D2F1",
+            "strain": "B6D2F1",
+            "designation": null
+          }
+        ],
+        "designation": null
       },
       {
         "key": "articleRoute",
