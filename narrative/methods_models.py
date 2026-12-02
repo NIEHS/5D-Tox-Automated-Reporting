@@ -250,6 +250,11 @@ class MethodsContext:
     # states them.  None or {}: none were left out.
     excluded_values: dict | None = None
 
+    # --- What no data file records, stated by a person ---
+    # {key: sentences} from the study facts workbook (pipeline.study_details):
+    # printed as written where the Methods would else print a placeholder.
+    details: dict | None = None
+
     def to_dict(self) -> dict:
         """Serialize for JSON persistence.  Converts dataclass to a plain dict."""
         d = {}
