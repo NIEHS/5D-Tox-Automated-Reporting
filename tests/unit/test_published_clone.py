@@ -282,3 +282,40 @@ def test_a_page_served_from_the_shelf_links_back_to_it():
     assert '<a href="/Bookshelf">rlm-bmdx Report Series</a>' in page
     alone = render_book_xml(BOOK)                       # a file has no shelf to link
     assert 'class="bk-shelf"' not in alone and "rlm-bmdx Report Series" not in alone
+
+
+def test_a_framed_bookshelf_page_leaves_the_comparison_out(sessions_dir, clone, monkeypatch):
+    """The comparison is a page of its own.  The Bookshelf page asked for as a
+    page offers it; shown inside another page's frame (or fetched by that
+    page's script first) it offers only what stays within the Bookshelf."""
+    import web_routes.bookshelf_routes as br
+    import web_routes.compare_routes as cr
+
+    twin = sessions_dir / "DTXSID99"
+    twin.mkdir()
+    (twin / "integrated.json").write_text("{}")
+    (twin / "_cache_sections_0123456789abcdef.json").write_text("{}")
+    cid = _companion(sessions_dir, clone)
+    monkeypatch.setattr(cr, "published_report", {"DTXSID99": "NIEHS-99"}.get)
+
+    assert br._own_page(None) and br._own_page("document")
+    assert not br._own_page("iframe") and not br._own_page("empty")
+
+    for sid in ("DTXSID99", cid):
+        own = br._download_links(sid)
+        framed = br._download_links(sid, comparison=False)
+        assert any(link["href"].startswith("/Compare") for link in own)
+        assert framed == [link for link in own if not link["href"].startswith("/Compare")]
+
+    seen = []
+    monkeypatch.setattr(br, "render_preview",
+                        lambda dtxsid, **kw: (seen.append(kw["downloads"]), "<html></html>")[1])
+    monkeypatch.setattr(br, "kept", lambda dtxsid, name, make, variant="": (make(), False))
+    from fastapi.testclient import TestClient
+    from web_routes.background_server import app
+    client = TestClient(app)
+    for dest in (None, "document", "iframe", "empty"):
+        assert client.get(f"/Bookshelf/{cid}",
+                          headers={"Sec-Fetch-Dest": dest} if dest else {}).status_code == 200
+    offered = [any(link["href"].startswith("/Compare") for link in links) for links in seen]
+    assert offered == [True, True, False, False]
