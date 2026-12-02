@@ -166,13 +166,11 @@ def _title_animals(design: dict, designation: str) -> str:
     species — "Sprague Dawley (Hsd:Sprague Dawley® SD®) Rats".  A designation
     that is a vendor suffix of the strain ("/Crl") is written onto it
     ("B6D2F1/Crl Mice")."""
-    from pipeline.study_design import strain_display, subject_phrase
+    from pipeline.study_design import designated_strain, subject_phrase
 
-    strain = strain_display(design)
-    if designation.startswith("/"):
-        strain, designation = strain + designation, ""
+    strain = designated_strain(design.get("strain") or "", designation)
     species = subject_phrase({"species": design.get("species")}, capitalize=True)
-    return " ".join(seg for seg in (strain, designation, species) if seg.strip())
+    return " ".join(seg for seg in (strain, species) if seg.strip())
 
 
 def _niehs_publisher_lines(data: dict) -> list:
