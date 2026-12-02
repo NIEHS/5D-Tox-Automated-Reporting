@@ -254,6 +254,11 @@ class MethodsContext:
     # {key: sentences} from the study facts workbook (pipeline.study_details):
     # printed as written where the Methods would else print a placeholder.
     details: dict | None = None
+    # The facts a person stated (study_design.json "fields") when this context
+    # was built: with ``details``, what the publish gate holds against the
+    # statement now (``facts_changed_since_process``).  None: a context
+    # recorded before statements were kept here.
+    stated_fields: dict | None = None
 
     def to_dict(self) -> dict:
         """Serialize for JSON persistence.  Converts dataclass to a plain dict."""

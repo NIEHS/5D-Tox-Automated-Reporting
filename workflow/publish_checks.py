@@ -21,7 +21,8 @@ CHECKS: dict[str, str] = {
     "studies": ("Whether the report covers at least one study, and every study it "
                 "covers exists and has been processed."),
     "method": ("Whether a person chose the analysis method of each study, and what was "
-               "computed was computed under the method chosen now."),
+               "computed was computed under the method chosen and the study facts "
+               "stated now."),
     "definition": "Whether the report's definition can be read.",
     "comparisons": ("Whether a table the application computed agrees with the laboratory's "
                     "own summary of it among the study's files."),
@@ -41,7 +42,8 @@ CHECKS: dict[str, str] = {
 #: recorded with it (``data_changed``, ``studies_changed`` …), else ``stale``.
 REASONS: dict[str, tuple[str, ...]] = {
     "studies": ("no_study", "study_missing", "study_not_processed"),
-    "method": ("method_not_chosen", "method_unreadable", "method_changed_since_process"),
+    "method": ("method_not_chosen", "method_unreadable", "method_changed_since_process",
+               "facts_changed_since_process"),
     "definition": ("definition_unreadable",),
     "comparisons": ("comparison_differs",),
     "pending": ("pending",),

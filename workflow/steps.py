@@ -986,8 +986,66 @@ def record_study_design(dtxsid: str, fields: dict, store: PoolStore) -> int:
 
     merged = {**stated_fields(dtxsid, store), **fields}
     merged = {k: v for k, v in merged.items() if v is not None}
-    store.write_json(dtxsid, DESIGN_FILE, {"fields": merged, "recorded_at": now_iso()})
+    # What else the statement holds (the Methods details) stays as stated.
+    from pipeline import study_details
+    doc = {"fields": merged, "recorded_at": now_iso()}
+    if held := study_details.stated(dtxsid, store):
+        doc[study_details.KEY] = held
+    store.write_json(dtxsid, DESIGN_FILE, doc)
     return reapply_study_design(dtxsid, store)
+
+
+def facts_workbook_among_files(dtxsid: str, store: PoolStore) -> str | None:
+    """The study facts workbook the study's statement came from, when it is
+    still among the study's files: then the file is the statement, and it is
+    changed by replacing the file."""
+    from pipeline.study_design import DESIGN_FILE
+
+    doc = store.read_json(dtxsid, DESIGN_FILE)
+    source = doc.get("source") if isinstance(doc, dict) else None
+    name = source.get("file") if isinstance(source, dict) else None
+    if isinstance(name, str) and (store.session_dir(dtxsid) / "files" / name).is_file():
+        return name
+    return None
+
+
+@step_provenance
+def state_study_facts_step(dtxsid: str, fields: dict, details: dict,
+                           store: PoolStore) -> dict:
+    """Take the study facts a person filled in as the study's statement: the
+    facts no data file records (``fields``: study_design.json's keys) and the
+    details the Materials and Methods print (``details``:
+    pipeline.study_details).  The whole statement is replaced: what is given
+    empty or left out is no longer stated.  With a combined dataset the design
+    facts are put on its experiments at once, as integration does.
+
+    Legal whenever the study exists: what the statement makes out of date is
+    derived afterwards (the publish gate's ``facts_changed_since_process``),
+    never refused beforehand.  Refused (409) while a study facts workbook
+    among the study's files is the statement: the file is changed instead.
+    That the values are usable is the safeguards' (safeguards.guarded).
+
+    Returns ``{"fields", "details", "applied_to"}``.
+    """
+    from common.clock import now_iso
+    from pipeline import study_details
+    from pipeline.study_design import DESIGN_FILE
+
+    name = facts_workbook_among_files(dtxsid, store)
+    if name:
+        raise StepError(f"The study's facts are stated by {name}, a study facts workbook "
+                        f"among its files; the file is changed instead", status_code=409)
+
+    def said(given) -> dict:
+        return {k: (v.strip() if isinstance(v, str) else v) for k, v in (given or {}).items()
+                if v is not None and not (isinstance(v, str) and not v.strip())}
+
+    fields, details = said(fields), said(details)
+    store.write_json(dtxsid, DESIGN_FILE, {
+        "fields": fields, study_details.KEY: details,
+        "recorded_at": now_iso(), "source": {"typed": True}})
+    return {"fields": fields, "details": details,
+            "applied_to": reapply_study_design(dtxsid, store)}
 
 
 def reapply_study_design(dtxsid: str, store: PoolStore) -> int:

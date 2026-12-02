@@ -254,6 +254,7 @@ def extract_methods_context(
     method=None,
     apical_bmd_method: dict | None = None,
     details: dict | None = None,
+    stated_fields: dict | None = None,
 ) -> MethodsContext:
     """
     Build a MethodsContext from all available data sources.
@@ -294,6 +295,10 @@ def extract_methods_context(
         Populated MethodsContext with all available study metadata.
     """
     ctx = MethodsContext()
+    # What a person stated: the details are printed as written, and both are
+    # kept so a later change of the statement is seen (the publish gate).
+    ctx.details = dict(details or {})
+    ctx.stated_fields = dict(stated_fields or {})
     if method is not None:
         ctx.method_profile = method.profile
         ctx.method_settings = dict(method.values)

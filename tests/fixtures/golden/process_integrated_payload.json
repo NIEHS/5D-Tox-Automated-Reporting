@@ -74,7 +74,7 @@
       "clin_chem_endpoints": [],
       "constant_variance": null,
       "curve_fit_prefilter": null,
-      "details": null,
+      "details": {},
       "dose_groups": [],
       "dose_unit": "mg/kg",
       "dose_unit_source": "stated",
@@ -175,6 +175,17 @@
       "route": "gavage",
       "sexes": [],
       "species": "rat",
+      "stated_fields": {
+        "administrationMeans": "gavage",
+        "articleRoute": "oral",
+        "articleVehicle": "corn oil",
+        "doseUnit": "mg/kg",
+        "dosingDays": 5,
+        "dosingSchedule": "once daily",
+        "species": "rat",
+        "strain": "Sprague-Dawley",
+        "studyDuration": "5d"
+      },
       "strain": "Sprague Dawley",
       "vehicle": "corn oil",
       "zero_count_excluded": null
