@@ -66,9 +66,21 @@ export function FactsAtCreation({
                   allowClear
                   disabled={disabled}
                   placeholder="Not stated"
-                  value={value.strains[s.key] ?? undefined}
-                  options={s.strains.map((v) => ({ value: v, label: v }))}
-                  onChange={(v: string | undefined) => onChange({ ...value, strains: { ...value.strains, [s.key]: v ?? null } })}
+                  value={
+                    s.strains.find(
+                      (c) => c.strain === value.strains[s.key] && (c.designation ?? null) === (value.designations?.[s.key] ?? null),
+                    )?.label
+                  }
+                  options={s.strains.map((c) => ({ value: c.label, label: c.label }))}
+                  onChange={(label: string | undefined) => {
+                    // one choice states both: the strain, and its supplier designation when it has one
+                    const picked = s.strains.find((c) => c.label === label)
+                    onChange({
+                      ...value,
+                      strains: { ...value.strains, [s.key]: picked?.strain ?? null },
+                      designations: { ...value.designations, [s.key]: picked?.designation ?? null },
+                    })
+                  }}
                 />
               </div>
             </div>

@@ -648,8 +648,22 @@ describe('S2 New study: the study facts and the report definition', () => {
   const BPA = 'DTXSID7020182'
   const facts = {
     species: [
-      { key: 'rat', label: 'Rat', strains: ['Sprague-Dawley', 'Wistar'] },
-      { key: 'mouse', label: 'Mouse', strains: ['B6C3F1', 'CD-1'] },
+      {
+        key: 'rat',
+        label: 'Rat',
+        strains: [
+          { label: 'Sprague Dawley (Hsd:Sprague Dawley® SD®)', strain: 'Sprague-Dawley', designation: '(Hsd:Sprague Dawley® SD®)' },
+          { label: 'Sprague Dawley', strain: 'Sprague-Dawley', designation: null },
+        ],
+      },
+      {
+        key: 'mouse',
+        label: 'Mouse',
+        strains: [
+          { label: 'B6D2F1/Crl', strain: 'B6D2F1', designation: '/Crl' },
+          { label: 'B6D2F1', strain: 'B6D2F1', designation: null },
+        ],
+      },
     ],
     species_say: 'The species the report covers. One species is one study; two are a report over two studies.',
     fields: [
@@ -738,6 +752,25 @@ describe('S2 New study: the study facts and the report definition', () => {
     await confirmAndCreate(user)
     await waitFor(() => expect(sent).toHaveLength(1))
     expect((sent[0]?.facts as { species: string[] }).species).toEqual(['mouse'])
+  })
+
+  it('lists a strain with its supplier designation in full, and states both when it is chosen', async () => {
+    const sent = await withFacts()
+    const { user } = await toStep2(BPA)
+    const card = within(await screen.findByTestId('facts-at-creation'))
+    await user.click(card.getByRole('checkbox', { name: 'Rat' }))
+    await user.click(card.getByRole('checkbox', { name: 'Mouse' }))
+    await user.click(card.getByRole('combobox', { name: 'Strain of the rat study' }))
+    await user.click(await screen.findByTitle('Sprague Dawley (Hsd:Sprague Dawley® SD®)'))
+    await user.click(card.getByRole('combobox', { name: 'Strain of the mouse study' }))
+    await user.click(await screen.findByTitle('B6D2F1'))
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    await screen.findByTestId('covered-say')
+    await confirmAndCreate(user)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    const facts = sent[0]?.facts as { strains: Record<string, string>; designations: Record<string, string | null> }
+    expect(facts.strains).toEqual({ rat: 'Sprague-Dawley', mouse: 'B6D2F1' })
+    expect(facts.designations).toEqual({ rat: '(Hsd:Sprague Dawley® SD®)', mouse: null })
   })
 
   it('goes back from the report definition to the study facts, which are kept', async () => {

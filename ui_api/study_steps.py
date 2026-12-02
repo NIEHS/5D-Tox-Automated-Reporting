@@ -156,13 +156,17 @@ def _member_studies(dtxsid: str, covers) -> dict[str, str]:
     return {k: f"{dtxsid}_{k}" for k in keys}
 
 
-def _facts_at_creation(dtxsid: str, facts) -> tuple[list[str] | None, dict[str, dict]]:
+def _facts_at_creation(dtxsid: str, facts) -> tuple[list[str] | None, dict[str, dict],
+                                                    dict[str, str]]:
     """What the study facts stated at creation make: ``(covers, {species:
-    fields})``. ``facts`` is ``{"species": [...], "strains": {species: strain},
+    fields}, {species: designation})``. ``facts`` is ``{"species": [...],
+    "strains": {species: strain}, "designations": {species: designation},
     "fields": {...}}``: the species the report covers (one is one study, two
-    or more a report over a study per species), each species' strain, and the
-    facts the studies share. Each study's statement is the shared facts with
-    its own species and strain.
+    or more a report over a study per species), each species' strain and its
+    supplier designation (one the published reports print for that strain:
+    pipeline.study_design.STRAIN_DESIGNATIONS), and the facts the studies
+    share. Each study's statement is the shared facts with its own species
+    and strain; its designation is the title's (front_matter.json).
 
     Checked before anything is created (``study_facts_invalid``, each problem
     in words): a species this application makes a study for, each once; a
@@ -177,6 +181,8 @@ def _facts_at_creation(dtxsid: str, facts) -> tuple[list[str] | None, dict[str, 
     facts = facts if isinstance(facts, dict) else {}
     species = [str(s).strip().lower() for s in facts.get("species") or []]
     strains = facts.get("strains") if isinstance(facts.get("strains"), dict) else {}
+    given = facts.get("designations") if isinstance(facts.get("designations"), dict) else {}
+    designations: dict[str, str] = {}
     shared = {k: v for k, v in (facts.get("fields") or {}).items()
               if v is not None and not (isinstance(v, str) and not v.strip())}
     problems = []
@@ -198,6 +204,13 @@ def _facts_at_creation(dtxsid: str, facts) -> tuple[list[str] | None, dict[str, 
             if fields["strain"] not in (known.get(one) or []):
                 problems.append(f"Strain: {fields['strain']!r} is not a {one} strain this "
                                 f"application knows ({', '.join(known.get(one) or [])}).")
+        designation = given.get(one)
+        if isinstance(designation, str) and designation.strip():
+            from pipeline.study_design import STRAIN_DESIGNATIONS
+            if designation.strip() not in STRAIN_DESIGNATIONS.get(fields.get("strain"), ()):
+                problems.append(f"Strain: {designation.strip()!r} is not a designation the "
+                                f"published reports print for {fields.get('strain') or 'no strain'}.")
+            designations[one] = designation.strip()
         by_species[one] = fields
     for error in (design_field_errors(shared, VOCABULARIES, allowed=STATED_FIELDS)
                   + stated_field_errors(shared)):
@@ -212,7 +225,7 @@ def _facts_at_creation(dtxsid: str, facts) -> tuple[list[str] | None, dict[str, 
         raise StudyRefusal("study_facts_invalid", "; ".join(problems), 422,
                            {"problems": " ".join(problems), "items": problems})
     keys = list(by_species)
-    return (keys if len(keys) > 1 else None), by_species
+    return (keys if len(keys) > 1 else None), by_species, designations
 
 
 @step_provenance
@@ -266,11 +279,12 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
                            f"format seen {seen!r}; the id now gives {now_hash}", 409,
                            {"hash": now_hash})
     stated: dict[str, dict] = {}
+    designations: dict[str, str] = {}
     if facts is not None:
         if covers:
             raise StudyRefusal("covers_invalid", "covers is given by the species of the facts",
                                422, {"known": []})
-        covers, stated = _facts_at_creation(dtxsid, facts)
+        covers, stated, designations = _facts_at_creation(dtxsid, facts)
     members = _member_studies(dtxsid, covers)
     record = (_pending_identity(dtxsid, identity) if identity_pending else
               _confirmed_identity(dtxsid, identity, confirmed, dtxsid_checked_by_person))
@@ -322,7 +336,14 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
 
         store = DiskPoolStore()
         for species, fields in stated.items():
-            guarded.state_study_facts(members.get(species, dtxsid), fields, {}, store)
+            sid = members.get(species, dtxsid)
+            guarded.state_study_facts(sid, fields, {}, store)
+            # The strain's supplier designation is the title's: stated where
+            # the Report setup page states it (front_matter.json).
+            if designations.get(species):
+                guarded.record_report_details(
+                    sid, {"strain_designation": designations[species]}, store,
+                    parts=("strain_designation",))
     logger.info("Created study %s (%s, %s)", dtxsid, record.get("name") or "name pending",
                 record.get("casrn") or "CASRN pending")
     return {"id": dtxsid, "members": members} if members else {"id": dtxsid}

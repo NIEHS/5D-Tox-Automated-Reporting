@@ -1114,11 +1114,25 @@ def creation_facts() -> dict:
     from pipeline.deposit import SPECIES_TITLES
     from pipeline.study_facts import FACTS, allowed_values
 
+    from pipeline.study_design import STRAIN_DESIGNATIONS, designated_strain
+
     allowed = allowed_values()
     strains = VOCABULARIES.get("strain") or {}
     by_key = {key: (label, help_text) for key, label, help_text in FACTS}
+
+    def choices(species: str) -> list[dict]:
+        """A species' strains as a report names them: each strain with a
+        supplier designation the published reports print first, in full
+        ("Sprague Dawley (Hsd:Sprague Dawley® SD®)", "B6D2F1/Crl"), then every
+        strain on its own. Choosing one states the strain and its designation."""
+        named = [{"label": designated_strain(s, d), "strain": s, "designation": d}
+                 for s in strains.get(species) or [] for d in STRAIN_DESIGNATIONS.get(s, ())]
+        plain = [{"label": designated_strain(s), "strain": s, "designation": None}
+                 for s in strains.get(species) or []]
+        return named + plain
+
     return {
-        "species": [{"key": k, "label": k.capitalize(), "strains": list(strains.get(k) or [])}
+        "species": [{"key": k, "label": k.capitalize(), "strains": choices(k)}
                     for k in ("rat", "mouse") if k in SPECIES_TITLES],
         "species_say": ("The species the report covers. One species is one study; two are a "
                         "report over two studies, one per species, each with its own files."),

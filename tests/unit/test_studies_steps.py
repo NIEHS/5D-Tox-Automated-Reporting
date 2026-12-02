@@ -890,7 +890,13 @@ def test_the_dry_run_always_says_what_stays(sessions_dir, output_dir):
 def test_the_creation_check_says_what_is_asked_about_the_study(sessions_dir):
     asked = studies.creation_check(NEW)["facts"]
     assert [s["key"] for s in asked["species"]] == ["rat", "mouse"]
-    assert "Sprague-Dawley" in asked["species"][0]["strains"]
+    rat, mouse = asked["species"]
+    # the designations the published reports print come first, in full
+    assert rat["strains"][0] == {"label": "Sprague Dawley (Hsd:Sprague Dawley® SD®)",
+                                 "strain": "Sprague-Dawley",
+                                 "designation": "(Hsd:Sprague Dawley® SD®)"}
+    assert mouse["strains"][0] == {"label": "B6D2F1/Crl", "strain": "B6D2F1", "designation": "/Crl"}
+    assert {"label": "Sprague Dawley", "strain": "Sprague-Dawley", "designation": None} in rat["strains"]
     assert [f["key"] for f in asked["fields"]] == [
         "articleRoute", "administrationMeans", "articleVehicle", "studyDuration", "doseUnit",
         "dosingDays", "dosingSchedule"]
@@ -903,6 +909,7 @@ def test_two_species_stated_make_a_report_and_each_study_its_statement(sessions_
 
     out = create_study_step(NEW, _identity(), _seen(), confirmed=True, facts={
         "species": ["rat", "mouse"], "strains": {"rat": "Sprague-Dawley", "mouse": "B6C3F1"},
+        "designations": {"rat": "(Hsd:Sprague Dawley® SD®)"},
         "fields": {"articleRoute": "inhaled", "administrationMeans": "whole-body",
                    "studyDuration": "5d", "dosingDays": 5, "articleVehicle": ""}})
     assert out["members"] == {"rat": f"{NEW}_rat", "mouse": f"{NEW}_mouse"}
@@ -913,6 +920,10 @@ def test_two_species_stated_make_a_report_and_each_study_its_statement(sessions_
                                  "studyDuration": "5d", "dosingDays": 5,
                                  "species": species, "strain": strain}
         assert doc["source"] == {"typed": True}
+    # the rat strain's designation is the title's, stated where Report setup states it
+    front = json.loads((sessions_dir / f"{NEW}_rat" / "front_matter.json").read_text())
+    assert front["strain_designation"] == "(Hsd:Sprague Dawley® SD®)"
+    assert not (sessions_dir / f"{NEW}_mouse" / "front_matter.json").exists()
 
 
 def test_one_species_stated_makes_one_study_with_its_statement(sessions_dir, lookup):
@@ -932,6 +943,8 @@ def test_one_species_stated_makes_one_study_with_its_statement(sessions_dir, loo
     ({"species": ["hamster"]}, "each is one of"),
     ({"species": ["rat"], "strains": {"rat": "B6C3F1"}}, "is not a rat strain"),
     ({"species": ["rat"], "fields": {"dosingSchedule": "sometimes"}}, "Dosing schedule"),
+    ({"species": ["mouse"], "strains": {"mouse": "B6C3F1"}, "designations": {"mouse": "/Crl"}},
+     "is not a designation the published reports print for B6C3F1"),
     ({"species": ["rat"], "fields": {"dosingDays": 0}}, "whole number of days"),
     ({"species": ["rat"], "fields": {"species": "mouse"}}, "stated per study"),
 ])

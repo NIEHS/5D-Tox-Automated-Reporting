@@ -681,18 +681,34 @@ export interface CreationCheck {
 
 /** What the New study page asks about the study itself. */
 export interface CreationFacts {
-  /** the species a report may cover, each with its strains */
-  species: { key: string; label: string; strains: string[] }[]
+  /**
+   * the species a report may cover, each with its strains as a report names
+   * them: one with a supplier designation is listed in full, and choosing it
+   * states the strain and that designation
+   */
+  species: { key: string; label: string; strains: StrainChoice[] }[]
   species_say: string
   /** the facts a report's studies share */
   fields: { key: string; label: string; help: string; kind: 'choice' | 'number' | 'text'; allowed: (string | number)[] | null }[]
   fields_say: string
 }
 
+/** One entry of a species' strain list. */
+export interface StrainChoice {
+  /** as a report names it: "Sprague Dawley (Hsd:Sprague Dawley® SD®)" */
+  label: string
+  /** the strain stated among the study facts */
+  strain: string
+  /** its supplier designation, printed in the title; null for the strain alone */
+  designation: string | null
+}
+
 /** The study facts sent with the create: the species decide what is created. */
 export interface FactsAtCreation {
   species: string[]
   strains: Record<string, string | null>
+  /** each species' supplier designation, when the strain chosen has one */
+  designations?: Record<string, string | null>
   fields: Record<string, string | number | null>
 }
 
