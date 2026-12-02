@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { sectionsChosen } from '../../kit/sectionsChosen'
 import { Alert, Button, Checkbox, Modal, Space, Spin, Typography } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -95,6 +96,8 @@ function PendingDialog({
         confirmed: true,
         dtxsid_checked_by_person: checked,
         format_seen: { definition: seen.format.definition, hash: seen.format.hash ?? null },
+        // no format is assumed: the report starts from the basic layout, changed later on its Report definition page
+        ...(seen.definition ? { definition: { sections: sectionsChosen(seen.definition) } } : {}),
       }),
     onSettled: () => qc.invalidateQueries({ queryKey: STUDIES_KEY }),
     onSuccess: (row, seen) => onCreated(row, seen.format),
@@ -145,7 +148,14 @@ function PendingDialog({
             {formatChanged && (
               <Alert type="warning" showIcon title="The format this id brings changed since you looked. It is shown again below; review it." />
             )}
-            <FormatNotice format={c.format} />
+            {c.definition ? (
+              <Typography.Text data-testid="pending-basic-layout">
+                {c.definition.layout_say} Which further sections it has is stated later, on the study's Report
+                definition page.
+              </Typography.Text>
+            ) : (
+              <FormatNotice format={c.format} />
+            )}
             <Checkbox
               checked={checked}
               onChange={(e) => {
@@ -157,7 +167,8 @@ function PendingDialog({
             </Checkbox>
             <Checkbox checked={confirmed} disabled={!checked} onChange={(e) => setConfirmed(e.target.checked)}>
               <span data-testid="pending-confirm-label">
-                Create the study of {dtxsid} with its chemical pending, written in <em>{c.format.title}</em>.
+                Create the study of {dtxsid} with its chemical pending, written in{' '}
+                {c.definition ? 'the basic layout' : <em>{c.format.title}</em>}.
               </span>
             </Checkbox>
           </Space>

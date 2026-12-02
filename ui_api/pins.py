@@ -111,6 +111,7 @@ def _method(dtxsid: str, session, state: dict) -> dict:
 
 _SOURCE_SAY = {
     "session": "this study's own document.yaml",
+    "created": "the definition created for this report",
     "study": "the definition written for this study",
     "era": "a report format shared by several studies",
     "template": "a template",
@@ -126,6 +127,8 @@ def _definition(dtxsid: str, state: dict) -> dict:
     mode = served.get("mode")
     chosen = bool(served.get("pinned")) and served.get("pinned_by") == "person"
     title = era_title(name)["short"] if (name or "").startswith("eras/") else name
+    if (name or "").startswith("sessions/"):
+        title = "Created for this report"
     if mode == dp.FIXED:
         say = ("The report stays on its definition as it was when it was fixed, whatever "
                "is revised since.")
@@ -149,6 +152,45 @@ def _definition(dtxsid: str, state: dict) -> dict:
              "current": mode == dp.FIXED},
         ],
         "error": served.get("error"),
+        "sections": _sections(dtxsid, state),
+    }
+
+
+def _sections(dtxsid: str, state: dict) -> dict:
+    """Which sections the report has, as a person stated them
+    (document_model.session_definition), and whether they can be changed
+    here: not on a published book's content, not on a study of a report (the
+    report states them), not while the report is fixed on its definition."""
+    from document_model import definition_pin as dp
+    from document_model import session_definition as sd
+    from ui_api.studies import definition_choices
+
+    kind = state.get("kind")
+    parent = (state.get("relations") or {}).get("parent")
+    owner = parent if kind == "member" and parent else dtxsid
+    statement = sd.stated(owner)
+    mode = ((state.get("pins") or {}).get("definition") or {}).get("mode")
+    if kind == "companion":
+        act = {"allowed": False, "fix_study": None,
+               "say": "This is the published book's own content. Its definition is the book's."}
+    elif kind == "member" and parent:
+        act = {"allowed": False, "fix_study": parent,
+               "say": f"This is a study of the report {parent}. Which sections the report "
+                      "has is stated for the report."}
+    elif mode == dp.FIXED:
+        act = {"allowed": False, "fix_study": None,
+               "say": "The report is fixed on its definition as it was. Set it to follow "
+                      "its definition to change its sections."}
+    else:
+        act = {"allowed": True, "fix_study": None, "say": None}
+    choices = definition_choices((statement or {}).get("sections") if statement else None)
+    return {
+        "stated": statement is not None,
+        "say": ("These are the sections stated for the report." if statement else
+                "No definition was created for this report: it is written in the "
+                "definition named above. Saving the sections below creates one, from "
+                "the basic layout."),
+        "act": act, **choices,
     }
 
 
@@ -222,6 +264,24 @@ def choose_method(dtxsid: str, name: str | None) -> dict:
     view = pins_view(dtxsid)
     return {"id": dtxsid, "name": pin["name"], "mode": mp.pin_mode(pin),
             "say": view["method"]["say"], "view": view}
+
+
+def state_sections(dtxsid: str, sections) -> dict:
+    """A person's statement of which sections the report has
+    (safeguards.guarded.state_report_definition)."""
+    from safeguards import guarded
+
+    _session(dtxsid)
+    before = pins_view(dtxsid)["definition"]["sections"]
+    was = [s["id"] for g in before["groups"] for s in g["sections"] if s["chosen"]]
+    statement = guarded.state_report_definition(dtxsid, sections)
+    view = pins_view(dtxsid)
+    changed = not before["stated"] or sorted(was) != sorted(statement["sections"])
+    n = len(statement["sections"])
+    say = ("Nothing was changed: the sections are as they were." if not changed else
+           f"Saved: the report has {n} of the sections a report may have. Every view of "
+           "the report follows from now on.")
+    return {"id": dtxsid, "changed": changed, "say": say, "view": view}
 
 
 def pin_definition(dtxsid: str, mode: str | None) -> dict:

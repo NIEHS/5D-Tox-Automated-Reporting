@@ -518,6 +518,21 @@ def format_summary(dtxsid: str, kind: str, relations: dict | None = None,
             raise UnreadableSessionFile(session_folder(dtxsid) / dp.PIN_FILE, exc) from exc
     fixed = bool(pin) and pin.get("mode") == dp.FIXED
     name = pin.get("name") if fixed else current_definition_name(dtxsid)
+    if name.startswith("sessions/"):
+        # The definition a person created for the report: the basic layout
+        # and the sections chosen for it (document_model.session_definition).
+        from document_model import session_definition as sd
+        stated = sd.stated(name[len("sessions/"):]) or {}
+        offered = sd.catalog()
+        n = len([s for s in offered if s["id"] in set(stated.get("sections") or [])])
+        subject = "The report" if kind == "report" else "The study"
+        say = (f"{subject} is written in the definition created for it: the basic layout, "
+               f"with {n} of the {len(offered)} sections a report may have.")
+        if fixed:
+            say += f" It is fixed to the copy pinned on {_day(pin.get('pinned_at'))}."
+        return {"definition": name, "source": "pinned" if fixed else "created", "era": None,
+                "title": "The basic layout, with the sections chosen for this report",
+                "title_short": "Basic layout, own sections", "changes": 0, "say": say}
     outline = definition_outline(name)
     titles = era_title(outline["era"])
     if fixed:
@@ -1146,6 +1161,38 @@ def creation_facts() -> dict:
     }
 
 
+_GROUP_TITLES = (("results", "The Results"), ("appendix", "Appendices"),
+                 ("front", "Front matter"))
+
+
+def definition_choices(chosen: list[str] | None = None) -> dict:
+    """What a person decides when a report's definition is created (the
+    maintainer, 2026-12-02): which sections it has. The basic layout is every
+    report's; the sections a report may have or leave out are listed by where
+    they print, each marked ``chosen`` (``chosen`` given: a report's
+    statement; else the basic layout's own). Order and titles are the
+    layout's. Reads only."""
+    from document_model import session_definition as sd
+
+    picked = set(sd.basic_sections() if chosen is None else chosen)
+    offered = sd.catalog()
+    return {
+        "layout_say": ("Every report has the basic layout: the title page and contents, the "
+                       "authors, contributors and publication details, the Abstract, the "
+                       "Background, the Materials and Methods, the Results, the Summary and "
+                       "the References."),
+        "choose_say": ("Tick the sections this report has. A section whose data never "
+                       "arrives is left out of the report. The order and the headings are "
+                       "the layout's."),
+        "groups": [{"key": key, "title": title,
+                    "sections": [{"id": s["id"], "title": s["title"], "parent": s["parent"],
+                                  "basic": s["basic"], "note": s["note"],
+                                  "chosen": s["id"] in picked}
+                                 for s in offered if s["group"] == key]}
+                   for key, title in _GROUP_TITLES],
+    }
+
+
 def creation_check(dtxsid: str) -> dict:
     """Whether a study can be created under this DTXSID, and which format it
     would be written in (the M1 contract §2.4). Side-effect-free, no network."""
@@ -1171,7 +1218,8 @@ def creation_check(dtxsid: str) -> dict:
             "existing": {"id": dtxsid, "kind": session_kind(dtxsid, index=index)["kind"]}
             if exists else None,
             "related_sessions": related, "format": fmt, "published": published,
-            "coverage": coverage_choices(dtxsid), "facts": creation_facts()}
+            "coverage": coverage_choices(dtxsid), "facts": creation_facts(),
+            "definition": definition_choices()}
 
 
 # ---------------------------------------------------------------------------

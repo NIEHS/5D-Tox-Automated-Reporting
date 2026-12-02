@@ -209,6 +209,8 @@ def _definition_source(dtxsid: str, name: str) -> str:
     from document_model.document_config import session_document_path
     if session_document_path(dtxsid).is_file():
         return "session"
+    if name.startswith("sessions/"):
+        return "created"
     if name.startswith("studies/"):
         return "study"
     if name.startswith("eras/"):

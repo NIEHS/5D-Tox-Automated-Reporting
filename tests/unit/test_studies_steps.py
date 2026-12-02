@@ -954,3 +954,48 @@ def test_facts_that_cannot_be_taken_create_nothing(sessions_dir, lookup, facts, 
     assert refused.value.code == "study_facts_invalid"
     assert said in refused.value.details["problems"]
     assert not (sessions_dir / NEW).exists() and not (sessions_dir / f"{NEW}_rat").exists()
+
+
+# -- the report definition is created with the study (2026-12-02) ------------
+
+def test_the_creation_check_offers_the_basic_layout_and_assumes_no_format():
+    from document_model import session_definition as sd
+
+    offered = studies.creation_check(NEW)["definition"]
+    assert [g["key"] for g in offered["groups"]] == ["results", "appendix", "front"]
+    ticked = [s["id"] for g in offered["groups"] for s in g["sections"] if s["chosen"]]
+    assert ticked == sd.basic_sections()
+    assert all(not s["chosen"] for g in offered["groups"] if g["key"] != "results"
+               for s in g["sections"])
+    assert "NIEHS" not in offered["layout_say"] + offered["choose_say"]
+
+
+def test_a_study_is_created_with_its_report_definition(sessions_dir, lookup):
+    import json
+
+    from document_model import session_definition as sd
+    from document_model.document_definition import current_definition_name
+
+    sections = sd.basic_sections() + ["appendix-a"]
+    # No format is looked at: the definition is the person's (format_seen not needed).
+    out = create_study_step(NEW, _identity(), None, confirmed=True,
+                            facts={"species": ["rat", "mouse"]},
+                            definition={"sections": sections})
+    assert out["id"] == NEW
+    stated = json.loads((sessions_dir / NEW / sd.FILE).read_text())
+    assert stated["sections"] == sd.check(sections)
+    # The report and each of its studies are written in it.
+    assert current_definition_name(NEW) == f"sessions/{NEW}"
+    assert current_definition_name(f"{NEW}_rat") == f"sessions/{NEW}"
+    fmt = studies.format_summary(NEW, "report", {}, None)
+    assert fmt["source"] == "created" and "basic layout" in fmt["say"]
+    assert "NIEHS" not in fmt["say"] + fmt["title"]
+
+
+def test_a_definition_that_cannot_be_taken_creates_nothing(sessions_dir, lookup):
+    with pytest.raises(studies.StudyRefusal) as refused:
+        create_study_step(NEW, _identity(), None, confirmed=True,
+                          facts={"species": ["rat"]}, definition={"sections": ["nope"]})
+    assert refused.value.code == "report_definition_invalid"
+    assert "nope" in refused.value.details["problems"]
+    assert not (sessions_dir / NEW).exists()

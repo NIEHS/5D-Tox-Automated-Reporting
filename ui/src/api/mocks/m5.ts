@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { PinsView } from '../pins'
+import type { DefinitionSections, PinsView } from '../pins'
 import type { ErrorEnvelope } from '../types'
 import PINS_CHOSEN from './fixtures/m5/pins.chosen.json'
 import PINS_NOT_CHOSEN from './fixtures/m5/pins.not_chosen.json'
@@ -13,10 +13,56 @@ import PINS_REPORT from './fixtures/m5/pins.report.json'
  * (which has no method of its own).
  */
 
+/** The sections a report may have, as the backend lists them (shortened), with the basic layout's ticked. */
+const SECTIONS: DefinitionSections = {
+  stated: true,
+  say: 'These are the sections stated for the report.',
+  act: { allowed: true, say: null, fix_study: null },
+  layout_say: 'Every report has the basic layout: the title page and contents, the Background, the Materials and Methods, the Results, the Summary and the References.',
+  choose_say: 'Tick the sections this report has. A section whose data never arrives is left out of the report.',
+  groups: [
+    {
+      key: 'results',
+      title: 'The Results',
+      sections: [
+        { id: 'apical-analysis', title: 'Apical Endpoint Analysis', parent: null, basic: true, note: null, chosen: true },
+        { id: 'clinical-path', title: 'Clinical Pathology', parent: 'apical-analysis', basic: true, note: null, chosen: true },
+        { id: 'gene-sets', title: 'Gene Set Benchmark Dose Analysis', parent: null, basic: true, note: null, chosen: true },
+        { id: 'theoretical-inhaled-dose', title: 'Theoretical Inhaled Dose', parent: null, basic: false, note: 'Printed for an inhalation study.', chosen: false },
+      ],
+    },
+    {
+      key: 'appendix',
+      title: 'Appendices',
+      sections: [{ id: 'appendix-a', title: 'Internal Dose Assessment', parent: null, basic: false, note: null, chosen: false }],
+    },
+    {
+      key: 'front',
+      title: 'Front matter',
+      sections: [{ id: 'foreword', title: 'Foreword', parent: null, basic: false, note: null, chosen: false }],
+    },
+  ],
+}
+
+function withSections(view: PinsView, id: string, sections: DefinitionSections): PinsView {
+  return { ...view, id, definition: { ...view.definition, sections } }
+}
+
 const START: Record<string, PinsView> = {
-  DTXSID9000001: { ...(PINS_NOT_CHOSEN as PinsView), id: 'DTXSID9000001' },
-  DTXSID6020430_rat: { ...(PINS_CHOSEN as PinsView), id: 'DTXSID6020430_rat' },
-  DTXSID6020430: { ...(PINS_REPORT as PinsView), id: 'DTXSID6020430' },
+  DTXSID9000001: withSections(PINS_NOT_CHOSEN, 'DTXSID9000001', {
+    ...SECTIONS,
+    stated: false,
+    say: 'No definition was created for this report: it is written in the definition named above. Saving the sections below creates one, from the basic layout.',
+  }),
+  DTXSID6020430_rat: withSections(PINS_CHOSEN as PinsView, 'DTXSID6020430_rat', {
+    ...SECTIONS,
+    act: {
+      allowed: false,
+      fix_study: 'DTXSID6020430',
+      say: 'This is a study of the report DTXSID6020430. Which sections the report has is stated for the report.',
+    },
+  }),
+  DTXSID6020430: withSections(PINS_REPORT, 'DTXSID6020430', SECTIONS),
 }
 
 export let PINS_BY_ID: Record<string, PinsView> = structuredClone(START)
@@ -71,6 +117,24 @@ export function createM5Handlers() {
         },
       }
       return HttpResponse.json({ id: view.id, name: named, mode: follows ? 'track' : 'fixed', say: 'Chosen.' })
+    }),
+
+    http.put(`${API_V2}/studies/:id/pins/definition/sections`, async ({ params, request }) => {
+      const view = found(String(params.id))
+      if (view instanceof Response) return view
+      const now = view.definition.sections
+      if (!now?.act.allowed) return refusal('definition_is_the_reports', 409, now?.act.say ?? 'Not here.')
+      const { sections } = (await request.json()) as { sections: string[] }
+      PINS_BY_ID[view.id] = withSections(view, view.id, {
+        ...now,
+        stated: true,
+        say: SECTIONS.say,
+        groups: now.groups.map((g) => ({
+          ...g,
+          sections: g.sections.map((s) => ({ ...s, chosen: sections.includes(s.id) })),
+        })),
+      })
+      return HttpResponse.json({ id: view.id, changed: true, say: 'Saved.' })
     }),
 
     http.post(`${API_V2}/studies/:id/pins/definition`, async ({ params, request }) => {

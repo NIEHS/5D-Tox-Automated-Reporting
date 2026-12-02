@@ -56,6 +56,8 @@ class CreateStudy(BaseModel):
     # The study facts stated at creation: the species the report covers (they
     # decide ``covers``), each species' strain, and the facts the studies share.
     facts: dict | None = None
+    # The report definition created with the study: which sections it has.
+    definition: dict | None = None
 
 
 class RecordIdentity(BaseModel):
@@ -121,7 +123,7 @@ def api_v2_create_study(body: CreateStudy):
                       confirmed=body.confirmed,
                       dtxsid_checked_by_person=body.dtxsid_checked_by_person,
                       identity_pending=body.identity_pending, covers=body.covers,
-                      facts=body.facts)
+                      facts=body.facts, definition=body.definition)
     return JSONResponse(study_row(body.dtxsid), status_code=201)
 
 

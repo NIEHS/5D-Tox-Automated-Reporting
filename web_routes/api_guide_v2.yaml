@@ -47,10 +47,17 @@ groups:
           from a published report. Each study created is given its statement,
           the shared facts with its own species and strain. The facts are
           checked before anything is created: with one wrong, nothing is.
+          The report's definition is created with it (`definition`: the
+          sections the report has): every report starts from the basic layout
+          — the front matter, the Background, the Materials and Methods, the
+          Results, the Summary and the References — and has the further
+          sections named, so no published report's format is assumed for it.
+          A section the layout does not offer creates nothing.
         writes: >
           a new folder in the study store; for a report over several studies,
           its `studies.json` and one folder per member study; each study's
-          `study_design.json` when facts were stated.
+          `study_design.json` when facts were stated; the report's
+          `report_definition.json` when its definition was created.
       - op: PUT /api/v2/studies/{dtxsid}/identity
         title: Fill in a study's missing chemical identity from a confirmed lookup
         writes: "`identity.json`."
@@ -622,6 +629,29 @@ groups:
           - ui_api.pins.pin_definition
           - safeguards.guarded.pin_definition
           - document_model.definition_pin.pin_definition
+        notebook: 10. Method profile and document definition
+      - op: PUT /api/v2/studies/{dtxsid}/pins/definition/sections
+        title: State which sections the report has (new interface)
+        does: >
+          Creates or changes the report's own definition. Every report has
+          the basic layout: the front matter, the Background, the Materials
+          and Methods, the Results, the Summary and the References. The body
+          lists the sections this report has beyond that: the parts of the
+          Results, the appendices and the optional front-matter pages. Order
+          and headings are the layout's; a section whose data never arrives
+          is left out of the report whatever is stated. From then on the
+          report is written in this definition and in nothing keyed to its
+          chemical. Refused on a published book's content, on a study of a
+          report over several studies (the report states it), while the
+          report is fixed on its definition, and for a section the layout
+          does not offer or a part stated without the section it is within.
+        writes: >
+          `report_definition.json`; a definition pin that follows revisions
+          is renewed (`document_definition.json`, `document_definition.yaml`).
+        code:
+          - ui_api.pins.state_sections
+          - safeguards.guarded.state_report_definition
+          - document_model.session_definition.record
         notebook: 10. Method profile and document definition
 
   - key: writing

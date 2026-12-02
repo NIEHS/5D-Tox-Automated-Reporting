@@ -1,4 +1,5 @@
 import { API_V2, getJson, sendJson } from './client'
+import type { DefinitionChoices } from './types'
 
 /**
  * The "Method and report definition" page (M5). The backend is
@@ -15,6 +16,7 @@ export const pinsPaths = {
   pins: (id: string) => `${API_V2}/studies/${enc(id)}/pins`,
   method: (id: string) => `${API_V2}/studies/${enc(id)}/pins/method`,
   definition: (id: string) => `${API_V2}/studies/${enc(id)}/pins/definition`,
+  sections: (id: string) => `${API_V2}/studies/${enc(id)}/pins/definition/sections`,
 }
 
 export interface Allowed {
@@ -62,6 +64,15 @@ export interface DefinitionPin {
   say: string
   modes: { mode: string; label: string; say: string; current: boolean }[]
   error?: { say?: string; message?: string } | null
+  /** which sections the report has, and whether they can be changed here; absent from a backend that predates it */
+  sections?: DefinitionSections
+}
+
+export interface DefinitionSections extends DefinitionChoices {
+  /** whether a person created a definition for this report */
+  stated: boolean
+  say: string
+  act: Allowed & { fix_study?: string | null }
 }
 
 export interface PinsView {
@@ -86,6 +97,10 @@ export function getPins(id: string, signal?: AbortSignal): Promise<PinsView> {
 
 export function chooseMethod(id: string, name: string) {
   return sendJson<{ id: string; name: string; mode: string; say: string }>('POST', pinsPaths.method(id), { name })
+}
+
+export function stateSections(id: string, sections: string[]) {
+  return sendJson<{ id: string; changed: boolean; say: string }>('PUT', pinsPaths.sections(id), { sections })
 }
 
 export function pinDefinition(id: string, mode: string) {

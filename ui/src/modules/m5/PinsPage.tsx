@@ -1,9 +1,12 @@
 import { Alert, Button, Card, Descriptions, Popconfirm, Skeleton, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/errors'
-import { chooseMethod, pinDefinition, type MethodChoice, type PinsView } from '../../api/pins'
+import { chooseMethod, pinDefinition, stateSections, type MethodChoice, type PinsView } from '../../api/pins'
+import { SectionsChoice } from '../../kit/SectionsChoice'
+import { sectionsChosen } from '../../kit/sectionsChosen'
 import { ItemList } from '../../kit/ItemList'
+import { moduleRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useInvalidateStudy } from '../../kit/useStudyState'
 import { usePins } from './queries'
@@ -23,6 +26,11 @@ import {
   DEFINITION_PAGE_TITLE,
   DEFINITION_TITLE,
   DEFINITION_WHY,
+  SECTIONS_CREATE,
+  SECTIONS_OPEN_REPORT,
+  SECTIONS_SAVE,
+  SECTIONS_TITLE,
+  SECTIONS_UNDO,
   DRIFT_TITLE,
   FOLLOW,
   FOLLOWING,
@@ -135,6 +143,14 @@ export function PinsPage({ part }: { part: 'method' | 'definition' }) {
           view={view}
           busy={busy}
           onSet={(mode) => void act(`definition-${mode}`, () => pinDefinition(id, mode))}
+        />
+      )}
+      {part === 'definition' && view.definition.sections && (
+        <Sections
+          key={sectionsChosen(view.definition.sections).join(' ')}
+          view={view}
+          busy={busy === 'sections'}
+          onSave={(sections) => void act('sections', () => stateSections(id, sections))}
         />
       )}
     </Space>
@@ -285,6 +301,66 @@ function Choice({
             {choice.current ? CHOSEN_BUTTON : CHOOSE}
           </Button>
         </Popconfirm>
+      </Space>
+    </Card>
+  )
+}
+
+/** Which sections the report has: a person's statement, over the basic layout. */
+function Sections({
+  view,
+  busy,
+  onSave,
+}: {
+  view: PinsView
+  busy: boolean
+  onSave: (sections: string[]) => void
+}) {
+  const sections = view.definition.sections!
+  const saved = sectionsChosen(sections)
+  const [ticked, setTicked] = useState(saved)
+  const changed = ticked.join(' ') !== saved.join(' ')
+  const allowed = sections.act.allowed
+  return (
+    <Card size="small" title={SECTIONS_TITLE} data-testid="definition-sections">
+      <Space orientation="vertical" size="middle" style={{ display: 'flex' }}>
+        <Typography.Text strong data-testid="sections-say">
+          {sections.say}
+        </Typography.Text>
+        {!allowed && sections.act.say && (
+          <Alert
+            type="info"
+            showIcon
+            message={sections.act.say}
+            action={
+              sections.act.fix_study ? (
+                <Link to={moduleRoute('M7', sections.act.fix_study) ?? '/studies'}>
+                  <Button size="small">{SECTIONS_OPEN_REPORT}</Button>
+                </Link>
+              ) : undefined
+            }
+            data-testid="sections-not-allowed"
+          />
+        )}
+        <SectionsChoice choices={sections} value={ticked} onChange={setTicked} disabled={!allowed || busy} />
+        {allowed && (
+          <Space wrap>
+            <Button
+              type="primary"
+              disabled={!changed && sections.stated}
+              loading={busy}
+              onClick={() => onSave(ticked)}
+              data-testid="save-sections"
+            >
+              {sections.stated ? SECTIONS_SAVE : SECTIONS_CREATE}
+            </Button>
+            {changed && (
+              <Button disabled={busy} onClick={() => setTicked(saved)}>
+                {SECTIONS_UNDO}
+              </Button>
+            )}
+          </Space>
+        )}
       </Space>
     </Card>
   )

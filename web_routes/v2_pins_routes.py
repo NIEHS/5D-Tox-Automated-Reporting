@@ -31,6 +31,10 @@ class DefinitionChoice(BaseModel):
     mode: str | None = None
 
 
+class DefinitionSections(BaseModel):
+    sections: list[str]
+
+
 @router.get("/studies/{dtxsid}/pins")
 def api_v2_pins(dtxsid: str):
     """The analysis method and the report definition the study is under
@@ -56,3 +60,12 @@ def api_v2_pin_definition(dtxsid: str, body: DefinitionChoice):
     (ui_api.pins.pin_definition): ``fixed`` or ``track``."""
     from ui_api.pins import pin_definition
     return JSONResponse(pin_definition(dtxsid, body.mode))
+
+
+@router.put("/studies/{dtxsid}/pins/definition/sections")
+def api_v2_state_sections(dtxsid: str, body: DefinitionSections):
+    """A person's statement of which sections the report has
+    (ui_api.pins.state_sections): the report's definition is the basic layout
+    with those sections."""
+    from ui_api.pins import state_sections
+    return JSONResponse(state_sections(dtxsid, body.sections))

@@ -232,7 +232,7 @@ def _facts_at_creation(dtxsid: str, facts) -> tuple[list[str] | None, dict[str, 
 def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | None,
                       *, confirmed: bool, dtxsid_checked_by_person: bool = False,
                       identity_pending: bool = False, covers: list[str] | None = None,
-                      facts: dict | None = None) -> dict:
+                      facts: dict | None = None, definition: dict | None = None) -> dict:
     """Create a study under the chemical's DTXSID, with the identity and the
     report format a person confirmed (module M1). Writes identity.json and
     meta.json and nothing else: no files, no pins (Q-M1-10). The phase after is
@@ -258,6 +258,13 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
     (safeguards.guarded.state_study_facts): the shared facts with its own
     species and strain. Checked before anything is created.
 
+    ``definition``: the report definition created with the study
+    (``{"sections": [...]}``: which sections the report has, over the basic
+    layout; document_model.session_definition). The report is then written in
+    it and in nothing keyed to its chemical, so the format the id would bring
+    is not asked about (``format_seen`` is not checked). Checked before
+    anything is created; stated for the report (a report's studies read it).
+
     In order: the id is a bare DTXSID (``study_id_has_suffix``); the format the
     person saw is the one the id gives now (``format_changed``); the identity
     is confirmed and is the lookup's (``_confirmed_identity``), or explicitly
@@ -272,9 +279,20 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
     from ui_api.studies import StudyRefusal, format_hash, require_study_id
 
     require_study_id(dtxsid)
+    sections = None
+    if definition is not None:
+        from document_model import session_definition as sd
+        try:
+            sections = sd.check(definition.get("sections")
+                                if isinstance(definition, dict) else None)
+        except sd.InvalidDefinition as bad:
+            raise StudyRefusal(
+                "report_definition_invalid", str(bad), 422,
+                {"problems": " ".join(p[:1].upper() + p[1:] + "." for p in bad.problems),
+                 "items": bad.problems}) from None
     seen = (format_seen or {}).get("hash") if isinstance(format_seen, dict) else None
     now_hash = format_hash(dtxsid)
-    if seen != now_hash:
+    if sections is None and seen != now_hash:
         raise StudyRefusal("format_changed",
                            f"format seen {seen!r}; the id now gives {now_hash}", 409,
                            {"hash": now_hash})
@@ -328,6 +346,10 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
     create(dtxsid, {STUDIES_FILE: members} if members else None)
     for member in members.values():
         create(member)
+    # The report's definition, created with it: checked above.
+    if sections is not None:
+        from safeguards import guarded as _guarded
+        _guarded.state_report_definition(dtxsid, sections)
     # Each study's statement: the facts stated at creation, with its own
     # species and strain. Checked above, so this is not refused.
     if stated:

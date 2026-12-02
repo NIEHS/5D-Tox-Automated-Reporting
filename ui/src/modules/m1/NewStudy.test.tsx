@@ -773,6 +773,62 @@ describe('S2 New study: the study facts and the report definition', () => {
     expect(facts.designations).toEqual({ rat: '(Hsd:Sprague Dawley® SD®)', mouse: null })
   })
 
+  const definition = {
+    layout_say: 'Every report has the basic layout.',
+    choose_say: 'Tick the sections this report has.',
+    groups: [
+      {
+        key: 'results',
+        title: 'The Results',
+        sections: [
+          { id: 'apical-analysis', title: 'Apical Endpoint Analysis', parent: null, basic: true, note: null, chosen: true },
+          { id: 'clinical-path', title: 'Clinical Pathology', parent: 'apical-analysis', basic: true, note: null, chosen: true },
+        ],
+      },
+      {
+        key: 'appendix',
+        title: 'Appendices',
+        sections: [{ id: 'appendix-a', title: 'Internal Dose Assessment', parent: null, basic: false, note: null, chosen: false }],
+      },
+    ],
+  }
+
+  /** The backend that has the definition created here: the facts, and the sections on offer. */
+  async function withDefinition() {
+    const sent = await withFacts()
+    const real = (await (await fetch(`/api/v2/studies/${BPA}/creation-check`)).json()) as Record<string, unknown>
+    server.use(http.get(`/api/v2/studies/${BPA}/creation-check`, () => HttpResponse.json({ ...real, definition })))
+    return sent
+  }
+
+  it('creates the report definition from the basic layout: no format is named, the sections are ticked', async () => {
+    const sent = await withDefinition()
+    const { user } = await toStep2(BPA)
+    await user.click(within(await screen.findByTestId('facts-at-creation')).getByRole('checkbox', { name: 'Rat' }))
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    const choice = within(await screen.findByTestId('sections-choice'))
+    expect(choice.getByRole('checkbox', { name: 'Apical Endpoint Analysis' })).toBeChecked()
+    expect(choice.getByRole('checkbox', { name: 'Internal Dose Assessment' })).not.toBeChecked()
+    expect(screen.getByTestId('confirm-label')).toHaveTextContent('the basic layout with the sections ticked above')
+    expect(screen.getByTestId('confirm-label')).not.toHaveTextContent('NIEHS')
+    await user.click(choice.getByRole('checkbox', { name: 'Internal Dose Assessment' }))
+    await user.click(choice.getByRole('checkbox', { name: 'Clinical Pathology' }))
+    await confirmAndCreate(user)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.definition).toEqual({ sections: ['apical-analysis', 'appendix-a'] })
+  })
+
+  it('sends the basic layout when nothing is ticked or unticked', async () => {
+    const sent = await withDefinition()
+    const { user } = await toStep2(BPA)
+    await user.click(within(await screen.findByTestId('facts-at-creation')).getByRole('checkbox', { name: 'Rat' }))
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    await screen.findByTestId('sections-choice')
+    await confirmAndCreate(user)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]?.definition).toEqual({ sections: ['apical-analysis', 'clinical-path'] })
+  })
+
   it('goes back from the report definition to the study facts, which are kept', async () => {
     await withFacts()
     const { user } = await toStep2(BPA)

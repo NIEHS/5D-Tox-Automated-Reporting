@@ -52,8 +52,13 @@ export const REFERENCE = (book: string) => `Reproduced against ${book}`
 
 export const DEFINITION_TITLE = 'The report definition'
 export const DEFINITION_WHY =
-  'Which definition a study has is given by the study and is not chosen here. What is ' +
-  'chosen is whether the report follows the definition as it is revised.'
+  'A report is written in the definition created for it: the basic layout, with the sections ' +
+  'stated below. Here it is also chosen whether the report follows its definition as it is revised.'
+export const SECTIONS_TITLE = 'The sections of the report'
+export const SECTIONS_SAVE = 'Save the sections'
+export const SECTIONS_CREATE = 'Create the definition with these sections'
+export const SECTIONS_UNDO = 'Undo the changes'
+export const SECTIONS_OPEN_REPORT = 'Open the report'
 export const DEFINITION_NAME = 'Definition'
 export const DEFINITION_FROM = 'Comes from'
 export const DEFINITION_SET = 'Set it so'

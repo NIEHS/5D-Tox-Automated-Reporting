@@ -1,4 +1,6 @@
 import { ArrowRightOutlined } from '@ant-design/icons'
+import { SectionsChoice } from '../../kit/SectionsChoice'
+import { sectionsChosen } from '../../kit/sectionsChosen'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Form, Result, Space, Spin, Steps, Typography } from 'antd'
 import { useEffect, useState } from 'react'
@@ -181,6 +183,8 @@ function StepConfirm({
   const [cover, setCover] = useState<string | null>(null)
   // the study facts filled in: their species decide what is created
   const [stated, setStated] = useState(NO_FACTS)
+  // the sections ticked for the report's definition; until a tick, the basic layout's own
+  const [ticked, setTicked] = useState<string[] | null>(null)
   const casrnRule = useVocabularies().data?.patterns.casrn
 
   const [casrn, setCasrn] = useState('')
@@ -196,6 +200,7 @@ function StepConfirm({
         dtxsid_checked_by_person: checked,
         format_seen: { definition: c.format.definition, hash: c.format.hash ?? null },
         ...(c.facts ? { facts: stated } : coversOf(c, cover)),
+        ...(c.definition ? { definition: { sections: ticked ?? sectionsChosen(c.definition) } } : {}),
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: STUDIES_KEY }),
     onSuccess: (row) => onCreated(row, check.data!.format),
@@ -278,7 +283,9 @@ function StepConfirm({
 
   const l = lookup.data
   const c = check.data
-  const formatWords = c ? c.format.title : null
+  // a backend that has the definition created here assumes no format: the basic layout and the sections ticked
+  const creates = c?.definition
+  const formatWords = c ? (creates ? 'the basic layout' : c.format.title) : null
   const confirmNeeds = !l.dtxsid_matched && !checked
   // never send what the backend would refuse (identity_incomplete, invalid_casrn); a missing CAS number is allowed
   const need = identityNeed(l, casrnRule)
@@ -337,7 +344,16 @@ function StepConfirm({
             {formatChanged && (
               <Alert type="warning" showIcon title="The format this id brings changed since you looked. It is shown again below; review it." />
             )}
-            <FormatNotice format={c.format} />
+            {creates ? (
+              <SectionsChoice
+                choices={creates}
+                value={ticked ?? sectionsChosen(creates)}
+                onChange={setTicked}
+                disabled={create.isPending}
+              />
+            ) : (
+              <FormatNotice format={c.format} />
+            )}
           </Space>
         )}
       </Card>
@@ -378,7 +394,13 @@ function StepConfirm({
           }
           label={
             <span data-testid="confirm-label">
-              This is the chemical I am studying, and the study will be written in <em>{formatWords}</em>.
+              {creates ? (
+                <>This is the chemical I am studying, and the report has the basic layout with the sections ticked above.</>
+              ) : (
+                <>
+                  This is the chemical I am studying, and the study will be written in <em>{formatWords}</em>.
+                </>
+              )}
             </span>
           }
         />
@@ -429,7 +451,7 @@ function StepCreated({ row, formatTitle }: { row: StudyRow; formatTitle: string 
           {row.identity.name && !row.identity.casrn && (
             <span data-testid="created-casrn-pending">Its CAS number shows as "[CASRN pending]" until it is added.</span>
           )}
-          {formatTitle && <span>It will be written in {formatTitle}.</span>}
+          {formatTitle && <span>It will be written in {formatTitle.replace(/^The /, 'the ')}.</span>}
           {row.relations.members.length > 0 && (
             <span data-testid="created-members">
               It is a report over {row.relations.members.length} studies, created with it:{' '}
@@ -511,7 +533,8 @@ export function NewStudy() {
     // The form's place in the history becomes the list, and the success view gets its own
     // address: Back from it goes to the studies, and the filled-in form can't be reached again.
     await navigate('/studies', { replace: true })
-    const state: CreatedState = { created: { row, formatTitle: format.title } }
+    // the study's own format once it has one: a definition created with it is not the one its id would bring
+    const state: CreatedState = { created: { row, formatTitle: row.format?.title ?? format.title } }
     await navigate(`/studies/new?created=${encodeURIComponent(row.id)}`, { state })
   }
 

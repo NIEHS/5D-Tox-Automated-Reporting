@@ -106,6 +106,49 @@ describe('the report definition', () => {
   })
 })
 
+describe('the sections of the report', () => {
+  const chosen = (id: string) =>
+    (served(id).definition.sections?.groups ?? []).flatMap((g) => g.sections.filter((s) => s.chosen).map((s) => s.id))
+
+  it('lists what a report may have, with the basic layout ticked and nothing else', async () => {
+    await openDefinition(REPORT)
+    const card = within(await screen.findByTestId('definition-sections'))
+    expect(card.getByRole('checkbox', { name: 'Apical Endpoint Analysis' })).toBeChecked()
+    expect(card.getByRole('checkbox', { name: 'Clinical Pathology' })).toBeChecked()
+    expect(card.getByRole('checkbox', { name: 'Internal Dose Assessment' })).not.toBeChecked()
+    expect(card.getByRole('checkbox', { name: 'Foreword' })).not.toBeChecked()
+    expect(screen.getByTestId('save-sections')).toBeDisabled()
+  })
+
+  it('saves the sections ticked; a part goes with the section it is within', async () => {
+    await openDefinition(REPORT)
+    const card = within(await screen.findByTestId('definition-sections'))
+    await userEvent.click(card.getByRole('checkbox', { name: 'Internal Dose Assessment' }))
+    await userEvent.click(card.getByRole('checkbox', { name: 'Apical Endpoint Analysis' }))
+    expect(card.getByRole('checkbox', { name: 'Clinical Pathology' })).not.toBeChecked()
+    await userEvent.click(screen.getByTestId('save-sections'))
+    await waitFor(() => expect(chosen(REPORT)).toEqual(['gene-sets', 'appendix-a']))
+  })
+
+  it('creates a definition for a report that has none', async () => {
+    await openDefinition(NOT_CHOSEN)
+    const save = await screen.findByTestId('save-sections')
+    expect(save).toHaveTextContent('Create the definition with these sections')
+    expect(save).toBeEnabled()
+    await userEvent.click(save)
+    await waitFor(() => expect(served(NOT_CHOSEN).definition.sections?.stated).toBe(true))
+  })
+
+  it('is the report’s to state: a study of a report shows them and links to the report', async () => {
+    await openDefinition(CHOSEN)
+    const card = within(await screen.findByTestId('definition-sections'))
+    expect(card.getByTestId('sections-not-allowed')).toHaveTextContent('stated for the report')
+    expect(card.getByRole('checkbox', { name: 'Foreword' })).toBeDisabled()
+    expect(card.getByRole('link', { name: 'Open the report' })).toHaveAttribute('href', `/studies/${REPORT}/definition`)
+    expect(screen.queryByTestId('save-sections')).toBeNull()
+  })
+})
+
 describe('a report over several studies', () => {
   it('is told by the study’s frame that the method’s page is not offered', async () => {
     renderApp(`/studies/${REPORT}/pins`)

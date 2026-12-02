@@ -677,6 +677,27 @@ export interface CreationCheck {
   coverage?: Coverage
   /** the study facts asked at creation; absent from a backend that predates them */
   facts?: CreationFacts
+  /** the report definition created with the study: which sections it has; absent from a backend that predates it */
+  definition?: DefinitionChoices
+}
+
+/** One section a report may have or leave out. */
+export interface SectionChoice {
+  id: string
+  title: string
+  /** the section this part is within; it cannot be chosen without it */
+  parent: string | null
+  /** whether the basic layout has it */
+  basic: boolean
+  note: string | null
+  chosen: boolean
+}
+
+/** Which sections a report has: every report's basic layout, and what a person ticks. */
+export interface DefinitionChoices {
+  layout_say: string
+  choose_say: string
+  groups: { key: string; title: string; sections: SectionChoice[] }[]
 }
 
 /** What the New study page asks about the study itself. */
@@ -787,6 +808,8 @@ export interface CreateStudyConfirmed {
   covers?: string[]
   /** the study facts stated at creation: their species decide what is created (then no `covers`) */
   facts?: FactsAtCreation
+  /** the report definition created with the study: the sections it has, over the basic layout */
+  definition?: { sections: string[] }
 }
 
 /**
@@ -807,6 +830,8 @@ export interface CreateStudyPending {
   covers?: string[]
   /** the study facts stated at creation: their species decide what is created (then no `covers`) */
   facts?: FactsAtCreation
+  /** the report definition created with the study: the sections it has, over the basic layout */
+  definition?: { sections: string[] }
 }
 
 /** PUT /api/v2/studies/{id}/identity (contract §2.7) */

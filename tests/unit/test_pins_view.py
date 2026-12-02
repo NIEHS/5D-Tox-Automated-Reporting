@@ -94,3 +94,72 @@ def test_the_page_reads_and_changes_nothing(client, study):
     before = {p.name: p.stat().st_mtime_ns for p in study.rglob("*") if p.is_file()}
     client.get(f"{BASE}/pins")
     assert {p.name: p.stat().st_mtime_ns for p in study.rglob("*") if p.is_file()} == before
+
+
+# -- which sections the report has (2026-12-02) ------------------------------
+
+def _ticked(view):
+    return [s["id"] for g in view["definition"]["sections"]["groups"]
+            for s in g["sections"] if s["chosen"]]
+
+
+def test_a_person_states_which_sections_the_report_has(client, study):
+    from document_model import session_definition as sd
+
+    before = client.get(f"{BASE}/pins").json()
+    sections = before["definition"]["sections"]
+    assert sections["stated"] is False and sections["act"]["allowed"] is True
+    assert _ticked(before) == sd.basic_sections()
+
+    chosen = sd.basic_sections() + ["foreword"]
+    r = client.put(f"{BASE}/pins/definition/sections", json={"sections": chosen})
+    assert r.status_code == 200, r.text
+    assert r.json()["changed"] is True
+    after = client.get(f"{BASE}/pins").json()
+    assert after["definition"]["name"] == f"sessions/{DTX}"
+    assert after["definition"]["source"] == "created"
+    assert after["definition"]["sections"]["stated"] is True
+    assert sorted(_ticked(after)) == sorted(chosen)
+    # Said again, nothing changes.
+    again = client.put(f"{BASE}/pins/definition/sections", json={"sections": chosen})
+    assert again.json()["changed"] is False
+
+
+def test_sections_the_layout_does_not_offer_are_refused_in_words(client, study):
+    r = client.put(f"{BASE}/pins/definition/sections", json={"sections": ["nope"]})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "report_definition_invalid"
+    assert "nope" in r.json()["error"]["say"]
+    assert not (study / "report_definition.json").exists()
+    # A part without the section it is within.
+    r = client.put(f"{BASE}/pins/definition/sections", json={"sections": ["clinical-path"]})
+    assert r.status_code == 422
+
+
+def test_a_report_fixed_on_its_definition_keeps_its_sections(client, study):
+    from document_model import session_definition as sd
+
+    assert client.post(f"{BASE}/pins/definition", json={"mode": "fixed"}).status_code == 200
+    view = client.get(f"{BASE}/pins").json()
+    assert view["definition"]["sections"]["act"]["allowed"] is False
+    r = client.put(f"{BASE}/pins/definition/sections", json={"sections": sd.basic_sections()})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "definition_fixed"
+
+
+def test_a_study_of_a_report_reads_the_reports_sections(client, study, sessions_dir):
+    from document_model import session_definition as sd
+
+    member = DTX + "_rat"
+    (sessions_dir / member / "files").mkdir(parents=True)
+    (sessions_dir / member / "identity.json").write_text(
+        json.dumps({"name": "Test chemical", "dtxsid": DTX}))
+    (study / "studies.json").write_text(json.dumps({"rat": member}))
+    chosen = sd.basic_sections() + ["appendix-a"]
+    assert client.put(f"{BASE}/pins/definition/sections",
+                      json={"sections": chosen}).status_code == 200
+    view = client.get(f"/api/v2/studies/{member}/pins").json()
+    assert sorted(_ticked(view)) == sorted(chosen)
+    act = view["definition"]["sections"]["act"]
+    assert act["allowed"] is False and act["fix_study"] == DTX
+    r = client.put(f"/api/v2/studies/{member}/pins/definition/sections",
+                   json={"sections": sd.basic_sections()})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "definition_is_the_reports"
