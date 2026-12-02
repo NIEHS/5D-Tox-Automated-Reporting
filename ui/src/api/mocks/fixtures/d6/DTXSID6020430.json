@@ -1,0 +1,138 @@
+{
+  "id": "DTXSID6020430",
+  "kind": "report",
+  "published": {
+    "report": "NIEHS-12",
+    "date": "2026-04",
+    "nbk": "NBK621711"
+  },
+  "shelf": {
+    "on_shelf": true,
+    "url": "/Bookshelf/DTXSID6020430",
+    "say": "On the Bookshelf (draft)"
+  },
+  "shelf_url": "/Bookshelf",
+  "book": {
+    "shown": true,
+    "id": "DTXSID6020430",
+    "url": "/Bookshelf/DTXSID6020430",
+    "prepare_say": "The Bookshelf prepares the view when it is first opened and again after anything in the report changes. That can take up to a minute; afterwards it opens at once."
+  },
+  "status": "draft",
+  "notice": {
+    "status": "draft",
+    "title": "Draft: this report is not ready to be published",
+    "say": "3 things stop publishing. The view below and its downloads show the report as it stands now, not a finished report.",
+    "complete": false,
+    "checks": [
+      {
+        "id": "stale_llm_sections",
+        "say": "Whether any section written by the language model is out of date with the study's data."
+      },
+      {
+        "id": "citations",
+        "say": "Whether the report's citations were checked on the report as it stands, and the check found no error."
+      },
+      {
+        "id": "comparisons",
+        "say": "Whether a table the application computed agrees with the laboratory's own summary of it among the study's files."
+      }
+    ],
+    "not_checked_say": "Not checked yet: whether every section is approved, missing details (\"[… pending]\"), and the method and report definition.",
+    "blocks": [
+      {
+        "id": "citations.check",
+        "say": "The report changed after its citations were checked. Check them again on the Citations tab.",
+        "fix": "D2",
+        "study": "DTXSID6020430",
+        "where": null,
+        "what": null
+      },
+      {
+        "id": "section.stale",
+        "say": "The study's data changed after this section was written. Read it again against the current data, then approve it again.",
+        "fix": "D1",
+        "study": "DTXSID6020430_rat",
+        "where": "Rat study",
+        "what": "Summary"
+      },
+      {
+        "id": "section.stale",
+        "say": "The study's data changed after this section was written. Read it again against the current data, then approve it again.",
+        "fix": "D1",
+        "study": "DTXSID6020430_mouse",
+        "where": "Mouse study",
+        "what": "Summary"
+      }
+    ],
+    "approval": {
+      "approved": 13,
+      "of": 17,
+      "say": "13 of the 17 sections that are approved one by one are approved; 4 are not.",
+      "parts": [
+        {
+          "owner": "DTXSID6020430",
+          "title": "The report",
+          "approved": 1,
+          "of": 1
+        },
+        {
+          "owner": "DTXSID6020430_rat",
+          "title": "Rat study",
+          "approved": 6,
+          "of": 8
+        },
+        {
+          "owner": "DTXSID6020430_mouse",
+          "title": "Mouse study",
+          "approved": 6,
+          "of": 8
+        }
+      ]
+    },
+    "approval_unread_say": null,
+    "review": {
+      "say": "Review the report",
+      "fix": "D1",
+      "study": "DTXSID6020430"
+    }
+  },
+  "downloads": [
+    {
+      "format": "docx",
+      "title": "Word document",
+      "label": "Draft",
+      "status": "draft",
+      "url": "/Bookshelf/DTXSID6020430/report.docx",
+      "filename": "DTXSID6020430-report.docx",
+      "say": "Prepared when it is asked for; the first time can take up to a minute."
+    },
+    {
+      "format": "pdf",
+      "title": "PDF",
+      "label": "Draft",
+      "status": "draft",
+      "url": "/Bookshelf/DTXSID6020430/report.pdf",
+      "filename": "DTXSID6020430-report.pdf",
+      "say": "Made from the Word document when it is asked for; the first time can take a minute or more."
+    }
+  ],
+  "related": [
+    {
+      "role": "companion",
+      "id": "DTXSID6020430_published",
+      "say": "The content of NIEHS-12 as it was published is kept beside this report, to read the two against each other.",
+      "open_say": "Open the published content on the Bookshelf",
+      "url": "/Bookshelf/DTXSID6020430_published",
+      "page_say": null
+    }
+  ],
+  "report": null,
+  "next": [],
+  "not_built": [
+    "Whether the Bookshelf has already prepared the view is not known before it is asked for, so the page cannot say in advance how long the view will take.",
+    "The view and its downloads carry no mark of their own that they are a draft: the notice is on this page only. A file downloaded from here does not say so itself."
+  ],
+  "role": "book",
+  "say": "This report covers several studies; the Bookshelf shows them as one book."
+}

@@ -1,0 +1,60 @@
+{
+  "id": "DTXSID6020430_published",
+  "kind": "companion",
+  "published": {
+    "report": "NIEHS-12",
+    "date": "2026-04",
+    "nbk": "NBK621711"
+  },
+  "shelf": {
+    "on_shelf": true,
+    "url": "/Bookshelf/DTXSID6020430_published",
+    "say": "The published content, on the Bookshelf"
+  },
+  "shelf_url": "/Bookshelf",
+  "book": {
+    "shown": true,
+    "id": "DTXSID6020430_published",
+    "url": "/Bookshelf/DTXSID6020430_published",
+    "prepare_say": "The Bookshelf prepares the view when it is first opened and again after anything in the report changes. That can take up to a minute; afterwards it opens at once."
+  },
+  "status": "published",
+  "notice": null,
+  "downloads": [
+    {
+      "format": "docx",
+      "title": "Word document",
+      "label": "As published",
+      "status": "published",
+      "url": "/Bookshelf/DTXSID6020430_published/report.docx",
+      "filename": "DTXSID6020430_published-report.docx",
+      "say": "Made by the application from the published book's content; it is not the publisher's own file. Prepared when it is asked for; the first time can take up to a minute."
+    },
+    {
+      "format": "pdf",
+      "title": "PDF",
+      "label": "As published",
+      "status": "published",
+      "url": "/Bookshelf/DTXSID6020430_published/report.pdf",
+      "filename": "DTXSID6020430_published-report.pdf",
+      "say": "Made by the application from the published book's content; it is not the publisher's own file. Made from the Word document when it is asked for; the first time can take a minute or more."
+    }
+  ],
+  "related": [
+    {
+      "role": "twin",
+      "id": "DTXSID6020430",
+      "say": "The report the application generated for this book is DTXSID6020430.",
+      "open_say": "Open the generated report on the Bookshelf",
+      "url": "/Bookshelf/DTXSID6020430",
+      "page_say": "Its Bookshelf page here"
+    }
+  ],
+  "report": null,
+  "next": [],
+  "not_built": [
+    "Whether the Bookshelf has already prepared the view is not known before it is asked for, so the page cannot say in advance how long the view will take."
+  ],
+  "role": "published",
+  "say": "This is the content of NIEHS-12 as it was published, shown the way the Bookshelf shows it. It is the published book, not a draft, and nothing here can change it."
+}

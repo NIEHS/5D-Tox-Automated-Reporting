@@ -1,0 +1,37 @@
+{
+  "id": "DTXSID6020430_rat",
+  "kind": "member",
+  "published": {
+    "report": "NIEHS-12",
+    "date": "2026-04",
+    "nbk": "NBK621711"
+  },
+  "shelf": {
+    "on_shelf": false,
+    "url": "/Bookshelf/DTXSID6020430",
+    "say": "Part of DTXSID6020430's book"
+  },
+  "shelf_url": "/Bookshelf",
+  "book": {
+    "shown": false,
+    "id": null,
+    "url": null,
+    "prepare_say": null
+  },
+  "status": null,
+  "notice": null,
+  "downloads": [],
+  "related": [],
+  "report": {
+    "id": "DTXSID6020430",
+    "on_shelf": true,
+    "say": "The report DTXSID6020430 is on the Bookshelf.",
+    "page_say": "The Bookshelf page of the report DTXSID6020430",
+    "url": "/Bookshelf/DTXSID6020430",
+    "open_say": "Open the report on the Bookshelf"
+  },
+  "next": [],
+  "not_built": [],
+  "role": "part",
+  "say": "This study is part of the report DTXSID6020430. It has no book of its own: the Bookshelf shows the report, and this study is a part of it."
+}

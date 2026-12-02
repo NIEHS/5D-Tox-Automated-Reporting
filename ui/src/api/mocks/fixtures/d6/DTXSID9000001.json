@@ -1,0 +1,32 @@
+{
+  "id": "DTXSID9000001",
+  "kind": "study",
+  "published": null,
+  "shelf": {
+    "on_shelf": false,
+    "url": null,
+    "say": "Not yet: the study has no report (it has not been processed)"
+  },
+  "shelf_url": "/Bookshelf",
+  "book": {
+    "shown": false,
+    "id": null,
+    "url": null,
+    "prepare_say": null
+  },
+  "status": null,
+  "notice": null,
+  "downloads": [],
+  "related": [],
+  "report": null,
+  "next": [
+    {
+      "say": "Go to Process",
+      "fix": "P1",
+      "study": "DTXSID9000001"
+    }
+  ],
+  "not_built": [],
+  "role": "none",
+  "say": "There is no Bookshelf view yet: the study has not been processed, so it has no report. The view exists once Process has run."
+}
