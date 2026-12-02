@@ -195,6 +195,13 @@ def test_the_notebook_may_draft_a_background_without_atsdr(gen, sessions_dir):
 
 # --- the publish gate ----------------------------------------------------------
 
+def _publishable(sessions_dir):
+    """A study nothing else blocks (tests/unit/publishable.py), so each test
+    below meets the one condition it is about."""
+    from tests.unit.publishable import write_publishable
+    return write_publishable(sessions_dir / ID)
+
+
 def _stale(sessions_dir):
     d = sessions_dir / ID
     d.mkdir(exist_ok=True)
@@ -215,6 +222,7 @@ def _citations_checked(sessions_dir, passed=True):
 def test_the_publish_gate_refuses_and_draft_overrides(sessions_dir, caplog):
     from safeguards.publish import require_publishable
     from workflow.store import DiskPoolStore
+    _publishable(sessions_dir)
     _citations_checked(sessions_dir)
     assert require_publishable(ID, DiskPoolStore())["can_publish"] is True
     _stale(sessions_dir)
@@ -233,7 +241,7 @@ def test_the_publish_gate_waits_for_the_citation_check(sessions_dir):
     # were checked on the report as it stands, and the check passed.
     from safeguards.publish import require_publishable
     from workflow.store import DiskPoolStore
-    (sessions_dir / ID).mkdir(exist_ok=True)
+    _publishable(sessions_dir)
 
     def refused():
         with pytest.raises(Refused) as e:
@@ -253,6 +261,7 @@ def test_the_publish_gate_waits_for_the_citation_check(sessions_dir):
 
 
 def test_the_download_is_gated_with_an_explanation(client, sessions_dir):
+    _publishable(sessions_dir)
     _stale(sessions_dir)
     r = client.get(f"/api/preview/{ID}/download")
     assert r.status_code == 409

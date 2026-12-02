@@ -174,17 +174,30 @@ def test_a_real_difference_is_said_in_words_and_holds_publishing():
 class _Store:
     """The reads the publish verdict makes, from a dict of sessions' files."""
 
-    def __init__(self, sessions):
+    def __init__(self, sessions, root):
         self.sessions = sessions
+        self.root = root
 
     def read_json(self, dtxsid, name):
         return self.sessions.get(dtxsid, {}).get(name)
 
     def read_section_dicts(self, dtxsid):
-        return {}
+        from tests.unit.publishable import publishable_sections
+        return publishable_sections() if dtxsid in self.sessions else {}
+
+    def session_dir(self, dtxsid):
+        # The session's folder, holding the Process results the gate looks for.
+        import json
+        from tests.unit.publishable import process_results
+        d = self.root / dtxsid
+        if dtxsid in self.sessions and not d.is_dir():
+            d.mkdir()
+            for name, content in process_results().items():
+                (d / name).write_text(json.dumps(content))
+        return d
 
 
-def test_the_publish_verdict_is_held_by_a_difference_in_a_study_of_the_report(monkeypatch):
+def test_the_publish_verdict_is_held_by_a_difference_in_a_study_of_the_report(monkeypatch, tmp_path):
     from rendering import citations_validate
     from safeguards.publish import require_publishable
     from safeguards.refusals import Refused
@@ -192,10 +205,14 @@ def test_the_publish_verdict_is_held_by_a_difference_in_a_study_of_the_report(mo
 
     monkeypatch.setattr(citations_validate, "status", lambda *a, **k: {"state": citations_validate.PASSED})
     differs = _record(_change(_table(), 3, "1", "153 ± 11.0*"))
+    # Everything else the gate waits for is settled (tests/unit/publishable.py):
+    # the report's authors and test article, the study's method.
+    from tests.unit.publishable import chosen_method, publishable_docs
     store = _Store({
-        "DTXSID9000077": {"studies.json": {"rat": "DTXSID9000077_rat"}},
-        "DTXSID9000077_rat": {"pdf_data.json": _kept(), "pdf_comparison.json": differs},
-    })
+        "DTXSID9000077": {**publishable_docs(), "studies.json": {"rat": "DTXSID9000077_rat"}},
+        "DTXSID9000077_rat": {"method_profile.json": chosen_method(),
+                              "pdf_data.json": _kept(), "pdf_comparison.json": differs},
+    }, tmp_path)
     verdict = WorkflowEngine("DTXSID9000077", store).publish_readiness()
     assert verdict == {"can_publish": False, "blocking": [{
         "section_key": "comparison:DTXSID9000077_rat:tissue_concentration",

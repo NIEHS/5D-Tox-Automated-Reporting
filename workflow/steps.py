@@ -314,17 +314,24 @@ def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
     `remove_pool_file`, so the old one is kept among the removed files with
     everything that rode on it, and what a person said it was goes with it.
 
-    Bringing a file into a study whose files are already combined clears the
-    combined data and what was computed from it. The plan says so (`clears`),
-    and nothing is brought in until `answers["clear_combined"]` is true.
+    Bringing a file into a study whose files were already checked, or checked
+    and combined, clears what was made from the files as they were: the result
+    of the check and the conflicts settled between the files, and for a
+    combined study the combined data and what was computed from it. The plan
+    says so (`clears`), and nothing is brought in until
+    `answers["clear_combined"]` is true. What is said is what is done: `clears`
+    comes from the rule and the lists the clearing itself uses
+    (`pipeline.pool_state.pool_has_progressed`, `would_invalidate`).
 
-    Returns `{ok, applied, rows, counts, brought_in, replaced}` and, for a
-    combined study, `clears: {say, answered}`.
+    Returns `{ok, applied, rows, counts, brought_in, replaced}` and, when
+    something would be cleared, `clears: {say, answered, combined, deleted,
+    marked_stale}`.
     """
     from pipeline.intake import counts as intake_counts
     from pipeline.intake import plan as intake_plan
     from pipeline.pool_state import (
         invalidate_pool_artifacts, pool_has_progressed, remove_pool_file,
+        would_invalidate,
     )
 
     from pipeline.session_store import session_path
@@ -342,17 +349,17 @@ def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
     out = {"ok": True, "applied": False,
            "rows": [r.as_dict() for r in rows], "counts": counts,
            "brought_in": [], "replaced": []}
-    # A study whose files are already combined: any file brought in clears
-    # the combined data and what was computed from it (the files must be
-    # combined and processed again).  That is said before it is done, and done
-    # only on a person's answer — as removing a file says it.
+    # A study whose files were already checked or combined: any file brought
+    # in clears what was made from the files as they were (they must be checked,
+    # and combined and processed, again).  That is said before it is done, and
+    # done only on a person's answer — as removing a file says it.  Whether
+    # anything is cleared is the rule the clearing below goes by
+    # (pool_has_progressed), and what is cleared is its own list.
     comes_in = any(r.verdict in _BRINGS_IN and r.path is not None for r in rows)
-    if comes_in and (session_dir / "integrated.json").is_file():
+    progressed = pool_has_progressed(dtxsid)
+    if comes_in and progressed:
         out["clears"] = {
-            "say": ("This study's files are already combined into one dataset. Bringing a "
-                    "file in clears the combined data and everything computed from it: "
-                    "the files must be checked, combined and processed again. Approved "
-                    "sections keep their text."),
+            **_clears_words(would_invalidate(dtxsid)),
             "answered": bool((answers or {}).get("clear_combined")),
         }
     if not apply or counts["needs_answer"]:
@@ -362,7 +369,6 @@ def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
 
     files_dir = session_dir / "files"
     files_dir.mkdir(parents=True, exist_ok=True)
-    progressed = pool_has_progressed(dtxsid)
     brought_in, replaced = [], []
     for row in rows:
         if row.verdict not in _BRINGS_IN or row.needs_answer or row.path is None:
@@ -383,6 +389,29 @@ def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
     logger.info("%s: %d files brought in, %d replaced", dtxsid, len(brought_in), len(replaced))
     out.update(applied=True, brought_in=brought_in, replaced=replaced)
     return out
+
+
+def _clears_words(would: dict) -> dict:
+    """What bringing a file in clears, for the person asked to agree to it:
+    `would` (pipeline.pool_state.would_invalidate) with the sentence that says
+    it (`say`) and whether a combined dataset is among it (`combined`)."""
+    deleted, stale = would["deleted"], would["marked_stale"]
+    combined = "integrated.json" in deleted
+    if combined:
+        say = ("This study's files are already combined into one dataset. Bringing a "
+               "file in clears the combined data and everything computed from it: "
+               "the files must be checked, combined and processed again. Approved "
+               "sections keep their text.")
+    else:
+        settled = (" and the conflicts settled between the files"
+                   if "precedence.json" in deleted else "")
+        say = ("This study's files were already checked. Bringing a file in clears "
+               f"the result of that check{settled}: the files must be checked again.")
+        if stale:
+            say += (" Written sections are marked out of date and keep their text "
+                    f"({len(stale)}).")
+    return {"say": say, "combined": combined, "deleted": list(deleted),
+            "marked_stale": list(stale)}
 
 
 # ---------------------------------------------------------------------------
@@ -1088,8 +1117,14 @@ def generate_animal_report_step(dtxsid: str, store: PoolStore) -> dict:
     if not fps:
         raise StepError("No fingerprinted files found -- upload files first", status_code=400)
 
+    # Which animal each genomic sample came from: the sample sheet the file
+    # check read (the study structure).  A genomic file's columns are samples.
+    checked = store.read_json(dtxsid, "validation_report.json")
+    structure = checked.get("study_structure") if isinstance(checked, dict) else None
+    samples = (structure or {}).get("samples") or None
+
     try:
-        report = build_animal_report(str(session_path), fps)
+        report = build_animal_report(str(session_path), fps, samples)
     except Exception as e:
         logger.exception("Failed to build animal report for %s", dtxsid)
         raise StepError(f"Animal report generation failed: {e}", status_code=500)

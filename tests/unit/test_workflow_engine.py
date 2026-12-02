@@ -19,7 +19,11 @@ class FakeStore:
 
     def __init__(self, *, files=False, stale=False, present=None, docs=None,
                  section_states=None, section_dicts=None, processed=False,
-                 citations_checked=True):
+                 citations_checked=True, session="DTX", results=None):
+        # The session the engine is asked about (a bare document name is its),
+        # and the Process results in its folder ({file name: content}).
+        self._session = session
+        self._results = results or {}
         # The citation check has passed on the report as it stands, unless a
         # test says otherwise: the tests of the other publish conditions are
         # about those conditions.
@@ -46,6 +50,9 @@ class FakeStore:
             self._sdir = Path(tempfile.mkdtemp(prefix="fakestore_"))
             if self._processed:
                 (self._sdir / "_cache_ntp_deadbeef.json").write_text("{}")
+            import json
+            for name, content in self._results.items():
+                (self._sdir / name).write_text(json.dumps(content))
         return self._sdir
 
     # presence checks used by gather_artifacts
@@ -60,7 +67,8 @@ class FakeStore:
 
     def read_json(self, dtxsid, name):
         # (session, name) for another session's document; a bare name is DTX's.
-        found = self._docs.get((dtxsid, name), self._docs.get(name) if dtxsid == "DTX" else None)
+        found = self._docs.get((dtxsid, name),
+                               self._docs.get(name) if dtxsid == self._session else None)
         if found is None and name == "citations_check.json" and self._citations_checked:
             from rendering.kept_render import content_fingerprint
             return {"passed": True, "content_fingerprint": content_fingerprint(dtxsid)}
@@ -223,25 +231,39 @@ def test_section_readiness_is_rederived_not_cached():
 
 # --- publish readiness (Phase 3a currency BLOCK) ---------------------------
 
+# Each test below is about one condition of the gate, so it starts from a study
+# where every other one is settled (tests/unit/publishable.py): processed under
+# a method a person chose, its sections approved, its authors stated.
+PUB = "DTXSID9000001"
+
+
+def _publishable(section_dicts=None, docs=None, **kw):
+    from tests.unit.publishable import (process_results, publishable_docs,
+                                        publishable_sections)
+    return FakeStore(files=True, session=PUB, processed=True, results=process_results(),
+                     docs={**publishable_docs(), **(docs or {})},
+                     section_dicts={**publishable_sections(), **(section_dicts or {})}, **kw)
+
+
 def test_publish_readiness_ok_when_no_stale_llm():
-    store = FakeStore(files=True, section_dicts={
+    store = _publishable(section_dicts={
         "genomics_liver_male": {"approved": True},
         "bm2_liver": {"approved": True},
     })
-    r = WorkflowEngine("DTX", store).publish_readiness()
+    r = WorkflowEngine(PUB, store).publish_readiness()
     assert r["can_publish"] is True
     assert r["blocking"] == []
 
 
 def test_publish_readiness_blocks_on_stale_llm_with_reason():
-    store = FakeStore(files=True, section_dicts={
+    store = _publishable(section_dicts={
         "genomics_liver_male": {
             "approved": True, "stale": True,
             "regenerated": {"reason": "data_changed"},
         },
         "bm2_liver": {"approved": True, "stale": True},  # programmatic — must NOT block
     })
-    r = WorkflowEngine("DTX", store).publish_readiness()
+    r = WorkflowEngine(PUB, store).publish_readiness()
     assert r["can_publish"] is False
     assert r["blocking"] == [
         {"section_key": "genomics_liver_male", "reason": "data_changed"}
@@ -249,10 +271,10 @@ def test_publish_readiness_blocks_on_stale_llm_with_reason():
 
 
 def test_publish_readiness_clears_after_reaccept():
-    store = FakeStore(files=True, section_dicts={
+    store = _publishable(section_dicts={
         "genomics_liver_male": {"approved": True, "stale": True},
     })
-    eng = WorkflowEngine("DTX", store)
+    eng = WorkflowEngine(PUB, store)
     assert eng.publish_readiness()["can_publish"] is False
     # Re-accept clears stale (Phase 1 accept_section_step) — live re-derive.
     store._section_dicts["genomics_liver_male"] = {"approved": True, "stale": False}
@@ -263,8 +285,8 @@ def test_publish_readiness_waits_for_bmd_review_and_its_process():
     # pipeline.bmd_review: a flagged BMD blocks until a reviewer decides it,
     # then until Process applies the decision.
     flag = {"key": "Male|Clinical Chemistry|Cholesterol", "bmd": "0.5", "decision": None}
-    store = FakeStore(files=True, docs={"bmd_flags.json": {"flags": [flag]}})
-    eng = WorkflowEngine("DTX", store)
+    store = _publishable(docs={"bmd_flags.json": {"flags": [flag]}})
+    eng = WorkflowEngine(PUB, store)
     assert eng.publish_readiness()["blocking"] == [
         {"section_key": "bmd_review:Male|Clinical Chemistry|Cholesterol",
          "reason": "bmd_review_pending"}]
@@ -279,11 +301,15 @@ def test_a_report_over_several_studies_waits_for_each_members_bmd_review():
     # NIEHS-12/13: the report session lists a rat and a mouse study
     # (studies.json); a flag in either member blocks the report.
     flag = {"key": "Female|Hormones|Thyroid Stimulating Hormone", "bmd": "1.0", "decision": None}
-    store = FakeStore(files=True, docs={
+    from tests.unit.publishable import chosen_method
+    store = _publishable(docs={
         "studies.json": {"rat": "DTX_rat", "mouse": "DTX_mouse"},
         ("DTX_mouse", "bmd_flags.json"): {"flags": [flag]},
+        # Each study was processed under a method a person chose for it.
+        ("DTX_rat", "method_profile.json"): chosen_method(),
+        ("DTX_mouse", "method_profile.json"): chosen_method(),
     })
-    eng = WorkflowEngine("DTX", store)
+    eng = WorkflowEngine(PUB, store)
     assert eng.publish_readiness() == {"can_publish": False, "blocking": [{
         "section_key": "bmd_review:DTX_mouse:Female|Hormones|Thyroid Stimulating Hormone",
         "reason": "bmd_review_pending", "session": "DTX_mouse"}]}
@@ -299,15 +325,15 @@ def test_publish_readiness_waits_for_a_citation_check_that_holds_and_passed():
     from rendering.kept_render import content_fingerprint
 
     def blocking(record):
-        store = FakeStore(files=True, citations_checked=False,
-                          docs={"citations_check.json": record} if record else {})
-        return WorkflowEngine("DTX", store).publish_readiness()
+        store = _publishable(citations_checked=False,
+                             docs={"citations_check.json": record} if record else {})
+        return WorkflowEngine(PUB, store).publish_readiness()
 
     assert blocking(None) == {"can_publish": False, "blocking": [
         {"section_key": "citations", "reason": "citations_not_checked"}]}
     assert blocking({"passed": True, "content_fingerprint": "another state"})["blocking"] == [
         {"section_key": "citations", "reason": "citations_out_of_date"}]
-    now = content_fingerprint("DTX")
+    now = content_fingerprint(PUB)
     assert blocking({"passed": False, "content_fingerprint": now})["blocking"] == [
         {"section_key": "citations", "reason": "citations_failed"}]
     assert blocking({"passed": True, "content_fingerprint": now}) == {

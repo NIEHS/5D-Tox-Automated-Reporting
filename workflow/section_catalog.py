@@ -311,6 +311,49 @@ def catalog_for_tree(tree: list[DocNode]) -> list[SectionSpec]:
     return specs
 
 
+def family_of(section_key: str) -> str:
+    """The catalog key a section key belongs to: its instance family
+    (``bm2_<slug>`` → ``bm2``, ``genomics_<organ>_<sex>`` → ``genomics``), else
+    the key itself (a singleton)."""
+    if section_key.startswith("bm2_"):
+        return "bm2"
+    if section_key.startswith("genomics_"):
+        return "genomics"
+    return section_key
+
+
+def approved_one_by_one(catalog: "list[SectionSpec]", saved_keys, owns=None) -> list[str]:
+    """The sections of a report that a person approves one by one, in the
+    catalog's (document) order: the publish gate waits for each
+    (workflow.publish_gate), and a front end counts "approved of N" over them.
+
+    A section is approved one by one when the catalog declares it approvable
+    AND it is saved as a section of its own (``saved_keys``: the section files
+    of the session): accepting is an act on a saved section, and one with no
+    file has nothing to accept (the accept step refuses it). So a singleton
+    counts once it has a file; an instance family (``bm2``) counts each of its
+    saved instances. Text kept only with the Process results (today the
+    Methods, the apical BMD summary and the gene-level interpretations) is not
+    approved one by one, and neither is supplied or standard text (the front
+    matter) or the programmatic group narratives.
+
+    ``owns(spec)`` narrows to the sections a session owns: of a report over
+    several studies, the report owns what no study's data changes
+    (``not spec.data_dependent``) and each study the rest.
+    """
+    saved = sorted(saved_keys)
+    keys: list[str] = []
+    for spec in catalog:
+        if not spec.approvable or (owns is not None and not owns(spec)):
+            continue
+        if spec.instance_of is None:
+            if spec.key in saved:
+                keys.append(spec.key)
+        else:
+            keys.extend(k for k in saved if family_of(k) == spec.instance_of)
+    return keys
+
+
 # Memo for approvable_section_types(): {id(tree): (tree, result)} — single entry,
 # invalidated by identity (see the function body).
 _APPROVABLE_CACHE: dict[int, tuple[object, frozenset]] = {}

@@ -258,6 +258,18 @@ class WorkflowEngine:
         And a table that differs from the laboratory's own summary of it among
         the study's files blocks, as ``comparison:<what>`` (a member study's:
         ``comparison:<member session>:<what>``), ``comparison_differs``.
+
+        And the rest of what publishing waits for (workflow.publish_gate, which
+        lists the keys and reasons): the studies a report covers exist and
+        were processed; a person chose each study's method and it is the one
+        Process ran under; the definition can be read; nothing the report
+        prints is pending; every section approved one by one is approved; and
+        a study's sections out of date block its report too
+        (``section:<member session>:<key>``).  With these the verdict is
+        complete (workflow.publish_checks): what it lets through may be called
+        final.  The blockers are listed in the order the checks are cleared.
+        A published book's content is published by definition: none of the
+        further checks apply to it.
         """
         from workflow.reprocess import blocking_llm_sections
 
@@ -272,7 +284,14 @@ class WorkflowEngine:
         from pipeline.bmd_review import FLAGS_FILE, REVIEWS_FILE, unsettled
         from rendering.report_compose import STUDIES_FILE
 
-        members = self.store.read_json(self.dtxsid, STUDIES_FILE) or {}
+        from workflow import publish_gate
+
+        # The studies a report covers that exist: a listed study that does not
+        # is a blocker of its own (publish_gate), and is not read (the
+        # production store would create its folder).
+        members = self.store.read_json(self.dtxsid, STUDIES_FILE)
+        members = {k: v for k, v in (members if isinstance(members, dict) else {}).items()
+                   if publish_gate.session_exists(self.store, v)}
         for session in [self.dtxsid, *members.values()]:
             flags = (self.store.read_json(session, FLAGS_FILE) or {}).get("flags") or []
             reviews = self.store.read_json(session, REVIEWS_FILE) or {}
@@ -306,4 +325,15 @@ class WorkflowEngine:
                 if prefix:
                     entry["session"] = session
                 blocking.append(entry)
+        # The rest of what publishing waits for (workflow.publish_gate): the
+        # studies, the method and the definition, nothing printed pending,
+        # every section approved one by one approved.
+        own_stale = frozenset(b["section_key"] for b in blocking
+                              if b["section_key"] in sections)
+        blocking += publish_gate.further_blockers(self.store, self.dtxsid, own_stale)
+        # In the order the checks are cleared (workflow.publish_checks.CHECKS);
+        # within a check, the report's own first, then each study's.
+        from workflow.publish_checks import CHECKS, check_of
+        order = list(CHECKS)
+        blocking.sort(key=lambda b: order.index(check_of(b)))
         return {"can_publish": not blocking, "blocking": blocking}

@@ -130,8 +130,10 @@ def test_signature_rows_apply_organ_weight_allowlists():
 # --- F1: the publish gate is enforced by the server ------------------------
 
 def _stale_session(sessions_dir, dtxsid):
-    d = sessions_dir / dtxsid
-    d.mkdir()
+    # A study nothing else blocks (tests/unit/publishable.py), whose Summary a
+    # change of data then left out of date.
+    from tests.unit.publishable import write_publishable
+    d = write_publishable(sessions_dir / dtxsid)
     (d / "summary.json").write_text(json.dumps({
         "paragraphs": ["p"], "approved": True, "stale": True,
         "regenerated": {"reason": "data_changed"},
