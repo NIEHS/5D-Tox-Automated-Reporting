@@ -7,6 +7,10 @@ import { CombinedData } from '../modules/m3'
 import { FactsPage } from '../modules/m4'
 import { PinsPage } from '../modules/m5'
 import { DataReviewPage } from '../modules/m6'
+import { ImpactPage } from '../modules/p2'
+import { PreviewPage } from '../modules/d3'
+import { HandoffPage } from '../modules/d4'
+import { BookshelfPage } from '../modules/d6'
 import { ProcessPage } from '../modules/p1'
 
 /**
@@ -25,6 +29,10 @@ export const MODULE_PAGES: Record<string, ComponentType> = {
   writing: WritingPage, // D2 Written sections and its Citations tab (S3, S4)
   review: ReviewPage, // D1 Review the report: the Bookshelf view, approvals, the Word document (S5)
   setup: SetupPage, // D5 Report setup, first version: who wrote the report and how it is published
+  impact: ImpactPage, // P2
+  preview: PreviewPage, // D3
+  handoff: HandoffPage, // D4
+  bookshelf: BookshelfPage, // D6
 }
 
 /** Whether the module of this route segment has a page (not the placeholder). */

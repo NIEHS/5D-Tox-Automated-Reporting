@@ -29,7 +29,7 @@ function groupsFor(kind: SessionKind | (string & {})): readonly ('data' | 'compu
  * report, they offer the choice of its studies (the demo path, spec §4), or
  * say why a report has none of its own (Study files, M2 spec §2).
  */
-const REPORT_OFFERS_ITS_STUDIES = new Set(['files', 'dataset', 'data-review', 'process'])
+const REPORT_OFFERS_ITS_STUDIES = new Set(['files', 'dataset', 'data-review', 'process', 'impact'])
 
 function StudyMenu({ studyId, kind, current, onPick }: { studyId: string; kind: string; current?: string; onPick?: () => void }) {
   const groups = groupsFor(kind).map((g) => ({
