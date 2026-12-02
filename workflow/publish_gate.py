@@ -239,6 +239,7 @@ def text_pending(store, dtxsid: str, sections: dict) -> list[dict]:
     """Every "[Placeholder: …]" / "[… pending]" marker in the text the report
     prints from this session: its saved sections and the text Process kept."""
     from rendering.render_common import scan_pending_markers
+    from pipeline.study_details import LABELS, named_in
 
     seen: set[tuple[str, str]] = set()
     out: list[dict] = []
@@ -249,9 +250,14 @@ def text_pending(store, dtxsid: str, sections: dict) -> list[dict]:
                 continue
             seen.add((section, marker))
             n = sum(1 for s, _ in seen if s == section)
-            out.append({"section_key": f"pending:text:{section}:{n}", "reason": "pending",
-                        "where": "text", "section": section, "marker": marker,
-                        "what": marker.strip("[]").removeprefix("Placeholder:").strip()})
+            entry = {"section_key": f"pending:text:{section}:{n}", "reason": "pending",
+                     "where": "text", "section": section, "marker": marker,
+                     "what": marker.strip("[]").removeprefix("Placeholder:").strip()}
+            # The details a person states in the study facts workbook to
+            # clear it (pipeline.study_details), when it is one of theirs.
+            if named := named_in(marker):
+                entry["details"] = [{"key": k, "label": LABELS[k]} for k in named]
+            out.append(entry)
 
     for key in sorted(sections):
         scan(key, sections[key])

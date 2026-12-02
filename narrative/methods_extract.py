@@ -253,9 +253,13 @@ def extract_methods_context(
     integrated: dict | None = None,
     method=None,
     apical_bmd_method: dict | None = None,
+    details: dict | None = None,
 ) -> MethodsContext:
     """
     Build a MethodsContext from all available data sources.
+
+    ``details``: what no data file records, stated in the study facts workbook
+    (pipeline.study_details.stated); printed as written.
 
     This is the main entry point for extracting study metadata that drives
     both the LLM prompt and the conditional subsection logic.

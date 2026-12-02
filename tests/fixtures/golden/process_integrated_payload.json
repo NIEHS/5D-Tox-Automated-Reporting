@@ -74,6 +74,7 @@
       "clin_chem_endpoints": [],
       "constant_variance": null,
       "curve_fit_prefilter": null,
+      "details": null,
       "dose_groups": [],
       "dose_unit": "mg/kg",
       "dose_unit_source": "stated",

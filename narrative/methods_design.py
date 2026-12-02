@@ -24,6 +24,7 @@ from __future__ import annotations
 from narrative.methods_models import MethodsContext, MethodsSection
 from narrative.narrative_helpers import _format_dose_list, _join_oxford
 from narrative.sources import cite_boilerplate
+from pipeline.study_details import fill
 
 # Subsections built from the data or the record of a computation (this module
 # and methods_analysis), never requested from the LLM.
@@ -38,6 +39,18 @@ def _facts(ctx: MethodsContext) -> dict:
 def _placeholder(items: list[str]) -> str:
     return (f"[Placeholder: {_join_oxford(items)} "
             f"{'is' if len(items) == 1 else 'are'} not in the study data]")
+
+
+def _stated_then_missing(ctx: MethodsContext, keys: list[str],
+                         also_missing: tuple[str, ...] = ()) -> list[str]:
+    """What a subsection prints for the details no data file records: the
+    sentences a person stated in the study facts workbook, as written, then
+    one placeholder naming those still missing (pipeline.study_details)."""
+    from pipeline.study_details import place
+
+    said, missing = place(ctx.details, keys)
+    missing = list(also_missing) + missing
+    return said + ([_placeholder(missing)] if missing else [])
 
 
 def _dose_sentence_list(ctx: MethodsContext) -> str:
@@ -93,9 +106,8 @@ def build_study_design(ctx: MethodsContext, introduce: bool = True) -> list[str]
         f"Core animals were euthanized on study day {days}, the day after the final "
         f"{'exposure' if facts.get('route') == 'inhaled' else 'dose'}.")
 
-    missing = ["the animal source", "age at receipt", "quarantine",
-                "the randomization procedure"]
-    return [" ".join(sentences) + " " + _placeholder(missing)]
+    return [" ".join(sentences + _stated_then_missing(
+        ctx, ["animalSource", "ageAtReceipt", "quarantine", "randomization"]))]
 
 
 def build_dose_selection(ctx: MethodsContext, introduce: bool = True) -> list[str]:
@@ -112,8 +124,7 @@ def build_dose_selection(ctx: MethodsContext, introduce: bool = True) -> list[st
             f"{'exposure concentrations' if is_air_concentration(ctx.dose_unit) else 'dose levels'} "
             f"from {low} to {top} {ctx.dose_unit}, "
             f"with {_dose_spacing_phrase(ctx)}.")
-    return [" ".join(sentences + [_placeholder(
-        ["the rationale for the top dose, the lowest dose and the dose spacing"])])]
+    return [" ".join(sentences + _stated_then_missing(ctx, ["doseRationale"]))]
 
 
 def build_chemistry(ctx: MethodsContext, introduce: bool = True) -> list[str]:
@@ -131,17 +142,16 @@ def build_chemistry(ctx: MethodsContext, introduce: bool = True) -> list[str]:
     vehicle = vehicle_phrase(_facts(ctx))
     if vehicle:
         sentences.append(f"Dose formulations were prepared {vehicle}.")
-    missing = ["the test article source and lot", "identity and purity analyses",
-               "storage conditions"]
+    keys = ["articleSourceLot", "identityPurity", "storageConditions"]
     if is_air_concentration(ctx.dose_unit):
         # Inhalation: no vehicle or formulations; the atmosphere is generated
         # and its concentration monitored instead.
-        missing.append("exposure generation and chamber concentration monitoring")
+        keys.append("exposureGeneration")
+        also = ()
     else:
-        if not vehicle:
-            missing.append("the vehicle")
-        missing.append("dose formulation analyses")
-    return [" ".join(sentences + [_placeholder(missing)])]
+        also = () if vehicle else ("the vehicle",)
+        keys.append("formulationAnalyses")
+    return [" ".join(sentences + _stated_then_missing(ctx, keys, also))]
 
 
 def _build_bmd_apical(ctx: MethodsContext, introduce: bool = True) -> list[str]:
@@ -216,6 +226,9 @@ def assemble_methods_sections(
         else:
             text = llm_texts.get(key, "")
             paragraphs = [p.strip() for p in str(text).split("\n\n") if p.strip()]
+            # A placeholder the study facts workbook answers gives way to
+            # what the workbook states, as written.
+            paragraphs = [fill(p, ctx.details) for p in paragraphs]
             paragraphs = _with_excluded_values(key, paragraphs, ctx)
         # The boilerplate sources, cited where the definitions' library says
         # (the statistical procedures at their first mention; ADR-0038).

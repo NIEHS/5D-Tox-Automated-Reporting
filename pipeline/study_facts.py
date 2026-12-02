@@ -85,7 +85,7 @@ def allowed_values() -> dict[str, list]:
 # ---------------------------------------------------------------------------
 
 def template(path, *, study: str, stated: dict | None = None,
-             recorded: dict | None = None) -> Path:
+             recorded: dict | None = None, details: dict | None = None) -> Path:
     """Write the study facts workbook for a person to fill in and bring back.
 
     ``stated``: what is stated now (study_design.json's fields) — written into
@@ -93,7 +93,11 @@ def template(path, *, study: str, stated: dict | None = None,
     ``recorded``: what the study's workbooks record, by the same keys — said
     beside the fact, whose Value is left empty: a statement never overrides
     the study's own record, so there is nothing to state there.
+    ``details``: the details of the Materials and Methods stated now
+    (pipeline.study_details) — listed after the facts, each a row of its own.
     """
+    from pipeline import study_details
+
     stated, recorded = stated or {}, recorded or {}
     allowed = allowed_values()
     rows = []
@@ -106,8 +110,14 @@ def template(path, *, study: str, stated: dict | None = None,
         rows.append({"key": key, "label": label, "help": help_text,
                      "value": None if recorded.get(key) is not None else stated.get(key),
                      "allowed": allowed.get(key)})
+    for d in study_details.DETAILS:
+        rows.append({"key": d.key, "label": f"Methods: {d.label}",
+                     "help": f"{d.help} {study_details.HOW}",
+                     "value": (details or {}).get(d.key), "allowed": None})
     notes = [
         f"Study facts of {study}: what none of the study's data files records.",
+        "The rows named \"Methods: …\" are details the Materials and Methods print. Each "
+        "one left empty prints as a placeholder, which holds publishing.",
         "Fill in the Value column, save, and bring this file into the study with its "
         "other files. To change a fact later, change it here and bring the file in again.",
         "Do not change the Key column or the name of this sheet.",
@@ -121,15 +131,28 @@ def template(path, *, study: str, stated: dict | None = None,
 
 def read(path) -> tuple[dict, list[str]]:
     """The fields the workbook states, as study_design.json holds them, and
-    why it cannot be taken as it is (in words a person reads).  A workbook
-    with any problem states nothing: half a statement is not taken."""
+    why it cannot be taken as it is (``read_all`` without the details)."""
+    fields, _, problems = read_all(path)
+    return fields, problems
+
+
+def read_all(path) -> tuple[dict, dict, list[str]]:
+    """The fields and the Methods details the workbook states, as
+    study_design.json holds them ("fields", "details"), and why it cannot be
+    taken as it is (in words a person reads).  A workbook with any problem
+    states nothing: half a statement is not taken."""
     from bmdx_pipe import VOCABULARIES
+    from pipeline import study_details
     from pipeline.study_design import design_field_errors
     from pipeline.study_parameters import STATED_FIELDS, stated_field_errors
 
     facts, problems = read_study_facts(path)
     fields: dict = {}
+    details: dict = {}
     for key, value in facts.items():
+        if key in study_details.BY_KEY:
+            details[key] = value
+            continue
         if key not in STATED_FIELDS:
             problems.append(f"{key!r} is not a study fact this application knows")
             continue
@@ -147,7 +170,10 @@ def read(path) -> tuple[dict, list[str]]:
             error = (f"{LABELS[key]}: {fields[key]!r} is not a whole number of days "
                      f"between 1 and 365")
         problems.append(error)
-    return ({} if problems else fields), problems
+    problems.extend(study_details.errors(details))
+    if problems:
+        return {}, {}, problems
+    return fields, {k: v.strip() for k, v in details.items()}, problems
 
 
 def _fp_get(fp, key):
@@ -185,20 +211,27 @@ def check(fps: dict, session_dir) -> list[dict]:
                      f"can be the study's statement."),
             files_involved=sorted(files), details={"filenames": names}))
     for fid, name in sorted(files.items(), key=lambda kv: str(kv[1])):
-        fields, problems = read(Path(session_dir) / "files" / name)
+        fields, details, problems = read_all(Path(session_dir) / "files" / name)
         if problems:
             issues.append(ValidationIssue(
                 severity="error", platform=PLATFORM, issue_type="study_facts_unreadable",
                 message=f"{name}: " + "; ".join(problems),
                 files_involved=[fid], details={"problems": problems}))
         else:
+            from pipeline import study_details
             said = [f"{LABELS[k]}: {v}" for k, v in fields.items()]
+            methods = [study_details.LABELS[k] for k in details]
+            message = (f"{name} states {len(said)} study fact(s): " + "; ".join(said)
+                       if said else f"{name} states no study fact.")
+            if methods:
+                message += (f" It states {len(methods)} detail(s) of the Materials and "
+                            f"Methods: {'; '.join(methods)}.")
+            elif not said:
+                message = f"{name} states no study fact: every Value is empty."
             issues.append(ValidationIssue(
                 severity="info", platform=PLATFORM, issue_type="study_facts_stated",
-                message=(f"{name} states {len(said)} study fact(s): " + "; ".join(said)
-                         if said else f"{name} states no study fact: every Value is empty."),
-                files_involved=[fid],
-                details={"count": len(said), "stated": said}))
+                message=message, files_involved=[fid],
+                details={"count": len(said), "stated": said, "methods_details": methods}))
     return [dataclasses.asdict(i) for i in issues]
 
 
@@ -230,10 +263,12 @@ def apply(dtxsid: str, fps: dict, store) -> dict | None:
     if len(files) != 1:
         return None
     (name,) = files.values()
-    fields, problems = read(Path(session_dir) / "files" / name)
+    fields, details, problems = read_all(Path(session_dir) / "files" / name)
     if problems:
         return None
+    from pipeline import study_details
     store.write_json(dtxsid, DESIGN_FILE, {
-        "fields": fields, "recorded_at": now_iso(), "source": {"file": name}})
+        "fields": fields, study_details.KEY: details,
+        "recorded_at": now_iso(), "source": {"file": name}})
     logger.info("%s: study facts taken from %s: %s", dtxsid, name, fields)
     return fields

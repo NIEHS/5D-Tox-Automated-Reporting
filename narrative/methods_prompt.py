@@ -533,7 +533,9 @@ def _build_subsection_guidelines(
             "One paragraph. Data availability statement: "
             "all raw and processed data are available through the NIEHS Chemical Effects "
             "in Biological Systems (CEBS) database or the study's data repository. "
-            "Provide placeholder for DOI or accession number."
+            "The deposit's DOI or accession number is not in the study data: write exactly "
+            "'[Placeholder: the data deposit's DOI or accession number is not in the study "
+            "data]'. State no DOI, accession number or address."
         ),
     }
 
