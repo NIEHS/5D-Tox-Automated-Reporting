@@ -1,0 +1,187 @@
+{
+    "id": "DTXSID6020430",
+    "kind": "report",
+    "role": "report",
+    "report": "DTXSID6020430",
+    "parent": null,
+    "say": "This report covers several studies and is rendered as one book.",
+    "related": [
+        {
+            "id": "DTXSID6020430_published",
+            "say": "The published book's own content"
+        }
+    ],
+    "waits": [],
+    "label": {
+        "status": "draft",
+        "word": "DRAFT",
+        "readiness": {
+            "ready": false,
+            "complete": false,
+            "checks": [
+                {
+                    "id": "stale_llm_sections",
+                    "say": "Whether any section written by the language model is out of date with the study's data."
+                },
+                {
+                    "id": "citations",
+                    "say": "Whether the report's citations were checked on the report as it stands, and the check found no error."
+                },
+                {
+                    "id": "comparisons",
+                    "say": "Whether a table the application computed agrees with the laboratory's own summary of it among the study's files."
+                }
+            ],
+            "items": [
+                {
+                    "id": "citations.check",
+                    "level": "block",
+                    "reason": "citations_out_of_date",
+                    "say": "The report changed after its citations were checked. Check them again on the Citations tab.",
+                    "fix": "D2"
+                },
+                {
+                    "id": "section.stale",
+                    "level": "block",
+                    "section": "summary",
+                    "reason": "data_changed",
+                    "say": "The study's data changed after this section was written. Read it again against the current data, then approve it again.",
+                    "fix": "D1",
+                    "study": "DTXSID6020430_rat"
+                },
+                {
+                    "id": "section.stale",
+                    "level": "block",
+                    "section": "summary",
+                    "reason": "data_changed",
+                    "say": "The study's data changed after this section was written. Read it again against the current data, then approve it again.",
+                    "fix": "D1",
+                    "study": "DTXSID6020430_mouse"
+                }
+            ]
+        },
+        "say": "Everything on this page is a draft: 3 things stop the report being published. Each is listed below with the page where it is settled."
+    },
+    "deliverables": [
+        {
+            "key": "docx",
+            "title": "Word document",
+            "what": "The report as a Word file, on the styles of the NIEHS report template. It is the document that is handed on for editing and review.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430/deliverables/docx/file",
+            "view_url": null,
+            "embed": false,
+            "filename": "DTXSID6020430-report-DRAFT.docx",
+            "kept": {
+                "state": "current",
+                "say": "A rendered copy is kept and matches the report as it stands: it is served at once.",
+                "rendered_at": "2026-12-02T12:40:17+00:00",
+                "size": 1974099,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "pdf",
+            "title": "PDF of the Word document",
+            "what": "The Word document converted to a PDF, page for page: how the report reads when printed. It can be read here without leaving the page.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430/deliverables/pdf/file",
+            "view_url": "/api/v2/studies/DTXSID6020430/deliverables/pdf/file?inline=1",
+            "embed": true,
+            "filename": "DTXSID6020430-report-DRAFT.pdf",
+            "kept": {
+                "state": "current",
+                "say": "A rendered copy is kept and matches the report as it stands: it is served at once.",
+                "rendered_at": "2026-12-02T12:40:21+00:00",
+                "size": 1474923,
+                "took_seconds": 70.0
+            }
+        },
+        {
+            "key": "latex_pdf",
+            "title": "PDF typeset with LaTeX",
+            "what": "The report typeset with LaTeX in the NIEHS report class: the print form that is edited in Overleaf. Its page breaks and table layout are not the Word document's; the content and the numbering are the same.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430/deliverables/latex_pdf/file",
+            "view_url": "/api/v2/studies/DTXSID6020430/deliverables/latex_pdf/file?inline=1",
+            "embed": false,
+            "filename": "DTXSID6020430-report-latex-DRAFT.pdf",
+            "kept": {
+                "state": "current",
+                "say": "A rendered copy is kept and matches the report as it stands: it is served at once.",
+                "rendered_at": "2026-12-02T12:43:26+00:00",
+                "size": 633593,
+                "took_seconds": 71.5
+            }
+        },
+        {
+            "key": "bookshelf",
+            "title": "Bookshelf page",
+            "what": "The report laid out as a page of the NCBI Bookshelf, where the published reports are read. It opens in a tab of its own.",
+            "opens": "page",
+            "url": "/Bookshelf/DTXSID6020430",
+            "view_url": null,
+            "embed": false,
+            "filename": null,
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "html",
+            "title": "Content view (web page)",
+            "what": "The report's whole content as one plain web page, without the Word layout: for reading and searching the text and the tables.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430/deliverables/html/file",
+            "view_url": "/api/v2/studies/DTXSID6020430/deliverables/html/file?inline=1",
+            "embed": false,
+            "filename": "DTXSID6020430-content-DRAFT.html",
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "jats",
+            "title": "Book file for the Bookshelf (BITS XML)",
+            "what": "The report as one XML book in the format the NCBI Bookshelf takes in. It is for the people who submit the report, not for reading.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430/deliverables/jats/file",
+            "view_url": null,
+            "embed": false,
+            "filename": "DTXSID6020430-book-DRAFT.xml",
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "bits",
+            "title": "Bookshelf submission bundle (zip)",
+            "what": "The same book split into the parts the NCBI Bookshelf ingests, with the figure files, in one zip file.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430/deliverables/bits/file",
+            "view_url": null,
+            "embed": false,
+            "filename": "DTXSID6020430-bits-bundle-DRAFT.zip",
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        }
+    ],
+    "not_built": "Not built yet: a draft mark inside the files themselves (the label is on this page and in each downloaded file's name); and a render that reports its steps while it runs (the page shows only how long it has waited). The Bookshelf page carries no draft mark of this page's either."
+}

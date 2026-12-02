@@ -1,0 +1,13 @@
+{
+    "id": "DTXSID6020430_rat",
+    "kind": "member",
+    "role": "member",
+    "report": null,
+    "parent": "DTXSID6020430",
+    "say": "This study is part of the report DTXSID6020430. The report is rendered as a whole, so its files are on the report's own page.",
+    "related": [],
+    "waits": [],
+    "label": null,
+    "deliverables": [],
+    "not_built": "Not built yet: a draft mark inside the files themselves (the label is on this page and in each downloaded file's name); and a render that reports its steps while it runs (the page shows only how long it has waited). The Bookshelf page carries no draft mark of this page's either."
+}

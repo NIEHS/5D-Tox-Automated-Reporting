@@ -1,0 +1,126 @@
+{
+    "id": "DTXSID6020430_published",
+    "kind": "companion",
+    "role": "published",
+    "report": "DTXSID6020430_published",
+    "parent": null,
+    "say": "This is the content of the published book, as it was published. It is read-only: its pages and files are shown, and nothing here changes it.",
+    "related": [
+        {
+            "id": "DTXSID6020430",
+            "say": "The report generated from the study's data"
+        }
+    ],
+    "waits": [],
+    "label": {
+        "status": "published",
+        "word": "PUBLISHED BOOK",
+        "readiness": null,
+        "say": "These are the published book's own pages and files. They are neither a draft nor a version to be approved."
+    },
+    "deliverables": [
+        {
+            "key": "docx",
+            "title": "Word document",
+            "what": "The report as a Word file, on the styles of the NIEHS report template. It is the document that is handed on for editing and review.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430_published/deliverables/docx/file",
+            "view_url": null,
+            "embed": false,
+            "filename": "DTXSID6020430_published-report.docx",
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "pdf",
+            "title": "PDF of the Word document",
+            "what": "The Word document converted to a PDF, page for page: how the report reads when printed. It can be read here without leaving the page.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430_published/deliverables/pdf/file",
+            "view_url": "/api/v2/studies/DTXSID6020430_published/deliverables/pdf/file?inline=1",
+            "embed": true,
+            "filename": "DTXSID6020430_published-report.pdf",
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more. It is made from the Word document, which is rendered first when no current copy of it is kept.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "bookshelf",
+            "title": "Bookshelf page",
+            "what": "The report laid out as a page of the NCBI Bookshelf, where the published reports are read. It opens in a tab of its own.",
+            "opens": "page",
+            "url": "/Bookshelf/DTXSID6020430_published",
+            "view_url": null,
+            "embed": false,
+            "filename": null,
+            "kept": {
+                "state": "current",
+                "say": "A rendered copy is kept and matches the report as it stands: it is served at once.",
+                "rendered_at": "2026-12-02T12:44:00+00:00",
+                "size": 1913895,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "html",
+            "title": "Content view (web page)",
+            "what": "The report's whole content as one plain web page, without the Word layout: for reading and searching the text and the tables.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430_published/deliverables/html/file",
+            "view_url": "/api/v2/studies/DTXSID6020430_published/deliverables/html/file?inline=1",
+            "embed": false,
+            "filename": "DTXSID6020430_published-content.html",
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "jats",
+            "title": "Book file for the Bookshelf (BITS XML)",
+            "what": "The report as one XML book in the format the NCBI Bookshelf takes in. It is for the people who submit the report, not for reading.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430_published/deliverables/jats/file",
+            "view_url": null,
+            "embed": false,
+            "filename": "DTXSID6020430_published-book.xml",
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        },
+        {
+            "key": "bits",
+            "title": "Bookshelf submission bundle (zip)",
+            "what": "The same book split into the parts the NCBI Bookshelf ingests, with the figure files, in one zip file.",
+            "opens": "file",
+            "url": "/api/v2/studies/DTXSID6020430_published/deliverables/bits/file",
+            "view_url": null,
+            "embed": false,
+            "filename": "DTXSID6020430_published-bits-bundle.zip",
+            "kept": {
+                "state": "none",
+                "say": "No rendered copy is kept: it is rendered when asked for. How long that takes for this report has not been timed here yet. A report over several studies takes a minute or more.",
+                "rendered_at": null,
+                "size": null,
+                "took_seconds": null
+            }
+        }
+    ],
+    "not_built": "Not built yet: a draft mark inside the files themselves (the label is on this page and in each downloaded file's name); and a render that reports its steps while it runs (the page shows only how long it has waited). The Bookshelf page carries no draft mark of this page's either. The PDF typeset with LaTeX is not offered for a published book's content: its widest tables do not typeset yet."
+}
