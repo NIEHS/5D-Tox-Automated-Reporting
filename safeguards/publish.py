@@ -60,6 +60,8 @@ _METHOD_SAY = {
     "method_unreadable": "the analysis method chosen for {session} cannot be read",
     "method_changed_since_process": (
         "{session} was processed under {processed_with}, and {chosen} is chosen now"),
+    "facts_changed_since_process": (
+        "the study facts of {session} were changed after it was processed"),
 }
 
 

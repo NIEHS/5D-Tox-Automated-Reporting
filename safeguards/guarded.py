@@ -128,6 +128,27 @@ def record_study_design(dtxsid: str, fields: dict, store) -> int:
     return _steps.record_study_design(dtxsid, fields, store)
 
 
+def state_study_facts(dtxsid: str, fields: dict, details: dict, store) -> dict:
+    """A person's statement of the study facts, filled in: usable values, no
+    fact the study's own files record otherwise, details that are sentences.
+    A study's own act (R6: a companion and a report over several studies
+    state none).  Legal in every phase — what it makes out of date is derived
+    afterwards, never refused beforehand."""
+    from pipeline import study_details
+    from safeguards.acts import require_data_session
+    from safeguards.inputs import _invalid, require_valid_design
+
+    require_data_session(dtxsid, store)
+    stated = {k: v for k, v in (fields or {}).items()
+              if v is not None and not (isinstance(v, str) and not v.strip())}
+    require_valid_design(dtxsid, stated)
+    errors = study_details.errors({k: v for k, v in (details or {}).items()
+                                   if v is not None and not (isinstance(v, str) and not v.strip())})
+    if errors:
+        raise _invalid(dtxsid, "the details of the Materials and Methods", errors)
+    return _steps.state_study_facts_step(dtxsid, stated, details or {}, store)
+
+
 def choose_method(dtxsid: str, name: str, store=None) -> dict:
     """A person's choice of the study's analysis method (C1 D1): a named
     profile fixes the study on it; ``newest`` makes it follow the newest of

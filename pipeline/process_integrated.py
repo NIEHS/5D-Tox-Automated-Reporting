@@ -1228,6 +1228,7 @@ async def _get_methods(ctx):
         method=_method(ctx),
         apical_bmd_method=ctx.apical_bmd_method,
         details=_stated_details(dtxsid),
+        stated_fields=_stated_fields(dtxsid),
     )
 
     # Build and call the LLM
@@ -1625,6 +1626,12 @@ def _resolve_compound_name(dtxsid: str) -> str:
     default; an unreadable one raises UnreadableSessionFile."""
     name = ((read_session_json(dtxsid, "identity.json") or {}).get("name") or "").strip()
     return name or "Test Compound"
+
+
+def _stated_fields(dtxsid: str) -> dict:
+    """The facts a person stated, as they stand when Process runs."""
+    from pipeline.study_parameters import stated_fields
+    return stated_fields(dtxsid)
 
 
 def _stated_details(dtxsid: str) -> dict:

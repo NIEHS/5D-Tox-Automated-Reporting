@@ -186,3 +186,132 @@ def test_the_publish_gate_names_the_details_that_clear_a_placeholder(tmp_path):
     assert list(by_marker.values()) == [
         [{"key": "animalSource", "label": "Animal source"},
          {"key": "quarantine", "label": "Quarantine"}], []]
+
+
+# ── filled in, in the application ──────────────────────────────────────────
+
+def _store(sessions_dir):
+    from workflow.store import DiskPoolStore
+    return DiskPoolStore()
+
+
+def test_the_methods_context_keeps_the_statement_it_was_built_from():
+    """extract_methods_context puts the stated details and fields on the
+    context: the Methods print the details, and the gate compares both."""
+    import inspect
+
+    from narrative import methods_extract
+    src = inspect.getsource(methods_extract.extract_methods_context)
+    assert "ctx.details = dict(details or {})" in src
+    assert "ctx.stated_fields = dict(stated_fields or {})" in src
+
+
+def test_facts_filled_in_become_the_statement_whole(sessions_dir):
+    import json
+
+    from workflow.steps import state_study_facts_step
+
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    (sessions_dir / "DTXSID1").mkdir()
+    store = _store(sessions_dir)
+    out = state_study_facts_step("DTXSID1", {"dosingDays": 5, "articleRoute": " "},
+                                 {"quarantine": " Animals were quarantined. ", "randomization": ""},
+                                 store)
+    assert out == {"fields": {"dosingDays": 5},
+                   "details": {"quarantine": "Animals were quarantined."}, "applied_to": 0}
+    doc = json.loads((sessions_dir / "DTXSID1" / "study_design.json").read_text())
+    assert doc["source"] == {"typed": True}
+    # the whole statement is replaced: what is left out is no longer stated
+    state_study_facts_step("DTXSID1", {"dosingSchedule": "once daily"}, {}, store)
+    doc = json.loads((sessions_dir / "DTXSID1" / "study_design.json").read_text())
+    assert (doc["fields"], doc["details"]) == ({"dosingSchedule": "once daily"}, {})
+
+
+def test_a_workbook_among_the_files_is_the_statement_and_is_not_typed_over(sessions_dir):
+    import json
+
+    import pytest
+    from workflow.errors import StepError
+    from workflow.steps import state_study_facts_step
+
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    session = sessions_dir / "DTXSID1"
+    (session / "files").mkdir(parents=True)
+    (session / "files" / "facts.xlsx").write_bytes(b"x")
+    (session / "study_design.json").write_text(json.dumps(
+        {"fields": {"dosingDays": 5}, "source": {"file": "facts.xlsx"}}))
+    with pytest.raises(StepError) as refused:
+        state_study_facts_step("DTXSID1", {"dosingDays": 4}, {}, _store(sessions_dir))
+    assert refused.value.status_code == 409 and "facts.xlsx" in refused.value.message
+    # the workbook taken out: the page states the facts again
+    (session / "files" / "facts.xlsx").unlink()
+    state_study_facts_step("DTXSID1", {"dosingDays": 4}, {}, _store(sessions_dir))
+
+
+def test_the_older_way_of_stating_a_fact_keeps_the_details(sessions_dir):
+    import json
+
+    from workflow.steps import record_study_design
+
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    (sessions_dir / "DTXSID1").mkdir()
+    (sessions_dir / "DTXSID1" / "study_design.json").write_text(json.dumps(
+        {"fields": {}, "details": {"quarantine": "Animals were quarantined."}}))
+    record_study_design("DTXSID1", {"dosingDays": 5}, _store(sessions_dir))
+    doc = json.loads((sessions_dir / "DTXSID1" / "study_design.json").read_text())
+    assert doc["details"] == {"quarantine": "Animals were quarantined."}
+    assert doc["fields"] == {"dosingDays": 5}
+
+
+def test_facts_changed_after_process_hold_publishing(sessions_dir):
+    import json
+
+    from workflow import publish_gate
+    from workflow.publish_checks import check_of
+
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    session = sessions_dir / "DTXSID1"
+    session.mkdir()
+    store = _store(sessions_dir)
+    statement = {"fields": {"dosingDays": 5}, "details": {"quarantine": "Animals were quarantined."}}
+    (session / "study_design.json").write_text(json.dumps(statement))
+    # results recorded before statements were kept: not held against it
+    (session / "_cache_methods_0.json").write_text(json.dumps({"context": {"method_profile": "x"}}))
+    assert publish_gate.facts_blockers(store, "DTXSID1") == []
+    (session / "_cache_methods_0.json").write_text(json.dumps({"context": {
+        "stated_fields": statement["fields"], "details": statement["details"]}}))
+    assert publish_gate.facts_blockers(store, "DTXSID1") == []
+    statement["details"]["quarantine"] = "Animals were quarantined for 11 days."
+    statement["fields"]["dosingSchedule"] = "once daily"
+    (session / "study_design.json").write_text(json.dumps(statement))
+    blocker, = publish_gate.facts_blockers(store, "DTXSID1")
+    assert blocker == {"section_key": "facts", "reason": "facts_changed_since_process",
+                       "changed": ["dosingSchedule", "quarantine"]}
+    assert check_of(blocker) == "method"
+
+
+def test_the_guard_takes_only_a_usable_statement_of_a_study_of_its_own(sessions_dir):
+    import json
+
+    import pytest
+    from safeguards import guarded
+    from safeguards.refusals import Refused
+
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    (sessions_dir / "DTXSID1").mkdir()
+    store = _store(sessions_dir)
+    # legal before any file is brought in
+    out = guarded.state_study_facts("DTXSID1", {"dosingDays": 5, "articleRoute": ""},
+                                    {"quarantine": "Animals were quarantined."}, store)
+    assert out["fields"] == {"dosingDays": 5}
+    for fields, details in (({"dosingDays": 0}, {}), ({"dosingSchedule": "sometimes"}, {}),
+                            ({"nope": "x"}, {}), ({}, {"quarantine": 7}), ({}, {"nope": "Text."})):
+        with pytest.raises(Refused):
+            guarded.state_study_facts("DTXSID1", fields, details, store)
+    doc = json.loads((sessions_dir / "DTXSID1" / "study_design.json").read_text())
+    assert doc["fields"] == {"dosingDays": 5}                       # a refusal changed nothing
+    # a report over several studies states no facts of its own
+    (sessions_dir / "DTXSID2").mkdir()
+    (sessions_dir / "DTXSID2" / "studies.json").write_text(json.dumps({"rat": "DTXSID2_rat"}))
+    with pytest.raises(Refused):
+        guarded.state_study_facts("DTXSID2", {"dosingDays": 5}, {}, store)

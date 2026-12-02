@@ -194,6 +194,29 @@ def method_blockers(store, dtxsid: str) -> list[dict]:
     return []
 
 
+def facts_blockers(store, dtxsid: str) -> list[dict]:
+    """The study facts a person states (the fields and the details of the
+    Materials and Methods) are the ones the last Process ran under: its
+    Methods results record the statement they were written from.  Results
+    recorded before statements were kept there are not held against it."""
+    from pipeline import study_details
+    from pipeline.study_parameters import stated_fields
+
+    for doc in _cached(store, dtxsid, "methods"):
+        context = doc.get("context") if isinstance(doc, dict) else None
+        if not isinstance(context, dict) or context.get("stated_fields") is None:
+            continue
+        then = (context.get("stated_fields") or {}, context.get("details") or {})
+        now = (stated_fields(dtxsid, store), study_details.stated(dtxsid, store))
+        if then != now:
+            changed = sorted({k for a, b in zip(then, now) for k in set(a) | set(b)
+                              if a.get(k) != b.get(k)})
+            return [{"section_key": "facts", "reason": "facts_changed_since_process",
+                     "changed": changed}]
+        return []
+    return []
+
+
 def processed_with(store, dtxsid: str) -> str | None:
     """The method profile the last Process ran under, as its Methods results
     record it; None when they record none (nothing to compare)."""
@@ -346,6 +369,7 @@ def _data_blockers(store, dtxsid: str, catalog_titles, *, owns, stale: frozenset
     if not processed:
         out.append({"section_key": "study", "reason": "study_not_processed"})
     out += method_blockers(store, dtxsid)
+    out += facts_blockers(store, dtxsid)
     sections = store.read_section_dicts(dtxsid)
     if processed:
         out += text_pending(store, dtxsid, sections)
