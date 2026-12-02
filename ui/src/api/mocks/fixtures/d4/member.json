@@ -1,0 +1,43 @@
+{
+ "id": "DTXSID6020430_rat",
+ "role": "member",
+ "say": "This study is part of the report DTXSID6020430. Its text is handed out with that report, from the report's own Word and Overleaf page.",
+ "whose_say": "This study is part of the report DTXSID6020430. Its text is handed out with that report, from the report's own Word and Overleaf page.",
+ "report": "DTXSID6020430",
+ "members": [],
+ "hands_out": false,
+ "waits_on": [],
+ "draft": null,
+ "publish": null,
+ "kinds": [],
+ "takes": "Making the file renders the whole report, which can take a minute or two. The page waits.",
+ "acts": {
+  "hand_out": {
+   "allowed": false,
+   "say": "This study is part of the report DTXSID6020430. Its text is handed out with that report, from the report's own Word and Overleaf page."
+  }
+ },
+ "handouts": [],
+ "returned": {
+  "latex": {
+   "allowed": false,
+   "say": "This study is part of the report DTXSID6020430. Its text is handed out with that report, from the report's own Word and Overleaf page.",
+   "against": null,
+   "accepts": [
+    ".tex",
+    ".zip"
+   ]
+  },
+  "word": {
+   "allowed": false,
+   "say": "A Word document that comes back cannot be brought in yet. Nothing in the application compares a Word document with the report as generated, so its changes cannot be shown here."
+  }
+ },
+ "overleaf": null,
+ "not_built": [
+  "Reading a returned Word document. Nothing in the application compares a Word document with the report as generated, so a Word document that comes back cannot be shown against it here.",
+  "Bringing a returned version into the report. The comparison on this page is shown and nothing else: no section's text is replaced, no approval is changed, and the comparison is not kept.",
+  "The report changelog: one record of every version generated and every version brought back.",
+  "The automatic exchange with Overleaf. The LaTeX source is handed out and brought back as a file."
+ ]
+}

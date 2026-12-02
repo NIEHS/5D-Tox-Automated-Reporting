@@ -1,0 +1,180 @@
+{
+ "id": "DTXSID6020430",
+ "role": "report",
+ "say": "The report was last handed out as a Word document. The report has not changed since this hand-out.",
+ "whose_say": null,
+ "report": null,
+ "members": [
+  {
+   "key": "rat",
+   "id": "DTXSID6020430_rat"
+  },
+  {
+   "key": "mouse",
+   "id": "DTXSID6020430_mouse"
+  }
+ ],
+ "hands_out": true,
+ "waits_on": [],
+ "draft": {
+  "is_draft": true,
+  "blocks": 3,
+  "say": "DRAFT. 3 things found by the checks stop the report being published. What is handed out is a draft: the file's name says so, the document itself does not."
+ },
+ "publish": {
+  "ready": false,
+  "complete": false,
+  "checks": [
+   {
+    "id": "stale_llm_sections",
+    "say": "Whether any section written by the language model is out of date with the study's data."
+   },
+   {
+    "id": "citations",
+    "say": "Whether the report's citations were checked on the report as it stands, and the check found no error."
+   },
+   {
+    "id": "comparisons",
+    "say": "Whether a table the application computed agrees with the laboratory's own summary of it among the study's files."
+   }
+  ],
+  "items": [
+   {
+    "id": "citations.check",
+    "level": "block",
+    "reason": "citations_out_of_date",
+    "say": "The report changed after its citations were checked. Check them again on the Citations tab.",
+    "fix": "D2"
+   },
+   {
+    "id": "section.stale",
+    "level": "block",
+    "section": "summary",
+    "reason": "data_changed",
+    "say": "The study's data changed after this section was written. Read it again against the current data, then approve it again.",
+    "fix": "D1",
+    "study": "DTXSID6020430_rat"
+   },
+   {
+    "id": "section.stale",
+    "level": "block",
+    "section": "summary",
+    "reason": "data_changed",
+    "say": "The study's data changed after this section was written. Read it again against the current data, then approve it again.",
+    "fix": "D1",
+    "study": "DTXSID6020430_mouse"
+   }
+  ]
+ },
+ "kinds": [
+  {
+   "kind": "word",
+   "title": "Word document",
+   "describes": "The report as a Word document (.docx), on the report template's styles. Edited in Word."
+  },
+  {
+   "kind": "latex",
+   "title": "LaTeX source for Overleaf",
+   "describes": "The report as a LaTeX project (.zip): uploaded to Overleaf as a new project and edited there. The report's text is in report.tex."
+  }
+ ],
+ "takes": "Making the file renders the whole report, which can take a minute or two. The page waits.",
+ "acts": {
+  "hand_out": {
+   "allowed": true,
+   "say": null
+  }
+ },
+ "handouts": [
+  {
+   "n": 2,
+   "kind": "word",
+   "title": "Word document",
+   "at": "2026-12-02T12:42:19.272574+00:00",
+   "draft": true,
+   "blocks": 3,
+   "bytes": 1974099,
+   "report_mark": "f559f93e",
+   "file_mark": "fbf40280",
+   "current": true,
+   "say": "The report has not changed since this hand-out.",
+   "file": {
+    "href": "/api/v2/studies/DTXSID6020430/handoff/handouts/2/file",
+    "name": "DTXSID6020430-report-DRAFT.docx"
+   },
+   "compares": false
+  },
+  {
+   "n": 1,
+   "kind": "latex",
+   "title": "LaTeX source for Overleaf",
+   "at": "2026-12-02T12:41:12.408169+00:00",
+   "draft": true,
+   "blocks": 3,
+   "bytes": 655621,
+   "report_mark": "f559f93e",
+   "file_mark": "a74671e5",
+   "current": true,
+   "say": "The report has not changed since this hand-out.",
+   "file": {
+    "href": "/api/v2/studies/DTXSID6020430/handoff/handouts/1/file",
+    "name": "DTXSID6020430-overleaf-project-DRAFT.zip"
+   },
+   "compares": true
+  }
+ ],
+ "returned": {
+  "latex": {
+   "allowed": true,
+   "against": 1,
+   "accepts": [
+    ".tex",
+    ".zip"
+   ],
+   "say": "The report body edited in Overleaf (report.tex, or the source archive Overleaf gives) is compared with the report as handed out in hand-out 1, section by section. Nothing is changed by it."
+  },
+  "word": {
+   "allowed": false,
+   "say": "A Word document that comes back cannot be brought in yet. Nothing in the application compares a Word document with the report as generated, so its changes cannot be shown here."
+  }
+ },
+ "overleaf": {
+  "available": false,
+  "say": "The automatic exchange with Overleaf is not available in this installation: No GitHub repository is bound to this report. The automatic exchange goes through a GitHub repository that the Overleaf project syncs with (by the application's naming, daniel-sciome/DTXSID6020430-5D-Tox). The server holds no working copy of a repository for this report. The server is not signed in to GitHub, so it can neither create a repository nor send to one. Whether GitHub can be reached from this server is not tested here. The hand-off by file works without any of it.",
+  "needs": [
+   {
+    "id": "repository",
+    "met": false,
+    "say": "No GitHub repository is bound to this report. The automatic exchange goes through a GitHub repository that the Overleaf project syncs with (by the application's naming, daniel-sciome/DTXSID6020430-5D-Tox)."
+   },
+   {
+    "id": "working_copy",
+    "met": false,
+    "say": "The server holds no working copy of a repository for this report."
+   },
+   {
+    "id": "github_command",
+    "met": true,
+    "say": "The GitHub command-line tool is installed on the server."
+   },
+   {
+    "id": "github_sign_in",
+    "met": false,
+    "say": "The server is not signed in to GitHub, so it can neither create a repository nor send to one."
+   }
+  ],
+  "by_file": [
+   "Hand out the LaTeX source below and download the file.",
+   "In Overleaf: New Project, then Upload Project, and choose the file.",
+   "Edit the text in report.tex. The lines that begin with %% rlm: mark the report's sections: they are left as they are.",
+   "In Overleaf: Menu, then Download Source. Bring the downloaded file (or its report.tex) back on this page."
+  ],
+  "earlier_edits": null
+ },
+ "not_built": [
+  "Reading a returned Word document. Nothing in the application compares a Word document with the report as generated, so a Word document that comes back cannot be shown against it here.",
+  "Bringing a returned version into the report. The comparison on this page is shown and nothing else: no section's text is replaced, no approval is changed, and the comparison is not kept.",
+  "The report changelog: one record of every version generated and every version brought back.",
+  "The automatic exchange with Overleaf. The LaTeX source is handed out and brought back as a file."
+ ]
+}

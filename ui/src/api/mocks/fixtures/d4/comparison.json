@@ -1,0 +1,119 @@
+{
+ "id": "DTXSID6020430",
+ "name": "report.tex",
+ "against": {
+  "n": 1,
+  "at": "2026-12-02T12:41:12.408169+00:00",
+  "report_mark": "f559f93e"
+ },
+ "identical": false,
+ "parts_compared": 162,
+ "changes": [
+  {
+   "id": "abstract",
+   "title": "Abstract",
+   "within": [],
+   "counts": {
+    "changed": 1,
+    "removed": 0,
+    "added": 0
+   },
+   "say": "1 line changed",
+   "lines": [
+    {
+     "op": "changed",
+     "parts": [
+      {
+       "op": "same",
+       "text": "\\noindent\\textbf{Summary.} "
+      },
+      {
+       "op": "removed",
+       "text": "Taken together,"
+      },
+      {
+       "op": "added",
+       "text": "Overall,"
+      },
+      {
+       "op": "same",
+       "text": " in rats, the most sensitive gene set and apical endpoint BMD (BMDL) values that could be reliably determined occurred at 29.8 (25.3) and 57.9 (29.9) ppm, respectively. In mice, the most sensitive gene set and apical endpoint BMD (BMDL) values that could be reliably determined occurred at 1.5 (0.5) and 33.4 (10.9) ppm, respectively."
+      }
+     ]
+    }
+   ],
+   "more_lines": 0
+  },
+  {
+   "id": "background",
+   "title": "Background",
+   "within": [],
+   "counts": {
+    "changed": 1,
+    "removed": 0,
+    "added": 0
+   },
+   "say": "1 line changed",
+   "lines": [
+    {
+     "op": "changed",
+     "parts": [
+      {
+       "op": "same",
+       "text": "1,2-Dichlorobenzene (CASRN: 95-50-1; DTXSID: DTXSID6020430; PubChem CID: 7239) is a chlorinated aromatic "
+      },
+      {
+       "op": "removed",
+       "text": "hydrocarbon.\\textsuperscript{1,2}"
+      },
+      {
+       "op": "added",
+       "text": "hydrocarbon, a colorless liquid.\\textsuperscript{1,2}"
+      },
+      {
+       "op": "same",
+       "text": " It serves as a chemical intermediate in the synthesis of 3,4-dichloroaniline and related herbicides including propanil, diuron, and neburon, and is employed as an industrial solvent for toluene diisocyanate, a heat transfer liquid in closed-loop thermal systems, and a degreasing agent in metal degreasing operations.\\textsuperscript{3} It is also used as a paint solvent, paint remover, cylinder lubricant, and a solvent for waxes, gums, resins, tars, rubber, oils, and asphalts.\\textsuperscript{1} In manufacturing, 1,2-dichlorobenzene is produced industrially by chlorination of benzene or monochlorobenzene in the presence of a catalyst, yielding mixtures of isomers and compounds with varying degrees of chlorination as byproducts; it is also synthesized by the Sandmeyer procedure from the appropriate chloroaniline.\\textsuperscript{1} The EPA CompTox Chemicals Dashboard identifies its functional use categories as intermediate and solvent.\\textsuperscript{2} Industrial products containing 1,2-dichlorobenzene include degreasing formulations, industrial paint strippers, industrial deodorants for garbage and sewage treatment, engine cleaners, and de-inking solvents.\\textsuperscript{3} Consumer products include deodorant preparations and, historically, insecticidal aerosol formulations used to control peach tree borers, bark beetles, grubs, termites, mites, and other insects in poultry houses and animal sleeping quarters; its registration as a pesticide in the United States has since been cancelled, and no registered pesticide products currently contain the active ingredient.\\textsuperscript{1,3} Occupational exposure to 1,2-dichlorobenzene can occur during its manufacture and during end-use applications, with inhalation representing the primary route of occupational exposure for chemical plant operators, solvent handlers, and workers in dye and herbicide manufacturing facilities.\\textsuperscript{4} Consumer and residential exposure is expected to be low given the absence of current household product uses.\\textsuperscript{4} Environmental releases may occur through waste streams associated with its use as a solvent and chemical intermediate, and its former use as a herbicide, insecticide, and soil fumigant resulted in direct environmental release; if released to air, 1,2-dichlorobenzene exists solely in the vapor phase and may undergo long-range atmospheric transport before degradation.\\textsuperscript{1}"
+      }
+     ]
+    }
+   ],
+   "more_lines": 0
+  },
+  {
+   "id": "mm-clin-obs",
+   "title": "Clinical Observations",
+   "within": [
+    "Materials and Methods",
+    "Clinical Examinations and Sample Collection"
+   ],
+   "counts": {
+    "changed": 0,
+    "removed": 0,
+    "added": 1
+   },
+   "say": "1 line added",
+   "lines": [
+    {
+     "op": "added",
+     "parts": [
+      {
+       "op": "added",
+       "text": "An added paragraph about cage-side observations."
+      }
+     ]
+    }
+   ],
+   "more_lines": 0
+  }
+ ],
+ "structure": [
+  {
+   "kind": "missing",
+   "id": "table-organ-weight",
+   "say": "Table 3. Summary of Select Organ Weights of Female Rats and Mice Exposed to 1,2-Dichlorobenzene for Five Days: its section marks are gone from the returned version, so its text cannot be told from its neighbors'."
+  }
+ ],
+ "say": "The text of 3 parts of the report was changed. 1 thing in the returned version could not be compared part by part.",
+ "kept_say": "Nothing was changed by this comparison and it is not kept: bringing a returned version into the report is not built.",
+ "source_say": "The text is shown as LaTeX source, as it is in report.tex."
+}
