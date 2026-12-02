@@ -76,6 +76,10 @@ from document_model.document_tree import (
 from document_model.render_capabilities import (
     content_item_landscape_requested,
     content_item_break_requested,
+    landscape_requested,
+)
+from rendering.latex_table_fit import (
+    NO_BREAK_SPACES, fit_columns, fitted_colspec, group_label, prose_shrunk_illegible,
 )
 from rendering.render_common import (
     supplied_files,
@@ -205,6 +209,26 @@ _UNICODE_TO_LATEX: list[tuple[str, str]] = [
     # silently drops it (the strain "(Hsd:Sprague Dawley® SD®)" on the cover
     # would lose both marks).  textcomp (loaded via lmodern/T1) provides it.
     ("®", r"\textregistered{}"),
+    # Characters of a published book's text (and of text taken from the
+    # agencies' pages) that Latin Modern Roman has no glyph for: each was
+    # dropped from the PDF with only a "Missing character" line in the log.
+    # The text is not rewritten; the page prints what the character denotes.
+    # GREEK QUESTION MARK (U+037E): canonically the semicolon, and a semicolon
+    # is what the books' gene lists mean by it ("Cyp1a1; Cyp1b1").
+    ("\u037e", ";"),
+    # Greek kappa ("NF-κB"), lambda (a wavelength) and mu ("μg", the micro
+    # sign's Greek twin).
+    ("κ", r"\ensuremath{\kappa}"),
+    ("λ", r"\ensuremath{\lambda}"),
+    ("μ", r"\textmu{}"),
+    # PRIME (U+2032: "3′-end", "17′") and EM SPACE (U+2003), in other books.
+    ("\u2032", r"\ensuremath{'}"),
+    ("\u2003", r"\hspace{1em}"),
+    # Superscript plus ⁺ (U+207A), beside the superscript minus above ("Na⁺").
+    ("⁺", r"\textsuperscript{+}"),
+    # LEFT-TO-RIGHT MARK (U+200E): a formatting character with no glyph in any
+    # font; it prints as nothing, which is what is emitted.
+    ("\u200e", ""),
 ]
 
 
@@ -583,7 +607,20 @@ def _compact(built: dict, table: str) -> str:
     return "{\\footnotesize\\setlength{\\tabcolsep}{3pt}\n" + table + "\n}"
 
 
-def _emit_long_matrix(node: DocNode, built: dict) -> str:
+# In the one table no type size holds otherwise (latex_table_fit's last
+# resort), a no-break space is set as a space, so the cell can break there.
+_BREAKING_SPACES = str.maketrans({ch: " " for ch in NO_BREAK_SPACES})
+
+
+def _long_note_mark(fn: dict) -> str:
+    """The letter of a lettered footnote, raised, before its text; nothing
+    for a legend or a definition."""
+    if fn.get("kind") == "lettered" and fn.get("letter"):
+        return f"\\textsuperscript{{{_escape_latex(fn['letter'])}}}"
+    return ""
+
+
+def _emit_long_matrix(node: DocNode, built: dict, *, landscape: bool = False) -> str:
     r"""
     EMIT a ``breakable`` matrix (the Appendix B animal roster: hundreds of
     (animal x tissue) rows) as a page-breaking longtable — the niehstable float
@@ -593,6 +630,16 @@ def _emit_long_matrix(node: DocNode, built: dict) -> str:
     in ``\listoftables`` — with niehs.cls's empty label format, only our
     "Table B-1. …" text prints.  Each cell is escaped exactly once (by
     _emit_tabular_row).
+
+    A matrix that states no ``col_widths`` and whose cells do not fit the line
+    (a published table with a column of prose, a table of many value columns)
+    is laid out by rendering.latex_table_fit: wrapping columns that share the
+    line, in a smaller type when that keeps its values whole.  With ``l``
+    columns such a table ran off the page, and past TeX's largest dimension
+    the compile stopped.  ``landscape`` says which line it is fitted to.
+
+    A group row (``**Rats**`` in its first cell) is a bold heading across the
+    table, as the float path sets it; it used to print with its asterisks.
     """
     head_rows = matrix_head_rows(built)
     rows = [[c if isinstance(c, list) else str(c) for c in r] for r in built.get("rows", [])]
@@ -601,8 +648,13 @@ def _emit_long_matrix(node: DocNode, built: dict) -> str:
     caption, rich = matrix_caption(node, built if built.get("caption") else
                                    dict(built, caption=node.title or ""))
     caption = _render_inline(rich) if rich else caption
-    colspec = _matrix_colspec(built, ncols, " ".join("l" for _ in range(ncols)))
+    fit = None if built.get("col_widths") else fit_columns(
+        head_rows, rows, ncols, landscape=landscape)
+    colspec = fitted_colspec(fit) if fit else _matrix_colspec(
+        built, ncols, " ".join("l" for _ in range(ncols)))
     header_cells = " \\\\\n".join(" & ".join(_cell_latex(h) for h in r) for r in head_rows)
+    if fit and fit["break_no_break_spaces"]:
+        header_cells = header_cells.translate(_BREAKING_SPACES)
     col_head = "\\toprule\n" + header_cells + " \\\\\n\\midrule\n"
     # Inside an appendix the caption takes an empty short form so it stays out
     # of the front-matter \listoftables (the appendix's own list carries it).
@@ -613,18 +665,30 @@ def _emit_long_matrix(node: DocNode, built: dict) -> str:
         + col_head + "\\endfirsthead\n"
         + col_head + "\\endhead\n"
     )
-    body = "\n".join(_emit_tabular_row(r) for r in rows)
-    if built.get("col_widths"):
+    size = fit["size"] if fit else ""
+    body = "\n".join(
+        _emit_tabular_row(r) if group_label(r) is None else
+        f"\\multicolumn{{{ncols}}}{{l}}{{{size}\\textbf{{{_escape_latex(group_label(r))}}}}} \\\\"
+        for r in rows)
+    if built.get("col_widths") or fit:
         # Long identifiers (file and analysis names) may break after an
         # underscore inside a fixed-width column.
         body = body.replace("\\_", "\\_\\allowbreak{}")
-    # A longtable has no threeparttable notes; footnotes follow it as small text.
+    if fit and fit["break_no_break_spaces"]:
+        body = body.translate(_BREAKING_SPACES)
+    # A longtable has no threeparttable notes; footnotes follow it as small
+    # text, a lettered one behind its letter (the mark the cells refer to).
     notes = "".join(
-        "\n\n{\\footnotesize " + _cell_latex(fn.get("text") or "") + "\\par}"
+        "\n\n{\\footnotesize " + _long_note_mark(fn) + _cell_latex(fn.get("text") or "") + "\\par}"
         for fn in built.get("footnotes") or []
         if isinstance(fn, dict) and fn.get("text")
     )
-    return _compact(built, head + body + "\n\\bottomrule\n\\end{longtable}") + notes
+    table = head + body + "\n\\bottomrule\n\\end{longtable}"
+    if fit and fit["size"]:
+        # The smaller type is in the column specification (the caption keeps
+        # its size); only the narrower column gap is set around the table.
+        table = f"{{\\setlength{{\\tabcolsep}}{{{fit['tabcolsep']:g}pt}}\n{table}\n}}"
+    return _compact(built, table) + notes
 
 
 def _render_tables_list(node: DocNode, data: dict) -> str:
@@ -858,14 +922,23 @@ def _render_sample_counts_table(node: DocNode, data: dict) -> str:
     built = sample_counts_table(node, data)
     if built is None:
         return _emit_table_placeholder(node)
+    landscape = landscape_requested(
+        node.node_type, node.id, data.get("orientations"), default=node.orientation)
     if built.get("breakable"):
         # A long matrix (the animal roster) must paginate: longtable, not a float.
-        return _emit_long_matrix(node, built)
+        return _emit_long_matrix(node, built, landscape=landscape)
 
     head_rows = matrix_head_rows(built)
     rows = built.get("rows", [])
     ncols = max(max((len(r) for r in head_rows), default=0),
                 max((len(r) for r in rows), default=0))
+    if not built.get("col_widths") and prose_shrunk_illegible(
+            head_rows, rows, ncols, landscape=landscape):
+        # A short table with a column of prose (a published table of gene-set
+        # definitions): shrunk to the line as a float it is too small to read,
+        # and wide enough it stops the compile.  Its columns wrap instead, and
+        # wrapped it may be taller than a page, so it is set as the long form.
+        return _emit_long_matrix(node, built, landscape=landscape)
     colspec = _matrix_colspec(built, ncols, "l" + "c" * (ncols - 1) if ncols > 1 else "l")
 
     lines = [f"\\begin{{tabular}}{{{colspec}}}", "\\toprule",
