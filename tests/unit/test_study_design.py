@@ -301,3 +301,17 @@ def test_the_transcriptomic_settings_are_the_gene_expression_projects():
         parameters=params, bm2_jsons={"Body weight": apical, "Gene Expression": genomic})
     assert (ctx.bmr_type, ctx.bmr_factor) == ("Relative Deviation", 0.25)
     assert ctx.apical_bmrs == {"Body Weight": ["Standard Deviation", 1.0]}
+
+
+def test_a_strain_is_named_with_its_supplier_designation():
+    """The designations the published reports print, by strain: the title's
+    own rule (a "/…" designation is written onto the strain)."""
+    from pipeline.study_design import STRAIN_DESIGNATIONS, designated_strain
+
+    assert designated_strain("Sprague-Dawley") == "Sprague Dawley"
+    assert designated_strain("Sprague-Dawley", STRAIN_DESIGNATIONS["Sprague-Dawley"][0]) \
+        == "Sprague Dawley (Hsd:Sprague Dawley® SD®)"
+    assert designated_strain("B6D2F1", STRAIN_DESIGNATIONS["B6D2F1"][0]) == "B6D2F1/Crl"
+    from bmdx_pipe import VOCABULARIES
+    known = {s for strains in VOCABULARIES["strain"].values() for s in strains}
+    assert set(STRAIN_DESIGNATIONS) <= known

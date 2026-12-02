@@ -39,6 +39,26 @@ _SEXES = ("female", "male")
 # NIEHS spelling of the controlled-vocabulary strain names.
 _STRAIN_DISPLAY = {"Sprague-Dawley": "Sprague Dawley"}
 
+# The supplier designations the published reports print with a strain, by the
+# vocabulary's strain name (all 12 books: every rat study, and the mice of
+# NIEHS-12 and 13).  A designation is stated per study (front_matter.json
+# "strain_designation") and printed in the title; one that starts with "/" is
+# a vendor suffix written onto the strain ("B6D2F1/Crl").
+STRAIN_DESIGNATIONS = {
+    "Sprague-Dawley": ("(Hsd:Sprague Dawley® SD®)",),
+    "B6D2F1": ("/Crl",),
+}
+
+
+def designated_strain(strain: str, designation: str | None = None) -> str:
+    """A strain as a report names it, with its supplier designation when one
+    is given: "Sprague Dawley (Hsd:Sprague Dawley® SD®)", "B6D2F1/Crl"."""
+    name = _STRAIN_DISPLAY.get(strain, strain)
+    designation = (designation or "").strip()
+    if not designation:
+        return name
+    return name + designation if designation.startswith("/") else f"{name} {designation}"
+
 _SPECIES_PLURAL = {
     "rat": "rats", "mouse": "mice", "human": "humans", "rabbit": "rabbits",
     "dog": "dogs", "monkey": "monkeys", "zebrafish": "zebrafish",
