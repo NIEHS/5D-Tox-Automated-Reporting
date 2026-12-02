@@ -174,7 +174,7 @@ def _blocks(state: dict, titles: dict[tuple[str, str], str],
             found.append((item.get("study") or member["id"], item))
     out, seen = [], set()
     for owner, item in found:
-        mark = (owner, item["id"], item.get("section"), item.get("against"))
+        mark = (owner, item["id"], item.get("section"), item.get("against"), item["say"])
         if mark in seen:
             continue
         seen.add(mark)
@@ -207,7 +207,9 @@ def _approval(report: str) -> tuple[dict | None, dict, dict]:
     parts = []
     for g in groups:
         owners[g["owner"]] = g["title"]
-        rows = [r for r in g["sections"] if r.get("approvable")]
+        # the core's rule (workflow.section_catalog.approved_one_by_one): approvable
+        # and saved as a section, since nothing without a file can be approved
+        rows = [r for r in g["sections"] if r.get("approvable") and r.get("has_file", True)]
         for r in g["sections"]:
             titles[(g["owner"], r["key"])] = r["title"]
         done = sum(1 for r in rows if r.get("approved"))

@@ -48,10 +48,14 @@ class TestStudyState:
         assert state["processed"] is False
         assert {"method", "definition"} <= set(state["pins"])
         assert state["pins"]["definition"]["source"] == "study"   # NIEHS-10's own definition
-        # Nothing is stale; the one block is the citation check, which has not
-        # been made (ADR-0038) and is cleared on the Written sections page.
-        assert [(i["id"], i["reason"], i["fix"]) for i in state["readiness"]["publish"]["items"]] == [
-            ("citations.check", "citations_not_checked", "D2")]
+        # Nothing is stale. What blocks: the study is not processed, no person
+        # chose its method, and last the citation check, which has not been
+        # made (ADR-0038) and is cleared on the Written sections page.
+        blocks = [(i["id"], i["reason"], i["fix"]) for i in state["readiness"]["publish"]["items"]]
+        assert blocks[0] == ("studies.study_not_processed", "study_not_processed", "P1")
+        assert ("method.method_not_chosen", "method_not_chosen", "M5") in blocks
+        assert blocks[-1] == ("citations.check", "citations_not_checked", "D2")
+        assert "section.stale" not in [b[0] for b in blocks]
         assert "data_approval" not in state["readiness"]
         # No long act is under way (ui_api.runs), and the study is no demo pair's.
         assert state["run"] == {"in_flight": False, "started_at": None, "what": None}
@@ -100,7 +104,9 @@ class TestStudyState:
         assert resp.status_code == 200, resp.text
         members = resp.json()["members"]
         assert [(m["key"], m["exists"]) for m in members] == [("rat", True), ("mouse", False)]
-        assert members[0]["readiness"]["publish"]["ready"] is True
+        # an empty study is not ready: it is not processed
+        assert [i["id"] for i in members[0]["readiness"]["publish"]["items"]][0] == \
+            "studies.study_not_processed"
 
 
 # ---------------------------------------------------------------------------

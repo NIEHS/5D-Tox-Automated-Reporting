@@ -254,11 +254,16 @@ def test_publish_readiness_is_a_checklist_of_stale_llm_sections(session):
     state = study_state(ID, FakeStore(session, sections=sections))
     publish = state["readiness"]["publish"]
     assert publish["ready"] is False
-    # What "ready" covered, in words, and that it is not everything (until C6).
-    assert [c["id"] for c in publish["checks"]] == list(PUBLISH_CHECKS) == [
-        "stale_llm_sections", "citations", "comparisons"]
+    # What "ready" covers, in words: the core's list, which is everything
+    # publishing waits for (workflow.publish_checks).
+    from workflow import publish_checks
+    assert [c["id"] for c in publish["checks"]] == list(PUBLISH_CHECKS) == list(publish_checks.CHECKS)
+    assert {"stale_llm_sections", "citations", "comparisons", "studies", "method",
+            "pending", "approvals"} <= set(PUBLISH_CHECKS)
     assert all(c["say"] for c in publish["checks"])
-    assert publish["complete"] is PUBLISH_CHECKS_COMPLETE is False
+    assert publish["complete"] is PUBLISH_CHECKS_COMPLETE is True
+    # Every item says why in words and is one of the kinds the interface knows.
+    assert all(i["level"] == "block" and i["say"] and "fix" in i for i in publish["items"])
     # The citations have not been checked (ADR-0038): its own item, cleared on
     # the Citations tab.
     citations = [i for i in publish["items"] if i["id"] == "citations.check"]
@@ -314,7 +319,46 @@ def test_a_table_that_differs_from_the_laboratorys_summary_is_its_own_item():
     assert "PA48.pdf in 1 cell." in own["say"] and "section" not in own
     assert member["study"] == "X_mouse" and member["count"] == 3
     assert "PA48_Mice.pdf in 3 cells." in member["say"]
-    assert [c["id"] for c in publish["checks"]] == ["stale_llm_sections", "comparisons"]
+    assert [c["id"] for c in publish["checks"]] == [k for k in PUBLISH_CHECKS if k != "citations"]
+
+
+def test_every_kind_of_blocker_is_an_item_in_plain_words():
+    """No blocker the gate gives is shown as another kind (a reviewer's
+    pending decision was once listed as a section out of date), and each
+    names the page that clears it, or none when no page does."""
+    from ui_api.read_model import publish_readiness_state
+
+    blocking = [
+        {"section_key": "studies", "reason": "no_study"},
+        {"section_key": "study:X_rat", "reason": "study_not_processed", "session": "X_rat"},
+        {"section_key": "method:X_rat", "reason": "method_not_chosen", "session": "X_rat"},
+        {"section_key": "method", "reason": "method_changed_since_process",
+         "chosen": "a", "processed_with": "b"},
+        {"section_key": "definition", "reason": "definition_unreadable", "problem": "x"},
+        {"section_key": "pending:report_details:authors", "reason": "pending",
+         "where": "report_details", "part": "authors", "what": "No author is stated."},
+        {"section_key": "pending:X_rat:text:methods:0", "reason": "pending", "session": "X_rat",
+         "where": "text", "section": "methods", "marker": "[Placeholder: lot]", "what": "lot"},
+        {"section_key": "approval:summary", "reason": "not_approved", "section": "summary"},
+        {"section_key": "bmd_review:Liver|Male", "reason": "bmd_review_pending"},
+        {"section_key": "citations", "reason": "citations_failed"},
+        {"section_key": "summary", "reason": "data_changed"},
+    ]
+
+    class Engine:
+        def publish_readiness(self):
+            return {"can_publish": False, "blocking": blocking}
+
+    items = publish_readiness_state(Engine())["items"]
+    assert [(i["id"], i["fix"]) for i in items] == [
+        ("studies.no_study", "M1"), ("studies.study_not_processed", "P1"),
+        ("method.method_not_chosen", "M5"), ("method.method_changed_since_process", "P1"),
+        ("definition.unreadable", "M5"), ("pending.report_details", "D5"),
+        ("pending.text", None), ("section.not_approved", "D1"), ("bmd.review", None),
+        ("citations.check", "D2"), ("section.stale", "D1")]
+    assert all(i["say"] and i["level"] == "block" for i in items)
+    assert [i.get("study") for i in items][:3] == [None, "X_rat", "X_rat"]
+    assert "no page states it yet" in items[6]["say"]
 
 
 def test_method_pin_reports_deviations_without_running_the_machine_check(session, monkeypatch):
@@ -461,19 +505,26 @@ def test_members_are_listed_with_their_own_publish_readiness(sessions_dir, sessi
     assert (rat_m["key"], rat_m["id"], rat_m["exists"]) == ("rat", f"{ID}_rat", True)
     assert rat_m["phase"] == "EMPTY" and rat_m["processed"] is False
     assert rat_m["readiness"]["publish"]["ready"] is False
-    assert [i["section"] for i in rat_m["readiness"]["publish"]["items"]] == ["summary"]
+    assert [i["section"] for i in rat_m["readiness"]["publish"]["items"]
+            if i["id"] == "section.stale"] == ["summary"]
     assert mouse_m == {"key": "mouse", "id": f"{ID}_mouse", "exists": False}
     # A study of a report is never asked for a citation check: the report
     # prints the list, and its check covers its studies' text.
-    assert [c["id"] for c in rat_m["readiness"]["publish"]["checks"]] == ["stale_llm_sections", "comparisons"]
-    # Not folded into the report's own verdict (that is C6): the report's own
-    # block is its citation check, which has not been made.
-    assert [i["id"] for i in state["readiness"]["publish"]["items"]] == ["citations.check"]
+    assert [c["id"] for c in rat_m["readiness"]["publish"]["checks"]] == [
+        k for k in PUBLISH_CHECKS if k != "citations"]
+    # The report's own verdict folds its studies in: the study that does not
+    # exist and the one not processed block it, with its own citation check.
+    own = state["readiness"]["publish"]["items"]
+    assert {"citations.check", "studies.study_missing", "studies.study_not_processed"} <= {
+        i["id"] for i in own}
+    assert {i["study"] for i in own if i["id"].startswith("studies.")} == {f"{ID}_rat", f"{ID}_mouse"}
     from rendering.citations_validate import RECORD_FILE
     from rendering.kept_render import content_fingerprint
     (session / RECORD_FILE).write_text(json.dumps(
         {"passed": True, "content_fingerprint": content_fingerprint(ID)}))
-    assert study_state(ID)["readiness"]["publish"]["ready"] is True
+    after = study_state(ID)["readiness"]["publish"]
+    assert "citations.check" not in [i["id"] for i in after["items"]]
+    assert after["ready"] is False                      # its studies still block
     assert not (sessions_dir / f"{ID}_mouse").exists()
 
 

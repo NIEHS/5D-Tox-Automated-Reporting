@@ -62,12 +62,12 @@ def test_a_processed_study_shows_its_book_as_a_draft_and_says_why(store):
     assert view["book"] == {"shown": True, "id": STUDY, "url": f"/Bookshelf/{STUDY}",
                             "prepare_say": page_module._PREPARE_SAY}
     notice = view["notice"]
-    # the publish check is partial, so the view is a draft whatever it found
+    # the publish check is the full one (the core's list); what it found makes a draft
+    from workflow.publish_checks import CHECKS
     assert view["status"] == notice["status"] == "draft"
-    assert notice["complete"] is False and notice["title"].startswith("Draft")
-    assert notice["not_checked_say"]
-    assert [c["id"] for c in notice["checks"]] == ["stale_llm_sections", "citations",
-                                                   "comparisons"]
+    assert notice["complete"] is True and notice["title"].startswith("Draft")
+    assert notice["not_checked_say"] is None
+    assert [c["id"] for c in notice["checks"]] == list(CHECKS)
     # the citations of a new report were never checked: that blocks, and says where
     block = next(b for b in notice["blocks"] if b["id"] == "citations.check")
     assert block["fix"] == "D2" and block["study"] == STUDY and block["where"] is None
@@ -155,7 +155,7 @@ def test_a_report_over_studies_shows_one_book_and_gathers_its_studies_blocks(sto
     notice = view["notice"]
     assert notice["status"] == "draft"
     # each block once, with the session whose page clears it
-    marks = [(b["study"], b["id"], b["what"]) for b in notice["blocks"]]
+    marks = [(b["study"], b["id"], b["what"], b["say"]) for b in notice["blocks"]]
     assert len(marks) == len(set(marks))
     assert all(b["study"] in (REPORT, f"{REPORT}_rat", f"{REPORT}_mouse")
                for b in notice["blocks"])

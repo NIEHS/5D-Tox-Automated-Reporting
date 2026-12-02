@@ -257,8 +257,8 @@ export const ANSWERS = {
 }
 
 export const CLEARS = {
-  title: 'This clears the combined data',
-  agree: 'Clear the combined data and what was computed from it, and bring the files in.',
+  title: 'This clears work already done on the study',
+  agree: 'Clear it and what was computed from it, and bring the files in.',
 }
 
 export function broughtInWords(plan: { brought_in: string[]; replaced: string[] }): string {

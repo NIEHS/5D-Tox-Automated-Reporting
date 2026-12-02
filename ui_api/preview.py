@@ -93,9 +93,6 @@ DELIVERABLES: tuple[dict, ...] = (
               "when printed. It can be read here without leaving the page.")},
     {"key": "latex_pdf", "title": "PDF typeset with LaTeX", "name": "report-latex.pdf",
      "surface": None, "ext": "pdf", "media": "application/pdf", "inline": True,
-     # Not offered for a published book's content: its widest tables do not
-     # typeset (seen 2026-12-02 on NIEHS-12's: "Dimension too large").
-     "published": False,
      "what": ("The report typeset with LaTeX in the NIEHS report class: the print form that "
               "is edited in Overleaf. Its page breaks and table layout are not the Word "
               "document's; the content and the numbering are the same.")},
@@ -122,9 +119,6 @@ NOT_BUILT = ("Not built yet: a draft mark inside the files themselves (the label
              "this page and in each downloaded file's name); and a render that reports its "
              "steps while it runs (the page shows only how long it has waited). The Bookshelf "
              "page carries no draft mark of this page's either.")
-
-NOT_BUILT_PUBLISHED = ("The PDF typeset with LaTeX is not offered for a published book's "
-                       "content: its widest tables do not typeset yet.")
 
 #: The offline LaTeX engine (never plain tectonic: its bundle is fetched from the web).
 TECT_CMD = "tect"
@@ -387,8 +381,6 @@ def deliverables_view(dtxsid: str) -> dict:
     out["deliverables"] = [
         _deliverable(report, spec, out["label"]["status"], fingerprint, folder)
         for spec in _offered(whose["role"])]
-    if whose["role"] == "published":
-        out["not_built"] = f"{NOT_BUILT} {NOT_BUILT_PUBLISHED}"
     return out
 
 

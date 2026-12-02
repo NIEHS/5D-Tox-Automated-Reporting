@@ -43,9 +43,9 @@ FILE_REFUSALS: dict[str, Refusal] = {
         "{count} of the files sent need an answer before any of them is brought in: "
         "the batch is one act. Nothing was brought in."), "files"),
     "clears_combined_data": Refusal(409, (
-        "This study's files are already combined into one dataset. Bringing a file in "
-        "clears the combined data and everything computed from it. Nothing was brought "
-        "in: say so, and send the batch once more."), "files"),
+        "Work was already done on this study's files (they were checked, or combined "
+        "into one dataset). Bringing a file in clears that work and everything computed "
+        "from it. Nothing was brought in: say so, and send the batch once more."), "files"),
     "files_changed": Refusal(409, (
         "The study's files changed after this page read them. Nothing was brought in; "
         "read the page again and send the batch once more."), "files"),

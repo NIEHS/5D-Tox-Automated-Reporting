@@ -234,6 +234,17 @@ export interface ReadinessItem {
   /** comparison.differs: how many cells differ, and from which file */
   count?: number
   against?: string | null
+  /** pending.*: which detail, field or placeholder is printed as pending */
+  part?: string | null
+  field?: string | null
+  marker?: string | null
+  /** method.*: the method chosen now and the one Process ran under */
+  chosen?: string | null
+  processed_with?: string | null
+  /** bmd.review: the endpoint awaiting a reviewer */
+  endpoint?: string | null
+  /** definition.unreadable: what could not be read */
+  problem?: string | null
 }
 
 /** One thing a readiness verdict looked at. */

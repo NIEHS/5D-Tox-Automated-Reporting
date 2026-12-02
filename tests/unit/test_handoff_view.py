@@ -101,7 +101,7 @@ def test_the_read_says_what_can_be_handed_out_and_writes_nothing(store):
     assert view["acts"]["hand_out"] == {"allowed": True, "say": None}
     assert view["handouts"] == []
     assert view["draft"]["is_draft"] is True and view["draft"]["say"].startswith("DRAFT.")
-    assert view["publish"]["complete"] is False
+    assert view["publish"]["complete"] is True
     # Nothing to compare a returned version with yet, and a Word document is never read.
     assert view["returned"]["latex"]["allowed"] is False
     assert "once the LaTeX source has been handed out" in view["returned"]["latex"]["say"]

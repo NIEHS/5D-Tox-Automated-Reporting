@@ -6,9 +6,9 @@ import { moduleById, moduleRoute } from './modules'
 
 /**
  * What stops the report being published, as the backend's readiness lists
- * it, AND what that readiness looked at. While the check is partial
- * (`complete` is not true), an empty list never reads as "ready to publish":
- * it says what was checked and that the rest has not been.
+ * it, AND what that readiness looked at (the backend's own list). Were the
+ * check ever served partial (`complete` not true), an empty list never reads
+ * as "ready to publish": the page says the check is not a full one.
  */
 export function PublishReadiness({ readiness, studyId }: { readiness?: Readiness; studyId: string }) {
   if (!readiness) {
@@ -23,7 +23,7 @@ export function PublishReadiness({ readiness, studyId }: { readiness?: Readiness
           dense
           aria-label="What stops publishing"
           items={readiness.items}
-          rowKey={(item, i) => `${item.id}-${item.section ?? item.study ?? i}`}
+          rowKey={(item, i) => `${item.id}-${item.study ?? ''}-${item.section ?? ''}-${i}`}
           render={(item) => {
             const m = moduleById(item.fix)
             // A report's item found in one of its studies is cleared in that study.
@@ -33,7 +33,7 @@ export function PublishReadiness({ readiness, studyId }: { readiness?: Readiness
                 <Space>
                   <Tag color={item.level === 'block' ? 'red' : 'gold'}>{item.level === 'block' ? 'Blocks' : 'Check'}</Tag>
                   <Typography.Text>
-                    {item.section ? <Typography.Text strong>{item.section}: </Typography.Text> : null}
+                    {item.section && item.id.startsWith('section.') ? <Typography.Text strong>{item.section}: </Typography.Text> : null}
                     {item.study ? <Typography.Text strong>{item.study}: </Typography.Text> : null}
                     {item.say}
                   </Typography.Text>
@@ -54,26 +54,21 @@ export function PublishReadiness({ readiness, studyId }: { readiness?: Readiness
           showIcon
           data-testid="publish-partial"
           title="This is not a full check of whether the report can be published."
-          description={
-            <Space orientation="vertical" size={2}>
-              <Typography.Text>What was checked:</Typography.Text>
-              {checked.length > 0 ? (
-                <ul style={{ margin: 0, paddingInlineStart: 20 }}>
-                  {checked.map((c) => (
-                    <li key={c.id}>{c.say}</li>
-                  ))}
-                </ul>
-              ) : (
-                <Typography.Text type="secondary">The application did not say.</Typography.Text>
-              )}
-              <Typography.Text>
-                Not checked yet: whether every section is approved, missing details ("[… pending]"), the studies a report covers,
-                and the method and report definition. The report is to be read before it is handed on.
-              </Typography.Text>
-            </Space>
-          }
+          description="Only what is listed under “What was checked” was looked at. The report is to be read before it is handed on."
         />
       )}
+      <details data-testid="publish-checked">
+        <summary>What was checked</summary>
+        {checked.length > 0 ? (
+          <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+            {checked.map((c) => (
+              <li key={c.id}>{c.say}</li>
+            ))}
+          </ul>
+        ) : (
+          <Typography.Text type="secondary">The application did not say.</Typography.Text>
+        )}
+      </details>
     </Space>
   )
 }

@@ -471,23 +471,12 @@ def sections_state(dtxsid: str, engine, store: PoolStore, session: Path,
 # Publish readiness as a checklist
 # ---------------------------------------------------------------------------
 
-# What the publish verdict covers today (WorkflowEngine.publish_readiness): only
-# the LLM sections a data change left stale. Served so the interface can say what
-# "ready" has and has not checked; C6 adds the rest.
-PUBLISH_CHECKS: dict[str, str] = {
-    "stale_llm_sections": ("Whether any section written by the language model is out of "
-                           "date with the study's data."),
-    "citations": ("Whether the report's citations were checked on the report as it stands, "
-                  "and the check found no error."),
-    "comparisons": ("Whether a table the application computed agrees with the laboratory's "
-                    "own summary of it among the study's files."),
-}
-
-# Whether PUBLISH_CHECKS is everything publishing needs. It is not, until C6
-# (unapproved sections, pending placeholders, member studies, pins and
-# deviations are not checked). While it is False, ``ready`` means only "nothing
-# found by these checks", and the interface must never say "ready to publish".
-PUBLISH_CHECKS_COMPLETE = False
+# What the publish verdict covers (WorkflowEngine.publish_readiness), in words,
+# and whether that is everything publishing needs: served from the core, which
+# owns the gate (workflow.publish_checks). The names are kept for the callers
+# that import them.
+from workflow.publish_checks import CHECKS as PUBLISH_CHECKS
+from workflow.publish_checks import COMPLETE as PUBLISH_CHECKS_COMPLETE
 
 _STALE_SAY = {
     "data_changed": ("The study's data changed after this section was written. Read it "
@@ -499,7 +488,6 @@ _STALE_SAY = {
 _STALE_SAY_DEFAULT = ("This section is out of date with the study's data. Read it again, "
                       "then approve it again.")
 
-
 _CITATIONS_SAY = {
     "citations_not_checked": ("The citations have not been checked. Check them on the "
                               "Citations tab: it is the last step before publishing."),
@@ -509,19 +497,151 @@ _CITATIONS_SAY = {
                          "Citations tab; correct them and check again."),
 }
 
+_STUDIES_SAY = {
+    "no_study": ("The report covers no study. A report is published over at least one "
+                 "study; add a study to it on the Studies page.", "M1"),
+    "study_missing": ("A study the report lists does not exist. Create it and bring in "
+                      "its files, or take it out of the report.", "M1"),
+    "study_not_processed": ("The study has not been processed, so the report has no "
+                            "results for it. Run Process.", "P1"),
+}
+
+_BMD_REVIEW_SAY = {
+    # No page of this interface records the reviewer's decision yet: no link.
+    "bmd_review_pending": ("This apical benchmark dose is far below the study's NOEL and "
+                           "LOEL. A reviewer decides whether it is a reliable estimate, and "
+                           "says why.", None),
+    "bmd_review_not_applied": ("A reviewer decided this apical benchmark dose, and Process "
+                               "has not applied the decision yet. Run Process again.", "P1"),
+}
+
+_SECTION_WORDS = {"bmd_summary": "the apical benchmark dose summary", "results": "the results",
+                  "apical_narrative": "the text on the apical results"}
+
+
+def _in_words(key: str | None) -> str:
+    """A section key as a person reads it (never the key itself)."""
+    key = key or ""
+    if key in _SECTION_WORDS:
+        return _SECTION_WORDS[key]
+    if key.startswith("bm2_"):
+        return f"the {key[4:].replace('-', ' ').replace('_', ' ')} results"
+    if key.startswith("genomics_"):
+        organ, _, sex = key[len("genomics_"):].rpartition("_")
+        return f"the gene-level text for {organ.replace('_', ' ')}, {sex}"
+    return f"the {key.replace('_', ' ').capitalize()}"
+
+
+def _method_item(b: dict) -> dict:
+    reason = b.get("reason")
+    if reason == "method_changed_since_process":
+        say = (f"The study was processed under the method {b.get('processed_with')}, and "
+               f"{b.get('chosen')} is chosen now, so what the report prints was not computed "
+               "under the chosen method. Run Process again.")
+        fix = "P1"
+    elif reason == "method_unreadable":
+        say = (f"The analysis method chosen for the study ({b.get('chosen')}) can't be read "
+               "as it was chosen. Choose the method again.")
+        fix = "M5"
+    else:
+        say = ("No person has chosen the analysis method of the study"
+               + (f" (it has {b['chosen']}, set automatically)" if b.get("chosen") else "")
+               + ". Every statistic and benchmark dose depends on it; choose it, then "
+                 "run Process.")
+        fix = "M5"
+    return {"id": f"method.{reason}", "say": say, "fix": fix,
+            "chosen": b.get("chosen"), "processed_with": b.get("processed_with")}
+
+
+def _pending_item(b: dict) -> dict:
+    """Something the report would print as a visible "[… pending]" note, with
+    the page where it is stated."""
+    where, section = b.get("where"), b.get("section")
+    if where == "report_details":
+        return {"id": "pending.report_details", "part": b.get("part"), "fix": "D5",
+                "say": f"{b.get('what')} State them on the Report setup page."}
+    if where == "identity":
+        return {"id": "pending.identity", "field": b.get("field"), "fix": "M1",
+                "say": f"{b.get('what')} The report's title names the test article."}
+    if where == "section":
+        if section == "methods":
+            return {"id": "pending.section", "section": section, "fix": "P1",
+                    "say": "The Materials and Methods have no text. Process writes them."}
+        return {"id": "pending.section", "section": section, "fix": "D2",
+                "say": f"{b.get('what')} Write it on the Written sections page."}
+    # A marker in text that Process or a saved section holds.
+    what = b.get("what") or "a detail"
+    if section == "methods":
+        # A detail of the study that is in none of its files. No page of this
+        # interface states it yet: no link.
+        say = (f"The Materials and Methods print a placeholder: {what}. The detail is in "
+               "none of the study's files, and no page states it yet.")
+        fix = None
+    else:
+        say = (f"A placeholder is printed in {_in_words(section)}: {what}. Write the "
+               "text again, or correct it, so that nothing is left to fill in.")
+        fix = "D2" if section in ("background", "summary") else "P1"
+    return {"id": "pending.text", "section": section, "marker": b.get("marker"),
+            "say": say, "fix": fix}
+
 
 def _comparison_item(b: dict) -> dict:
     """A table that differs from the laboratory's summary, as a block item.
-    Its ``study`` is the member study it was found in (a report's own entry
-    names none); the Process page of that study lists each difference."""
+    The Process page of the study it was found in lists each difference."""
     count = b.get("count") or 0
     name = b.get("against") or "the laboratory's summary"
     cells = "1 cell" if count == 1 else f"{count} cells"
     say = (f"The computed concentration table differs from {name} in {cells}. Each "
            "difference is listed on the Process page. A difference is settled by "
            "replacing the file that is wrong and processing again.")
-    item = {"id": "comparison.differs", "level": "block", "reason": b.get("reason"),
-            "count": count, "against": b.get("against"), "say": say, "fix": "P1"}
+    return {"id": "comparison.differs", "count": count, "against": b.get("against"),
+            "say": say, "fix": "P1"}
+
+
+def _publish_item(b: dict) -> dict:
+    """One blocker of ``publish_readiness()`` as the item the interface shows:
+    ``{id, level, reason, say, fix, section?, study?, …}``. Every kind the gate
+    gives is mapped by the check it belongs to (workflow.publish_checks); a
+    blocker of a study of a report names that study (``study``: the link goes
+    to that study's page)."""
+    from workflow.publish_checks import check_of
+
+    check, reason = check_of(b), b.get("reason")
+    key = str(b.get("section_key", ""))
+    if check == "studies":
+        say, fix = _STUDIES_SAY[reason]
+        item = {"id": f"studies.{reason}", "say": say, "fix": fix}
+    elif check == "method":
+        item = _method_item(b)
+    elif check == "definition":
+        item = {"id": "definition.unreadable", "fix": "M5", "problem": b.get("problem"),
+                "say": ("The definition that says what the report prints can't be read. "
+                        "Pin the report's definition again on the Method and report "
+                        "definition page.")}
+    elif check == "comparisons":
+        item = _comparison_item(b)
+    elif check == "pending":
+        item = _pending_item(b)
+    elif check == "approvals":
+        section = b.get("section")
+        say = ("What this section prints changed after it was approved. Read it again, "
+               "then approve it again." if b.get("why") == "changed_since_approval"
+               else "This section is not approved. Read it, then approve it.")
+        item = {"id": "section.not_approved", "section": section, "say": say, "fix": "D1"}
+    elif check == "bmd_review":
+        say, fix = _BMD_REVIEW_SAY[reason]
+        endpoint = key.rsplit(":", 1)[-1].replace("|", ", ")
+        item = {"id": "bmd.review", "endpoint": endpoint, "say": f"{endpoint}: {say}",
+                "fix": fix}
+    elif check == "citations":
+        item = {"id": "citations.check", "fix": "D2",
+                "say": _CITATIONS_SAY.get(reason, _CITATIONS_SAY["citations_not_checked"])}
+    else:
+        # A section out of date: the report's own keeps its bare key; a
+        # study's is ``section:<session>:<key>`` and names the section.
+        item = {"id": "section.stale", "section": b.get("section") or key,
+                "say": _STALE_SAY.get(reason, _STALE_SAY_DEFAULT), "fix": "D1"}
+    item = {"level": "block", "reason": reason, **item}
     if b.get("session"):
         item["study"] = b["session"]
     return item
@@ -529,9 +649,9 @@ def _comparison_item(b: dict) -> dict:
 
 def publish_readiness_state(engine, citations: bool = True) -> dict:
     """``publish_readiness()`` as the checklist the interface shows: one block
-    item per stale LLM section, one for the citation check and one per table
-    that differs from the laboratory's summary, each saying why and where it
-    is cleared.
+    item per blocker, each saying why in plain words and naming the page that
+    clears it, in the order the checks are cleared; and what the verdict
+    covers (``checks``, ``complete``: workflow.publish_checks).
 
     ``citations=False`` leaves the citation check out: for a study of a report
     and for a published book's content, where the check is not made (the
@@ -541,25 +661,10 @@ def publish_readiness_state(engine, citations: bool = True) -> dict:
     verdict = engine.publish_readiness()
     blocking = [b for b in verdict.get("blocking", [])
                 if citations or b.get("section_key") != "citations"]
-    items = [_comparison_item(b)
-             if str(b.get("section_key", "")).startswith("comparison:") else {
-        "id": "citations.check",
-        "level": "block",
-        "reason": b.get("reason"),
-        "say": _CITATIONS_SAY.get(b.get("reason"), _CITATIONS_SAY["citations_not_checked"]),
-        "fix": "D2",
-    } if b.get("section_key") == "citations" else {
-        "id": "section.stale",
-        "level": "block",
-        "section": b["section_key"],
-        "reason": b.get("reason"),
-        "say": _STALE_SAY.get(b.get("reason"), _STALE_SAY_DEFAULT),
-        "fix": "D1",
-    } for b in blocking]
     return {"ready": not blocking, "complete": PUBLISH_CHECKS_COMPLETE,
             "checks": [{"id": k, "say": v} for k, v in PUBLISH_CHECKS.items()
                        if citations or k != "citations"],
-            "items": items}
+            "items": [_publish_item(b) for b in blocking]}
 
 
 def members_state(dtxsid: str, store: PoolStore) -> list[dict] | None:

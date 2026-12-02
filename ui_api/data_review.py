@@ -122,11 +122,17 @@ def _animals_and_samples(report: dict, structure: dict | None):
     for a in animals.values():
         a["set_say"] = _SET_SAY.get(a["set"] or "", a["set"])
 
+    # The record keeps the samples apart from the animals, each traced to its
+    # animal (bmdx_pipe.animal_report).  A record written before it did has
+    # them among its entries: every entry that is no animal is a sample.
+    recorded = report.get("samples") if isinstance(report.get("samples"), dict) else {}
+    loose = {k: r for k, r in entries.items() if k not in animals and k not in recorded}
     samples = []
-    for key, record in sorted(entries.items()):
-        if key in animals:
-            continue
+    for key, record in sorted({**loose, **recorded}.items()):
         hit = resolve_sample(key, sheet, animals)
+        if key in recorded and record.get("animal_id"):
+            hit = {"animal_id": str(record["animal_id"]),
+                   "tissue": record.get("tissue") or (hit or {}).get("tissue")}
         animal = hit["animal_id"] if hit and hit["animal_id"] in animals else None
         samples.append({"name": key, "animal": animal, "tissue": (hit or {}).get("tissue"),
                         "dose": record.get("dose")})

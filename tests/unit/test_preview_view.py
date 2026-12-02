@@ -144,11 +144,8 @@ def test_a_published_books_content_is_shown_as_published_and_names_its_twin(stor
     assert view["related"] == [{"id": STUDY, "say": "The report generated from the study's data"}]
     assert _by_key(view)["docx"]["filename"] == f"{BOOK}-report.docx"       # no draft mark
     assert deliverable_file(BOOK, "docx")["filename"] == f"{BOOK}-report.docx"
-    # the LaTeX PDF is not offered for a book's content, and the page says so
-    assert "latex_pdf" not in _by_key(view) and "LaTeX is not offered" in view["not_built"]
-    with pytest.raises(StudyRefusal) as refused:
-        deliverable_file(BOOK, "latex_pdf")
-    assert refused.value.code == "deliverable_unknown"
+    # every form is offered for a book's content too, the LaTeX PDF among them
+    assert "latex_pdf" in _by_key(view) and "LaTeX is not offered" not in view["not_built"]
     # and the generated report names the book's content
     assert deliverables_view(STUDY)["related"] == [
         {"id": BOOK, "say": "The published book's own content"}]
@@ -165,13 +162,14 @@ def test_a_session_that_does_not_exist_and_a_malformed_id_are_refused(store):
 
 # ── draft or final ─────────────────────────────────────────────────────────
 
-def test_everything_is_a_draft_while_the_check_is_partial(store):
+def test_everything_is_a_draft_while_something_stops_publishing(store):
     label = deliverables_view(STUDY)["label"]
     assert label["status"] == "draft" and label["word"] == "DRAFT"
-    assert label["readiness"]["complete"] is False
-    # only the citation check, which no one made, stops it
-    assert [i["id"] for i in label["readiness"]["items"]] == ["citations.check"]
-    assert "1 thing stops" in label["say"]
+    assert label["readiness"]["complete"] is True
+    # the citation check, which no one made, is among what stops it
+    items = label["readiness"]["items"]
+    assert "citations.check" in [i["id"] for i in items]
+    assert f"{len(items)} things stop" in label["say"]
     assert _by_key(deliverables_view(STUDY))["pdf"]["filename"] == f"{STUDY}-report-DRAFT.pdf"
 
 
@@ -316,7 +314,7 @@ def test_the_routes_answer_the_view_the_file_and_the_envelope(store, renders, cl
 
 def test_the_words_are_plain(store):
     said = [r.say for r in PREVIEW_REFUSALS.values()]
-    said += [preview.NOT_BUILT, preview.NOT_BUILT_PUBLISHED]
+    said += [preview.NOT_BUILT]
     said += [d["what"] for d in DELIVERABLES] + [d["title"] for d in DELIVERABLES]
     for sid in (STUDY, RAW, REPORT, WAITING, f"{REPORT}_rat", BOOK):
         view = deliverables_view(sid)

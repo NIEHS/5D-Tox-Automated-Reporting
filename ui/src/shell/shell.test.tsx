@@ -82,8 +82,9 @@ describe('the study frame', () => {
     expect(screen.getByTestId('publish-nothing-found')).toHaveTextContent('Nothing found by the checks below.')
     const partial = screen.getByTestId('publish-partial')
     expect(partial).toHaveTextContent('This is not a full check')
-    expect(partial).toHaveTextContent(/out of date with the study's data/)
-    expect(partial).toHaveTextContent(/Not checked yet: whether every section is approved/)
+    // what was checked is the backend's own list, never one kept here
+    expect(screen.getByTestId('publish-checked')).toHaveTextContent(/out of date with the study's data/)
+    expect(document.body).not.toHaveTextContent(/Not checked yet/)
   })
 
   it('names what blocks publishing, from the backend, after a file change staled the Summary', async () => {

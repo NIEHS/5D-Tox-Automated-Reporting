@@ -121,7 +121,7 @@ def test_the_publish_readiness_is_served_for_the_report_and_for_each_study(store
     answer = review(REPORT)
     for group in answer["groups"]:
         assert group["publish"] == study_state(group["owner"])["readiness"]["publish"]
-        assert group["publish"]["complete"] is False      # never "ready to publish" (C6)
+        assert group["publish"]["complete"] is True       # the full check (the core's list)
 
 
 # ---------------------------------------------------------------------------

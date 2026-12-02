@@ -154,3 +154,26 @@ def test_the_read_writes_nothing_and_refuses_what_is_not_a_study(study, sessions
     with pytest.raises(StudyRefusal) as e:
         data_review("DTXSID0000906")
     assert e.value.code == "report_has_no_data"
+
+
+def test_a_record_that_keeps_samples_apart_reads_the_same(study):
+    """The animal record now lists gene expression samples apart from the
+    animals, each traced to its animal (bmdx_pipe.animal_report). The page
+    reads the same animals and samples from it, and the record's own total
+    is the animals'."""
+    before = data_review(ID)
+    path = study / "animal_report.json"
+    record = json.loads(path.read_text())
+    named = {a["id"] for a in before["animals"]}
+    by_sample = {s: a["id"] for a in before["animals"] for s in a["samples"]}
+    record["samples"] = {k: {"animal_id": by_sample.get(k), "tissue": None, "dose": r.get("dose"),
+                             "tiers": ["bm2"]}
+                         for k, r in record["animals"].items() if k not in named}
+    record["animals"] = {k: r for k, r in record["animals"].items() if k in named}
+    record["total_animals"] = len(record["animals"])
+    path.write_text(json.dumps(record))
+
+    after = data_review(ID)
+    assert after["summary"] == {**before["summary"], "recorded_total": 4}
+    assert after["animals"] == before["animals"]
+    assert after["samples_untraced"] == before["samples_untraced"] == ["LI_S9"]
