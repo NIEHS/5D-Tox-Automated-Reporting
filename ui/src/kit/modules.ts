@@ -25,12 +25,12 @@ export const MODULES: readonly ModuleInfo[] = [
   { id: 'M6', slug: 'data-review', title: 'Data review', purpose: 'Check that every animal is accounted for, and which assays hold data for it.', group: 'data' },
   { id: 'P1', slug: 'process', title: 'Process', purpose: 'Compute the statistics, the BMDs and the draft text.', group: 'computation' },
   { id: 'P2', slug: 'impact', title: 'What a change affects', purpose: 'See what a change would redo or undo before making it.', group: 'computation' },
-  { id: 'D1', slug: 'review', title: 'Review the report', purpose: 'Read and approve each section; see what stops publishing.', group: 'document' },
   { id: 'D2', slug: 'writing', title: 'Written sections', purpose: 'Draft the Background, the Summary and the other written text.', group: 'document' },
+  { id: 'D5', slug: 'setup', title: 'Report setup', purpose: 'Who wrote the report and how it is published: its authors, contributors and publication details.', group: 'document' },
+  { id: 'D1', slug: 'review', title: 'Review the report', purpose: 'Read and approve each section; see what stops publishing.', group: 'document' },
   { id: 'D3', slug: 'preview', title: 'Preview and downloads', purpose: 'See the report as it will be delivered, and download it.', group: 'document' },
   { id: 'D4', slug: 'handoff', title: 'Word and Overleaf', purpose: 'Hand the report out for editing, bring the edits back, see what changed.', group: 'document' },
-  { id: 'D5', slug: 'setup', title: 'Report setup', purpose: 'Who wrote the report and how it is published: its authors, contributors and publication details.', group: 'document' },
-  { id: 'D6', slug: 'bookshelf', title: 'Bookshelf', purpose: 'The report as it will look on NCBI Bookshelf.', group: 'document' },
+  { id: 'D6', slug: 'bookshelf', title: 'Bookshelf', purpose: "The study's own page for its Bookshelf view. Until it is built, the Bookshelf is opened from the top of every page and from Review the report.", group: 'document' },
 ]
 
 const BY_ID = new Map<string, ModuleInfo>(MODULES.map((m) => [m.id, m]))
