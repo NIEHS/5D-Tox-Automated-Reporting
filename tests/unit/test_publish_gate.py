@@ -182,7 +182,10 @@ def test_a_placeholder_in_the_text_process_or_a_section_holds_is_pending(study):
          "what": "Section pending: Summary"},
         {"section_key": "pending:text:methods:1", "reason": "pending", "where": "text",
          "section": "methods", "marker": marker,
-         "what": "the clinical observation schedule is not in the study data"}]
+         "what": "the clinical observation schedule is not in the study data",
+         # cleared by stating it in the study facts workbook (pipeline.study_details)
+         "details": [{"key": "clinicalObservationSchedule",
+                      "label": "Clinical observation schedule"}]}]
 
 
 # --- 3. the studies a report covers ------------------------------------------
