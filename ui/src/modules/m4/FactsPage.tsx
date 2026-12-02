@@ -2,7 +2,7 @@ import { DownloadOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Skeleton, Space, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import type { Fact, FactsView } from '../../api/facts'
+import type { Fact, FactsView, MethodsDetail } from '../../api/facts'
 import { runCheck } from '../../api/files'
 import { ItemList } from '../../kit/ItemList'
 import { Refusal } from '../../kit/Refusal'
@@ -14,6 +14,9 @@ import {
   CHECK_NOTE,
   CHECK_RUNNING,
   CONTRADICTION_TITLE,
+  DETAILS_LABEL,
+  DETAIL_NOT_STATED,
+  DETAIL_STATED,
   DOWNLOAD,
   LEDE,
   NO_VALUE,
@@ -22,6 +25,7 @@ import {
   TITLE,
   WORKBOOK_TITLE,
   WORKBOOK_WHY,
+  detailsTitle,
   markOf,
   workbookStates,
 } from './words'
@@ -114,6 +118,7 @@ export function FactsPage() {
         )}
 
         <Facts view={view} />
+        <Details view={view} />
         <Workbook view={view} />
       </Space>
     </>
@@ -163,6 +168,65 @@ function Facts({ view }: { view: FactsView }) {
           },
         ]}
       />
+    </Card>
+  )
+}
+
+/**
+ * What the Materials and Methods print that no data file records. Stated in
+ * the same workbook; one left out prints as a placeholder, which holds
+ * publishing. Nothing is typed here.
+ */
+function Details({ view }: { view: FactsView }) {
+  const details = view.details ?? []
+  if (details.length === 0) return null
+  const stated = details.filter((d) => d.stated).length
+  return (
+    <Card size="small" title={detailsTitle(stated, details.length)} data-testid="facts-details">
+      <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+        {view.details_say && <Typography.Text type="secondary">{view.details_say}</Typography.Text>}
+        <Table<MethodsDetail>
+          aria-label={DETAILS_LABEL}
+          size="small"
+          rowKey="key"
+          dataSource={details}
+          pagination={false}
+          scroll={{ x: true }}
+          columns={[
+            {
+              title: 'Detail',
+              key: 'label',
+              render: (_: unknown, d) => (
+                <Space orientation="vertical" size={0}>
+                  <Typography.Text>{d.label}</Typography.Text>
+                  <Typography.Text type="secondary">{d.prints_in}</Typography.Text>
+                </Space>
+              ),
+            },
+            {
+              title: 'What the Methods print',
+              key: 'value',
+              render: (_: unknown, d) =>
+                d.stated ? (
+                  <Typography.Text data-testid={`detail-${d.key}`}>{d.value}</Typography.Text>
+                ) : (
+                  <Typography.Text type="secondary" data-testid={`detail-${d.key}`}>
+                    {d.what}
+                  </Typography.Text>
+                ),
+            },
+            {
+              title: 'Stated',
+              key: 'stated',
+              render: (_: unknown, d) => (
+                <Tag color={d.stated ? 'green' : 'default'} data-testid={`detail-mark-${d.key}`}>
+                  {d.stated ? DETAIL_STATED : DETAIL_NOT_STATED}
+                </Tag>
+              ),
+            },
+          ]}
+        />
+      </Space>
     </Card>
   )
 }

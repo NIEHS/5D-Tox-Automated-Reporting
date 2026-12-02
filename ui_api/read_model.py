@@ -571,6 +571,17 @@ def _pending_item(b: dict) -> dict:
                 "say": f"{b.get('what')} Write it on the Written sections page."}
     # A marker in text that Process or a saved section holds.
     what = b.get("what") or "a detail"
+    named = [d.get("label") for d in b.get("details") or [] if d.get("label")]
+    if named:
+        # A detail no data file records: a person states it in the study
+        # facts workbook (pipeline.study_details).
+        rows = (f"the row \"Methods: {named[0]}\"" if len(named) == 1 else
+                "the rows " + ", ".join(f"\"Methods: {n}\"" for n in named))
+        return {"id": "pending.text", "section": section, "marker": b.get("marker"),
+                "details": [d.get("key") for d in b["details"]], "fix": "M4",
+                "say": (f"The Materials and Methods print a placeholder: {what}. Fill in "
+                        f"{rows} of the study facts workbook, bring the workbook in, and "
+                        "process the study again.")}
     if section == "methods":
         # A detail of the study that is in none of its files. No page of this
         # interface states it yet: no link.

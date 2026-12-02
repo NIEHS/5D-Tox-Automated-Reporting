@@ -40,6 +40,19 @@ describe('the study’s facts', () => {
     expect(screen.getByTestId('facts-summary')).toHaveTextContent(view.say)
   })
 
+  it('lists the details the Methods print, stated or not, with nowhere to type them', async () => {
+    await open(STATED)
+    const card = within(await screen.findByTestId('facts-details'))
+    expect(card.getByText(/Details the Materials and Methods print \(1 of 3 stated\)/)).toBeInTheDocument()
+    expect(card.getByText(/holds publishing/)).toBeInTheDocument()
+    expect(screen.getByTestId('detail-animalSource')).toHaveTextContent('Animals were obtained from the supplier')
+    expect(screen.getByTestId('detail-mark-animalSource')).toHaveTextContent('Stated in the workbook')
+    // one not stated says what to enter, in the workbook
+    expect(screen.getByTestId('detail-doseRationale')).toHaveTextContent('Why the top dose')
+    expect(screen.getByTestId('detail-mark-doseRationale')).toHaveTextContent('Not stated')
+    expect(card.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
   it('names a fact that is not settled, and offers nowhere to type it', async () => {
     await open(MISSING)
     expect(await screen.findByTestId('fact-dosing_days')).toHaveTextContent('Not settled')

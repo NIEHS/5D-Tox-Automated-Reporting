@@ -150,3 +150,47 @@ def test_the_page_reads_and_changes_nothing(client, study):
     client.get(f"{BASE}/facts")
     download(client)
     assert {p.name: p.stat().st_mtime_ns for p in study.rglob("*") if p.is_file()} == before
+
+
+def test_the_details_the_methods_print_are_listed_and_ride_in_the_workbook(sessions_dir):
+    """What the Materials and Methods print that no data file records
+    (pipeline.study_details) is listed, stated or not, and the workbook
+    handed out carries what is stated."""
+    import io
+    import json
+
+    import openpyxl
+    from pipeline import study_details, study_facts
+    from ui_api.facts import facts_view, facts_workbook
+
+    sid = "DTXSID7000401"
+    session = sessions_dir / sid
+    (session / "files").mkdir(parents=True)
+    (session / "identity.json").write_text(json.dumps({"dtxsid": sid, "name": "Test article"}))
+
+    view = facts_view(sid)
+    assert [d["key"] for d in view["details"]] == list(study_details.KEYS)
+    assert not any(d["stated"] for d in view["details"])
+    assert all(d["what"] and d["prints_in"] and d["value"] is None for d in view["details"])
+    assert f"0 of {len(study_details.KEYS)} details" in view["details_say"]
+
+    # the statement as the file check takes it from a workbook among the files
+    study_facts.template(session / "files" / "facts.xlsx", study=sid)
+    (session / "study_design.json").write_text(json.dumps({
+        "fields": {}, "details": {"quarantine": "Animals were quarantined for 11 days."},
+        "source": {"file": "facts.xlsx"}}))
+    view = facts_view(sid)
+    stated = [d for d in view["details"] if d["stated"]]
+    assert [(d["key"], d["value"]) for d in stated] == [
+        ("quarantine", "Animals were quarantined for 11 days.")]
+    assert "1 of " in view["details_say"]
+
+    content, _ = facts_workbook(sid)
+    sheet = openpyxl.load_workbook(io.BytesIO(content))["Study facts"]
+    rows = {row[3].value: row[1].value for row in sheet.iter_rows()}
+    assert rows["quarantine"] == "Animals were quarantined for 11 days."
+    assert rows["animalSource"] is None
+
+    # its workbook taken out: the statement is not shown as though it stood
+    (session / "files" / "facts.xlsx").unlink()
+    assert not any(d["stated"] for d in facts_view(sid)["details"])

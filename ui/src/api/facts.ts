@@ -34,6 +34,19 @@ export interface Fact {
   stated_by: string[]
 }
 
+/** A detail the Materials and Methods print that no data file records. */
+export interface MethodsDetail {
+  key: string
+  label: string
+  /** the Methods subsection that prints it */
+  prints_in: string
+  /** what to enter */
+  what: string
+  stated: boolean
+  /** the stated sentences, as the Methods print them */
+  value: string | null
+}
+
 export interface FactsView {
   id: string
   phase: string | null
@@ -47,6 +60,9 @@ export interface FactsView {
   pending: boolean
   contradictions: { key: string; label: string; stated: string; recorded: string; say: string }[]
   combined: boolean
+  /** stated in the same workbook; absent from a backend that predates them */
+  details?: MethodsDetail[]
+  details_say?: string | null
   bring_in?: { allowed: boolean; say: string | null }
   download?: { path: string; name: string; say: string }
   next: { say: string; fix: string }

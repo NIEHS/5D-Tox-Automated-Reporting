@@ -361,6 +361,29 @@ def test_every_kind_of_blocker_is_an_item_in_plain_words():
     assert "no page states it yet" in items[6]["say"]
 
 
+def test_a_placeholder_a_detail_clears_points_to_the_study_facts_workbook():
+    """A Methods placeholder for a detail a person states (pipeline.study_details)
+    names the workbook's rows and links to the Study facts page of the study."""
+    from ui_api.read_model import publish_readiness_state
+
+    class Engine:
+        def publish_readiness(self):
+            return {"can_publish": False, "blocking": [
+                {"section_key": "pending:X_rat:text:methods:1", "reason": "pending",
+                 "session": "X_rat", "where": "text", "section": "methods",
+                 "marker": "[Placeholder: the animal source and quarantine are not in the study data]",
+                 "what": "the animal source and quarantine are not in the study data",
+                 "details": [{"key": "animalSource", "label": "Animal source"},
+                             {"key": "quarantine", "label": "Quarantine"}]}]}
+
+    item, = publish_readiness_state(Engine())["items"]
+    assert (item["id"], item["fix"], item["study"]) == ("pending.text", "M4", "X_rat")
+    assert item["details"] == ["animalSource", "quarantine"]
+    assert 'the rows "Methods: Animal source", "Methods: Quarantine" of the study facts workbook' \
+        in item["say"]
+    assert "process the study again" in item["say"]
+
+
 def test_method_pin_reports_deviations_without_running_the_machine_check(session, monkeypatch):
     from pipeline import bmds27
     bmds27._status.cache_clear()

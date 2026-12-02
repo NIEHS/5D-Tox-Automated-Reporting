@@ -55,3 +55,11 @@ export const CHECK_BUTTON = 'Check the files'
 export const CHECK_RUNNING = 'Checking the study’s files'
 export const CHECK_NOTE = 'The check reads the study facts workbook with the study’s other files.'
 export const CONTRADICTION_TITLE = 'The workbook and the study’s files disagree'
+
+export const DETAILS_LABEL = 'Details the Materials and Methods print'
+export const DETAIL_STATED = 'Stated in the workbook'
+export const DETAIL_NOT_STATED = 'Not stated'
+
+export function detailsTitle(stated: number, of: number): string {
+  return `${DETAILS_LABEL} (${stated} of ${of} stated)`
+}

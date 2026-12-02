@@ -158,5 +158,32 @@
   "next": {
     "say": "Combine the files into one dataset",
     "fix": "M3"
-  }
+  },
+  "details": [
+    {
+      "key": "animalSource",
+      "label": "Animal source",
+      "prints_in": "Study design",
+      "what": "Where the animals were obtained.",
+      "stated": true,
+      "value": "Animals were obtained from the supplier named in the study records."
+    },
+    {
+      "key": "doseRationale",
+      "label": "Dose selection rationale",
+      "prints_in": "Dose selection rationale",
+      "what": "Why the top dose, the lowest dose and the spacing were chosen.",
+      "stated": false,
+      "value": null
+    },
+    {
+      "key": "dataAccession",
+      "label": "Data deposit",
+      "prints_in": "Data availability",
+      "what": "Where the study's data are deposited: the DOI or accession number.",
+      "stated": false,
+      "value": null
+    }
+  ],
+  "details_say": "1 of 3 details of the Materials and Methods are stated in the study facts workbook. Each one that applies to the study and is left out prints as a placeholder, which holds publishing; none is needed to process the study. A detail takes effect when the workbook is brought in again and the study is processed."
 }

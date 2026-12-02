@@ -73,6 +73,46 @@ def _stated(session: Path) -> tuple[dict, str | None, bool]:
     return (dict(fields) if (there or not name) else {}), name, there
 
 
+def _stated_details(session: Path) -> dict:
+    """The Methods details the study's statement holds (pipeline.study_details),
+    by the same rule as its fields: not shown once its workbook is taken out."""
+    from pipeline.study_details import KEY, KEYS
+
+    doc = _read(session / "study_design.json")
+    doc = doc if isinstance(doc, dict) else {}
+    source = doc.get("source") if isinstance(doc.get("source"), dict) else {}
+    name = source.get("file") if isinstance(source.get("file"), str) else None
+    if name and not (session / "files" / name).is_file():
+        return {}
+    held = doc.get(KEY) if isinstance(doc.get(KEY), dict) else {}
+    return {k: held[k].strip() for k in KEYS if isinstance(held.get(k), str) and held[k].strip()}
+
+
+#: The Methods subsection each detail prints in, as a person reads it.
+_SUBSECTION_SAY = {
+    "study_design": "Study design", "dose_selection": "Dose selection rationale",
+    "chemistry": "Chemistry", "clinical_obs": "Clinical observations",
+    "clinical_pathology": "Clinical pathology", "internal_dose": "Internal dose assessment",
+    "txomics_sample": "Transcriptomics: sample collection",
+    "txomics_qc": "Transcriptomics: quality checks",
+    "txomics_normalization": "Transcriptomics: normalization",
+    "txomics_seq_processing": "Transcriptomics: data processing",
+    "data_accessibility": "Data availability",
+}
+
+
+def _details_rows(session: Path) -> list[dict]:
+    """Every detail the Materials and Methods print that no data file records:
+    stated in the study facts workbook, or not stated yet."""
+    from pipeline.study_details import DETAILS
+
+    stated = _stated_details(session)
+    return [{"key": d.key, "label": d.label,
+             "prints_in": _SUBSECTION_SAY.get(d.section, d.section),
+             "what": d.help, "stated": d.key in stated, "value": stated.get(d.key)}
+            for d in DETAILS]
+
+
 def _recorded(integrated: dict | None, units: list[str]) -> dict:
     """What the study's own files record, by the workbook's keys: the design
     fields every experiment's workbook states alike, and the dose unit when
@@ -133,6 +173,7 @@ def facts_view(dtxsid: str) -> dict:
                 "applies": {"allowed": False, "say": say},
                 "complete": False, "say": say, "facts": [], "workbook": None,
                 "pending": False, "contradictions": [], "combined": False,
+                "details": [], "details_say": None,
                 "next": {"say": say, "fix": "M1"}}
 
     params, integrated, units, stated, workbook, there, fps = _resolve(dtxsid, session)
@@ -208,6 +249,18 @@ def facts_view(dtxsid: str) -> dict:
         nxt = ({"say": "Choose the analysis method and the report format", "fix": "M5"}
                if combined else {"say": "Combine the files into one dataset", "fix": "M3"})
 
+    # What the Materials and Methods print that no data file records: stated
+    # in the same workbook.  None is required for Process; each one left out
+    # prints as a placeholder, which holds publishing.
+    details = _details_rows(session)
+    n_stated = sum(1 for d in details if d["stated"])
+    details_say = (
+        f"{n_stated} of {len(details)} details of the Materials and Methods are stated in "
+        "the study facts workbook. Each one that applies to the study and is left out "
+        "prints as a placeholder, which holds publishing; none is needed to process the "
+        "study. A detail takes effect when the workbook is brought in again and the "
+        "study is processed.")
+
     return {
         "id": dtxsid,
         "phase": state.get("phase"),
@@ -222,6 +275,8 @@ def facts_view(dtxsid: str) -> dict:
         "pending": bool(pending),
         "contradictions": contradictions,
         "combined": combined,
+        "details": details,
+        "details_say": details_say,
         "bring_in": {"allowed": "ADD_FILES" in legal,
                      "say": None if "ADD_FILES" in legal else
                      "Files cannot be brought into this study now."},
@@ -250,7 +305,8 @@ def facts_workbook(dtxsid: str) -> tuple[bytes, str]:
     name = workbook if (workbook and there) else f"{dtxsid} study facts.xlsx"
     with tempfile.TemporaryDirectory() as scratch:
         path = study_facts.template(Path(scratch) / "facts.xlsx", study=dtxsid,
-                                    stated=stated, recorded=_recorded(integrated, units))
+                                    stated=stated, recorded=_recorded(integrated, units),
+                                    details=_stated_details(session))
         return path.read_bytes(), name
 
 
