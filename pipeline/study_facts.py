@@ -221,7 +221,7 @@ def check(fps: dict, session_dir) -> list[dict]:
             from pipeline import study_details
             said = [f"{LABELS[k]}: {v}" for k, v in fields.items()]
             methods = [study_details.LABELS[k] for k in details]
-            message = (f"{name} states {len(said)} study fact(s): " + "; ".join(said)
+            message = (f"{name} states {len(said)} study fact(s): " + "; ".join(said) + "."
                        if said else f"{name} states no study fact.")
             if methods:
                 message += (f" It states {len(methods)} detail(s) of the Materials and "
