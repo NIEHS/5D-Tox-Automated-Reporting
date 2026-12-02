@@ -119,6 +119,14 @@ def kept_while_unchanged(key, build):
 
 
 def _read(name: str, read: list | None = None):
+    # A definition a person created for a study is kept with the study
+    # (document_model.session_definition): the layout minus what it leaves out.
+    from document_model import session_definition
+    if name.startswith(session_definition.PREFIX):
+        path = session_definition.path_of(name)
+        if read is not None:
+            read.append((path, _file_stamp(path)))
+        return session_definition.read(name)
     path = _templates_dir() / f"{name}.yaml"
     if read is not None:
         read.append((path, _file_stamp(path)))
@@ -321,13 +329,22 @@ def report_of_member(dtxsid: str) -> str | None:
 
 
 def current_definition_name(dtxsid: str) -> str:
-    """The definition the files give a study: its own; else, for a study a
-    report composes, its report's (a member's data is written for it, and
-    alone it renders as that report's part); else DEFAULT_DEFINITION."""
+    """The definition the files give a study.  The one a person created for
+    it (document_model.session_definition), or for the report that composes
+    it, comes before anything keyed to its chemical; then its own
+    (``studies/<DTXSID>``); else, for a study a report composes, its report's
+    (a member's data is written for it, and alone it renders as that report's
+    part); else DEFAULT_DEFINITION."""
+    from document_model import session_definition
+
+    if session_definition.stated(dtxsid) is not None:
+        return session_definition.name_of(dtxsid)
+    report = report_of_member(dtxsid)
+    if report and report != dtxsid and session_definition.stated(report) is not None:
+        return session_definition.name_of(report)
     own = study_definition_name(dtxsid)
     if own:
         return own
-    report = report_of_member(dtxsid)
     if report and report != dtxsid:
         return study_definition_name(report) or DEFAULT_DEFINITION
     return DEFAULT_DEFINITION

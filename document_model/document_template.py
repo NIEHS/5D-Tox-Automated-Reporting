@@ -731,8 +731,11 @@ def _load_raw(name: str):
     from document_model.definition_pin import PINNED, load_snapshot
     if name.startswith(PINNED):
         return load_snapshot(name[len(PINNED):])
+    # ``sessions/<id>`` is the definition a person created for a study, kept
+    # with the study (document_model.session_definition), not under templates/.
+    from document_model.session_definition import PREFIX as _STATED
     path = TEMPLATES_DIR / f"{name}.yaml"
-    if not path.exists():
+    if not name.startswith(_STATED) and not path.exists():
         raise FileNotFoundError(f"no template named {name!r} at {path}")
     # A definition that `extends` another (ADR-0029) is composed here, so every
     # loader below reads the composed mapping; a full template comes back as

@@ -210,6 +210,46 @@ def require_state_dataset_facts(dtxsid: str, store=None) -> None:
     require(dtxsid, Action.STATE_DATASET_FACTS, store)
 
 
+def state_report_definition(dtxsid: str, sections, store=None) -> dict:
+    """A person's statement of which sections the report has
+    (document_model.session_definition): the definition the report is written
+    in from then on. Legal in every phase: it changes no data and nothing
+    computed. Not done on a published book's companion (its definition is the
+    book's), on a study of a report over several studies (the report states
+    it), or while the report is fixed on its definition as it was (it is set
+    to follow its definition first)."""
+    import common.paths
+    from document_model import definition_pin as dp
+    from document_model import session_definition as sd
+    from document_model.document_definition import report_of_member
+    from rendering.published_clone import CLONE_FILE
+    from safeguards.refusals import StudyRefusal
+
+    if (common.paths.SESSIONS_DIR / dtxsid / CLONE_FILE).is_file():
+        raise StudyRefusal("read_only_session",
+                           f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
+                           "its definition is the book's", 409, {"id": dtxsid})
+    report = report_of_member(dtxsid)
+    if report and report != dtxsid:
+        raise StudyRefusal("definition_is_the_reports",
+                           f"{dtxsid} is a study of the report {report}, which states the "
+                           "definition", 409, {"id": dtxsid, "parent": report})
+    pin = dp.read_pin(dtxsid)
+    if pin and pin.get("mode") == dp.FIXED:
+        raise StudyRefusal("definition_fixed",
+                           f"{dtxsid} is fixed on its definition as it was", 409, {"id": dtxsid})
+    try:
+        statement = sd.record(dtxsid, sections)
+    except sd.InvalidDefinition as bad:
+        raise StudyRefusal("report_definition_invalid", str(bad), 422,
+                           {"problems": " ".join(p[:1].upper() + p[1:] + "." for p in bad.problems),
+                            "items": bad.problems}) from None
+    # A report that follows its definition follows this one from now on.
+    if pin and pin.get("mode") == dp.TRACK:
+        dp.pin_definition(dtxsid, dp.TRACK, by=pin.get("pinned_by") or "user")
+    return statement
+
+
 def generate_animal_report_step(dtxsid: str, store) -> dict:
     require(dtxsid, Action.APPROVE, store)
     return _steps.generate_animal_report_step(dtxsid, store)

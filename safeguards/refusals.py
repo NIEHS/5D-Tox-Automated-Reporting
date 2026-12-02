@@ -203,6 +203,15 @@ REFUSALS: dict[str, Refusal] = {
         "The analysis method (method profile) named for this study is missing or "
         "not valid. Choose another method profile, and tell the maintainer about "
         "the broken one."), "method_and_document"),
+    "definition_is_the_reports": Refusal(409, (
+        "This is a study of the report {parent}. Which sections the report has is "
+        "stated for the report, on its Report definition page."), "study"),
+    "definition_fixed": Refusal(409, (
+        "This report is fixed on its definition as it was, so its sections can't be "
+        "changed. Set it to follow its definition first, on the Report definition page."),
+        "method_and_document"),
+    "report_definition_invalid": Refusal(422, (
+        "The report definition was not saved: {problems}"), None),
     "definition_pin_changed": Refusal(409, (
         "The saved copy of the document definition this study is fixed to no "
         "longer matches its pin, and a pinned definition must never change. Pin "
