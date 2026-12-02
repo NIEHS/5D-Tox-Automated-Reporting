@@ -836,8 +836,10 @@ def main(argv: list[str] | None = None) -> int:
             render(dtxsid, surfaces, out_dir, args.view, args.strict)
     except StepError as e:
         from safeguards.refusals import explain
+        # Every refusal of the publish gate carries its blockers; --draft is
+        # the gate's one override, whichever kind blocks.
         hint = (" (or pass --draft)"
-                if getattr(e, "code", None) in ("publish_blocked", "bmd_review_required") else "")
+                if "blocking" in (getattr(e, "details", None) or {}) else "")
         raise SystemExit(f"step failed ({e.status_code}): {e.message}{hint}\n"
                          f"  {explain(e)['error']['say']}")
     except PendingContentError as e:

@@ -203,6 +203,11 @@ async def api_workflow_publish_readiness(dtxsid: Dtxsid):
     each. Shape: `{can_publish: bool, blocking: [{section_key, reason}, ...]}`,
     recomputed every call (never stored). Read-only; surfaces both the publish
     gate and the per-section rewrite attribution.
+
+    The verdict is the whole gate (workflow.publish_checks.CHECKS): also the
+    studies a report covers, the method and the definition, what is still
+    pending, unapproved sections, apical BMDs awaiting review, the citation
+    check and a table that differs from the laboratory's summary.
     """
     return JSONResponse(WorkflowEngine(dtxsid, DiskPoolStore()).publish_readiness())
 

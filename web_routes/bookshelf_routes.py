@@ -32,7 +32,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Header, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 import common.paths
@@ -50,10 +50,23 @@ router = APIRouter()
 _PDF_TIMEOUT_S = 180
 
 
-def _download_links(dtxsid: str) -> list[dict]:
+def _own_page(sec_fetch_dest: str | None) -> bool:
+    """Whether the page is asked for as a page of its own (a browser going to
+    the address, or a client that does not say), not to be shown inside another
+    page (a frame, or a script of that page fetching it first).  Browsers state
+    it in ``Sec-Fetch-Dest``."""
+    return (sec_fetch_dest or "document").strip().lower() == "document"
+
+
+def _download_links(dtxsid: str, *, comparison: bool = True) -> list[dict]:
     """The right-rail download links for a session's facsimile — the PDF and DOCX
     previews, each an on-demand GET route below — and, for a published study,
-    its comparison with the published book (web_routes.compare_routes)."""
+    its comparison with the published book (web_routes.compare_routes).
+
+    ``comparison=False`` leaves the comparison's links out: the page shown
+    inside another page's frame offers only what stays within the Bookshelf,
+    since the comparison is a page of its own that the framing page may not
+    have."""
     from web_routes.compare_routes import published_report
 
     links = [
@@ -61,7 +74,7 @@ def _download_links(dtxsid: str) -> list[dict]:
         {"label": "Word (.docx)", "href": f"/Bookshelf/{dtxsid}/report.docx"},
     ]
     report = published_report(dtxsid)
-    if report:
+    if report and comparison:
         links.append({"label": f"Compare with {report}", "href": f"/Compare/{dtxsid}"})
     companion = companion_of(dtxsid)
     if companion:
@@ -71,7 +84,7 @@ def _download_links(dtxsid: str) -> list[dict]:
     if clone and clone.get("twin"):
         twin = clone["twin"]
         links.append({"label": "Generated report", "href": f"/Bookshelf/{twin}"})
-        if published_report(twin):
+        if comparison and published_report(twin):
             links.append({"label": f"Compare with {clone.get('report') or 'the book'}",
                           "href": f"/Compare/{twin}"})
     return links
@@ -225,13 +238,14 @@ def _session_title(dtxsid: str) -> str:
 # they don't stall the event loop.
 
 @router.get("/Bookshelf/{dtxsid}", response_class=HTMLResponse)
-def bookshelf_facsimile(dtxsid: Dtxsid):
+def bookshelf_facsimile(dtxsid: Dtxsid, sec_fetch_dest: str | None = Header(default=None)):
     """Render one session's report as a Bookshelf reader-view facsimile page, with
-    a right-rail Download panel (PDF + DOCX previews)."""
+    a right-rail Download panel (PDF + DOCX previews).  Shown inside another
+    page's frame, the panel leaves the comparison's links out (``_own_page``)."""
     if not has_generated_report(dtxsid):
         return HTMLResponse(_not_found_page(dtxsid), status_code=404)
     try:
-        links = _download_links(dtxsid)
+        links = _download_links(dtxsid, comparison=_own_page(sec_fetch_dest))
         page, _ = kept(dtxsid, "bookshelf.html",
                        lambda: render_preview(dtxsid, surface="bookshelf", downloads=links,
                                               shelf="/Bookshelf"),

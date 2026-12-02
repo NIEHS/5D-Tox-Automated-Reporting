@@ -139,6 +139,16 @@ class DiskPoolStore:
         from pipeline.pool_globals import _session_dir
         return _session_dir(dtxsid)
 
+    def session_exists(self, dtxsid: str) -> bool:
+        """Whether the session's folder exists, without creating it
+        (``session_dir`` creates what it is asked for): what the publish gate
+        asks of a study a report lists (workflow.publish_gate)."""
+        from pipeline.session_store import session_path
+        try:
+            return session_path(dtxsid).is_dir()
+        except ValueError:
+            return False
+
     def ensure_fingerprints(self, dtxsid: str, force: bool = False) -> dict:
         from pipeline.pool_fingerprints import ensure_fingerprints
         return ensure_fingerprints(dtxsid, force=force)

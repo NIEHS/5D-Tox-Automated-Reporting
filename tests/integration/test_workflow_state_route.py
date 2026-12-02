@@ -81,6 +81,9 @@ class TestWorkflowStateRoute:
         from fastapi.testclient import TestClient
         from web_routes.background_server import app
 
+        # Everything else the gate waits for is settled (tests/unit/publishable.py).
+        from tests.unit.publishable import write_publishable
+        write_publishable(niehs10)
         (niehs10 / "genomics_liver_male.json").write_text(
             json.dumps({"approved": True, "stale": True,
                         "regenerated": {"reason": "data_changed"}}),

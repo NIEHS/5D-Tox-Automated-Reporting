@@ -323,6 +323,19 @@ then splits by authorship:
 `publish_readiness()` → `{can_publish, blocking: [{section_key, reason}]}`. The
 command line refuses to render while it is closed, unless given `--draft`.
 
+The gate is **complete** (2026-12-02; C6): `workflow/publish_checks.py` names
+its checks in words (`CHECKS`, in the order they are cleared; `COMPLETE`), and
+`workflow/publish_gate.py` derives the ones beyond currency, without rendering:
+the studies a report covers exist and were processed; a person chose each
+study's method and Process ran under it; the definition can be read; nothing
+printed is pending (authors, contributors, the test article, a section with no
+text, a "[Placeholder: …]" in the text Process or a section holds); every
+section approved one by one (`section_catalog.approved_one_by_one`) is
+approved. A study's blockers fold into its report's with `session`. What only
+a render can show is listed in `publish_gate.NOT_DERIVABLE`. A published
+book's content meets none of the further checks. `safeguards/publish.py` gives
+one refusal, for the first kind that blocks (its docstring states the order).
+
 The gate also waits for the **citation check** (ADR-0038), as the blocking key
 `citations`. A source a report may cite is a record (`narrative/sources.py`);
 text cites the record, never a number; the numbers and the reference list are

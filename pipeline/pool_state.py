@@ -146,6 +146,89 @@ def remove_old_file_entries(dtxsid: str, filename: str) -> str | None:
 # Cascading invalidation
 # ---------------------------------------------------------------------------
 
+#: What a change to the pool's composition deletes, by name, in the order the
+#: summary lists it.  animal_report.json is included because it was generated
+#: from the integrated data that is now stale — the user must re-approve after
+#: re-integrating.  One list, read by ``would_invalidate`` (what is said before
+#: the act) and so by ``invalidate_pool_artifacts`` (the act).
+_INVALIDATED_FILES = ("validation_report.json", "precedence.json",
+                      "integrated.json", "_category_lookup.json",
+                      "genomics.sidecar.json", "animal_report.json",
+                      "integration_basis.json")
+
+#: Deleted after the processing caches: the query substrate (ADR-0016) —
+#: derived from the now-deleted integrated.json + caches, so it is stale;
+#: rebuilt on next process — then its skip-guard fingerprint (derived from the
+#: now-deleted inputs: dropped so it can't survive to falsely skip the next
+#: rebuild), then the content skip-guard (ADR-0021 Phase C): its fingerprint +
+#: cached outputs are derived from the now-deleted caches, so both go or a
+#: stale fingerprint could falsely skip content preparation next process.
+#: A name ending in "/" is a folder.
+_INVALIDATED_DERIVED = ("session.duckdb", "session_parquet/", ".session_db.fingerprint",
+                        ".prepare_content.fingerprint", ".prepare_content.outputs.json")
+
+
+def _invalidated_paths(d: Path) -> list[tuple[str, Path]]:
+    """(name as the summary lists it, path) of everything in session folder
+    ``d`` that invalidation deletes, in the order it deletes it.
+
+    Processing caches go, except BMDS: those survive because their hash is
+    computed from actual data content (doses, means, stdevs), not from pool
+    identity.  After re-integration, endpoints whose data didn't change will
+    produce the same hash and hit the existing cache.
+    """
+    found = [(name, d / name) for name in _INVALIDATED_FILES if (d / name).exists()]
+    if d.is_dir():
+        found += [(c.name, c) for c in d.glob("_cache_*.json")
+                  if not c.name.startswith("_cache_bmds_")]
+    found += [(name, d / name.rstrip("/")) for name in _INVALIDATED_DERIVED
+              if (d / name.rstrip("/")).exists()]
+    return found
+
+
+def _sections_to_stale(d: Path, applies) -> list[tuple[str, Path, dict]]:
+    """(stem, file, content) of every section in ``d`` that ``applies`` selects
+    and that is not stale already: the ones a staling would mark.  Reads only."""
+    from pipeline.session_store import iter_section_files
+
+    found = []
+    # Iterate EVERY report-section file — the four singletons (background/methods/
+    # bmd_summary/summary) as well as the bm2_*/genomics_* instances. The old
+    # bm2_*/genomics_*-only glob silently skipped the singleton LLM sections, so a
+    # reprocess never demoted summary/background/methods/bmd_summary even though
+    # they are LLM-origin and must be re-blessed (F4).
+    for section_stem, section_file in iter_section_files(d):
+        try:
+            section_data = json.loads(section_file.read_text(encoding="utf-8"))
+            if not applies(section_stem, section_data):
+                continue  # programmatic (or nothing to act on) — refresh, don't stale
+            if not section_data.get("stale"):
+                found.append((section_stem, section_file, section_data))
+        except Exception as e:
+            logger.warning("Failed to read %s for staling: %s", section_file.name, e)
+    return found
+
+
+def would_invalidate(dtxsid: str) -> dict:
+    """What ``invalidate_pool_artifacts`` would delete and mark stale, as it
+    would report it: ``{"deleted": [names], "marked_stale": [section files]}``.
+
+    The dry run a person is shown before an act that changes the pool's
+    composition (bringing a file in).  It walks the lists the act itself
+    walks, so what is announced and what is cleared cannot disagree.  Reads
+    only: nothing is deleted, no session folder is created.
+    """
+    from pipeline.session_store import session_path
+    from workflow.reprocess import should_stale_on_reprocess
+
+    d = session_path(dtxsid)
+    return {
+        "deleted": [name for name, _ in _invalidated_paths(d)],
+        "marked_stale": [f.name for _, f, _ in
+                         _sections_to_stale(d, should_stale_on_reprocess)],
+    }
+
+
 def invalidate_pool_artifacts(dtxsid: str) -> dict:
     """Clear all downstream artifacts that depend on the file pool composition.
 
@@ -157,6 +240,9 @@ def invalidate_pool_artifacts(dtxsid: str) -> dict:
       - Approved section narrative text — marked stale but not deleted, so
         user edits are preserved
 
+    What it deletes and marks is what ``would_invalidate`` lists: both walk
+    ``_invalidated_paths`` and ``_sections_to_stale``.
+
     Args:
         dtxsid: The DTXSID identifying the session.
 
@@ -164,59 +250,20 @@ def invalidate_pool_artifacts(dtxsid: str) -> dict:
         A summary dict of what was cleared/marked, suitable for logging
         or including in the API response.
     """
+    import shutil
+
     d = _session_dir(dtxsid)
     summary = {"deleted": [], "marked_stale": []}
 
-    # --- Delete validation, integration, and approval artifacts from disk ---
-    # animal_report.json is included because it was generated from the
-    # integrated data that is now stale — the user must re-approve after
-    # re-integrating.
-    for name in ("validation_report.json", "precedence.json",
-                 "integrated.json", "_category_lookup.json",
-                 "genomics.sidecar.json", "animal_report.json",
-                 "integration_basis.json"):
-        p = d / name
-        if p.exists():
+    # --- Delete validation, integration, and approval artifacts, the
+    # processing caches (except BMDS) and the query substrate from disk ---
+    for name, p in _invalidated_paths(d):
+        if p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+        else:
             p.unlink()
-            summary["deleted"].append(name)
-            logger.info("Deleted %s for %s", name, dtxsid)
-
-    # --- Delete processing caches (except BMDS — content-hash keyed) ---
-    # BMDS caches survive because their hash is computed from actual data
-    # content (doses, means, stdevs), not from pool identity.  After
-    # re-integration, endpoints whose data didn't change will produce the
-    # same hash and hit the existing cache.
-    for cache_file in d.glob("_cache_*.json"):
-        if cache_file.name.startswith("_cache_bmds_"):
-            continue  # keep — content-hash keyed, survives re-integration
-        cache_file.unlink()
-        summary["deleted"].append(cache_file.name)
-        logger.info("Deleted cache %s for %s", cache_file.name, dtxsid)
-
-    # --- Delete the query substrate (ADR-0016) — derived from the now-deleted
-    # integrated.json + caches, so it is stale; rebuilt on next process. ---
-    import shutil
-    qdb = d / "session.duckdb"
-    if qdb.exists():
-        qdb.unlink()
-        summary["deleted"].append("session.duckdb")
-    if (d / "session_parquet").exists():
-        shutil.rmtree(d / "session_parquet", ignore_errors=True)
-        summary["deleted"].append("session_parquet/")
-    # The skip-guard fingerprint is derived from the now-deleted inputs — drop it
-    # so it can't survive to falsely skip the next rebuild.
-    fp = d / ".session_db.fingerprint"
-    if fp.exists():
-        fp.unlink()
-        summary["deleted"].append(".session_db.fingerprint")
-    # Same for the content skip-guard (ADR-0021 Phase C): its fingerprint +
-    # cached outputs are derived from the now-deleted caches, so drop both or a
-    # stale fingerprint could falsely skip content preparation next process.
-    for name in (".prepare_content.fingerprint", ".prepare_content.outputs.json"):
-        cf = d / name
-        if cf.exists():
-            cf.unlink()
-            summary["deleted"].append(name)
+        summary["deleted"].append(name)
+        logger.info("Deleted %s for %s", name, dtxsid)
 
     # --- Clear in-memory integrated pool ---
     if dtxsid in _integrated_pool:
@@ -246,44 +293,36 @@ def stale_sections(dtxsid: str, applies, reason: str) -> list[str]:
     ``reason`` (``data_changed``; ``knowledge_base_changed``, pipeline.kb_currency):
     the text kept, its maturity withdrawn, a version event minted.  Returns the
     files marked."""
-    from pipeline.session_store import save_section, iter_section_files
+    from pipeline.session_store import save_section
 
     marked: list[str] = []
-    # Iterate EVERY report-section file — the four singletons (background/methods/
-    # bmd_summary/summary) as well as the bm2_*/genomics_* instances. The old
-    # bm2_*/genomics_*-only glob silently skipped the singleton LLM sections, so a
-    # reprocess never demoted summary/background/methods/bmd_summary even though
-    # they are LLM-origin and must be re-blessed (F4).
-    for section_stem, section_file in iter_section_files(_session_dir(dtxsid)):
+    for section_stem, section_file, section_data in _sections_to_stale(
+            _session_dir(dtxsid), applies):
         try:
-            section_data = json.loads(section_file.read_text(encoding="utf-8"))
-            if not applies(section_stem, section_data):
-                continue  # programmatic (or nothing to act on) — refresh, don't stale
-            if not section_data.get("stale"):
-                section_data["stale"] = True
-                # Record WHY it went stale so the LLM rewrite is attributed and
-                # the publish gate can require a human re-accept (fail-soft:
-                # absent on programmatic/older sections).
-                section_data["regenerated"] = {"reason": reason}
-                # Involuntary down-ratchet (ADR-0015): the SYSTEM withdraws the
-                # FINAL maturity claim (currency-forced) while leaving PROTECTED
-                # standing, so the section stops asserting "editorially done"
-                # but stays guarded until a human re-accepts. No-op on a section
-                # holding no maturity fact (older/never-finalized).
-                _demote_section_facts(section_data)
-                # Phase 4: a reprocess that changes what the report says must
-                # leave an AUDITABLE mark on the timeline before re-acceptance.
-                # Route the write through save_section (not a bare write_text)
-                # so the prior blessed version is archived and a cause-tagged
-                # version is minted, born "needs-re-bless" (publish-blocked
-                # until a human re-accepts — see accept_section_step). The
-                # marker is transient: save_section pops it, so it never
-                # persists in the section JSON.
-                section_data[_VERSION_EVENT_KEY] = invalidation_event(
-                    section_stem, section_data, reason)
-                save_section(dtxsid, section_stem, section_data)
-                marked.append(section_file.name)
-                logger.info("Marked %s as stale for %s (%s)", section_file.name, dtxsid, reason)
+            section_data["stale"] = True
+            # Record WHY it went stale so the LLM rewrite is attributed and
+            # the publish gate can require a human re-accept (fail-soft:
+            # absent on programmatic/older sections).
+            section_data["regenerated"] = {"reason": reason}
+            # Involuntary down-ratchet (ADR-0015): the SYSTEM withdraws the
+            # FINAL maturity claim (currency-forced) while leaving PROTECTED
+            # standing, so the section stops asserting "editorially done"
+            # but stays guarded until a human re-accepts. No-op on a section
+            # holding no maturity fact (older/never-finalized).
+            _demote_section_facts(section_data)
+            # Phase 4: a reprocess that changes what the report says must
+            # leave an AUDITABLE mark on the timeline before re-acceptance.
+            # Route the write through save_section (not a bare write_text)
+            # so the prior blessed version is archived and a cause-tagged
+            # version is minted, born "needs-re-bless" (publish-blocked
+            # until a human re-accepts — see accept_section_step). The
+            # marker is transient: save_section pops it, so it never
+            # persists in the section JSON.
+            section_data[_VERSION_EVENT_KEY] = invalidation_event(
+                section_stem, section_data, reason)
+            save_section(dtxsid, section_stem, section_data)
+            marked.append(section_file.name)
+            logger.info("Marked %s as stale for %s (%s)", section_file.name, dtxsid, reason)
         except Exception as e:
             logger.warning("Failed to mark %s as stale: %s", section_file.name, e)
     return marked

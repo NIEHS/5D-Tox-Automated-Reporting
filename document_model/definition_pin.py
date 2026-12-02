@@ -80,17 +80,26 @@ def read_pin(dtxsid: str) -> dict | None:
 
 
 def load_snapshot(dtxsid: str):
-    """A pinned session's composed definition, checked against its pin."""
-    pin = read_pin(dtxsid)
-    path = _session(dtxsid) / SNAPSHOT_FILE
-    if not pin or not path.is_file():
-        raise DefinitionPinError(f"{dtxsid}: no pinned document definition")
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    if definition_hash(raw) != pin.get("hash"):
-        raise DefinitionPinError(
-            f"{dtxsid}: {SNAPSHOT_FILE} no longer matches its pin (hash {pin.get('hash')} → "
-            f"{definition_hash(raw)}); pinned definitions are immutable — re-pin instead")
-    return raw
+    """A pinned session's composed definition, checked against its pin.  Read
+    and checked once while the pin and the snapshot are unchanged
+    (document_definition.kept_while_unchanged): a render asks hundreds of
+    times."""
+    from document_model.document_definition import _file_stamp, kept_while_unchanged
+    pin_path, path = _session(dtxsid) / PIN_FILE, _session(dtxsid) / SNAPSHOT_FILE
+
+    def build(read: list):
+        read.extend([(pin_path, _file_stamp(pin_path)), (path, _file_stamp(path))])
+        pin = read_pin(dtxsid)
+        if not pin or not path.is_file():
+            raise DefinitionPinError(f"{dtxsid}: no pinned document definition")
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if definition_hash(raw) != pin.get("hash"):
+            raise DefinitionPinError(
+                f"{dtxsid}: {SNAPSHOT_FILE} no longer matches its pin (hash {pin.get('hash')} → "
+                f"{definition_hash(raw)}); pinned definitions are immutable — re-pin instead")
+        return raw
+
+    return kept_while_unchanged(("pinned", str(path)), build)
 
 
 def pinned_name(dtxsid: str) -> str | None:

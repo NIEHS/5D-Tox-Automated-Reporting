@@ -389,6 +389,29 @@ def restore_fingerprint(
     _pool_fingerprints[dtxsid][file_id] = fp
 
 
+def recorded_fingerprints(dtxsid: str) -> list[dict]:
+    """What the file check recorded about the session's files, READ and never
+    made: the fingerprints this process holds, else the check's record on disk
+    (``_fingerprints.json``); [] when the files were never checked.
+
+    For a reader that must leave the study as it found it (a guard, the derived
+    state): ``ensure_fingerprints`` answers the same question in a cold process
+    by fingerprinting the files again, which converts long-format files and
+    rewrites the record.  Nothing here reads a study file, creates the session
+    folder or touches the in-memory pool.  A record that exists and cannot be
+    parsed raises (common.session_files.UnreadableSessionFile): never read as
+    "nothing recorded".
+    """
+    held = _pool_fingerprints.get(dtxsid)
+    if held:
+        return [asdict(fp) for fp in held.values()]
+    from common.session_files import read_session_json
+    record = read_session_json(dtxsid, "_fingerprints.json")
+    if not isinstance(record, dict):
+        return []
+    return [entry for entry in record.values() if isinstance(entry, dict)]
+
+
 # ---------------------------------------------------------------------------
 # Validation
 # ---------------------------------------------------------------------------

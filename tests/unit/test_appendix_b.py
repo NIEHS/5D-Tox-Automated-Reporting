@@ -177,3 +177,28 @@ def test_roster_dose_header_follows_the_report_unit():
     built = build_animal_roster_matrix(_ROWS, dose_unit="ppm")
     assert built["headers"][2] == "Dose (ppm)"
     assert build_animal_roster_matrix(_ROWS)["headers"][2] == "Dose (mg/kg)"
+
+
+def test_roster_takes_the_animal_the_record_traced_each_sample_to(tmp_path):
+    """The animal record keeps gene expression samples apart from the animals,
+    each traced to its animal by the study's sample sheet.  The roster prints
+    that animal, whatever the sample is called."""
+    import json
+    from rendering.latex_export import _load_animal_identifiers, _load_animal_identifiers_from_report
+    (tmp_path / "integrated.json").write_text(json.dumps({"doseResponseExperiments": [
+        {"experimentDescription": {"dataType": "gene_expression", "organ": "heart", "sex": "female"},
+         "treatments": [{"name": "2DM6F506RHE_S1", "dose": 250.0}, {"name": "S1P1_A07", "dose": 10.0}]},
+    ]}))
+    (tmp_path / "animal_report.json").write_text(json.dumps({
+        "animals": {"506R": {"animal_id": "506R", "sex": "Female", "dose": 250.0},
+                    "7": {"animal_id": "7", "sex": "Female", "dose": 0.0}},
+        "samples": {"2DM6F506RHE_S1": {"animal_id": "506R", "tissue": "Heart", "dose": 250.0},
+                    "S1P1_A07": {"animal_id": None, "tissue": None, "dose": 10.0}},
+    }))
+    rows = _load_animal_identifiers(tmp_path)
+    assert sorted((r["animal_number"], r["tissue"], r["fastq_file_id"]) for r in rows) == [
+        ("", "Heart", "S1P1_A07"), ("506R", "Heart", "2DM6F506RHE_S1")]
+    # The record alone (no gene expression experiment in the dataset): the same animal.
+    legacy = _load_animal_identifiers_from_report(tmp_path)
+    assert [(r["animal_number"], r["sex"], r["tissue"], r["fastq_file_id"]) for r in legacy] == [
+        ("506R", "Female", "Heart", "2DM6F506RHE_S1")]

@@ -42,7 +42,6 @@ import re
 from dataclasses import fields
 from pathlib import Path
 
-import yaml
 
 from document_model.document_node import DocNode
 from document_model.content_item import ContentItem
@@ -735,11 +734,12 @@ def _load_raw(name: str):
     path = TEMPLATES_DIR / f"{name}.yaml"
     if not path.exists():
         raise FileNotFoundError(f"no template named {name!r} at {path}")
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     # A definition that `extends` another (ADR-0029) is composed here, so every
-    # loader below reads the composed mapping.
-    from document_model.document_definition import is_extension, load_definition
-    return load_definition(name) if is_extension(raw) else raw
+    # loader below reads the composed mapping; a full template comes back as
+    # read.  Parsed once while its files are unchanged (load_definition): a
+    # render asks hundreds of times.
+    from document_model.document_definition import load_definition
+    return load_definition(name)
 
 
 def load_template(name: str) -> list[dict]:

@@ -279,6 +279,31 @@ REFUSALS: dict[str, Refusal] = {
         "Each difference is listed with the result of Process. Either the data or the "
         "summary is not this study's as analyzed; replace the one that is wrong and "
         "run Process again, then publish."), "process"),
+    "publish_studies_not_ready": Refusal(409, (
+        "The report can't be published yet: {keys}. A report is published over the "
+        "studies it covers, and each one must exist and have been processed. Bring in "
+        "and process each study the report lists, or take a study that is not part of "
+        "it out of the report, then publish."), "study"),
+    "publish_method_not_settled": Refusal(409, (
+        "The report can't be published yet: {keys}. Every statistic, benchmark dose "
+        "and the Methods text depend on the analysis method, so a person chooses it "
+        "for each study, and what the report prints must have been computed under the "
+        "method chosen now. Choose the method, run Process again, then publish."),
+        "method_and_document"),
+    "publish_definition_unreadable": Refusal(409, (
+        "The report can't be published yet: the definition that says what the report "
+        "prints can't be read ({keys}). Pin the report's definition again, then publish."),
+        "method_and_document"),
+    "publish_pending": Refusal(409, (
+        "The report can't be published yet: {count} thing(s) it would print are still "
+        "missing ({keys}). Each prints as a visible “[… pending]” or “[Placeholder: …]” "
+        "note. State what is missing where it is stated (the report's authors and "
+        "contributors, the test article, the study's facts) or write the section that "
+        "has no text; run Process again where the text is written from the study's "
+        "facts, then publish."), "publish"),
+    "publish_sections_not_approved": Refusal(409, (
+        "The report can't be published yet: sections that are approved one by one are "
+        "not approved ({keys}). Read each one and approve it, then publish."), "sections"),
     "citations_not_checked": Refusal(409, (
         "The report can't be published yet: its citations have not been checked. "
         "Check the citations (the last step before publishing), then publish."), "citations"),

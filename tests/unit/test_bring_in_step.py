@@ -131,9 +131,82 @@ def test_a_file_brought_into_a_combined_study_says_what_it_clears_and_waits(stud
     assert not (session / "integrated.json").exists()
 
 
-def test_a_study_not_yet_combined_is_asked_nothing(study):
+def test_a_study_never_checked_is_asked_nothing(study):
+    """Nothing was made from its files yet, so nothing is cleared."""
     session, batch = study
-    (session / "validation_report.json").write_text("{}")
     (batch / "body_weight.txt").write_bytes(b"Dose\tBody Weight\n0\t1.0\n")
     out = run(batch)
     assert out["applied"] is True and "clears" not in out
+
+
+def test_a_file_brought_into_a_checked_study_says_what_it_clears_and_waits(study):
+    """A study that was checked and not yet combined: bringing a file in
+    deleted the result of the check and the conflicts settled between the
+    files, and the answer had not said so (it spoke only for a combined
+    study, while the clearing went by pool_has_progressed)."""
+    session, batch = study
+    (session / "validation_report.json").write_text("{}")
+    (session / "precedence.json").write_text("{}")
+    (batch / "body_weight.txt").write_bytes(b"Dose\tBody Weight\n0\t1.0\n")
+
+    out = run(batch)
+    assert out["applied"] is False and out["brought_in"] == []
+    clears = out["clears"]
+    assert clears["answered"] is False and clears["combined"] is False
+    assert clears["deleted"] == ["validation_report.json", "precedence.json"]
+    assert "clears the result of that check" in clears["say"]
+    assert "conflicts settled between the files" in clears["say"]
+    assert "combined" not in clears["say"]
+    assert (session / "validation_report.json").exists()
+    assert (session / "precedence.json").exists() and files_of(session) == []
+
+    out = run(batch, answers={"clear_combined": True})
+    assert out["applied"] is True and out["brought_in"] == ["body_weight.txt"]
+    assert not (session / "validation_report.json").exists()
+    assert not (session / "precedence.json").exists()
+
+
+def test_a_dry_run_on_a_checked_study_says_what_would_be_cleared(study):
+    session, batch = study
+    (session / "validation_report.json").write_text("{}")
+    (batch / "body_weight.txt").write_bytes(b"Dose\tBody Weight\n0\t1.0\n")
+    out = run(batch, apply=False)
+    assert out["clears"]["deleted"] == ["validation_report.json"]
+    assert "conflicts settled" not in out["clears"]["say"]
+    assert (session / "validation_report.json").exists()
+
+
+@pytest.mark.parametrize("made", [
+    [], ["validation_report.json"], ["validation_report.json", "precedence.json"],
+    ["integrated.json"],
+    ["validation_report.json", "integrated.json", "animal_report.json",
+     "_cache_ntp_1.json", "_cache_bmds_1.json", "session.duckdb", "summary.json"],
+    ["_cache_ntp_1.json"],        # nothing checked or combined: nothing is cleared
+])
+def test_what_is_announced_is_exactly_what_is_cleared(study, made):
+    """In every state: no `clears`, and nothing gone; or `clears`, and what it
+    lists is what is gone and marked once the person agreed."""
+    import json
+
+    session, batch = study
+    for name in made:
+        (session / name).write_text(json.dumps(
+            {"approved": True, "paragraphs": ["text"]} if name == "summary.json" else {}))
+    (batch / "body_weight.txt").write_bytes(b"Dose\tBody Weight\n0\t1.0\n")
+    before = {p.name for p in session.iterdir()}
+
+    out = run(batch)
+    if "clears" not in out:
+        assert out["applied"] is True
+        assert {p.name for p in session.iterdir()} == before
+        return
+    announced = out["clears"]
+    assert out["applied"] is False and {p.name for p in session.iterdir()} == before
+
+    out = run(batch, answers={"clear_combined": True})
+    assert out["applied"] is True
+    gone = before - {p.name for p in session.iterdir()}
+    assert gone == set(announced["deleted"])
+    stale = sorted(p.name for p in session.glob("*.json")
+                   if p.name in before and json.loads(p.read_text()).get("stale"))
+    assert stale == sorted(announced["marked_stale"])
