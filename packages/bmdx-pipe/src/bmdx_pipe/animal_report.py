@@ -65,6 +65,8 @@ PLATFORM_COLUMN_ORDER = [
     "Gene Expression",
 ]
 
+GENE_EXPRESSION = "Gene Expression"
+
 # Abbreviations for platform column headers in the roster.
 # Keep to 2-3 characters to fit in compact table cells.
 PLATFORM_SHORT_LABELS = {
@@ -187,6 +189,12 @@ class AnimalReport:
 
     # E. Consistency — list of {type, animal_id, details} dicts
     consistency_issues: list[dict] = field(default_factory=list)
+
+    # F. Gene expression samples.  A genomic file's columns are SAMPLES, not
+    # animals (several tissues of one animal are several samples), so they are
+    # kept apart from the roster: sample name → {animal_id (None when the
+    # sample is traced to no animal), tissue, dose, tiers}.
+    samples: dict[str, dict] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -386,9 +394,50 @@ def _extract_study_number_from_xlsx(path: str) -> str | None:
 # ---------------------------------------------------------------------------
 
 
+def _trace_samples(
+    tiers: dict[str, dict[str, dict]],
+    sheet: dict[str, dict] | None,
+    known: set[str],
+) -> tuple[dict[str, dict[str, dict]], dict[str, dict]]:
+    """
+    Turn a gene expression domain's columns (samples) into its animals.
+
+    ``tiers`` is tier → {sample name: {dose, sex}} as the files give it.  Each
+    sample is traced to its animal by the study's sample sheet, else by a name
+    ending in the number of one of the study's ``known`` animals
+    (sample_sheet.resolve_sample); a sample traced to none stays a sample and
+    is nobody's animal.
+
+    Returns ``(animal_tiers, samples)``: tier → {animal_id: {dose, sex}} for the
+    traced samples, and sample name → {animal_id, tissue, dose, tiers}.  The
+    sex is left unstated: a genomic file states none per sample.
+    """
+    from .sample_sheet import resolve_sample
+
+    animal_tiers: dict[str, dict[str, dict]] = {}
+    samples: dict[str, dict] = {}
+    for tier, columns in tiers.items():
+        for name, meta in columns.items():
+            hit = resolve_sample(name, sheet or {}, known)
+            animal = str(hit["animal_id"]) if hit and hit.get("animal_id") not in (None, "") else None
+            entry = samples.setdefault(name, {
+                "animal_id": animal,
+                "tissue": (hit or {}).get("tissue"),
+                "dose": meta.get("dose"),
+                "tiers": [],
+            })
+            if tier not in entry["tiers"]:
+                entry["tiers"].append(tier)
+            if animal is not None:
+                animal_tiers.setdefault(tier, {}).setdefault(
+                    animal, {"dose": meta.get("dose"), "sex": None})
+    return animal_tiers, samples
+
+
 def build_animal_report(
     session_dir: str,
     fingerprints: dict,
+    samples: dict[str, dict] | None = None,
 ) -> AnimalReport:
     """
     Build a complete animal report by reading all files in the session.
@@ -406,6 +455,11 @@ def build_animal_report(
     Args:
         session_dir:   Path to the session directory (e.g., sessions/DTXSID50469320).
         fingerprints:  Dict of file_id → FileFingerprint from _pool_fingerprints.
+        samples:       The study's sample sheet (sample_sheet.read_sample_sheet's
+                       map, the study structure's ``samples``): which animal each
+                       genomic sample came from.  A gene expression file's
+                       columns are samples; they are traced to animals and never
+                       counted as animals themselves.
 
     Returns:
         AnimalReport with all five subsections populated.
@@ -441,7 +495,7 @@ def build_animal_report(
         # "Gene Expression" for those.
         domain = platform
         if not domain and data_type == "gene_expression":
-            domain = "Gene Expression"
+            domain = GENE_EXPRESSION
         if not domain:
             continue  # skip files with no detected platform
 
@@ -499,6 +553,25 @@ def build_animal_report(
         domain_tier_animals[domain][tier].update(file_animals)
 
     report.study_number = study_number
+
+    # --- Phase 1b: gene expression columns are samples, not animals ---
+    # Trace each to its animal (the sample sheet; else a name ending in the
+    # number of an animal the other files name).  The domain then holds the
+    # animals sampled; a sample traced to no animal is recorded as a sample
+    # and counted nowhere as an animal.
+    if GENE_EXPRESSION in domain_tier_animals:
+        known = {
+            aid
+            for domain, tiers in domain_tier_animals.items() if domain != GENE_EXPRESSION
+            for animals_dict in tiers.values()
+            for aid in animals_dict
+        }
+        traced, report.samples = _trace_samples(
+            domain_tier_animals[GENE_EXPRESSION], samples, known)
+        if traced:
+            domain_tier_animals[GENE_EXPRESSION] = traced
+        else:
+            del domain_tier_animals[GENE_EXPRESSION]
 
     # --- Phase 2: Build unified animal roster ---
     # Merge all extracted animals into a single roster.  xlsx is
@@ -636,7 +709,9 @@ def build_animal_report(
 
         # Compute completeness — ratio of bm2 animals to xlsx animals.
         # If a tier is empty, use the next available tier as denominator.
-        denominator = len(xlsx_ids) or len(txt_csv_ids) or 1
+        # A domain held by one tier alone is whole (it was 40 animals over a
+        # denominator of 1 before).
+        denominator = len(xlsx_ids) or len(txt_csv_ids) or len(bm2_ids) or 1
         numerator = len(bm2_ids) or len(txt_csv_ids) or len(xlsx_ids)
         report.completeness[domain] = round(numerator / denominator, 3) if denominator else 1.0
 
@@ -835,5 +910,6 @@ def report_to_dict(report: AnimalReport) -> dict:
         "attrition": attrition_dict,
         "completeness": report.completeness,
         "consistency_issues": report.consistency_issues,
+        "samples": report.samples,
     }
 
