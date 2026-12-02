@@ -206,3 +206,95 @@ def test_the_2026_books_word_the_foreword_their_own_way():
     assert not any("began in 2022" in r for p in new for r in p if isinstance(r, str))
     assert old[1][0].startswith("The NIEHS Report series began in 2022.")
     assert load_foreword("eras/niehs-2023") == old
+
+
+# ---------------------------------------------------------------------------
+# A definition is parsed once while its files are unchanged
+# ---------------------------------------------------------------------------
+
+@pytest.fixture()
+def parses(templates, tmp_path, monkeypatch):
+    """A study's definition extending the base, written a while ago, and the
+    names of the files parsed (a counting stand-in around the YAML parser)."""
+    import os
+
+    import yaml
+    from document_model import document_definition as dd
+
+    templates("study", """
+        extends: base
+        changes:
+        - set: m-a
+          title: A of the study
+    """)
+
+    def settle():
+        for path in tmp_path.glob("*.yaml"):
+            os.utime(path, ns=(10**18, 10**18))
+    settle()
+    parsed, real = [], yaml.safe_load
+
+    def safe_load(text):
+        parsed.append(1)
+        return real(text)
+    monkeypatch.setattr(dd.yaml, "safe_load", safe_load)
+    return parsed, settle
+
+
+def _title(raw, node_id):
+    def find(entries):
+        for e in entries:
+            if e.get("id") == node_id:
+                return e
+            found = find(e.get("children") or [])
+            if found:
+                return found
+    return find(raw["document"])["title"]
+
+
+def test_a_definition_is_parsed_once_while_its_files_are_unchanged(parses):
+    parsed, _settle = parses
+    first = dt._load_raw("study")
+    assert _title(first, "m-a") == "A of the study" and len(parsed) == 2    # study + base
+    # Every loader of the template reads the same definition: no file is parsed again.
+    assert dt._load_raw("study") == first == load_definition("study")
+    assert dt.load_book_meta("study")["series"]["title"] == "Old Series"
+    assert len(parsed) == 2
+
+
+def test_each_caller_has_its_own_copy_of_the_definition(parses):
+    first = load_definition("study")
+    first["document"].clear()
+    first["book_meta"]["series"]["title"] = "altered by a caller"
+    again = load_definition("study")
+    assert _title(again, "m-a") == "A of the study"
+    assert again["book_meta"]["series"]["title"] == "Old Series"
+
+
+def test_a_changed_file_of_the_chain_is_read_again(parses, templates, tmp_path):
+    parsed, settle = parses
+    load_definition("study")
+    # The base it extends changes (same length, so only its time tells).
+    templates("base", BASE.replace("title: B,", "title: Z,"))
+    settle()
+    import os
+    os.utime(tmp_path / "base.yaml", ns=(10**18 + 1, 10**18 + 1))
+    assert _title(load_definition("study"), "m-b") == "Z"
+    # A file just written is read at every call: it can be written again
+    # within the grain of the file system's clock.
+    templates("study", """
+        extends: base
+        changes:
+        - set: m-a
+          title: Another title
+    """)
+    count = len(parsed)
+    assert _title(load_definition("study"), "m-a") == "Another title"
+    assert _title(load_definition("study"), "m-a") == "Another title"
+    assert len(parsed) == count + 4
+    # A file of the chain that is gone is an error again, not a kept answer.
+    settle()
+    load_definition("study")
+    (tmp_path / "base.yaml").unlink()
+    with pytest.raises(FileNotFoundError):
+        load_definition("study")

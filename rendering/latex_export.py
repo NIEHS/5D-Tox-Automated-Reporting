@@ -712,6 +712,17 @@ def load_session_data(
         data["layout_style"] = _resolve_export_layout_style(dtxsid)
         return data
 
+    # The study's integrated dataset is read ONCE for this load, at its first
+    # use: it is the largest file of a session (over a hundred megabytes for a
+    # study with five tissues) and parsing it at each use was a fifth of a
+    # render.  Nothing below alters it.
+    _integrated_read: list = []
+
+    def _integrated():
+        if not _integrated_read:
+            _integrated_read.append(_load_json(session_dir / "integrated.json"))
+        return _integrated_read[0]
+
     # ── Background paragraphs + abstract Background sentence ──────────
     bg = _load_json(session_dir / "background.json")
     # The sources the report may cite ({slug: record}, narrative.sources):
@@ -824,7 +835,7 @@ def load_session_data(
                 compound_name=chemical_name,
                 # The study's own design: an organ weight caption rebuilt here
                 # names its animals ("Mice"), never an assumed rat study.
-                design=study_design_facts(_load_json(session_dir / "integrated.json")),
+                design=study_design_facts(_integrated()),
             )
             # Re-interpolate the compound name into each caption: the cache bakes it
             # at Process time, so a session integrated before its name resolved would
@@ -951,7 +962,7 @@ def load_session_data(
     # genomics tables: the scaffold's placeholder entries (liver, kidney) go, so
     # the gene_expression gate prunes the genomics nodes.  An unintegrated
     # session keeps the scaffold.
-    _ge_project = _load_json(session_dir / "integrated.json")
+    _ge_project = _integrated()
     if isinstance(_ge_project, dict) and _ge_project.get("doseResponseExperiments") and not any(
             ((e.get("experimentDescription") or {}).get("dataType") or "").lower() == "gene_expression"
             for e in _ge_project["doseResponseExperiments"]):
@@ -982,7 +993,7 @@ def load_session_data(
         if not session_dose_unit:
             raise ValueError("not processed: no dose unit")
         _facts = study_document_facts(definition_of or dtxsid)
-        _pca = build_pca_figure(_load_json(session_dir / "integrated.json") or {},
+        _pca = build_pca_figure(_integrated() or {},
                                 dose_unit=session_dose_unit,
                                 tissue_order=_facts["tissue_order"], spec=_facts["pca_figure"])
     except Exception:  # noqa: BLE001 — a figure failure leaves the pending note
@@ -991,7 +1002,7 @@ def load_session_data(
         data["appendix_pca_figure"] = _pca
 
     # ── Appendix B: animal identifier roster ──────────────────────────
-    animals = _load_animal_identifiers(session_dir)
+    animals = _load_animal_identifiers(session_dir, _integrated())
     if animals:
         data["appendix_animals"] = animals
         # The roster renders through the `data-table` node under Appendix B
@@ -1006,10 +1017,10 @@ def load_session_data(
     # + settings are preserved (not genericized like the Methods prose). Absent key
     # ⇒ the appendix renders its pending note.
     try:
-        import json as _json_cfg
         from rendering.render_common import build_bmd_config_matrix
-        _integ_path = session_dir / "integrated.json"
-        _integ = _json_cfg.loads(_integ_path.read_text(encoding="utf-8")) if _integ_path.exists() else {}
+        _integ = _integrated()
+        if _integ is None:              # no integrated dataset yet
+            _integ = {}
         _cfg_matrix = build_bmd_config_matrix(_integ)
     except Exception:
         _integ, _cfg_matrix = {}, None
@@ -1262,25 +1273,29 @@ def _animal_core(animal_id: str) -> str:
     return m.group(1) if m else ""
 
 
-def _load_animal_identifiers(session_dir: Path) -> list[dict]:
+def _load_animal_identifiers(session_dir: Path, integrated: dict | None = None) -> list[dict]:
     """The Appendix B roster: one row per sequenced sample, from the study's
     gene-expression experiments when integrated.json has them, else the legacy
-    animal_report join (_load_animal_identifiers_from_report)."""
-    rows = _sequenced_samples_from_integrated(session_dir)
+    animal_report join (_load_animal_identifiers_from_report).  ``integrated``:
+    the session's integrated dataset when the caller has already read it."""
+    rows = _sequenced_samples_from_integrated(session_dir, integrated)
     return rows if rows else _load_animal_identifiers_from_report(session_dir)
 
 
-def _sequenced_samples_from_integrated(session_dir: Path) -> list[dict]:
+def _sequenced_samples_from_integrated(session_dir: Path,
+                                       integrated: dict | None = None) -> list[dict]:
     """One roster row per sample of every gene-expression experiment.
 
     The experiment supplies the tissue (experimentDescription.organ), sex and
     each sample's dose; the sample name is the expression data's sample id
-    (the FASTQ / library name).  The ANIMAL NUMBER is filled only when the
-    sample name ends in the number of an animal the animal report knows at the
-    same dose (PFHxSAm's "Plate1-111" → animal 111); sample ids such as
-    "S1P3_G06" (plate/well) carry no animal number, and none is invented.
+    (the FASTQ / library name).  The ANIMAL NUMBER is the animal the animal
+    report traced the sample to (the study's sample sheet: its ``samples``);
+    else it is filled only when the sample name ends in the number of an
+    animal the report knows at the same dose (PFHxSAm's "Plate1-111" → animal
+    111); sample ids such as "S1P3_G06" (plate/well) with no sheet carry no
+    animal number, and none is invented.
     """
-    integ = _load_json(session_dir / "integrated.json")
+    integ = integrated if integrated is not None else _load_json(session_dir / "integrated.json")
     if not isinstance(integ, dict):
         return []
     report = _load_json(session_dir / "animal_report.json")
@@ -1289,6 +1304,8 @@ def _sequenced_samples_from_integrated(session_dir: Path) -> list[dict]:
     for rec in (animals or {}).values() if isinstance(animals, dict) else []:
         if isinstance(rec, dict) and str(rec.get("animal_id", "")).isdigit():
             known[str(rec["animal_id"])] = rec
+    traced = report.get("samples") if isinstance(report, dict) else None
+    traced = traced if isinstance(traced, dict) else {}
 
     rows: list[dict] = []
     for exp in integ.get("doseResponseExperiments") or []:
@@ -1301,9 +1318,13 @@ def _sequenced_samples_from_integrated(session_dir: Path) -> list[dict]:
             name = str(t.get("name") or "")
             if not name:
                 continue
-            core = _animal_core(name)
-            animal = known.get(core) if core else None
-            number = core if animal is not None and animal.get("dose") == t.get("dose") else ""
+            sheet_animal = str((traced.get(name) or {}).get("animal_id") or "")
+            if sheet_animal and isinstance((animals or {}).get(sheet_animal), dict):
+                animal, number = animals[sheet_animal], sheet_animal
+            else:
+                core = _animal_core(name)
+                animal = known.get(core) if core else None
+                number = core if animal is not None and animal.get("dose") == t.get("dose") else ""
             rows.append({
                 "animal_number": number,
                 "sex": (animal or {}).get("sex") or sex,
@@ -1357,17 +1378,23 @@ def _load_animal_identifiers_from_report(session_dir: Path) -> list[dict]:
         if aid.isdigit():
             identity[aid] = rec
 
+    # The samples: the record's own list (sample → the animal it was traced
+    # to, its tissue); a record written before samples were kept apart from
+    # the animals has them among the animals, under their plate ids.
+    samples = report.get("samples") if isinstance(report.get("samples"), dict) else {}
+    entries = [(str(name), s) for name, s in samples.items() if isinstance(s, dict)]
+    entries += [(str(rec.get("animal_id", "")), rec) for rec in animals.values()
+                if isinstance(rec, dict) and str(rec.get("animal_id", "")) not in samples]
+
     rows: list[dict] = []
-    for rec in animals.values():
-        if not isinstance(rec, dict):
-            continue
-        aid = str(rec.get("animal_id", ""))
+    for aid, rec in entries:
         prefix = aid.split("-", 1)[0].lower() if "-" in aid else ""
-        tissue = _PLATE_TISSUE.get(prefix)
+        tissue = rec.get("tissue") or _PLATE_TISSUE.get(prefix)
         if tissue is None:
             continue  # bare-numeric and any unknown-prefix ids carry no tissue row
-        core = _animal_core(aid)
-        ident = identity.get(core, rec)
+        core = str(rec.get("animal_id") or "") if aid in samples else _animal_core(aid)
+        core = core or _animal_core(aid)
+        ident = animals.get(core) if isinstance(animals.get(core), dict) else identity.get(core, rec)
         rows.append({
             "animal_number": core or aid,
             "sex": ident.get("sex") or rec.get("sex") or "",

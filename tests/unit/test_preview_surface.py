@@ -125,6 +125,78 @@ def test_materialize_empty_session_degrades_to_scaffold(sessions_dir):
 
 
 # ---------------------------------------------------------------------------
+# One load for every form of an unchanged report (rendering.kept_render.kept_inputs)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def counted_loads(sessions_dir, monkeypatch):
+    """A session whose files were written a while ago, and the number of times
+    its data is loaded — a counting stand-in around the real load."""
+    import os
+    import threading
+
+    from rendering import kept_render, preview_surface
+
+    session = sessions_dir / DTXSID
+    session.mkdir()
+    (session / "identity.json").write_text('{"name": "Test Article", "casrn": "000-00-0"}')
+    os.utime(session / "identity.json", ns=(10**18, 10**18))
+    loads, real, gate = [], preview_surface.load_session_data, threading.Event()
+    gate.set()
+
+    def load(*args, **kwargs):
+        loads.append(1)
+        gate.wait(10)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(preview_surface, "load_session_data", load)
+    kept_render.forget_inputs()
+    yield loads, session, gate
+    kept_render.forget_inputs()
+
+
+def test_every_form_of_an_unchanged_report_renders_from_one_load(counted_loads):
+    from rendering.preview_surface import render_preview
+    loads, _session, _gate = counted_loads
+    page = render_preview(DTXSID, surface="html")
+    assert "<book" in render_preview(DTXSID, surface="jats")
+    assert render_preview(DTXSID, surface="docx")[:2] == b"PK"
+    assert len(loads) == 1
+    # The same page from the held inputs as from the load.
+    assert render_preview(DTXSID, surface="html") == page and len(loads) == 1
+
+
+def test_a_changed_session_file_is_loaded_again(counted_loads):
+    from rendering.preview_surface import render_preview
+    loads, session, _gate = counted_loads
+    render_preview(DTXSID, surface="html")
+    (session / "identity.json").write_text('{"name": "Another Name", "casrn": "000-00-0"}')
+    assert "Another Name" in render_preview(DTXSID, surface="html")
+    assert len(loads) == 2
+
+
+def test_two_forms_requested_together_load_once(counted_loads):
+    import threading
+    import time
+
+    from rendering.preview_surface import render_preview
+    loads, _session, gate = counted_loads
+    gate.clear()                                  # the first load waits
+    out = {}
+    threads = [threading.Thread(target=lambda s=s: out.__setitem__(s, render_preview(DTXSID, surface=s)))
+               for s in ("html", "jats")]
+    threads[0].start()
+    while not loads:
+        time.sleep(0.01)
+    threads[1].start()                            # asks while the first is loading
+    time.sleep(0.2)
+    gate.set()
+    for t in threads:
+        t.join(60)
+    assert len(loads) == 1
+    assert "<book" in out["jats"] and "<" in out["html"]
+
+
+# ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
 

@@ -84,3 +84,32 @@ def test_an_unpinned_session_renders_the_files(study):
     assert dp.read_pin("DTXSIDX") is None and dp.drift("DTXSIDX") is None
     assert _title() == "Methods"
     assert dp.read_pin("DTXSIDX") is None                         # rendering never pins
+
+
+def test_a_pinned_definition_is_read_once_while_its_files_are_unchanged(study, monkeypatch):
+    """A render asks for the pinned definition hundreds of times."""
+    import os
+
+    import yaml
+
+    _era, session = study
+    dp.pin_definition("DTXSIDX", dp.FIXED)
+    for name in (dp.PIN_FILE, dp.SNAPSHOT_FILE):
+        os.utime(session / name, ns=(10**18, 10**18))          # written a while ago
+    parsed, real = [], yaml.safe_load
+
+    def safe_load(text):
+        parsed.append(1)
+        return real(text)
+    monkeypatch.setattr(dp.yaml, "safe_load", safe_load)
+    first = dt._load_raw("@pinned/DTXSIDX")
+    first_copy = dt._load_raw("@pinned/DTXSIDX")
+    assert first == first_copy and first is not first_copy and len(parsed) == 1
+    first["document"].clear()                                   # a caller's own copy
+    assert dt._load_raw("@pinned/DTXSIDX")["document"]
+    # A snapshot altered after it was pinned is still refused.
+    snapshot = session / dp.SNAPSHOT_FILE
+    snapshot.write_text(snapshot.read_text(encoding="utf-8").replace("Methods", "Altered"),
+                        encoding="utf-8")
+    with pytest.raises(dp.DefinitionPinError):
+        dt._load_raw("@pinned/DTXSIDX")

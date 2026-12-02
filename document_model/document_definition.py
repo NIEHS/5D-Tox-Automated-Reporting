@@ -46,6 +46,9 @@ Import graph: document_template and this module import each other lazily
 from __future__ import annotations
 
 import copy
+import pickle
+import threading
+import time
 from pathlib import Path
 
 import yaml
@@ -69,8 +72,56 @@ def _templates_dir() -> Path:
     return document_template.TEMPLATES_DIR
 
 
-def _read(name: str):
+# What was parsed or composed from files, kept while those files are as they
+# were: {key: (((path, stamp), …), the value pickled)}.
+_kept: dict = {}
+_kept_guard = threading.Lock()
+# A file written this recently can be written again without its modification
+# time moving (the clock a file system stamps with is coarser than a write):
+# what was read from it is not kept yet.
+_SETTLED_NS = 2_000_000_000
+
+
+def _file_stamp(path: Path) -> tuple[int, int] | None:
+    """A file as it stands (modification time, size); None when it is absent."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return st.st_mtime_ns, st.st_size
+
+
+def kept_while_unchanged(key, build):
+    """``build(read)``, kept while every file it read is as it was.
+
+    A report's render asks for its definition hundreds of times (each
+    study-level fact, each tree build), and parsing the YAML of a definition
+    and of every definition it extends took most of a render.  ``build``
+    appends each ``(path, _file_stamp(path))`` to ``read`` BEFORE it reads the
+    file; the value is served again only while each of those files has the
+    stamp it had, so an edited, replaced or removed file is read again at the
+    next call.  Every caller gets its own copy: nothing a caller does to the
+    value reaches another.  A ``build`` that raises keeps nothing, and so does
+    one that read a file written within the last two seconds (_SETTLED_NS)."""
+    with _kept_guard:
+        entry = _kept.get(key)
+    if entry is not None and all(_file_stamp(path) == stamp for path, stamp in entry[0]):
+        return pickle.loads(entry[1])
+    read: list = []
+    value = build(read)
+    settled = time.time_ns() - _SETTLED_NS
+    with _kept_guard:
+        if all(stamp is not None and stamp[0] < settled for _path, stamp in read):
+            _kept[key] = (tuple(read), pickle.dumps(value, pickle.HIGHEST_PROTOCOL))
+        else:
+            _kept.pop(key, None)
+    return value
+
+
+def _read(name: str, read: list | None = None):
     path = _templates_dir() / f"{name}.yaml"
+    if read is not None:
+        read.append((path, _file_stamp(path)))
     if not path.exists():
         raise FileNotFoundError(f"no template named {name!r} at {path}")
     return yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -86,17 +137,25 @@ def load_definition(name: str, _seen: tuple[str, ...] = ()) -> dict | list:
     base's mapping (all its sibling blocks), its ``document`` altered by
     ``changes``, ``book_meta``, ``phrasing`` and ``dose_terms`` deep-merged and
     ``packaging`` / ``tissue_order`` / ``foreword`` overridden.  A full
-    template comes back as read."""
+    template comes back as read.  Composed once and kept while the files of
+    the chain are unchanged (kept_while_unchanged); each call returns its own
+    copy."""
+    return kept_while_unchanged(
+        ("definition", str(_templates_dir()), name, _seen),
+        lambda read: _compose(name, _seen, read))
+
+
+def _compose(name: str, _seen: tuple[str, ...], read: list) -> dict | list:
     if name in _seen:
         raise ValueError(f"definition {name!r}: extends cycle {' -> '.join((*_seen, name))}")
-    raw = _read(name)
+    raw = _read(name, read)
     if not is_extension(raw):
         return raw
     unknown = set(raw) - _DEFINITION_KEYS
     if unknown:
         raise ValueError(f"definition {name!r}: unknown key(s) {sorted(unknown)} "
                          f"(an extending definition states only {sorted(_DEFINITION_KEYS)})")
-    base = load_definition(str(raw["extends"]), (*_seen, name))
+    base = _compose(str(raw["extends"]), (*_seen, name), read)
     if not (isinstance(base, dict) and isinstance(base.get("document"), list)):
         raise ValueError(f"definition {name!r}: base {raw['extends']!r} has no document list")
     out = copy.deepcopy(base)

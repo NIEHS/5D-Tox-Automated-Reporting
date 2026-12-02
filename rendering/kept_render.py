@@ -21,6 +21,13 @@ A change to any of them gives another fingerprint and the next request
 renders again.  Nothing is kept of a render that fails or is refused.  The
 copies live under OUTPUT_DIR/_kept_renders/<id>/ — never in the session, so a
 read of a report still writes nothing into the study's own folder.
+
+Every form of a report (the page, the Word document, the BITS XML, the bundle,
+the LaTeX project) renders from the same inputs: one data dict and one tree,
+loaded from the report's sessions.  That load is most of a render, so
+``kept_inputs`` keeps the loaded inputs of the last few reports in this
+process, under the same fingerprint: the first form of an unchanged report
+loads, the others render from what was loaded.
 """
 
 from __future__ import annotations
@@ -28,7 +35,10 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import pickle
 import threading
+import time
+from collections import OrderedDict
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -45,6 +55,15 @@ _CODE_DIRS = ("common", "document_model", "genomics", "knowledge_base", "narrati
 _locks: dict[tuple[str, str], threading.Lock] = {}
 _locks_guard = threading.Lock()
 _code_stamp: str | None = None
+
+# The loaded inputs of the reports rendered last, in this process:
+# {(sessions root, id, view): (fingerprint, the inputs pickled)}, the most
+# recently used last.  A report over two studies is some tens of megabytes
+# (its figures), so only a few are held.
+_INPUTS_HELD = 3
+_SETTLED_NS = 2_000_000_000
+_inputs: "OrderedDict[tuple[str, str, str], tuple[str, bytes]]" = OrderedDict()
+_inputs_guard = threading.Lock()
 
 
 def _repo() -> Path:
@@ -125,10 +144,29 @@ def content_fingerprint(dtxsid: str) -> str:
 
 def report_fingerprint(dtxsid: str) -> str:
     """One hash of everything a render of the report reads (module docstring)."""
+    return _fingerprint(_content_lines(dtxsid))
+
+
+def _fingerprint(content_lines: str) -> str:
     h = hashlib.sha256()
     h.update(f"code\t{code_stamp()}\n".encode())
-    h.update(_content_lines(dtxsid).encode())
+    h.update(content_lines.encode())
     return h.hexdigest()[:32]
+
+
+def _settled(content_lines: str) -> bool:
+    """False while a file of the report was written within the last two
+    seconds: such a file can be written again without its modification time
+    moving (the clock a file system stamps with is coarser than a write), so
+    what was loaded from it is not held yet."""
+    newest = 0
+    for line in content_lines.splitlines():
+        parts = line.rsplit("\t", 2)
+        # A file's line ends in its time in nanoseconds (19 digits); a
+        # definition's ends in a 16-character hash.
+        if len(parts) == 3 and parts[2].isdigit() and len(parts[2]) > 16:
+            newest = max(newest, int(parts[2]))
+    return newest < time.time_ns() - _SETTLED_NS
 
 
 def _root() -> Path:
@@ -177,3 +215,55 @@ def kept(dtxsid: str, name: str, build, *, variant: str = ""):
         except OSError as e:
             logger.warning("Could not keep %s of %s: %s", name, dtxsid, e)
         return content, False
+
+
+def kept_inputs(dtxsid: str, view: str, load):
+    """What ``load()`` returns — the ``(data, tree)`` every form of the report
+    renders from — loaded once while the report's fingerprint holds.
+
+    The fingerprint is taken at every call, so nothing is ever handed out for
+    a report that has changed since the load: a change to a session file, the
+    definition or the code gives another fingerprint and loads again (and the
+    inputs are held under the fingerprint taken BEFORE the load, as ``kept``
+    holds a render).  Two requests for the same report wait on one load.
+    Every caller gets its OWN copy (the inputs are held pickled), so no
+    render can alter what another renders from.  Held in memory only, for the
+    last ``_INPUTS_HELD`` reports; a load that fails, or whose result cannot
+    be copied, holds nothing, and neither does a load of a report a file of
+    which was written within the last two seconds (_settled)."""
+    from common.paths import SESSIONS_DIR
+    key = (str(SESSIONS_DIR), dtxsid, view)
+    with _lock((dtxsid, f"inputs\t{view}")):
+        lines = _content_lines(dtxsid)
+        stamp = _fingerprint(lines)
+        with _inputs_guard:
+            held = _inputs.get(key)
+            if held is not None and held[0] == stamp:
+                _inputs.move_to_end(key)
+            else:
+                held = None
+        if held is not None:
+            return pickle.loads(held[1])
+        value = load()
+        blob = None
+        if _settled(lines):
+            try:
+                blob = pickle.dumps(value, pickle.HIGHEST_PROTOCOL)
+            except Exception as e:  # noqa: BLE001 — not copyable: every render loads
+                logger.warning("Could not hold the loaded inputs of %s: %s", dtxsid, e)
+        if blob is None:
+            with _inputs_guard:
+                _inputs.pop(key, None)
+            return value
+        with _inputs_guard:
+            _inputs[key] = (stamp, blob)
+            _inputs.move_to_end(key)
+            while len(_inputs) > _INPUTS_HELD:
+                _inputs.popitem(last=False)
+        return value
+
+
+def forget_inputs() -> None:
+    """Hold no loaded inputs (tests)."""
+    with _inputs_guard:
+        _inputs.clear()

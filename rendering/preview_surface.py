@@ -237,7 +237,17 @@ def _preview_inputs(dtxsid: str, view: str) -> tuple[dict, "list | None"]:
     """The (data, tree) a preview renders from: the session data loaded for the
     view, plus the view's DocNode tree.  Shared by materialize_preview (which
     persists) and render_preview (on-demand, no persist) so the two cannot
-    diverge on how a report is built."""
+    diverge on how a report is built.
+
+    Loaded once for every form of an unchanged report
+    (rendering.kept_render.kept_inputs): the load is most of a render.  The
+    caller's copy is its own to render from."""
+    from rendering.kept_render import kept_inputs
+    return kept_inputs(dtxsid, view, lambda: _load_preview_inputs(dtxsid, view))
+
+
+def _load_preview_inputs(dtxsid: str, view: str) -> tuple[dict, "list | None"]:
+    """The report's inputs, read from its sessions now."""
     chemical_name, casrn = _identity(dtxsid)
     data = load_session_data(dtxsid, chemical_name=chemical_name, casrn=casrn, view=view)
     tree = build_view_tree(dtxsid, view)
