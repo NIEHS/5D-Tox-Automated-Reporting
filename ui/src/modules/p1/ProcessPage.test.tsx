@@ -126,7 +126,7 @@ describe('the act', () => {
     const unchosen = await screen.findByTestId('method-unchosen')
     expect(unchosen).toHaveTextContent('No person has chosen the analysis method.')
     expect(unchosen).toHaveTextContent('Proposed: ntp-5day-2025 (the newest profile its analyses agree with).')
-    expect(within(unchosen).getByRole('link', { name: 'Go to Method and report definition' })).toHaveAttribute('href', `/studies/${DEMO_LIVE_RAT}/pins`)
+    expect(within(unchosen).getByRole('link', { name: 'Go to Analysis method' })).toHaveAttribute('href', `/studies/${DEMO_LIVE_RAT}/pins`)
     await screen.findByTestId('parameters')
     expect(run()).toBeDisabled()
     expect(screen.getByTestId('run-why-not')).toHaveTextContent('no person has chosen the analysis method')

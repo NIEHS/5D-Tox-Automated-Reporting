@@ -149,8 +149,9 @@ function PinsCard({ state, showDefinition }: { state: ExistingStudyState; showDe
   const method = state.pins.method
   const definition = showDefinition ? state.pins.definition : undefined
   if (!method && !definition) return null
-  const m5 = moduleById('M5')
-  const to = moduleRoute('M5', state.id)
+  // a report has a definition and no method of its own: its link goes to the definition's page
+  const m5 = moduleById(method ? 'M5' : 'M7')
+  const to = moduleRoute(method ? 'M5' : 'M7', state.id)
   return (
     <Card title={definition ? 'Method and report definition' : 'Analysis method'} size="small" extra={m5 && to ? <Link to={to}>Go to {m5.title}</Link> : null}>
       <Space orientation="vertical" size="small" style={{ width: '100%' }}>

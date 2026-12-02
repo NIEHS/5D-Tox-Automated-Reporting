@@ -19,6 +19,8 @@ import {
   DEFINITION_FROM,
   DEFINITION_NAME,
   DEFINITION_SET,
+  DEFINITION_LEDE,
+  DEFINITION_PAGE_TITLE,
   DEFINITION_TITLE,
   DEFINITION_WHY,
   DRIFT_TITLE,
@@ -48,7 +50,17 @@ import {
  * analysis settings the study's own files record, what a change means for a study
  * already processed — is the backend's (GET /api/v2/studies/{id}/pins).
  */
-export function PinsPage() {
+/** M5 "Analysis method": the method's choice alone. */
+export function MethodPage() {
+  return <PinsPage part="method" />
+}
+
+/** M7 "Report definition": the definition alone (which one, and whether the report follows it). */
+export function DefinitionPage() {
+  return <PinsPage part="definition" />
+}
+
+export function PinsPage({ part }: { part: 'method' | 'definition' }) {
   const { id = '' } = useParams()
   const pins = usePins(id)
   const invalidate = useInvalidateStudy()
@@ -57,7 +69,13 @@ export function PinsPage() {
 
   if (pins.isPending) return <Skeleton active paragraph={{ rows: 8 }} />
   if (pins.error) {
-    return <Refusal error={pins.error} studyId={id} title="The method and the report definition could not be read" />
+    return (
+      <Refusal
+        error={pins.error}
+        studyId={id}
+        title={part === 'method' ? 'The analysis method could not be read' : 'The report definition could not be read'}
+      />
+    )
   }
   const view = pins.data
 
@@ -79,10 +97,14 @@ export function PinsPage() {
   return (
     <Space orientation="vertical" size="middle" style={{ display: 'flex' }}>
       <div>
-        <Typography.Title level={3}>{TITLE}</Typography.Title>
-        <Typography.Paragraph type="secondary">{LEDE}</Typography.Paragraph>
+        <Typography.Title level={3}>{part === 'method' ? TITLE : DEFINITION_PAGE_TITLE}</Typography.Title>
+        <Typography.Paragraph type="secondary">{part === 'method' ? LEDE : DEFINITION_LEDE}</Typography.Paragraph>
       </div>
 
+      {part === 'method' && !view.method && (
+        <Alert type="info" showIcon message={view.method_applies.say ?? view.say} data-testid="method-does-not-apply" />
+      )}
+      {part === 'method' && view.method && (
       <Alert
         type={view.complete ? 'success' : view.method ? 'warning' : 'info'}
         showIcon
@@ -97,21 +119,24 @@ export function PinsPage() {
         }
         data-testid="pins-summary"
       />
+      )}
 
       {error && <Refusal error={error} studyId={id} title="Nothing was changed" />}
 
-      {view.method && (
+      {part === 'method' && view.method && (
         <Method
           view={view}
           busy={busy}
           onChoose={(name) => void act(`method-${name}`, () => chooseMethod(id, name))}
         />
       )}
-      <Definition
-        view={view}
-        busy={busy}
-        onSet={(mode) => void act(`definition-${mode}`, () => pinDefinition(id, mode))}
-      />
+      {part === 'definition' && (
+        <Definition
+          view={view}
+          busy={busy}
+          onSet={(mode) => void act(`definition-${mode}`, () => pinDefinition(id, mode))}
+        />
+      )}
     </Space>
   )
 }

@@ -156,10 +156,70 @@ def _member_studies(dtxsid: str, covers) -> dict[str, str]:
     return {k: f"{dtxsid}_{k}" for k in keys}
 
 
+def _facts_at_creation(dtxsid: str, facts) -> tuple[list[str] | None, dict[str, dict]]:
+    """What the study facts stated at creation make: ``(covers, {species:
+    fields})``. ``facts`` is ``{"species": [...], "strains": {species: strain},
+    "fields": {...}}``: the species the report covers (one is one study, two
+    or more a report over a study per species), each species' strain, and the
+    facts the studies share. Each study's statement is the shared facts with
+    its own species and strain.
+
+    Checked before anything is created (``study_facts_invalid``, each problem
+    in words): a species this application makes a study for, each once; a
+    strain of that species; values from their lists."""
+    from bmdx_pipe import VOCABULARIES
+    from pipeline.deposit import SPECIES_TITLES
+    from pipeline.study_design import design_field_errors
+    from pipeline.study_facts import LABELS, allowed_values
+    from pipeline.study_parameters import STATED_FIELDS, stated_field_errors
+    from ui_api.studies import StudyRefusal
+
+    facts = facts if isinstance(facts, dict) else {}
+    species = [str(s).strip().lower() for s in facts.get("species") or []]
+    strains = facts.get("strains") if isinstance(facts.get("strains"), dict) else {}
+    shared = {k: v for k, v in (facts.get("fields") or {}).items()
+              if v is not None and not (isinstance(v, str) and not v.strip())}
+    problems = []
+    if not species:
+        problems.append("Species: at least one is needed. It says which studies the report covers.")
+    if len(set(species)) != len(species) or any(s not in SPECIES_TITLES for s in species):
+        problems.append("Species: each is one of " + ", ".join(sorted(SPECIES_TITLES))
+                        + ", given once.")
+    if any(k in ("species", "strain") for k in shared):
+        problems.append("Species and strain are stated per study, not among the shared facts.")
+    by_species: dict[str, dict] = {}
+    allowed = allowed_values()
+    known = VOCABULARIES.get("strain") or {}
+    for one in dict.fromkeys(species):
+        fields = {**shared, "species": one}
+        strain = strains.get(one)
+        if isinstance(strain, str) and strain.strip():
+            fields["strain"] = strain.strip()
+            if fields["strain"] not in (known.get(one) or []):
+                problems.append(f"Strain: {fields['strain']!r} is not a {one} strain this "
+                                f"application knows ({', '.join(known.get(one) or [])}).")
+        by_species[one] = fields
+    for error in (design_field_errors(shared, VOCABULARIES, allowed=STATED_FIELDS)
+                  + stated_field_errors(shared)):
+        key = str(error).split("=", 1)[0].split(":", 1)[0].strip()
+        if key in LABELS and "vocabulary" in str(error):
+            error = (f"{LABELS[key]}: {shared.get(key)!r} is not one of the allowed values "
+                     f"({', '.join(str(v) for v in allowed.get(key, []))}).")
+        elif key == "dosingDays":
+            error = f"{LABELS[key]}: a whole number of days between 1 and 365 is needed."
+        problems.append(str(error))
+    if problems:
+        raise StudyRefusal("study_facts_invalid", "; ".join(problems), 422,
+                           {"problems": " ".join(problems), "items": problems})
+    keys = list(by_species)
+    return (keys if len(keys) > 1 else None), by_species
+
+
 @step_provenance
 def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | None,
                       *, confirmed: bool, dtxsid_checked_by_person: bool = False,
-                      identity_pending: bool = False, covers: list[str] | None = None) -> dict:
+                      identity_pending: bool = False, covers: list[str] | None = None,
+                      facts: dict | None = None) -> dict:
     """Create a study under the chemical's DTXSID, with the identity and the
     report format a person confirmed (module M1). Writes identity.json and
     meta.json and nothing else: no files, no pins (Q-M1-10). The phase after is
@@ -177,6 +237,13 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
     member studies (studies.json), and one member study per species is
     created with it (``<dtxsid>_rat`` …), each with the same identity. These
     are the ids "the system makes". Returns ``{"id", "members"}``.
+
+    ``facts``: the study facts stated at creation (the maintainer, 2026-12-02:
+    the facts come first, and the species stated there are what the report
+    covers; ``_facts_at_creation``). They decide ``covers`` (which is then not
+    given), and each study created is given its statement
+    (safeguards.guarded.state_study_facts): the shared facts with its own
+    species and strain. Checked before anything is created.
 
     In order: the id is a bare DTXSID (``study_id_has_suffix``); the format the
     person saw is the one the id gives now (``format_changed``); the identity
@@ -198,6 +265,12 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
         raise StudyRefusal("format_changed",
                            f"format seen {seen!r}; the id now gives {now_hash}", 409,
                            {"hash": now_hash})
+    stated: dict[str, dict] = {}
+    if facts is not None:
+        if covers:
+            raise StudyRefusal("covers_invalid", "covers is given by the species of the facts",
+                               422, {"known": []})
+        covers, stated = _facts_at_creation(dtxsid, facts)
     members = _member_studies(dtxsid, covers)
     record = (_pending_identity(dtxsid, identity) if identity_pending else
               _confirmed_identity(dtxsid, identity, confirmed, dtxsid_checked_by_person))
@@ -241,6 +314,15 @@ def create_study_step(dtxsid: str, identity: dict | None, format_seen: dict | No
     create(dtxsid, {STUDIES_FILE: members} if members else None)
     for member in members.values():
         create(member)
+    # Each study's statement: the facts stated at creation, with its own
+    # species and strain. Checked above, so this is not refused.
+    if stated:
+        from safeguards import guarded
+        from workflow.store import DiskPoolStore
+
+        store = DiskPoolStore()
+        for species, fields in stated.items():
+            guarded.state_study_facts(members.get(species, dtxsid), fields, {}, store)
     logger.info("Created study %s (%s, %s)", dtxsid, record.get("name") or "name pending",
                 record.get("casrn") or "CASRN pending")
     return {"id": dtxsid, "members": members} if members else {"id": dtxsid}

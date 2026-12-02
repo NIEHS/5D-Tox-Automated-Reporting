@@ -5,7 +5,7 @@ import { WritingPage } from '../modules/d2'
 import { FilesPage } from '../modules/m2'
 import { CombinedData } from '../modules/m3'
 import { FactsPage } from '../modules/m4'
-import { PinsPage } from '../modules/m5'
+import { DefinitionPage, MethodPage } from '../modules/m5'
 import { DataReviewPage } from '../modules/m6'
 import { ImpactPage } from '../modules/p2'
 import { PreviewPage } from '../modules/d3'
@@ -22,8 +22,9 @@ import { ProcessPage } from '../modules/p1'
 export const MODULE_PAGES: Record<string, ComponentType> = {
   files: FilesPage, // M2 Study files: bring in, check, say what each one is
   dataset: CombinedData, // M3 Combined data (the demo path's S1)
-  facts: FactsPage, // M4 Study facts: where each comes from; the study facts workbook, out and back in
-  pins: PinsPage, // M5 Method and report definition: a person's choice of the method; the definition fixed or followed
+  facts: FactsPage, // M4 Study facts: filled in; where each comes from
+  definition: DefinitionPage, // M7 Report definition: which one, and whether the report follows it as it is revised
+  pins: MethodPage, // M5 Analysis method: a person's choice of the method
   'data-review': DataReviewPage, // M6 Data review: the animals, the samples, each assay's coverage; informs, stops nothing
   process: ProcessPage, // P1 Process (the demo path's S2)
   writing: WritingPage, // D2 Written sections and its Citations tab (S3, S4)

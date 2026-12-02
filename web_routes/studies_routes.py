@@ -53,6 +53,9 @@ class CreateStudy(BaseModel):
     # The species a report over several studies covers (["rat", "mouse"]):
     # the report and one member study per species are created together.
     covers: list[str] | None = None
+    # The study facts stated at creation: the species the report covers (they
+    # decide ``covers``), each species' strain, and the facts the studies share.
+    facts: dict | None = None
 
 
 class RecordIdentity(BaseModel):
@@ -117,7 +120,8 @@ def api_v2_create_study(body: CreateStudy):
                       body.format_seen.model_dump() if body.format_seen else None,
                       confirmed=body.confirmed,
                       dtxsid_checked_by_person=body.dtxsid_checked_by_person,
-                      identity_pending=body.identity_pending, covers=body.covers)
+                      identity_pending=body.identity_pending, covers=body.covers,
+                      facts=body.facts)
     return JSONResponse(study_row(body.dtxsid), status_code=201)
 
 

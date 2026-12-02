@@ -25,7 +25,7 @@ describe('a study that has been processed', () => {
     for (const c of IMPACT_RAT.changes) expect(change(c.id)).toHaveTextContent(c.say)
     expect(within(screen.getByTestId('where-bring_in')).getByRole('link', { name: 'Study files' })).toHaveAttribute('href', `/studies/${IMPACT_STUDY}/files`)
     expect(within(screen.getByTestId('where-fact')).getByRole('link', { name: 'Study facts' })).toHaveAttribute('href', `/studies/${IMPACT_STUDY}/facts`)
-    expect(within(screen.getByTestId('where-method')).getByRole('link', { name: 'Method and report definition' })).toHaveAttribute('href', `/studies/${IMPACT_STUDY}/pins`)
+    expect(within(screen.getByTestId('where-method')).getByRole('link', { name: 'Analysis method' })).toHaveAttribute('href', `/studies/${IMPACT_STUDY}/pins`)
     expect(within(screen.getByTestId('where-process')).getByRole('link', { name: 'Process' })).toHaveAttribute('href', `/studies/${IMPACT_STUDY}/process`)
     expect(within(screen.getByTestId('where-delete')).getByRole('link', { name: 'Studies' })).toHaveAttribute('href', '/studies')
     // the page informs: nothing on it changes the study

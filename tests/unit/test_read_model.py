@@ -353,7 +353,7 @@ def test_every_kind_of_blocker_is_an_item_in_plain_words():
     assert [(i["id"], i["fix"]) for i in items] == [
         ("studies.no_study", "M1"), ("studies.study_not_processed", "P1"),
         ("method.method_not_chosen", "M5"), ("method.method_changed_since_process", "P1"),
-        ("definition.unreadable", "M5"), ("pending.report_details", "D5"),
+        ("definition.unreadable", "M7"), ("pending.report_details", "D5"),
         ("pending.text", None), ("section.not_approved", "D1"), ("bmd.review", None),
         ("citations.check", "D2"), ("section.stale", "D1")]
     assert all(i["say"] and i["level"] == "block" for i in items)

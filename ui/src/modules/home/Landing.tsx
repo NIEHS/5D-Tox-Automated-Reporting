@@ -156,7 +156,7 @@ function Steps() {
       <Typography.Paragraph type="secondary">Each step is a page of a study. The software checks a step before it runs, and says why when it refuses.</Typography.Paragraph>
       <Row gutter={[24, 16]}>
         {GROUPS.map((g) => (
-          <Col xs={24} md={8} key={g.group}>
+          <Col xs={24} md={6} key={g.group}>
             <Typography.Title level={5}>{g.title}</Typography.Title>
             <ol style={{ paddingInlineStart: 20, margin: 0 }}>
               {MODULES.filter((m) => m.group === g.group && m.slug).map((m) => (

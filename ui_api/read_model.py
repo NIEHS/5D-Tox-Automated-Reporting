@@ -625,10 +625,9 @@ def _publish_item(b: dict) -> dict:
     elif check == "method":
         item = _method_item(b)
     elif check == "definition":
-        item = {"id": "definition.unreadable", "fix": "M5", "problem": b.get("problem"),
+        item = {"id": "definition.unreadable", "fix": "M7", "problem": b.get("problem"),
                 "say": ("The definition that says what the report prints can't be read. "
-                        "Pin the report's definition again on the Method and report "
-                        "definition page.")}
+                        "Pin the report's definition again on the Report definition page.")}
     elif check == "comparisons":
         item = _comparison_item(b)
     elif check == "pending":

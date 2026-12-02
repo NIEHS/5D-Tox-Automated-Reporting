@@ -20,9 +20,16 @@ function served(id: string) {
   return view
 }
 
+/** The analysis method's page (M5). */
 async function open(id: string) {
   renderApp(`/studies/${id}/pins`)
-  return screen.findByRole('heading', { level: 3, name: 'Method and report definition' })
+  return screen.findByRole('heading', { level: 3, name: 'Analysis method' })
+}
+
+/** The report definition's page (M7): the same read, the definition's part. */
+async function openDefinition(id: string) {
+  renderApp(`/studies/${id}/definition`)
+  return screen.findByRole('heading', { level: 3, name: 'Report definition' })
 }
 
 describe('the analysis method', () => {
@@ -81,7 +88,7 @@ describe('the analysis method', () => {
 
 describe('the report definition', () => {
   it('names the definition, where it comes from, and how the report follows it', async () => {
-    await open(CHOSEN)
+    await openDefinition(CHOSEN)
     const definition = served(CHOSEN).definition
     const card = within(await screen.findByTestId('definition'))
     expect(card.getByText(definition.title ?? '?')).toBeInTheDocument()
@@ -92,7 +99,7 @@ describe('the report definition', () => {
   })
 
   it('sets the report to follow its definition', async () => {
-    await open(CHOSEN)
+    await openDefinition(CHOSEN)
     await userEvent.click(await screen.findByTestId('set-definition-track'))
     await waitFor(() => expect(served(CHOSEN).definition.mode).toBe('track'))
     await waitFor(() => expect(screen.getByTestId('set-definition-track')).toBeDisabled())
@@ -100,9 +107,16 @@ describe('the report definition', () => {
 })
 
 describe('a report over several studies', () => {
-  it('is told by the study’s frame that the page is not offered', async () => {
+  it('is told by the study’s frame that the method’s page is not offered', async () => {
     renderApp(`/studies/${REPORT}/pins`)
-    expect(await screen.findByText('Method and report definition is not offered here.')).toBeInTheDocument()
+    expect(await screen.findByText('Analysis method is not offered here.')).toBeInTheDocument()
     expect(screen.queryByTestId('method')).toBeNull()
+  })
+
+  it('has its own report definition page, with no method on it', async () => {
+    await openDefinition(REPORT)
+    expect(await screen.findByTestId('definition')).toBeInTheDocument()
+    expect(screen.queryByTestId('method')).toBeNull()
+    expect(screen.queryByTestId('pins-summary')).toBeNull()
   })
 })

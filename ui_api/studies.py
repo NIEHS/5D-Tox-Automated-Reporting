@@ -1075,7 +1075,11 @@ def coverage_choices(dtxsid: str) -> dict:
     keys = [k for k in ("rat", "mouse") if k in SPECIES_TITLES]
     members = [f"{dtxsid}_{k}" for k in keys]
     return {
-        "expects": "several" if several else None,
+        # Nothing is chosen for the person (the maintainer, 2026-12-02): what
+        # the report covers is the species stated with the study facts. What
+        # the chemical's own definition is written for is said, never applied.
+        "expects": None,
+        "written_for": "several" if several else None,
         "expects_say": (
             "The report definition written for this chemical repeats its sections for each "
             "study, as a report over a rat study and a mouse study does." if several else None),
@@ -1090,6 +1094,41 @@ def coverage_choices(dtxsid: str) -> dict:
                      "the report is written from both."),
              "members": members},
         ],
+    }
+
+
+#: The facts stated when a study is created, beside the species and each
+#: species' strain: what a report's studies share.
+_SHARED_AT_CREATION = ("articleRoute", "administrationMeans", "articleVehicle", "studyDuration",
+                       "doseUnit", "dosingDays", "dosingSchedule")
+
+
+def creation_facts() -> dict:
+    """What the New study page asks about the study itself (the maintainer,
+    2026-12-02: the study facts come first, and the species stated there are
+    what the report covers): the species a report may cover, each with its
+    strains, and the facts its studies share, with their allowed values.
+    Only the species are required; the rest can be filled in later on the
+    Study facts page, and what the study's own files record stands."""
+    from bmdx_pipe import VOCABULARIES
+    from pipeline.deposit import SPECIES_TITLES
+    from pipeline.study_facts import FACTS, allowed_values
+
+    allowed = allowed_values()
+    strains = VOCABULARIES.get("strain") or {}
+    by_key = {key: (label, help_text) for key, label, help_text in FACTS}
+    return {
+        "species": [{"key": k, "label": k.capitalize(), "strains": list(strains.get(k) or [])}
+                    for k in ("rat", "mouse") if k in SPECIES_TITLES],
+        "species_say": ("The species the report covers. One species is one study; two are a "
+                        "report over two studies, one per species, each with its own files."),
+        "fields": [{"key": key, "label": by_key[key][0], "help": by_key[key][1],
+                    "kind": ("choice" if key in allowed else
+                             "number" if key == "dosingDays" else "text"),
+                    "allowed": allowed.get(key)}
+                   for key in _SHARED_AT_CREATION],
+        "fields_say": ("What no data file of the study records. Each may be left empty now "
+                       "and filled in later on the Study facts page."),
     }
 
 
@@ -1118,7 +1157,7 @@ def creation_check(dtxsid: str) -> dict:
             "existing": {"id": dtxsid, "kind": session_kind(dtxsid, index=index)["kind"]}
             if exists else None,
             "related_sessions": related, "format": fmt, "published": published,
-            "coverage": coverage_choices(dtxsid)}
+            "coverage": coverage_choices(dtxsid), "facts": creation_facts()}
 
 
 # ---------------------------------------------------------------------------

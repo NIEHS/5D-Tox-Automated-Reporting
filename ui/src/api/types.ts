@@ -31,7 +31,7 @@ export type Action = (typeof ACTIONS)[number]
 
 /** The module ids of MODULES.md §3; `fix` fields name one of these. */
 export const MODULE_IDS = [
-  'M1', 'M2', 'M3', 'M4', 'M5', 'M6',
+  'M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7',
   'P1', 'P2',
   'D1', 'D2', 'D3', 'D4', 'D5', 'D6',
 ] as const
@@ -675,6 +675,25 @@ export interface CreationCheck {
   published: PublishedReport | null
   /** what a new report may cover, chosen at creation; absent from a backend that does not offer it */
   coverage?: Coverage
+  /** the study facts asked at creation; absent from a backend that predates them */
+  facts?: CreationFacts
+}
+
+/** What the New study page asks about the study itself. */
+export interface CreationFacts {
+  /** the species a report may cover, each with its strains */
+  species: { key: string; label: string; strains: string[] }[]
+  species_say: string
+  /** the facts a report's studies share */
+  fields: { key: string; label: string; help: string; kind: 'choice' | 'number' | 'text'; allowed: (string | number)[] | null }[]
+  fields_say: string
+}
+
+/** The study facts sent with the create: the species decide what is created. */
+export interface FactsAtCreation {
+  species: string[]
+  strains: Record<string, string | null>
+  fields: Record<string, string | number | null>
 }
 
 /** One study, or a report over several studies with one member study per species. */
@@ -691,6 +710,8 @@ export interface CoverageChoice {
 export interface Coverage {
   /** the choice the chemical's own report definition is written for, when it says */
   expects: string | null
+  /** what the chemical's own definition is written for: said, never applied */
+  written_for?: string | null
   expects_say: string | null
   choices: CoverageChoice[]
 }
@@ -748,6 +769,8 @@ export interface CreateStudyConfirmed {
   format_seen: { definition: string; hash: string | null }
   /** the species a report over several studies covers; left out for one study */
   covers?: string[]
+  /** the study facts stated at creation: their species decide what is created (then no `covers`) */
+  facts?: FactsAtCreation
 }
 
 /**
@@ -766,6 +789,8 @@ export interface CreateStudyPending {
   format_seen: { definition: string; hash: string | null }
   /** the species a report over several studies covers; left out for one study */
   covers?: string[]
+  /** the study facts stated at creation: their species decide what is created (then no `covers`) */
+  facts?: FactsAtCreation
 }
 
 /** PUT /api/v2/studies/{id}/identity (contract §2.7) */

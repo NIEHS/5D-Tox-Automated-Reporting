@@ -1,1 +1,1 @@
-export { PinsPage } from './PinsPage'
+export { DefinitionPage, MethodPage, PinsPage } from './PinsPage'

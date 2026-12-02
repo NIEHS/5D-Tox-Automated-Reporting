@@ -39,10 +39,18 @@ groups:
           member study is created with it under the report's identifier and
           the species (`…_rat`, `…_mouse`). Each member study then takes its
           own files and is prepared on its own; the report is written from
-          them.
+          them. The study facts filled in on the New study page come with the
+          request (`facts`): the species the report covers, each species'
+          strain, and the facts its studies share (route, vehicle, duration,
+          dosing). The species decide what is created: one species is one
+          study, two are a report over a study per species; nothing is taken
+          from a published report. Each study created is given its statement,
+          the shared facts with its own species and strain. The facts are
+          checked before anything is created: with one wrong, nothing is.
         writes: >
           a new folder in the study store; for a report over several studies,
-          its `studies.json` and one folder per member study.
+          its `studies.json` and one folder per member study; each study's
+          `study_design.json` when facts were stated.
       - op: PUT /api/v2/studies/{dtxsid}/identity
         title: Fill in a study's missing chemical identity from a confirmed lookup
         writes: "`identity.json`."

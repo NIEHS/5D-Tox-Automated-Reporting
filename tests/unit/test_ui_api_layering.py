@@ -34,7 +34,7 @@ def test_every_refusal_reaches_the_interface_with_a_module_or_none():
     shows it: ``fix`` is a module id of MODULES.md §3, or None."""
     from safeguards.refusals import REFUSALS, Refused
     from ui_api.refusals import STUDY_REFUSALS, explain
-    modules = {"M1", "M2", "M3", "M4", "M5", "M6", "P1", "P2",
+    modules = {"M1", "M2", "M3", "M4", "M5", "M6", "M7", "P1", "P2",
                "D1", "D2", "D3", "D4", "D5", "D6"}
     assert set(STUDY_REFUSALS) <= set(REFUSALS)              # registered on import
     for code in REFUSALS:

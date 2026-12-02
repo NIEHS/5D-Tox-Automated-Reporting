@@ -13,15 +13,16 @@ export interface ModuleInfo {
   title: string
   /** one line: what a person does there */
   purpose: string
-  group: 'data' | 'computation' | 'document'
+  group: 'start' | 'data' | 'computation' | 'document'
 }
 
 export const MODULES: readonly ModuleInfo[] = [
   { id: 'M1', slug: '', title: 'Studies', purpose: 'Create, open or delete a study.', group: 'data' },
+  { id: 'M4', slug: 'facts', title: 'Study facts', purpose: 'Fill in what no data file says: the species, the design, the dosing, and the details the Methods print.', group: 'start' },
+  { id: 'M7', slug: 'definition', title: 'Report definition', purpose: 'See which definition the report is written in, and whether it follows the definition as it is revised.', group: 'start' },
   { id: 'M2', slug: 'files', title: 'Study files', purpose: 'Bring in the data files, check them, and say what each one is.', group: 'data' },
   { id: 'M3', slug: 'dataset', title: 'Combined data', purpose: 'Combine the files into one dataset and review what it says.', group: 'data' },
-  { id: 'M4', slug: 'facts', title: 'Study facts', purpose: 'State what the data cannot say: the design, the dose unit, the short name.', group: 'data' },
-  { id: 'M5', slug: 'pins', title: 'Method and report definition', purpose: 'Choose the analysis method and the report definition.', group: 'data' },
+  { id: 'M5', slug: 'pins', title: 'Analysis method', purpose: 'Choose the analysis method every statistic and benchmark dose is computed under.', group: 'data' },
   { id: 'M6', slug: 'data-review', title: 'Data review', purpose: 'Check that every animal is accounted for, and which assays hold data for it.', group: 'data' },
   { id: 'P1', slug: 'process', title: 'Process', purpose: 'Compute the statistics, the BMDs and the draft text.', group: 'computation' },
   { id: 'P2', slug: 'impact', title: 'What a change affects', purpose: 'See what a change would redo or undo before making it.', group: 'computation' },

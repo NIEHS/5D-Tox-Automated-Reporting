@@ -12,6 +12,8 @@ import { Refusal } from '../../kit/Refusal'
 import { useVocabularies } from '../../kit/useVocabularies'
 import { ChemicalCard, ConfirmChemical } from './ChemicalCard'
 import { CoverageCard } from './CoverageCard'
+import { FactsAtCreation } from './FactsAtCreation'
+import { NO_FACTS, coveredBy } from './factsStated'
 import { coverageChoice } from './coverage'
 import { identityNeed, identityToSend, type IdentityNeed } from './identityGap'
 import { FormatNotice } from './FormatNotice'
@@ -20,8 +22,10 @@ import { STUDIES_KEY, useChemicalLookup, useCreationCheck, useStudyDetail } from
 import { kindLabel } from './words'
 
 /**
- * S2 New study (M1 spec §3): 1 the chemical's DTXSID → 2 confirm the chemical
- * and the format → 3 created. Nothing is written before step 3; reloading
+ * S2 New study (M1 spec §3; reordered 2026-12-02): 1 the chemical's DTXSID,
+ * the first study fact → 2 the study facts, whose species say what the report
+ * covers → 3 the report definition and the confirmation → 4 created. Nothing
+ * is written before step 4; reloading
  * returns to step 1 (the steps live only in this page). Whether the id may be
  * used, which chemical it is and which format it brings are the backend's
  * answers; the page only refuses to go on until they are in and confirmed.
@@ -144,13 +148,25 @@ function coversOf(check: CreationCheck, picked: string | null): { covers?: strin
   return covers?.length ? { covers } : {}
 }
 
-/** Step 2: the lookup, the format, the coverage, the confirmation, and the create. */
+/**
+ * Steps 2 and 3, over one lookup and one creation check: the study facts
+ * (the test article the DTXSID names, the species, the facts the studies
+ * share), then the report definition (the format, what the report covers as
+ * the species stated make it, the confirmation) and the create. A backend
+ * that asks no facts shows the definition at once, with the choice of what
+ * the report covers.
+ */
 function StepConfirm({
   dtxsid,
+  page,
+  onPage,
   onBack,
   onCreated,
 }: {
   dtxsid: string
+  /** which of the two steps is shown */
+  page: 'facts' | 'definition'
+  onPage: (page: 'facts' | 'definition') => void
   onBack: () => void
   onCreated: (row: StudyRow, format: CreationCheck['format']) => void
 }) {
@@ -163,6 +179,8 @@ function StepConfirm({
   const [formatChanged, setFormatChanged] = useState(false)
   // what the report covers: the person's pick; until then the one its own definition is written for
   const [cover, setCover] = useState<string | null>(null)
+  // the study facts filled in: their species decide what is created
+  const [stated, setStated] = useState(NO_FACTS)
   const casrnRule = useVocabularies().data?.patterns.casrn
 
   const [casrn, setCasrn] = useState('')
@@ -177,7 +195,7 @@ function StepConfirm({
         confirmed: true,
         dtxsid_checked_by_person: checked,
         format_seen: { definition: c.format.definition, hash: c.format.hash ?? null },
-        ...coversOf(c, cover),
+        ...(c.facts ? { facts: stated } : coversOf(c, cover)),
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: STUDIES_KEY }),
     onSuccess: (row) => onCreated(row, check.data!.format),
@@ -265,7 +283,37 @@ function StepConfirm({
   // never send what the backend would refuse (identity_incomplete, invalid_casrn); a missing CAS number is allowed
   const need = identityNeed(l, casrnRule)
   // a backend that offers the choice gets an answer; one that does not creates one study, as before
-  const covered = !c?.coverage || coverageChoice(c.coverage, cover) !== null
+  const asked = c?.facts
+  const covered = asked ? stated.species.length > 0 : !c?.coverage || coverageChoice(c.coverage, cover) !== null
+  const made = asked ? coveredBy(dtxsid, asked, stated) : null
+  // said, never applied: what the chemical's own definition is written for, when the species stated differ
+  const writtenFor = c?.coverage?.written_for
+  const differs =
+    asked && writtenFor && stated.species.length > 0 && (writtenFor === 'several') !== stated.species.length > 1
+      ? c.coverage?.expects_say
+      : null
+
+  if (asked && page === 'facts') {
+    return (
+      <Space orientation="vertical" size="middle" style={{ width: '100%', maxWidth: 880 }}>
+        <ChemicalCard lookup={l} />
+        <FactsAtCreation asked={asked} value={stated} onChange={setStated} />
+        <Space>
+          <Button onClick={onBack}>Back</Button>
+          <Button
+            type="primary"
+            disabled={stated.species.length === 0}
+            icon={<ArrowRightOutlined />}
+            iconPlacement="end"
+            onClick={() => onPage('definition')}
+          >
+            Next
+          </Button>
+        </Space>
+      </Space>
+    )
+  }
+
   const canCreate =
     need.kind !== 'no_name' &&
     (need.kind !== 'casrn' || casrnOk) &&
@@ -278,8 +326,8 @@ function StepConfirm({
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%', maxWidth: 880 }}>
-      <ChemicalCard lookup={l} />
-      <Card title="The report format" size="small">
+      {!asked && <ChemicalCard lookup={l} />}
+      <Card title={asked ? 'The report definition' : 'The report format'} size="small">
         {check.error ? (
           <Refusal error={check.error} title="The format could not be read" />
         ) : !c ? (
@@ -293,7 +341,23 @@ function StepConfirm({
           </Space>
         )}
       </Card>
-      {c?.coverage && <CoverageCard coverage={c.coverage} picked={cover} onPick={setCover} disabled={create.isPending} />}
+      {made && (
+        <Card title="What the report covers" size="small" data-testid="covered">
+          <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+            <Typography.Text data-testid="covered-say">{made.say}</Typography.Text>
+            <Typography.Text type="secondary">This follows from the species stated among the study facts.</Typography.Text>
+            {differs && (
+              <Alert
+                type="info"
+                showIcon
+                data-testid="covered-differs"
+                title={`${differs} The species stated are what is created.`}
+              />
+            )}
+          </Space>
+        </Card>
+      )}
+      {!asked && c?.coverage && <CoverageCard coverage={c.coverage} picked={cover} onPick={setCover} disabled={create.isPending} />}
       {c && formatWords && (
         <ConfirmChemical
           lookup={l}
@@ -331,7 +395,7 @@ function StepConfirm({
         />
       )}
       <Space>
-        <Button onClick={onBack} disabled={create.isPending}>
+        <Button onClick={asked ? () => onPage('facts') : onBack} disabled={create.isPending}>
           Back
         </Button>
         <Button type="primary" disabled={!canCreate} loading={create.isPending} onClick={() => c && canCreate && create.mutate({ lookup: l, check: c, need })}>
@@ -441,7 +505,7 @@ export function NewStudy() {
   const navigate = useNavigate()
   const created = params.get('created')
   const [value, setValue] = useState(() => (params.get('dtxsid') ?? '').trim().toUpperCase())
-  const [step, setStep] = useState<{ at: 0 } | { at: 1; dtxsid: string }>({ at: 0 })
+  const [step, setStep] = useState<{ at: 0 } | { at: 1; dtxsid: string; page: 'facts' | 'definition' }>({ at: 0 })
 
   const onCreated = async (row: StudyRow, format: CreationCheck['format']) => {
     // The form's place in the history becomes the list, and the success view gets its own
@@ -460,19 +524,21 @@ export function NewStudy() {
         </Typography.Title>
       </Space>
       <Steps
-        current={created ? 2 : step.at}
-        items={[{ title: "The chemical's DTXSID" }, { title: 'Confirm the chemical and the format' }, { title: 'Created' }]}
+        current={created ? 3 : step.at === 0 ? 0 : step.page === 'facts' ? 1 : 2}
+        items={[{ title: "The chemical's DTXSID" }, { title: 'Study facts' }, { title: 'Report definition' }, { title: 'Created' }]}
         style={{ maxWidth: 880 }}
       />
       {created ? (
         <CreatedView id={created} />
       ) : (
         <>
-          {step.at === 0 && <StepId value={value} onChange={setValue} onNext={(dtxsid) => setStep({ at: 1, dtxsid })} />}
+          {step.at === 0 && <StepId value={value} onChange={setValue} onNext={(dtxsid) => setStep({ at: 1, dtxsid, page: 'facts' })} />}
           {step.at === 1 && (
             <StepConfirm
               key={step.dtxsid}
               dtxsid={step.dtxsid}
+              page={step.page}
+              onPage={(page) => setStep({ at: 1, dtxsid: step.dtxsid, page })}
               onBack={() => setStep({ at: 0 })}
               onCreated={(row, format) => void onCreated(row, format)}
             />

@@ -11,17 +11,18 @@ import { NoSuchStudy } from '../modules/m1/NoSuchStudy'
 import type { SessionKind } from '../api/types'
 import { StudyHeader } from './StudyHeader'
 
-const GROUP_TITLES = { data: 'The data', computation: 'Computing', document: 'The report' } as const
+const GROUP_TITLES = { start: 'The study', data: 'The data', computation: 'Computing', document: 'The report' } as const
 
 /**
  * Which groups of pages a kind of session has (M1 R1): published content is
  * read-only (no workflow page at all); a report over several studies has no
  * data of its own (its studies are prepared on their own pages).
  */
-function groupsFor(kind: SessionKind | (string & {})): readonly ('data' | 'computation' | 'document')[] {
+function groupsFor(kind: SessionKind | (string & {})): readonly ('start' | 'data' | 'computation' | 'document')[] {
   if (kind === 'companion') return []
-  if (kind === 'report') return ['document']
-  return ['data', 'computation', 'document']
+  // a report has a definition of its own; its Study facts page says its studies state theirs
+  if (kind === 'report') return ['start', 'document']
+  return ['start', 'data', 'computation', 'document']
 }
 
 /**

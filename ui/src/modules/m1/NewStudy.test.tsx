@@ -642,3 +642,111 @@ describe('S2 step 2: what the report covers (chosen at creation)', () => {
     expect(sent[0]?.covers).toEqual(['rat', 'mouse'])
   })
 })
+
+/** The study facts come first (2026-12-02): the species stated say what the report covers. */
+describe('S2 New study: the study facts and the report definition', () => {
+  const BPA = 'DTXSID7020182'
+  const facts = {
+    species: [
+      { key: 'rat', label: 'Rat', strains: ['Sprague-Dawley', 'Wistar'] },
+      { key: 'mouse', label: 'Mouse', strains: ['B6C3F1', 'CD-1'] },
+    ],
+    species_say: 'The species the report covers. One species is one study; two are a report over two studies.',
+    fields: [
+      { key: 'articleRoute', label: 'Route of administration', help: 'How the test article reached the animal.', kind: 'choice', allowed: ['gavage', 'inhaled'] },
+      { key: 'dosingDays', label: 'Number of dosing days', help: 'A whole number.', kind: 'number', allowed: null },
+    ],
+    fields_say: 'What no data file of the study records. Each may be left empty now.',
+  }
+
+  /** Serve the creation check with the facts asked, and catch what the create sends. */
+  async function withFacts(writtenFor: string | null = null) {
+    const real = (await (await fetch(`/api/v2/studies/${BPA}/creation-check`)).json()) as Record<string, unknown>
+    const sent: Record<string, unknown>[] = []
+    server.use(
+      http.get(`/api/v2/studies/${BPA}/creation-check`, () =>
+        HttpResponse.json({
+          ...real,
+          facts,
+          coverage: {
+            expects: null,
+            written_for: writtenFor,
+            expects_say: writtenFor ? 'The report definition written for this chemical repeats its sections for each study.' : null,
+            choices: [],
+          },
+        }),
+      ),
+      http.post('/api/v2/studies', async ({ request }) => {
+        sent.push((await request.clone().json()) as Record<string, unknown>)
+        return undefined // the mock's own create answers
+      }),
+    )
+    return sent
+  }
+
+  async function confirmAndCreate(user: Awaited<ReturnType<typeof toStep2>>['user']) {
+    await user.click(await screen.findByRole('checkbox', { name: /I checked the DTXSID/ }))
+    await user.click(screen.getByRole('checkbox', { name: /This is the chemical I am studying/ }))
+    const create = screen.getByRole('button', { name: 'Create study' })
+    await waitFor(() => expect(create).toBeEnabled())
+    await user.click(create)
+  }
+
+  it('asks the study facts after the DTXSID, and goes on only once a species is stated', async () => {
+    await withFacts()
+    const { user } = await toStep2(BPA)
+    const card = within(await screen.findByTestId('facts-at-creation'))
+    expect(screen.getByTestId('species-needed')).toBeInTheDocument()
+    // nothing is chosen for the person
+    expect(card.getByRole('checkbox', { name: 'Rat' })).not.toBeChecked()
+    expect(card.getByRole('checkbox', { name: 'Mouse' })).not.toBeChecked()
+    expect(screen.queryByRole('button', { name: 'Create study' })).toBeNull()
+    const next = screen.getByRole('button', { name: /Next/ })
+    expect(next).toBeDisabled()
+    await user.click(card.getByRole('checkbox', { name: 'Rat' }))
+    expect(screen.getByTestId('strain-rat')).toBeInTheDocument()
+    expect(screen.queryByTestId('strain-mouse')).toBeNull()
+    expect(next).toBeEnabled()
+  })
+
+  it('makes a report over a study per species when two are stated, and sends the facts whole', async () => {
+    const sent = await withFacts()
+    const { user } = await toStep2(BPA)
+    const card = within(await screen.findByTestId('facts-at-creation'))
+    await user.click(card.getByRole('checkbox', { name: 'Mouse' }))
+    await user.click(card.getByRole('checkbox', { name: 'Rat' }))
+    await user.type(card.getByRole('spinbutton', { name: 'Number of dosing days' }), '5')
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+
+    // the report definition: what it covers follows from the species, and is not asked again
+    expect(await screen.findByTestId('covered-say')).toHaveTextContent(`${BPA}_rat and ${BPA}_mouse`)
+    expect(screen.queryByTestId('coverage')).toBeNull()
+    expect(screen.queryByTestId('covered-differs')).toBeNull()
+    await confirmAndCreate(user)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).not.toHaveProperty('covers')
+    expect(sent[0]?.facts).toEqual({ species: ['rat', 'mouse'], strains: {}, fields: { dosingDays: 5 } })
+  })
+
+  it('makes one study for one species, and says so when the chemical’s own definition is written for two', async () => {
+    const sent = await withFacts('several')
+    const { user } = await toStep2(BPA)
+    await user.click(within(await screen.findByTestId('facts-at-creation')).getByRole('checkbox', { name: 'Mouse' }))
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    expect(await screen.findByTestId('covered-say')).toHaveTextContent('One study, the mouse study.')
+    expect(screen.getByTestId('covered-differs')).toHaveTextContent('The species stated are what is created.')
+    await confirmAndCreate(user)
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect((sent[0]?.facts as { species: string[] }).species).toEqual(['mouse'])
+  })
+
+  it('goes back from the report definition to the study facts, which are kept', async () => {
+    await withFacts()
+    const { user } = await toStep2(BPA)
+    await user.click(within(await screen.findByTestId('facts-at-creation')).getByRole('checkbox', { name: 'Rat' }))
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    await screen.findByTestId('covered-say')
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    expect(within(await screen.findByTestId('facts-at-creation')).getByRole('checkbox', { name: 'Rat' })).toBeChecked()
+  })
+})

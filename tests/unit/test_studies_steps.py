@@ -119,7 +119,9 @@ def test_create_a_report_over_a_rat_study_and_a_mouse_study(sessions_dir, lookup
 
 def test_the_creation_check_offers_what_the_report_covers(sessions_dir):
     cover = studies.creation_check("DTXSID6020430")["coverage"]        # NIEHS-12: rats and mice
-    assert cover["expects"] == "several" and "repeats its sections" in cover["expects_say"]
+    # said, never applied: nothing is chosen for the person (2026-12-02)
+    assert cover["expects"] is None and cover["written_for"] == "several"
+    assert "repeats its sections" in cover["expects_say"]
     assert [c["key"] for c in cover["choices"]] == ["one", "several"]
     assert cover["choices"][1]["covers"] == ["rat", "mouse"]
     assert cover["choices"][1]["members"] == ["DTXSID6020430_rat", "DTXSID6020430_mouse"]
@@ -881,3 +883,61 @@ def test_the_dry_run_always_says_what_stays(sessions_dir, output_dir):
     _folder(sessions_dir, "DTXSID3", identity__json={"name": "X"}, meta__json={})
     c = delete_study_dry_run("DTXSID3")["confirm"]
     assert c["keeps"] == [{"what": "nothing_else", "say": "Nothing outside the study is affected"}]
+
+
+# --- the study facts come first (the maintainer, 2026-12-02) ---------------
+
+def test_the_creation_check_says_what_is_asked_about_the_study(sessions_dir):
+    asked = studies.creation_check(NEW)["facts"]
+    assert [s["key"] for s in asked["species"]] == ["rat", "mouse"]
+    assert "Sprague-Dawley" in asked["species"][0]["strains"]
+    assert [f["key"] for f in asked["fields"]] == [
+        "articleRoute", "administrationMeans", "articleVehicle", "studyDuration", "doseUnit",
+        "dosingDays", "dosingSchedule"]
+    by_key = {f["key"]: f for f in asked["fields"]}
+    assert by_key["dosingDays"]["kind"] == "number" and by_key["dosingSchedule"]["allowed"]
+
+
+def test_two_species_stated_make_a_report_and_each_study_its_statement(sessions_dir, lookup):
+    import json
+
+    out = create_study_step(NEW, _identity(), _seen(), confirmed=True, facts={
+        "species": ["rat", "mouse"], "strains": {"rat": "Sprague-Dawley", "mouse": "B6C3F1"},
+        "fields": {"articleRoute": "inhaled", "administrationMeans": "whole-body",
+                   "studyDuration": "5d", "dosingDays": 5, "articleVehicle": ""}})
+    assert out["members"] == {"rat": f"{NEW}_rat", "mouse": f"{NEW}_mouse"}
+    assert not (sessions_dir / NEW / "study_design.json").exists()       # a report states none
+    for species, strain in (("rat", "Sprague-Dawley"), ("mouse", "B6C3F1")):
+        doc = json.loads((sessions_dir / f"{NEW}_{species}" / "study_design.json").read_text())
+        assert doc["fields"] == {"articleRoute": "inhaled", "administrationMeans": "whole-body",
+                                 "studyDuration": "5d", "dosingDays": 5,
+                                 "species": species, "strain": strain}
+        assert doc["source"] == {"typed": True}
+
+
+def test_one_species_stated_makes_one_study_with_its_statement(sessions_dir, lookup):
+    import json
+
+    out = create_study_step(NEW, _identity(), _seen(), confirmed=True,
+                            facts={"species": ["mouse"], "fields": {}})
+    assert out == {"id": NEW}
+    assert not (sessions_dir / NEW / "studies.json").exists()
+    doc = json.loads((sessions_dir / NEW / "study_design.json").read_text())
+    assert doc["fields"] == {"species": "mouse"}
+
+
+@pytest.mark.parametrize("facts, said", [
+    ({"species": []}, "at least one is needed"),
+    ({"species": ["rat", "rat"]}, "given once"),
+    ({"species": ["hamster"]}, "each is one of"),
+    ({"species": ["rat"], "strains": {"rat": "B6C3F1"}}, "is not a rat strain"),
+    ({"species": ["rat"], "fields": {"dosingSchedule": "sometimes"}}, "Dosing schedule"),
+    ({"species": ["rat"], "fields": {"dosingDays": 0}}, "whole number of days"),
+    ({"species": ["rat"], "fields": {"species": "mouse"}}, "stated per study"),
+])
+def test_facts_that_cannot_be_taken_create_nothing(sessions_dir, lookup, facts, said):
+    with pytest.raises(studies.StudyRefusal) as refused:
+        create_study_step(NEW, _identity(), _seen(), confirmed=True, facts=facts)
+    assert refused.value.code == "study_facts_invalid"
+    assert said in refused.value.details["problems"]
+    assert not (sessions_dir / NEW).exists() and not (sessions_dir / f"{NEW}_rat").exists()

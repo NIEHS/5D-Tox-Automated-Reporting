@@ -78,7 +78,7 @@ describe('the first page', () => {
       expect(within(steps).getByText(m.title)).toBeInTheDocument()
       expect(within(steps).getByText(m.purpose)).toBeInTheDocument()
     }
-    for (const built of ['files', 'dataset', 'facts', 'pins', 'process', 'writing', 'review', 'setup', 'data-review', 'impact', 'preview', 'handoff', 'bookshelf']) expect(screen.queryByTestId(`home-not-built-${built}`)).toBeNull()
+    for (const built of ['files', 'dataset', 'facts', 'definition', 'pins', 'process', 'writing', 'review', 'setup', 'data-review', 'impact', 'preview', 'handoff', 'bookshelf']) expect(screen.queryByTestId(`home-not-built-${built}`)).toBeNull()
     expect(screen.queryByText('page not built yet')).not.toBeInTheDocument()
   })
 

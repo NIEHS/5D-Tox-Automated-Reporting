@@ -31,7 +31,7 @@ describe('S3 the study page', () => {
     const fmt = screen.getByTestId('format-card')
     expect(fmt).toHaveTextContent('NIEHS Report, as published in March 2023')
     expect(fmt).toHaveTextContent("This study's own definition, under templates/studies/DTXSID50469320/")
-    expect(within(screen.getByTestId('format-pin')).getByRole('link', { name: 'Method and report definition' })).toHaveAttribute('href', '/studies/DTXSID50469320/pins')
+    expect(within(screen.getByTestId('format-pin')).getByRole('link', { name: 'Report definition' })).toHaveAttribute('href', '/studies/DTXSID50469320/definition')
     expect(screen.getByTestId('format-pin')).toHaveTextContent('Not pinned yet')
     expect(within(screen.getByTestId('bookshelf')).getByRole('link', { name: /On the Bookshelf \(draft\)/ })).toHaveAttribute('target', '_blank')
     const rel = screen.getByTestId('related')

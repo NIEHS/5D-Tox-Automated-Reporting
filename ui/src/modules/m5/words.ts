@@ -4,12 +4,16 @@
  * (wording.test.ts).
  */
 
-export const TITLE = 'Method and report definition'
+export const TITLE = 'Analysis method'
 
 export const LEDE =
-  'The two choices a study is computed and written under. The analysis method fixes every ' +
-  'statistic, every benchmark dose and the Methods text; the report definition fixes which ' +
-  'sections the report has and how they read.'
+  'The method a study is computed under. It fixes every statistic, every benchmark dose and ' +
+  'the Methods text.'
+
+export const DEFINITION_PAGE_TITLE = 'Report definition'
+export const DEFINITION_LEDE =
+  'The definition a report is written in. It fixes which sections the report has, what each ' +
+  'one prints and how they read.'
 
 export const METHOD_TITLE = 'The analysis method'
 export const METHOD_WHY =

@@ -284,13 +284,16 @@ def facts_view(dtxsid: str) -> dict:
                f"{'is' if len(missing) == 1 else 'are'} not settled: {', '.join(missing)}."
                + ("" if combined else " What the study's own files record is known once "
                                       "the files are combined."))
+        # The facts come first: what is known is filled in before any file
+        # arrives, and what the files record is seen once they are combined.
         nxt = ({"say": "Fill in the missing facts below", "fix": "M4"}
                if combined else
-               {"say": "Combine the files, then state what they do not record", "fix": "M3"})
+               {"say": "Fill in what is known below, then bring in the study's files",
+                "fix": "M2"})
     else:
         say = f"All {len(rows)} facts are settled."
         # The study's own step comes first: the files are combined before a method is chosen.
-        nxt = ({"say": "Choose the analysis method and the report format", "fix": "M5"}
+        nxt = ({"say": "Choose the analysis method", "fix": "M5"}
                if combined else {"say": "Combine the files into one dataset", "fix": "M3"})
 
     # What the Materials and Methods print that no data file records: stated

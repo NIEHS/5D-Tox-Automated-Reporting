@@ -117,9 +117,10 @@ describe('the study’s facts', () => {
   })
 
   it('is not offered for a report over several studies, whose studies state their own facts', async () => {
-    // The study's frame answers before the page does (the shell's rule for a report).
+    // A report has the page (it is where a study starts); the page says whose facts they are.
     renderApp(`/studies/${REPORT}/facts`)
-    expect(await screen.findByText('Study facts is not offered here.')).toBeInTheDocument()
+    expect(await screen.findByTestId('facts-do-not-apply')).toHaveTextContent(/each of its studies does/)
+    expect(screen.queryByTestId('facts-form')).toBeNull()
     expect(screen.queryByTestId('facts-workbook')).toBeNull()
   })
 })

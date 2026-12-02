@@ -238,8 +238,8 @@ function FormatCard({ d, state }: { d: StudyDetail; state: ExistingStudyState | 
     )
   }
   const pin = state?.pins.definition
-  const m5 = moduleById('M5')
-  const m5To = moduleRoute('M5', d.id)
+  const m5 = moduleById('M7')
+  const m5To = moduleRoute('M7', d.id)
   let pinSay: string
   if (pin?.error) pinSay = pin.error.say
   else if (pin?.pinned && pin.mode === 'fixed') pinSay = `Fixed${dayOf(pin.pinned_at) ? ` on ${dayOf(pin.pinned_at)}` : ''}.`

@@ -11,7 +11,8 @@ export const API_PAGE = 'What the software does at each step, in plain words: wh
 
 export const NOTEBOOK = 'The same steps run as code in the notebook notebooks/workflow_walkthrough.ipynb.'
 
-export const GROUPS: { group: 'data' | 'computation' | 'document'; title: string }[] = [
+export const GROUPS: { group: 'start' | 'data' | 'computation' | 'document'; title: string }[] = [
+  { group: 'start', title: 'The study' },
   { group: 'data', title: 'The data' },
   { group: 'computation', title: 'The analysis' },
   { group: 'document', title: 'The report' },
