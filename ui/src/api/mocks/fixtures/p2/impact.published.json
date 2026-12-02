@@ -1,0 +1,16 @@
+{
+  "id": "DTXSID00190950_published",
+  "kind": "companion",
+  "phase": "EMPTY",
+  "processed": false,
+  "not_built": [],
+  "applies": {
+    "allowed": false,
+    "say": "This is the published book's own content. Nothing in it can be changed here, so no change affects it: it is rebuilt from the book by a tool."
+  },
+  "say": "This is the published book's own content. Nothing in it can be changed here, so no change affects it: it is rebuilt from the book by a tool.",
+  "standing": [],
+  "changes": [],
+  "studies": [],
+  "report": null
+}

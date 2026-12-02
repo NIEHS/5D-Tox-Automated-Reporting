@@ -1,0 +1,553 @@
+{
+  "id": "DTXSID6020430_rat",
+  "kind": "member",
+  "phase": "APPROVED",
+  "processed": true,
+  "not_built": [
+    "The effect of one named file. This page says what a change to the files does in general; what removing a particular file takes with it is shown on the Study files page, before the file is removed.",
+    "The effect of a change on the report a study belongs to, beyond deleting the study. The application does not work out whether the report's own written text still agrees after the data of one of its studies changes.",
+    "Which numbers, tables or sentences a change would alter. That is known only once the analysis has been run again."
+  ],
+  "applies": {
+    "allowed": true,
+    "say": null
+  },
+  "say": "7 kinds of change would redo or undo something on this study as it stands now. Each is listed below with what it would cost.",
+  "standing": [
+    {
+      "id": "checked",
+      "there": true,
+      "fix": "M2",
+      "say": "The files are checked."
+    },
+    {
+      "id": "combined",
+      "there": true,
+      "fix": "M3",
+      "say": "The files are combined into one dataset."
+    },
+    {
+      "id": "accounted",
+      "there": true,
+      "fix": "M6",
+      "say": "The animals are accounted for."
+    },
+    {
+      "id": "processed",
+      "there": true,
+      "fix": "P1",
+      "say": "The analysis has been run."
+    },
+    {
+      "id": "sections",
+      "there": true,
+      "fix": "D1",
+      "say": "6 sections of the report have text; 6 approved, 1 marked out of date."
+    }
+  ],
+  "changes": [
+    {
+      "id": "bring_in",
+      "title": "Bring in or replace a study file",
+      "what": "A new data file, or a file under the name of one already in the study.",
+      "where": "M2",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "Bringing a file in clears the combined dataset and what was computed from it. The files must be checked, combined and processed again.",
+      "cleared": [
+        {
+          "what": "check",
+          "say": "The result of the file check, with the conflicts settled between files."
+        },
+        {
+          "what": "dataset",
+          "say": "The combined dataset."
+        },
+        {
+          "what": "animals",
+          "say": "The accounting of the animals."
+        },
+        {
+          "what": "results",
+          "say": "The results of the analysis."
+        }
+      ],
+      "run_again": [
+        {
+          "say": "Check the files",
+          "fix": "M2"
+        },
+        {
+          "say": "Combine the files into one dataset, which accounts for the animals again",
+          "fix": "M3"
+        },
+        {
+          "say": "Run Process",
+          "fix": "P1"
+        }
+      ],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "The study's other files, and what people stated about each of them.",
+        "The benchmark dose computations already made: one whose data does not change is not computed again.",
+        "The 5 results sections built from the data stay as they are until Process is run again; what Process does to them then is listed under running Process again.",
+        "1 section already marked out of date stays so.",
+        "The analysis method chosen and the report definition.",
+        "A file that is replaced is kept among the study's removed files."
+      ],
+      "undo": {
+        "possible": "partly",
+        "say": "A file that was replaced is kept among the study's removed files, and the interface has no act yet that puts it back. What was cleared is made again by checking, combining and processing."
+      },
+      "cannot_say": [
+        "This study is part of the report DTXSID6020430. A change to this study's data does not mark that report's own written text out of date: whether it still agrees with the data is for a person to read."
+      ]
+    },
+    {
+      "id": "remove_file",
+      "title": "Remove a study file",
+      "what": "One file taken out of the study, with what was written beside it.",
+      "where": "M2",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "Removing a file clears the combined dataset and what was computed from it. The files must be checked, combined and processed again.",
+      "cleared": [
+        {
+          "what": "check",
+          "say": "The result of the file check, with the conflicts settled between files."
+        },
+        {
+          "what": "dataset",
+          "say": "The combined dataset."
+        },
+        {
+          "what": "animals",
+          "say": "The accounting of the animals."
+        },
+        {
+          "what": "results",
+          "say": "The results of the analysis."
+        }
+      ],
+      "run_again": [
+        {
+          "say": "Check the files",
+          "fix": "M2"
+        },
+        {
+          "say": "Combine the files into one dataset, which accounts for the animals again",
+          "fix": "M3"
+        },
+        {
+          "say": "Run Process",
+          "fix": "P1"
+        }
+      ],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "The study's other files, and what people stated about each of them.",
+        "The benchmark dose computations already made: one whose data does not change is not computed again.",
+        "The 5 results sections built from the data stay as they are until Process is run again; what Process does to them then is listed under running Process again.",
+        "1 section already marked out of date stays so.",
+        "The analysis method chosen and the report definition.",
+        "The removed file itself: it is moved among the study's removed files, not deleted."
+      ],
+      "undo": {
+        "possible": "partly",
+        "say": "The file is kept among the study's removed files. The interface has no act yet that puts it back: it is brought in again as a file. What was cleared is made again by checking, combining and processing."
+      },
+      "cannot_say": [
+        "This study is part of the report DTXSID6020430. A change to this study's data does not mark that report's own written text out of date: whether it still agrees with the data is for a person to read."
+      ]
+    },
+    {
+      "id": "start_over",
+      "title": "Start the files over",
+      "what": "Every data file taken out of the study.",
+      "where": "M2",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "24 data files and everything made from them would be taken out of this study.",
+      "cleared": [
+        {
+          "what": "files",
+          "say": "24 data files and everything made from them would be taken out of this study."
+        },
+        {
+          "what": "derived",
+          "say": "Everything made from the files: the result of the file check, the combined dataset, the accounting of the animals and the results of the analysis, where they exist."
+        },
+        {
+          "what": "sections",
+          "say": "6 written sections built from the data would go, each archived first so it can be restored."
+        }
+      ],
+      "run_again": [
+        {
+          "say": "Bring the study's files in again, then every step after it",
+          "fix": "M2"
+        }
+      ],
+      "approvals": [
+        {
+          "key": "bm2_body-weight",
+          "title": "Body Weight",
+          "approved": true
+        },
+        {
+          "key": "bm2_clinical-chemistry",
+          "title": "Clinical Chemistry",
+          "approved": true
+        },
+        {
+          "key": "bm2_clinical-observations",
+          "title": "Clinical Observations",
+          "approved": true
+        },
+        {
+          "key": "bm2_organ-weight",
+          "title": "Organ Weight",
+          "approved": true
+        },
+        {
+          "key": "bm2_tissue-concentration",
+          "title": "Tissue Concentration",
+          "approved": true
+        },
+        {
+          "key": "summary",
+          "title": "Summary",
+          "approved": true
+        }
+      ],
+      "out_of_date": [],
+      "kept": [
+        "Kept: what people stated about this study (its chemical, its design, its pinned choices), the Background, the history of every written section."
+      ],
+      "undo": {
+        "possible": "no",
+        "say": "The data files are DELETED, not kept: unlike removing one file, starting over does not put them anywhere. A person with no other copy of them cannot get them back."
+      },
+      "cannot_say": [],
+      "sections_removed": [
+        {
+          "key": "bm2_body-weight",
+          "title": "Body Weight",
+          "approved": true
+        },
+        {
+          "key": "bm2_clinical-chemistry",
+          "title": "Clinical Chemistry",
+          "approved": true
+        },
+        {
+          "key": "bm2_clinical-observations",
+          "title": "Clinical Observations",
+          "approved": true
+        },
+        {
+          "key": "bm2_organ-weight",
+          "title": "Organ Weight",
+          "approved": true
+        },
+        {
+          "key": "bm2_tissue-concentration",
+          "title": "Tissue Concentration",
+          "approved": true
+        },
+        {
+          "key": "summary",
+          "title": "Summary",
+          "approved": true
+        }
+      ]
+    },
+    {
+      "id": "fact",
+      "title": "Change a stated study fact",
+      "what": "The species, strain, route, vehicle, duration, dosing days, dosing schedule or dose unit. A fact is stated in the study facts workbook, which is one of the study's files: changing a fact is bringing the workbook in again.",
+      "where": "M4",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "Bringing the study facts workbook in again clears the combined dataset and what was computed from it. The files must be checked, combined and processed again.",
+      "cleared": [
+        {
+          "what": "check",
+          "say": "The result of the file check, with the conflicts settled between files."
+        },
+        {
+          "what": "dataset",
+          "say": "The combined dataset."
+        },
+        {
+          "what": "animals",
+          "say": "The accounting of the animals."
+        },
+        {
+          "what": "results",
+          "say": "The results of the analysis."
+        }
+      ],
+      "run_again": [
+        {
+          "say": "Check the files",
+          "fix": "M2"
+        },
+        {
+          "say": "Combine the files into one dataset, which accounts for the animals again",
+          "fix": "M3"
+        },
+        {
+          "say": "Run Process",
+          "fix": "P1"
+        }
+      ],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "The study's other files, and what people stated about each of them.",
+        "The benchmark dose computations already made: one whose data does not change is not computed again.",
+        "The 5 results sections built from the data stay as they are until Process is run again; what Process does to them then is listed under running Process again.",
+        "1 section already marked out of date stays so.",
+        "The analysis method chosen and the report definition.",
+        "The workbook that is replaced is kept among the study's removed files."
+      ],
+      "undo": {
+        "possible": "partly",
+        "say": "The earlier workbook is kept among the study's removed files; the earlier fact is stated again by bringing a workbook in that states it."
+      },
+      "cannot_say": [
+        "Which tables and sentences of the report a changed fact alters cannot be said in advance.",
+        "This study is part of the report DTXSID6020430. A change to this study's data does not mark that report's own written text out of date: whether it still agrees with the data is for a person to read."
+      ]
+    },
+    {
+      "id": "method",
+      "title": "Choose another analysis method",
+      "what": "The method profile the statistics and the benchmark doses are computed under. Now: ntp-5day-2025.1.",
+      "where": "M5",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "This study has been processed. Choosing another method changes nothing that was computed: Process must be run again, and it computes under the new method.",
+      "cleared": [],
+      "run_again": [
+        {
+          "say": "Run Process",
+          "fix": "P1"
+        }
+      ],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "Everything computed and written stays as it is until Process is run again. What Process does then is listed under running Process again.",
+        "The earlier choice is kept in the study's history."
+      ],
+      "undo": {
+        "possible": "yes",
+        "say": "The earlier method can be chosen again on the same page."
+      },
+      "cannot_say": [
+        "Which numbers another method changes cannot be said before Process is run under it."
+      ]
+    },
+    {
+      "id": "definition",
+      "title": "Fix or follow the report definition",
+      "what": "Whether the report stays on its definition as it is now, or follows it as it is revised.",
+      "where": "M5",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": false,
+      "say": "The report follows its definition as it is revised. Fixing it keeps the report on the definition as it is now, and changes nothing in the report now.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "Everything computed and written: the choice writes the choice alone.",
+        "The earlier choice is kept in the study's history."
+      ],
+      "undo": {
+        "possible": "yes",
+        "say": "The other choice can be made again on the same page. A report that followed a revision and is fixed again is fixed on the revised definition."
+      },
+      "cannot_say": [
+        "What a revised definition changes in the report (a section added, moved or dropped) is not worked out in advance, and no section is marked out of date by it."
+      ]
+    },
+    {
+      "id": "process",
+      "title": "Run Process again",
+      "what": "The statistics, the benchmark doses and the drafted text, computed again.",
+      "where": "P1",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "Running Process again withdraws the approval of a results section only when the run changes its numbers or its wording: 5 approved results sections could be affected.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "A computation whose inputs did not change is not made again.",
+        "A results section the run does not change is left as it is, and its approval stands.",
+        "The Summary: a person owns its text (approved, edited or protected), so a new one is set aside with a record and not applied."
+      ],
+      "undo": {
+        "possible": "partly",
+        "say": "A run is not undone. The earlier version of every section it replaces is kept in that section's history."
+      },
+      "cannot_say": [
+        "Whether a run changes any number cannot be said before it is made."
+      ],
+      "approvals_at_risk": [
+        {
+          "key": "bm2_body-weight",
+          "title": "Body Weight",
+          "approved": true
+        },
+        {
+          "key": "bm2_clinical-chemistry",
+          "title": "Clinical Chemistry",
+          "approved": true
+        },
+        {
+          "key": "bm2_clinical-observations",
+          "title": "Clinical Observations",
+          "approved": true
+        },
+        {
+          "key": "bm2_organ-weight",
+          "title": "Organ Weight",
+          "approved": true
+        },
+        {
+          "key": "bm2_tissue-concentration",
+          "title": "Tissue Concentration",
+          "approved": true
+        }
+      ]
+    },
+    {
+      "id": "delete",
+      "title": "Delete the study",
+      "what": "The study's whole folder: its files and everything made from them.",
+      "where": "M1",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "Deleting removes everything the study holds, and takes the study out of its report.",
+      "cleared": [
+        {
+          "what": "membership",
+          "say": "Its place in the report DTXSID6020430: the report then covers the mouse study only, and the report's written text (Background) is marked out of date, to be read and approved again"
+        },
+        {
+          "what": "files",
+          "say": "The study's 24 data files"
+        },
+        {
+          "what": "sections",
+          "say": "6 report sections (Body Weight, Clinical Chemistry, Clinical Observations, Organ Weight, Tissue Concentration, Summary); all approved"
+        },
+        {
+          "what": "dataset",
+          "say": "The combined dataset and everything computed from it (statistics, BMDs, genomics, the query database)"
+        },
+        {
+          "what": "statements",
+          "say": "What people stated: eFDR, study design"
+        },
+        {
+          "what": "identity",
+          "say": "The chemical's identity as recorded for this study"
+        },
+        {
+          "what": "pins",
+          "say": "The method profile pin (ntp-5day-2025.1, fixed) and the document definition pin (studies/dtxsid6020430/document, tracking)"
+        },
+        {
+          "what": "log",
+          "say": "The record of what was done to the study and when"
+        },
+        {
+          "what": "other",
+          "say": "Everything else in the study's folder: bmd_flags.json, classification_guesses.json, knowledge_base.json"
+        },
+        {
+          "what": "history",
+          "say": "The history of every section and pin (7 entries)"
+        }
+      ],
+      "run_again": [],
+      "approvals": [
+        {
+          "key": null,
+          "title": "Body Weight",
+          "approved": true
+        },
+        {
+          "key": null,
+          "title": "Clinical Chemistry",
+          "approved": true
+        },
+        {
+          "key": null,
+          "title": "Clinical Observations",
+          "approved": true
+        },
+        {
+          "key": null,
+          "title": "Organ Weight",
+          "approved": true
+        },
+        {
+          "key": null,
+          "title": "Tissue Concentration",
+          "approved": true
+        },
+        {
+          "key": null,
+          "title": "Summary",
+          "approved": true
+        }
+      ],
+      "out_of_date": [],
+      "kept": [
+        "The report DTXSID6020430 and its other studies",
+        "The other session of this chemical, DTXSID6020430_mouse"
+      ],
+      "undo": {
+        "possible": "no",
+        "say": "A deleted study cannot be brought back by the application. 248 MB will be freed."
+      },
+      "cannot_say": [],
+      "parts": []
+    }
+  ],
+  "studies": [],
+  "report": "DTXSID6020430"
+}

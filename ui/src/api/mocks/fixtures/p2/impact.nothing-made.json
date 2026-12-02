@@ -1,0 +1,264 @@
+{
+  "id": "DTXSID9000001",
+  "kind": "study",
+  "phase": "UPLOADED",
+  "processed": false,
+  "not_built": [
+    "The effect of one named file. This page says what a change to the files does in general; what removing a particular file takes with it is shown on the Study files page, before the file is removed.",
+    "The effect of a change on the report a study belongs to, beyond deleting the study. The application does not work out whether the report's own written text still agrees after the data of one of its studies changes.",
+    "Which numbers, tables or sentences a change would alter. That is known only once the analysis has been run again."
+  ],
+  "applies": {
+    "allowed": true,
+    "say": null
+  },
+  "say": "Nothing has been made from this study's files yet, so a change to them undoes nothing. What each change would do is listed below.",
+  "standing": [
+    {
+      "id": "checked",
+      "there": false,
+      "fix": "M2",
+      "say": "The files are not checked."
+    },
+    {
+      "id": "combined",
+      "there": false,
+      "fix": "M3",
+      "say": "The files are not combined into one dataset."
+    },
+    {
+      "id": "accounted",
+      "there": false,
+      "fix": "M6",
+      "say": "The animals are not accounted for."
+    },
+    {
+      "id": "processed",
+      "there": false,
+      "fix": "P1",
+      "say": "The analysis has not been run."
+    },
+    {
+      "id": "sections",
+      "there": false,
+      "fix": "D1",
+      "say": "No section of the report has text yet."
+    }
+  ],
+  "changes": [
+    {
+      "id": "bring_in",
+      "title": "Bring in or replace a study file",
+      "what": "A new data file, or a file under the name of one already in the study.",
+      "where": "M2",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": false,
+      "say": "Bringing a file in affects nothing now: the study's files have not been checked or combined, so nothing was made from them.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "A file that is replaced is kept among the study's removed files."
+      ],
+      "undo": {
+        "possible": "partly",
+        "say": "A file brought in can be removed again on the Study files page."
+      },
+      "cannot_say": []
+    },
+    {
+      "id": "remove_file",
+      "title": "Remove a study file",
+      "what": "One file taken out of the study, with what was written beside it.",
+      "where": "M2",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": false,
+      "say": "Removing a file affects nothing now: the study's files have not been checked or combined, so nothing was made from them.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "The removed file itself: it is moved among the study's removed files, not deleted."
+      ],
+      "undo": {
+        "possible": "partly",
+        "say": "The file is kept among the study's removed files. The interface has no act yet that puts it back: it is brought in again as a file."
+      },
+      "cannot_say": []
+    },
+    {
+      "id": "start_over",
+      "title": "Start the files over",
+      "what": "Every data file taken out of the study.",
+      "where": "M2",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "1 data file and everything made from it would be taken out of this study.",
+      "cleared": [
+        {
+          "what": "files",
+          "say": "1 data file and everything made from it would be taken out of this study."
+        }
+      ],
+      "run_again": [
+        {
+          "say": "Bring the study's files in again, then every step after it",
+          "fix": "M2"
+        }
+      ],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "Kept: what people stated about this study (its chemical, its design, its pinned choices), the Background, the history of every written section."
+      ],
+      "undo": {
+        "possible": "no",
+        "say": "The data files are DELETED, not kept: unlike removing one file, starting over does not put them anywhere. A person with no other copy of them cannot get them back."
+      },
+      "cannot_say": [],
+      "sections_removed": []
+    },
+    {
+      "id": "fact",
+      "title": "Change a stated study fact",
+      "what": "The species, strain, route, vehicle, duration, dosing days, dosing schedule or dose unit. A fact is stated in the study facts workbook, which is one of the study's files: changing a fact is bringing the workbook in again.",
+      "where": "M4",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": false,
+      "say": "Bringing the study facts workbook in again affects nothing now: the study's files have not been checked or combined, so nothing was made from them.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "The workbook that is replaced is kept among the study's removed files."
+      ],
+      "undo": {
+        "possible": "partly",
+        "say": "The earlier workbook is kept among the study's removed files; the earlier fact is stated again by bringing a workbook in that states it."
+      },
+      "cannot_say": []
+    },
+    {
+      "id": "method",
+      "title": "Choose another analysis method",
+      "what": "The method profile the statistics and the benchmark doses are computed under. None is chosen yet.",
+      "where": "M5",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": false,
+      "say": "This study has not been processed, so choosing another method affects nothing now: nothing was computed under a method.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [],
+      "undo": {
+        "possible": "yes",
+        "say": "The earlier method can be chosen again on the same page."
+      },
+      "cannot_say": []
+    },
+    {
+      "id": "definition",
+      "title": "Fix or follow the report definition",
+      "what": "Whether the report stays on its definition as it is now, or follows it as it is revised.",
+      "where": "M5",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": false,
+      "say": "The report follows its definition as it is revised. Fixing it keeps the report on the definition as it is now, and changes nothing in the report now.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "Everything computed and written: the choice writes the choice alone.",
+        "The earlier choice is kept in the study's history."
+      ],
+      "undo": {
+        "possible": "yes",
+        "say": "The other choice can be made again on the same page. A report that followed a revision and is fixed again is fixed on the revised definition."
+      },
+      "cannot_say": [
+        "What a revised definition changes in the report (a section added, moved or dropped) is not worked out in advance, and no section is marked out of date by it."
+      ]
+    },
+    {
+      "id": "process",
+      "title": "Run Process again",
+      "what": "The statistics, the benchmark doses and the drafted text, computed again.",
+      "where": "P1",
+      "can": {
+        "allowed": false,
+        "say": "Processing isn't possible yet. The study's files have changed since they were last checked, or were never checked. Run the file check first."
+      },
+      "affects": false,
+      "say": "Process has not been run on this study, so running it replaces nothing.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [],
+      "undo": {
+        "possible": "no",
+        "say": "A run is not undone."
+      },
+      "cannot_say": []
+    },
+    {
+      "id": "delete",
+      "title": "Delete the study",
+      "what": "The study's whole folder: its files and everything made from them.",
+      "where": "M1",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "Deleting removes everything the session holds.",
+      "cleared": [
+        {
+          "what": "files",
+          "say": "The study's 1 data file"
+        },
+        {
+          "what": "identity",
+          "say": "The chemical's identity as recorded for this study"
+        }
+      ],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "Nothing outside the study is affected"
+      ],
+      "undo": {
+        "possible": "no",
+        "say": "A deleted study cannot be brought back by the application. 1 kB will be freed."
+      },
+      "cannot_say": [],
+      "parts": []
+    }
+  ],
+  "studies": [],
+  "report": null
+}

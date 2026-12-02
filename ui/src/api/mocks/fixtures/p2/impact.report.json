@@ -1,0 +1,201 @@
+{
+  "id": "DTXSID6020430",
+  "kind": "report",
+  "phase": "EMPTY",
+  "processed": false,
+  "not_built": [
+    "The effect of one named file. This page says what a change to the files does in general; what removing a particular file takes with it is shown on the Study files page, before the file is removed.",
+    "The effect of a change on the report a study belongs to, beyond deleting the study. The application does not work out whether the report's own written text still agrees after the data of one of its studies changes.",
+    "Which numbers, tables or sentences a change would alter. That is known only once the analysis has been run again."
+  ],
+  "applies": {
+    "allowed": true,
+    "say": null
+  },
+  "say": "A report over several studies has no data of its own. A change to the files, the facts, the method or the analysis is made in one of its studies, and what it affects is shown on that study's page. What can be changed on the report itself is listed here.",
+  "standing": [],
+  "studies": [
+    {
+      "id": "DTXSID6020430_rat",
+      "key": "rat",
+      "exists": true
+    },
+    {
+      "id": "DTXSID6020430_mouse",
+      "key": "mouse",
+      "exists": true
+    }
+  ],
+  "report": null,
+  "changes": [
+    {
+      "id": "definition",
+      "title": "Fix or follow the report definition",
+      "what": "Whether the report stays on its definition as it is now, or follows it as it is revised.",
+      "where": "M5",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": false,
+      "say": "The report follows its definition as it is revised. Fixing it keeps the report on the definition as it is now, and changes nothing in the report now.",
+      "cleared": [],
+      "run_again": [],
+      "approvals": [],
+      "out_of_date": [],
+      "kept": [
+        "Everything computed and written: the choice writes the choice alone.",
+        "The earlier choice is kept in the study's history."
+      ],
+      "undo": {
+        "possible": "yes",
+        "say": "The other choice can be made again on the same page. A report that followed a revision and is fixed again is fixed on the revised definition."
+      },
+      "cannot_say": [
+        "What a revised definition changes in the report (a section added, moved or dropped) is not worked out in advance, and no section is marked out of date by it."
+      ]
+    },
+    {
+      "id": "delete",
+      "title": "Delete the report",
+      "what": "The report's own session, or one of the studies it covers.",
+      "where": "M1",
+      "can": {
+        "allowed": true,
+        "say": null
+      },
+      "affects": true,
+      "say": "Deleting removes everything the session holds.",
+      "cleared": [
+        {
+          "what": "report",
+          "say": "The report's list of its studies (studies.json); its studies stay and then show as sessions of their own"
+        },
+        {
+          "what": "sections",
+          "say": "1 report section (Background); all approved"
+        },
+        {
+          "what": "identity",
+          "say": "The chemical's identity as recorded for this study"
+        },
+        {
+          "what": "runs",
+          "say": "The saved language-model runs and comparisons of its texts"
+        },
+        {
+          "what": "log",
+          "say": "The record of what was done to the study and when"
+        },
+        {
+          "what": "other",
+          "say": "Everything else in the study's folder: citations_check.json"
+        },
+        {
+          "what": "history",
+          "say": "The history of every section and pin (1 entry)"
+        }
+      ],
+      "run_again": [],
+      "approvals": [
+        {
+          "key": null,
+          "title": "Background",
+          "approved": true
+        }
+      ],
+      "out_of_date": [],
+      "kept": [
+        "The deliverables already written to output/DTXSID6020430/ (7 files)",
+        "NIEHS-12's study definition under templates/studies/DTXSID6020430/ (not part of the study)"
+      ],
+      "undo": {
+        "possible": "no",
+        "say": "A deleted study cannot be brought back by the application. This report reproduces NIEHS-12. It can be rebuilt only from the command line (tooling.build_published_reports), not from this interface. 288 kB will be freed."
+      },
+      "cannot_say": [],
+      "parts": [
+        {
+          "id": "DTXSID6020430",
+          "role": "umbrella",
+          "key": null,
+          "label": "The report DTXSID6020430",
+          "deletes": [
+            "The report's list of its studies (studies.json)",
+            "1 report section (Background); all approved",
+            "The chemical's identity as recorded for this study",
+            "The saved language-model runs and comparisons of its texts",
+            "The record of what was done to the study and when",
+            "Everything else in the study's folder: citations_check.json",
+            "The history of every section and pin (1 entry)"
+          ],
+          "approvals": [
+            "Background"
+          ],
+          "kept_say": "The report stays. If a study of it is deleted, the report covers the remaining studies only and its written text (Background) is marked out of date, to be read and approved again.",
+          "cost_say": "288 kB will be freed.",
+          "allowed": true,
+          "why_not": null
+        },
+        {
+          "id": "DTXSID6020430_rat",
+          "role": "sub_study",
+          "key": "rat",
+          "label": "The rat study DTXSID6020430_rat",
+          "deletes": [
+            "The study's 24 data files",
+            "6 report sections (Body Weight, Clinical Chemistry, Clinical Observations, Organ Weight, Tissue Concentration, Summary); all approved",
+            "The combined dataset and everything computed from it (statistics, BMDs, genomics, the query database)",
+            "What people stated: eFDR, study design",
+            "The chemical's identity as recorded for this study",
+            "The method profile pin (ntp-5day-2025.1, fixed) and the document definition pin (studies/dtxsid6020430/document, tracking)",
+            "The record of what was done to the study and when",
+            "Everything else in the study's folder: bmd_flags.json, classification_guesses.json, knowledge_base.json",
+            "The history of every section and pin (7 entries)"
+          ],
+          "approvals": [
+            "Body Weight",
+            "Clinical Chemistry",
+            "Clinical Observations",
+            "Organ Weight",
+            "Tissue Concentration",
+            "Summary"
+          ],
+          "kept_say": "The rat study stays, with its files and its results. If the report is deleted, it shows as a session of its own.",
+          "cost_say": "248 MB will be freed.",
+          "allowed": true,
+          "why_not": null
+        },
+        {
+          "id": "DTXSID6020430_mouse",
+          "role": "sub_study",
+          "key": "mouse",
+          "label": "The mouse study DTXSID6020430_mouse",
+          "deletes": [
+            "The study's 24 data files",
+            "6 report sections (Body Weight, Clinical Chemistry, Clinical Observations, Organ Weight, Tissue Concentration, Summary); all approved",
+            "The combined dataset and everything computed from it (statistics, BMDs, genomics, the query database)",
+            "What people stated: eFDR, study design",
+            "The chemical's identity as recorded for this study",
+            "The method profile pin (ntp-5day-2025.1, fixed) and the document definition pin (studies/dtxsid6020430/document, tracking)",
+            "The record of what was done to the study and when",
+            "Everything else in the study's folder: bmd_flags.json, classification_guesses.json, knowledge_base.json",
+            "The history of every section and pin (7 entries)"
+          ],
+          "approvals": [
+            "Body Weight",
+            "Clinical Chemistry",
+            "Clinical Observations",
+            "Organ Weight",
+            "Tissue Concentration",
+            "Summary"
+          ],
+          "kept_say": "The mouse study stays, with its files and its results. If the report is deleted, it shows as a session of its own.",
+          "cost_say": "251 MB will be freed.",
+          "allowed": true,
+          "why_not": null
+        }
+      ]
+    }
+  ]
+}
