@@ -14,7 +14,7 @@
       "value": "rat",
       "value_say": "rat",
       "status": "stated",
-      "source_say": "Stated in study facts.xlsx",
+      "source_say": "Filled in on this page",
       "stated_by": [
         "Species"
       ]
@@ -25,7 +25,7 @@
       "value": "Sprague-Dawley",
       "value_say": "Sprague-Dawley",
       "status": "stated",
-      "source_say": "Stated in study facts.xlsx",
+      "source_say": "Filled in on this page",
       "stated_by": [
         "Strain"
       ]
@@ -36,7 +36,7 @@
       "value": "inhaled",
       "value_say": "inhaled",
       "status": "stated",
-      "source_say": "Stated in study facts.xlsx",
+      "source_say": "Filled in on this page",
       "stated_by": [
         "Route of administration",
         "How it was given"
@@ -59,7 +59,7 @@
       "value": 5,
       "value_say": "5 days",
       "status": "stated",
-      "source_say": "Stated in study facts.xlsx",
+      "source_say": "Filled in on this page",
       "stated_by": [
         "Study duration"
       ]
@@ -70,7 +70,7 @@
       "value": 5,
       "value_say": "5 days",
       "status": "stated",
-      "source_say": "Stated in study facts.xlsx",
+      "source_say": "Filled in on this page",
       "stated_by": [
         "Number of dosing days"
       ]
@@ -81,7 +81,7 @@
       "value": "6 hours plus T90 per day",
       "value_say": "6 hours plus T90 per day",
       "status": "stated",
-      "source_say": "Stated in study facts.xlsx",
+      "source_say": "Filled in on this page",
       "stated_by": [
         "Dosing schedule"
       ]
@@ -92,57 +92,13 @@
       "value": "ppm",
       "value_say": "ppm",
       "status": "stated",
-      "source_say": "Stated in study facts.xlsx",
+      "source_say": "Filled in on this page",
       "stated_by": [
         "Dose unit"
       ]
     }
   ],
-  "workbook": {
-    "name": "study facts.xlsx",
-    "states": [
-      {
-        "key": "species",
-        "label": "Species",
-        "value": "rat"
-      },
-      {
-        "key": "strain",
-        "label": "Strain",
-        "value": "Sprague-Dawley"
-      },
-      {
-        "key": "articleRoute",
-        "label": "Route of administration",
-        "value": "inhaled"
-      },
-      {
-        "key": "administrationMeans",
-        "label": "How it was given",
-        "value": "whole-body"
-      },
-      {
-        "key": "studyDuration",
-        "label": "Study duration",
-        "value": "5d"
-      },
-      {
-        "key": "doseUnit",
-        "label": "Dose unit",
-        "value": "ppm"
-      },
-      {
-        "key": "dosingDays",
-        "label": "Number of dosing days",
-        "value": 5
-      },
-      {
-        "key": "dosingSchedule",
-        "label": "Dosing schedule",
-        "value": "6 hours plus T90 per day"
-      }
-    ]
-  },
+  "workbook": null,
   "pending": false,
   "contradictions": [],
   "combined": false,
@@ -185,5 +141,183 @@
       "value": null
     }
   ],
-  "details_say": "1 of 3 details of the Materials and Methods are stated in the study facts workbook. Each one that applies to the study and is left out prints as a placeholder, which holds publishing; none is needed to process the study. A detail takes effect when the workbook is brought in again and the study is processed."
+  "details_say": "1 of 3 details of the Materials and Methods are stated. Each one that applies to the study and is left out prints as a placeholder, which holds publishing; none is needed to process the study. A detail takes effect when the study is processed.",
+  "form": {
+    "editable": true,
+    "locked_say": null,
+    "fields": [
+      {
+        "key": "species",
+        "label": "Species",
+        "help": "The species of the study's animals.",
+        "kind": "choice",
+        "allowed": [
+          "rat",
+          "mouse",
+          "human",
+          "rabbit",
+          "dog",
+          "monkey",
+          "zebrafish",
+          "guinea pig",
+          "hamster",
+          "pig"
+        ],
+        "value": "rat",
+        "recorded": null
+      },
+      {
+        "key": "strain",
+        "label": "Strain",
+        "help": "The strain of the study's animals.",
+        "kind": "choice",
+        "allowed": [
+          "Sprague-Dawley",
+          "Wistar",
+          "Long-Evans",
+          "Fischer 344",
+          "Brown Norway",
+          "C57BL/6",
+          "BALB/c",
+          "CD-1",
+          "FVB/N",
+          "129",
+          "DBA/2",
+          "NOD",
+          "SCID",
+          "B6C3F1",
+          "B6D2F1"
+        ],
+        "value": "Sprague-Dawley",
+        "recorded": null
+      },
+      {
+        "key": "articleRoute",
+        "label": "Route of administration",
+        "help": "How the test article reached the animal.",
+        "kind": "choice",
+        "allowed": [
+          "gavage",
+          "oral",
+          "inhaled",
+          "transdermal"
+        ],
+        "value": "inhaled",
+        "recorded": null
+      },
+      {
+        "key": "administrationMeans",
+        "label": "How it was given",
+        "help": "The means of administration: by gavage, in the feed or the drinking water, or (for inhalation) whole-body or nose-only exposure.",
+        "kind": "choice",
+        "allowed": [
+          "gavage",
+          "drinking water",
+          "dietary",
+          "whole-body",
+          "nose-only"
+        ],
+        "value": "whole-body",
+        "recorded": null
+      },
+      {
+        "key": "articleVehicle",
+        "label": "Vehicle",
+        "help": "What the test article was given in. Leave empty for an inhalation study.",
+        "kind": "choice",
+        "allowed": [
+          "corn oil",
+          "feed",
+          "water",
+          "aerosol",
+          "gas"
+        ],
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "studyDuration",
+        "label": "Study duration",
+        "help": "The length of the study (5d is five days).",
+        "kind": "choice",
+        "allowed": [
+          "5d",
+          "28d",
+          "3h",
+          "6h",
+          "9h",
+          "24h",
+          "1d",
+          "3d",
+          "7d",
+          "14d"
+        ],
+        "value": "5d",
+        "recorded": null
+      },
+      {
+        "key": "doseUnit",
+        "label": "Dose unit",
+        "help": "Only when the study's files do not agree on one: the unit of the doses.",
+        "kind": "choice",
+        "allowed": [
+          "mg/kg",
+          "ppm",
+          "ppb",
+          "mg/m3",
+          "µg/m3"
+        ],
+        "value": "ppm",
+        "recorded": null
+      },
+      {
+        "key": "dosingDays",
+        "label": "Number of dosing days",
+        "help": "A whole number: on how many days the animals were dosed.",
+        "kind": "number",
+        "allowed": null,
+        "value": 5,
+        "recorded": null
+      },
+      {
+        "key": "dosingSchedule",
+        "label": "Dosing schedule",
+        "help": "How the dose was given on each of those days.",
+        "kind": "choice",
+        "allowed": [
+          "once daily",
+          "6 hours plus T90 per day"
+        ],
+        "value": "6 hours plus T90 per day",
+        "recorded": null
+      }
+    ],
+    "details": [
+      {
+        "key": "animalSource",
+        "label": "Animal source",
+        "prints_in": "Study design",
+        "help": "Where the animals were obtained.",
+        "value": "Animals were obtained from the supplier named in the study records."
+      },
+      {
+        "key": "doseRationale",
+        "label": "Dose selection rationale",
+        "prints_in": "Dose selection rationale",
+        "help": "Why the top dose, the lowest dose and the spacing were chosen.",
+        "value": null
+      },
+      {
+        "key": "dataAccession",
+        "label": "Data deposit",
+        "prints_in": "Data availability",
+        "help": "Where the study's data are deposited: the DOI or accession number.",
+        "value": null
+      }
+    ],
+    "import": {
+      "allowed": false,
+      "say": "Not available yet. It is for a study team that provides the study facts as a workbook."
+    }
+  }
 }

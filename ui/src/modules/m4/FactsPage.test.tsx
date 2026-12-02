@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { FACTS_BY_ID } from '../../api/mocks/m4'
+import { FACTS_BY_ID, SAVED } from '../../api/mocks/m4'
 import { renderApp } from '../../test/render'
 
 /**
@@ -35,48 +35,70 @@ describe('the study’s facts', () => {
       if (fact.value_say) expect(screen.getByTestId(`fact-${fact.key}`)).toHaveTextContent(fact.value_say)
       expect(table.getAllByText(fact.source_say).length).toBeGreaterThan(0)
     }
-    expect(screen.getByTestId('fact-mark-dosing_days')).toHaveTextContent('Stated in the workbook')
+    expect(screen.getByTestId('fact-mark-dosing_days')).toHaveTextContent('Stated')
     expect(screen.getByTestId('fact-mark-vehicle')).toHaveTextContent('Does not apply')
     expect(screen.getByTestId('facts-summary')).toHaveTextContent(view.say)
   })
 
-  it('lists the details the Methods print, stated or not, with nowhere to type them', async () => {
+  it('offers each fact a person may state, with its allowed values, already filled with what is stated', async () => {
     await open(STATED)
-    const card = within(await screen.findByTestId('facts-details'))
-    expect(card.getByText(/Details the Materials and Methods print \(1 of 3 stated\)/)).toBeInTheDocument()
-    expect(card.getByText(/holds publishing/)).toBeInTheDocument()
-    expect(screen.getByTestId('detail-animalSource')).toHaveTextContent('Animals were obtained from the supplier')
-    expect(screen.getByTestId('detail-mark-animalSource')).toHaveTextContent('Stated in the workbook')
-    // one not stated says what to enter, in the workbook
-    expect(screen.getByTestId('detail-doseRationale')).toHaveTextContent('Why the top dose')
-    expect(screen.getByTestId('detail-mark-doseRationale')).toHaveTextContent('Not stated')
-    expect(card.queryByRole('textbox')).not.toBeInTheDocument()
+    const form = within(await screen.findByTestId('facts-form'))
+    const view = served(STATED)
+    for (const f of view.form?.fields ?? []) expect(form.getByTestId(`fill-${f.key}`)).toHaveTextContent(f.label)
+    expect(form.getByRole('spinbutton', { name: 'Number of dosing days' })).toHaveValue('5')
+    expect(form.getByTestId('fill-dosingSchedule')).toHaveTextContent('6 hours plus T90 per day')
+    // the details the Methods print are filled in with them
+    expect(form.getByText(/Details the Materials and Methods print \(1 of 3 stated\)/)).toBeInTheDocument()
+    expect(form.getByText(/holds publishing/)).toBeInTheDocument()
+    expect(form.getByRole('textbox', { name: 'Animal source' })).toHaveValue(
+      'Animals were obtained from the supplier named in the study records.',
+    )
+    expect(form.getByRole('textbox', { name: 'Dose selection rationale' })).toHaveValue('')
   })
 
-  it('names a fact that is not settled, and offers nowhere to type it', async () => {
+  it('saves the facts and the details together, as one statement', async () => {
+    const user = userEvent.setup()
+    await open(STATED)
+    const form = within(await screen.findByTestId('facts-form'))
+    await user.type(form.getByRole('textbox', { name: 'Dose selection rationale' }), 'The top concentration was the limit.')
+    await user.click(form.getByTestId('facts-save'))
+    expect(await screen.findByTestId('facts-saved')).toHaveTextContent('Saved')
+    const sent = SAVED[SAVED.length - 1]
+    expect(sent?.id).toBe(STATED)
+    expect(sent?.statement.fields.dosingDays).toBe(5)
+    expect(sent?.statement.details.doseRationale).toBe('The top concentration was the limit.')
+    expect(sent?.statement.details.animalSource).toMatch(/^Animals were obtained/)
+    expect(sent?.statement.details.dataAccession).toBeNull()
+  })
+
+  it('holds the number of dosing days to its range, so what is sent is usable', async () => {
+    const user = userEvent.setup()
+    await open(MISSING)
+    const form = within(await screen.findByTestId('facts-form'))
+    const days = form.getByRole('spinbutton', { name: 'Number of dosing days' })
+    await user.type(days, '400')
+    await user.click(form.getByTestId('facts-save'))
+    expect(await screen.findByTestId('facts-saved')).toBeInTheDocument()
+    expect(Number(SAVED[SAVED.length - 1]?.statement.fields.dosingDays)).toBeLessThanOrEqual(365)
+  })
+
+  it('names a fact that is not settled, and says it is filled in below', async () => {
     await open(MISSING)
     expect(await screen.findByTestId('fact-dosing_days')).toHaveTextContent('Not settled')
     expect(screen.getByTestId('fact-mark-dosing_days')).toHaveTextContent('Missing')
-    expect(screen.getByTestId('facts-no-workbook')).toBeInTheDocument()
-    // A fact is data: it arrives in a file. The page has no field for one.
+    expect(within(screen.getByTestId('facts')).getAllByText(/Fill it in below/).length).toBeGreaterThan(0)
+    // the table of facts only shows; the form below is where a fact is stated
     expect(within(screen.getByTestId('facts')).queryByRole('textbox')).toBeNull()
-    expect(within(screen.getByTestId('facts')).queryByRole('combobox')).toBeNull()
   })
 
-  it('hands the workbook out as a download and takes files in', async () => {
+  it('shows the import of a study facts workbook as not available yet', async () => {
     await open(MISSING)
-    const view = served(MISSING)
-    const link = await screen.findByTestId('facts-download')
-    expect(link).toHaveAttribute('href', view.download?.path)
-    expect(within(screen.getByTestId('facts-workbook')).getByTestId('dropzone')).toBeInTheDocument()
-  })
-
-  it('says what the workbook taken in states', async () => {
-    await open(STATED)
-    const view = served(STATED)
-    const taken = await screen.findByTestId('facts-workbook-taken')
-    expect(taken).toHaveTextContent(view.workbook?.name ?? '?')
-    for (const one of view.workbook?.states ?? []) expect(taken).toHaveTextContent(one.label)
+    const control = await screen.findByTestId('facts-import')
+    expect(control).toBeDisabled()
+    expect(control).toHaveTextContent('Import a study facts workbook')
+    expect(screen.getByTestId('facts-import-say')).toHaveTextContent(served(MISSING).form?.import.say ?? '?')
+    expect(screen.queryByTestId('facts-download')).toBeNull()
+    expect(within(screen.getByTestId('facts-workbook')).queryByTestId('dropzone')).toBeNull()
   })
 
   it('offers the file check when a workbook was brought in and not yet taken', async () => {

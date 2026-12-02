@@ -25,8 +25,20 @@ import logging
 import tempfile
 from pathlib import Path
 
+from safeguards.refusals import Refusal, register
 from ui_api.dataset import _fingerprints, _read
 from ui_api.studies import StudyRefusal
+
+#: The refusals of this page's own making; the rest are the shared catalog's.
+FACTS_REFUSALS: dict[str, Refusal] = {
+    "study_facts_invalid": Refusal(422, (
+        "The study facts were not saved: {problems}"), None),
+    "study_facts_from_workbook": Refusal(409, (
+        "This study's facts are stated by {file}, a study facts workbook among its "
+        "files. They are changed by replacing that file, or the file is removed on the "
+        "Study files page and the facts are filled in here."), "files"),
+}
+register(FACTS_REFUSALS)
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +125,39 @@ def _details_rows(session: Path) -> list[dict]:
             for d in DETAILS]
 
 
+def _form(stated: dict, recorded: dict, details: list[dict], workbook: str | None,
+          there: bool) -> dict:
+    """What the page's form holds: one entry per fact a person may state,
+    with its allowed values, what is stated now and what the study's own files
+    record (then nothing is stated: a statement never overrides the record);
+    and whether it can be filled in here.  It cannot while a study facts
+    workbook among the study's files is the statement."""
+    from pipeline.study_facts import FACTS, allowed_values
+
+    allowed = allowed_values()
+    fields = []
+    for key, label, help_text in FACTS:
+        fields.append({
+            "key": key, "label": label, "help": help_text,
+            "kind": ("choice" if key in allowed else "number" if key == "dosingDays" else "text"),
+            "allowed": allowed.get(key),
+            "value": None if recorded.get(key) is not None else stated.get(key),
+            "recorded": recorded.get(key)})
+    locked = bool(workbook and there)
+    return {
+        "editable": not locked,
+        "locked_say": (f"These facts are stated by {workbook}, a study facts workbook among "
+                       "the study's files. They are changed by replacing that file."
+                       if locked else None),
+        "fields": fields,
+        "details": [{"key": d["key"], "label": d["label"], "prints_in": d["prints_in"],
+                     "help": d["what"], "value": d["value"]} for d in details],
+        "import": {"allowed": False,
+                   "say": ("Not available yet. It is for a study team that provides the "
+                           "study facts as a workbook.")},
+    }
+
+
 def _recorded(integrated: dict | None, units: list[str]) -> dict:
     """What the study's own files record, by the workbook's keys: the design
     fields every experiment's workbook states alike, and the dose unit when
@@ -173,7 +218,7 @@ def facts_view(dtxsid: str) -> dict:
                 "applies": {"allowed": False, "say": say},
                 "complete": False, "say": say, "facts": [], "workbook": None,
                 "pending": False, "contradictions": [], "combined": False,
-                "details": [], "details_say": None,
+                "details": [], "details_say": None, "form": None,
                 "next": {"say": say, "fix": "M1"}}
 
     params, integrated, units, stated, workbook, there, fps = _resolve(dtxsid, session)
@@ -196,19 +241,18 @@ def facts_view(dtxsid: str) -> dict:
             status = "conflicting"
             source_say = ("The study's files do not agree: "
                           + ", ".join(map(str, params.conflicting[param]))
-                          + (". State which one in the study facts workbook."
+                          + (". Say which one below."
                              if param == "dose_unit" else
                              ". Correct the files, then check them again."))
         elif param in params.not_applicable:
             status, source_say = "not_applicable", "Does not apply to this study's design."
         elif value is None:
             status = "missing"
-            source_say = ("Not recorded by the study's files and not stated. State it "
-                          "in the study facts workbook.")
+            source_say = "Not recorded by the study's files and not stated. Fill it in below."
         elif source == "stated":
             status = "stated"
             source_say = (f"Stated in {workbook}" if workbook and there else
-                          "Stated, but not from a study facts workbook")
+                          "Filled in on this page")
         else:
             status, source_say = source or "recorded", _SOURCE_SAY.get(source or "recorded", "")
         rows.append({"key": param, "label": _LABELS[param], "value": value,
@@ -240,7 +284,7 @@ def facts_view(dtxsid: str) -> dict:
                f"{'is' if len(missing) == 1 else 'are'} not settled: {', '.join(missing)}."
                + ("" if combined else " What the study's own files record is known once "
                                       "the files are combined."))
-        nxt = ({"say": "State the missing facts in the study facts workbook", "fix": "M4"}
+        nxt = ({"say": "Fill in the missing facts below", "fix": "M4"}
                if combined else
                {"say": "Combine the files, then state what they do not record", "fix": "M3"})
     else:
@@ -255,11 +299,10 @@ def facts_view(dtxsid: str) -> dict:
     details = _details_rows(session)
     n_stated = sum(1 for d in details if d["stated"])
     details_say = (
-        f"{n_stated} of {len(details)} details of the Materials and Methods are stated in "
-        "the study facts workbook. Each one that applies to the study and is left out "
-        "prints as a placeholder, which holds publishing; none is needed to process the "
-        "study. A detail takes effect when the workbook is brought in again and the "
-        "study is processed.")
+        f"{n_stated} of {len(details)} details of the Materials and Methods are stated. "
+        "Each one that applies to the study and is left out prints as a placeholder, "
+        "which holds publishing; none is needed to process the study. A detail takes "
+        "effect when the study is processed.")
 
     return {
         "id": dtxsid,
@@ -277,6 +320,7 @@ def facts_view(dtxsid: str) -> dict:
         "combined": combined,
         "details": details,
         "details_say": details_say,
+        "form": _form(stated, recorded, details, workbook, there),
         "bring_in": {"allowed": "ADD_FILES" in legal,
                      "say": None if "ADD_FILES" in legal else
                      "Files cannot be brought into this study now."},
@@ -310,4 +354,67 @@ def facts_workbook(dtxsid: str) -> tuple[bytes, str]:
         return path.read_bytes(), name
 
 
-__all__ = ["facts_view", "facts_workbook"]
+def save_facts(dtxsid: str, given: dict | None) -> dict:
+    """Take the study facts a person filled in as the study's statement
+    (safeguards.guarded.state_study_facts): the facts no data file records and
+    the details the Materials and Methods print, replaced whole.  Refused,
+    with nothing written: for a report or a published book's content, on the
+    finished side of a demonstration pair, while a study facts workbook among
+    the files is the statement, and when anything filled in is wrong
+    (``study_facts_invalid``, each problem in words)."""
+    from pipeline import study_details
+    from pipeline.study_facts import LABELS, allowed_values
+    from safeguards import guarded
+    from safeguards.refusals import Refused
+    from ui_api.demo import pair_of
+    from ui_api.read_model import study_state
+    from workflow.steps import facts_workbook_among_files
+    from workflow.store import DiskPoolStore
+
+    _session(dtxsid)
+    if study_state(dtxsid).get("kind") in ("companion", "report"):
+        raise StudyRefusal("report_has_no_data", f"{dtxsid} states no facts of its own",
+                           409, {"id": dtxsid})
+    pair = pair_of(dtxsid)
+    if pair and pair["role"] == "finished":
+        raise StudyRefusal("demo_reference", f"{dtxsid} is the finished side of a pair", 409,
+                           {"counterpart": pair["counterpart"]})
+    store = DiskPoolStore()
+    name = facts_workbook_among_files(dtxsid, store)
+    if name:
+        raise StudyRefusal("study_facts_from_workbook", f"{dtxsid} is stated by {name}",
+                           409, {"file": name})
+
+    given = given if isinstance(given, dict) else {}
+    fields = given.get("fields") if isinstance(given.get("fields"), dict) else {}
+    details = given.get("details") if isinstance(given.get("details"), dict) else {}
+    before = (_stated(_session(dtxsid))[0], _stated_details(_session(dtxsid)))
+    try:
+        out = guarded.state_study_facts(dtxsid, fields, details, store)
+    except Refused as bad:
+        if bad.code not in ("facts_invalid", "facts_contradict_workbook"):
+            raise
+        allowed = allowed_values()
+        problems = []
+        for error in (bad.details or {}).get("errors") or (bad.details or {}).get(
+                "contradictions") or [bad.message]:
+            key = str(error).split("=", 1)[0].split(":", 1)[0].strip()
+            if key in LABELS and "vocabulary" in str(error):
+                error = (f"{LABELS[key]}: {fields.get(key)!r} is not one of the allowed "
+                         f"values ({', '.join(str(v) for v in allowed.get(key, []))}).")
+            elif key == "dosingDays":
+                error = f"{LABELS[key]}: a whole number of days between 1 and 365 is needed."
+            elif key in LABELS:
+                error = f"{LABELS[key]}: {str(error).split(key, 1)[1].lstrip('=: ')}"
+            problems.append(str(error))
+        raise StudyRefusal("study_facts_invalid", bad.message, 422,
+                           {"problems": " ".join(problems), "items": problems}) from None
+    changed = (out["fields"], out["details"]) != before
+    n = len(out["fields"]) + len(out["details"])
+    say = ("Nothing was changed: the facts are as they were." if not changed else
+           f"Saved: {n} fact{'' if n == 1 else 's'} and detail{'' if n == 1 else 's'} "
+           "stated. A study already processed is processed again for them to take effect.")
+    return {"id": dtxsid, "changed": changed, "say": say, "view": facts_view(dtxsid)}
+
+
+__all__ = ["FACTS_REFUSALS", "facts_view", "facts_workbook", "save_facts"]

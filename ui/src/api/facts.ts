@@ -1,4 +1,4 @@
-import { API_V2, getJson } from './client'
+import { API_V2, getJson, sendJson } from './client'
 
 /**
  * The "Study facts" page (M4). The backend is web_routes/v2_facts_routes.py
@@ -47,6 +47,43 @@ export interface MethodsDetail {
   value: string | null
 }
 
+/** One fact a person may fill in. */
+export interface FormField {
+  key: string
+  label: string
+  help: string
+  kind: 'choice' | 'number' | 'text'
+  allowed: (string | number)[] | null
+  /** what is stated now */
+  value: string | number | null
+  /** what the study's own files record: then nothing is stated */
+  recorded: string | number | null
+}
+
+/** What the page's form holds, and whether it can be filled in here. */
+export interface FactsForm {
+  editable: boolean
+  /** why not: a study facts workbook among the files is the statement */
+  locked_say: string | null
+  fields: FormField[]
+  details: { key: string; label: string; prints_in: string; help: string; value: string | null }[]
+  /** taking a workbook from a study team: not available yet */
+  import: { allowed: boolean; say: string }
+}
+
+/** What a save sends: the whole statement. */
+export interface FactsStatement {
+  fields: Record<string, string | number | null>
+  details: Record<string, string | null>
+}
+
+export interface SavedFacts {
+  id: string
+  changed: boolean
+  say: string
+  view: FactsView
+}
+
 export interface FactsView {
   id: string
   phase: string | null
@@ -63,9 +100,15 @@ export interface FactsView {
   /** stated in the same workbook; absent from a backend that predates them */
   details?: MethodsDetail[]
   details_say?: string | null
+  /** absent from a backend that predates it; null for a report or published content */
+  form?: FactsForm | null
   bring_in?: { allowed: boolean; say: string | null }
   download?: { path: string; name: string; say: string }
   next: { say: string; fix: string }
+}
+
+export function saveFacts(id: string, statement: FactsStatement): Promise<SavedFacts> {
+  return sendJson<SavedFacts>('PUT', factsPaths.facts(id), statement)
 }
 
 export function getFacts(id: string, signal?: AbortSignal): Promise<FactsView> {

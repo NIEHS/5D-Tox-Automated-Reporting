@@ -15,5 +15,8 @@
   "next": {
     "say": "A report over several studies states no facts of its own: each of its studies does. Open DTXSID6020430_rat, DTXSID6020430_mouse.",
     "fix": "M1"
-  }
+  },
+  "form": null,
+  "details": [],
+  "details_say": null
 }

@@ -64,7 +64,7 @@ def test_a_new_study_says_which_facts_are_not_settled(client, study):
     body = client.get(f"{BASE}/facts").json()
     assert body["complete"] is False and body["workbook"] is None
     assert fact(body, "dosing_days")["status"] == "missing"
-    assert "State it in the study facts workbook" in fact(body, "dosing_days")["source_say"]
+    assert "Fill it in below" in fact(body, "dosing_days")["source_say"]
     assert "known once the files are combined" in body["say"]
 
 
@@ -194,3 +194,60 @@ def test_the_details_the_methods_print_are_listed_and_ride_in_the_workbook(sessi
     # its workbook taken out: the statement is not shown as though it stood
     (session / "files" / "facts.xlsx").unlink()
     assert not any(d["stated"] for d in facts_view(sid)["details"])
+
+
+def test_the_facts_are_filled_in_on_the_page_and_saved_whole(sessions_dir):
+    """The maintainer, 2026-12-02: the study facts are filled in in the
+    application. The form says what can be stated; a save replaces the
+    statement, refuses anything wrong in words, and writes nothing then."""
+    import json
+
+    import pytest
+    from pipeline import study_details
+    from ui_api.facts import facts_view, save_facts
+    from ui_api.studies import StudyRefusal
+
+    sid = "DTXSID7000402"
+    session = sessions_dir / sid
+    (session / "files").mkdir(parents=True)
+    (session / "identity.json").write_text(json.dumps({"dtxsid": sid, "name": "Test article"}))
+
+    form = facts_view(sid)["form"]
+    assert form["editable"] is True and form["locked_say"] is None
+    assert form["import"]["allowed"] is False and "Not available yet" in form["import"]["say"]
+    by_key = {f["key"]: f for f in form["fields"]}
+    assert by_key["dosingSchedule"]["kind"] == "choice" and by_key["dosingSchedule"]["allowed"]
+    assert by_key["dosingDays"]["kind"] == "number"
+    assert [d["key"] for d in form["details"]] == list(study_details.KEYS)
+
+    # before any file is brought in
+    out = save_facts(sid, {"fields": {"dosingDays": 5, "dosingSchedule": "once daily"},
+                           "details": {"quarantine": "Animals were quarantined for 11 days."}})
+    assert out["changed"] is True and out["say"].startswith("Saved: 3 facts and details")
+    view = out["view"]
+    assert {r["key"]: r["value"] for r in view["facts"]}["dosing_days"] == 5
+    assert "Filled in on this page" in {r["key"]: r["source_say"] for r in view["facts"]}["dosing_days"]
+    assert [d["key"] for d in view["details"] if d["stated"]] == ["quarantine"]
+    assert save_facts(sid, {"fields": {"dosingDays": 5, "dosingSchedule": "once daily"},
+                            "details": {"quarantine": "Animals were quarantined for 11 days."}}
+                      )["changed"] is False
+
+    before = (session / "study_design.json").read_text()
+    with pytest.raises(StudyRefusal) as bad:
+        save_facts(sid, {"fields": {"dosingSchedule": "sometimes"}, "details": {}})
+    assert bad.value.code == "study_facts_invalid"
+    assert "Dosing schedule: 'sometimes' is not one of the allowed values" in bad.value.details["problems"]
+    with pytest.raises(StudyRefusal) as bad:
+        save_facts(sid, {"fields": {}, "details": {"quarantine": "[Placeholder: later]"}})
+    assert "holds a placeholder" in bad.value.details["problems"]
+    assert (session / "study_design.json").read_text() == before
+
+    # a study facts workbook among the files is the statement: the form is locked
+    (session / "files" / "facts.xlsx").write_bytes(b"x")
+    (session / "study_design.json").write_text(json.dumps(
+        {"fields": {"dosingDays": 5}, "source": {"file": "facts.xlsx"}}))
+    form = facts_view(sid)["form"]
+    assert form["editable"] is False and "facts.xlsx" in form["locked_say"]
+    with pytest.raises(StudyRefusal) as locked:
+        save_facts(sid, {"fields": {"dosingDays": 4}})
+    assert locked.value.code == "study_facts_from_workbook"

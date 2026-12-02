@@ -504,11 +504,13 @@ groups:
           The eight things a report asserts about a study — species, strain,
           route of administration, vehicle, duration, number of dosing days,
           dosing schedule, dose unit — each with its value and its source:
-          recorded by the study's own files, stated in the study facts
-          workbook, or missing. Where the workbook states one thing and the
-          files record another, it says so, and the files' record stands. A
-          fact is never typed into the application: what no data file records
-          arrives in the study facts workbook, through the Study files step.
+          recorded by the study's own files, stated by a person, or missing.
+          Where the statement gives one thing and the files record another,
+          it says so, and the files' record stands. With them: the details the
+          Materials and Methods print that no data file records, stated or
+          not, and what the page's form holds (each fact a person may state,
+          its allowed values, and whether it can be filled in: not while a
+          study facts workbook among the study's files is the statement).
           Nothing is changed by asking.
         reads: >
           `study_design.json` (the statement, with the workbook it came from),
@@ -517,6 +519,30 @@ groups:
         code:
           - ui_api.facts.facts_view
           - pipeline.study_parameters.resolve
+        notebook: 9. State what the data doesn't record
+      - op: PUT /api/v2/studies/{dtxsid}/facts
+        title: Fill in the study facts (new interface)
+        does: >
+          Typed by a person: the facts no data file records (route, vehicle,
+          dosing days and schedule, the dose unit when the files disagree) and
+          the details the Materials and Methods print (where the animals came
+          from, the test article's lot and purity, and the rest), as one
+          statement that replaces the one before. Checked whole and written
+          whole: a value outside its list, a fact the study's own files record
+          otherwise, or a detail that is not a sentence, and nothing is saved;
+          the answer says what and where. It can be done as soon as the study
+          exists. On a study already processed, the publish check says the
+          facts changed since Process until the study is processed again.
+          Refused while a study facts workbook among the study's files is the
+          statement: that file is changed instead.
+        reads: "`study_design.json`, `integrated.json`, `_fingerprints.json`."
+        writes: >
+          `study_design.json`; with a combined dataset, the design facts on
+          its experiments (`integrated.json`).
+        code:
+          - ui_api.facts.save_facts
+          - safeguards.guarded.state_study_facts
+          - workflow.steps.state_study_facts_step
         notebook: 9. State what the data doesn't record
       - op: GET /api/v2/studies/{dtxsid}/facts/workbook
         title: Download the study facts workbook, already filled (new interface)
@@ -527,9 +553,9 @@ groups:
           since a statement never overrides the study's record. A person fills
           it in and brings it into the study with its other files; the file
           check reads it, refuses a value outside its list in words, and takes
-          a readable workbook as the study's statement. To change a fact
-          later, the workbook is changed and brought in again. Nothing is
-          written into the study by downloading it.
+          a readable workbook as the study's statement. The page fills the
+          facts in instead; this is kept for a study team that provides them
+          as a file. Nothing is written into the study by downloading it.
         reads: "`study_design.json`, `integrated.json`, `_fingerprints.json`."
         code:
           - ui_api.facts.facts_workbook

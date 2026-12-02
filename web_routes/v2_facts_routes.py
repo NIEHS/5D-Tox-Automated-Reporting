@@ -4,17 +4,22 @@ web_routes/v2_facts_routes.py — the new interface's "Study facts" page
 
   GET /api/v2/studies/{id}/facts            every fact a report asserts, with
                                             its value and where it comes from
-  GET /api/v2/studies/{id}/facts/workbook   the study facts workbook, filled,
-                                            to edit and bring back as a file
+  PUT /api/v2/studies/{id}/facts            the facts a person filled in,
+                                            taken as the study's statement
+  GET /api/v2/studies/{id}/facts/workbook   the study facts workbook, filled
+                                            (for a study team that provides
+                                            the facts as a file, later)
 
-A thin driver over ui_api.facts.  Both only read: a study fact is data and
-arrives as a file through the Study files step, never by typing here.
+A thin driver over ui_api.facts.  The facts are filled in on the page (the
+maintainer, 2026-12-02); a study facts workbook among the study's files is
+still taken by the file check, and is then the statement.
 """
 
 from __future__ import annotations
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel
 
 from web_routes.v2_routes import V2Route
 
@@ -31,6 +36,20 @@ def api_v2_facts(dtxsid: str):
     files, stated in the study facts workbook, or missing."""
     from ui_api.facts import facts_view
     return JSONResponse(facts_view(dtxsid))
+
+
+class StudyFacts(BaseModel):
+    fields: dict | None = None
+    details: dict | None = None
+
+
+@router.put("/studies/{dtxsid}/facts")
+def api_v2_save_facts(dtxsid: str, body: StudyFacts):
+    """A person fills in the study facts (ui_api.facts.save_facts): what no
+    data file records, and the details the Materials and Methods print.
+    Checked whole and written whole: with anything wrong, nothing is saved."""
+    from ui_api.facts import save_facts
+    return JSONResponse(save_facts(dtxsid, body.model_dump(exclude_none=True)))
 
 
 @router.get("/studies/{dtxsid}/facts/workbook")

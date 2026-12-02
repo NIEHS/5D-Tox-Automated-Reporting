@@ -14,7 +14,7 @@
       "value": null,
       "value_say": null,
       "status": "missing",
-      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "source_say": "Not recorded by the study's files and not stated. Fill it in below.",
       "stated_by": [
         "Species"
       ]
@@ -25,7 +25,7 @@
       "value": null,
       "value_say": null,
       "status": "missing",
-      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "source_say": "Not recorded by the study's files and not stated. Fill it in below.",
       "stated_by": [
         "Strain"
       ]
@@ -36,7 +36,7 @@
       "value": null,
       "value_say": null,
       "status": "missing",
-      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "source_say": "Not recorded by the study's files and not stated. Fill it in below.",
       "stated_by": [
         "Route of administration",
         "How it was given"
@@ -48,7 +48,7 @@
       "value": null,
       "value_say": null,
       "status": "missing",
-      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "source_say": "Not recorded by the study's files and not stated. Fill it in below.",
       "stated_by": [
         "Vehicle"
       ]
@@ -59,7 +59,7 @@
       "value": null,
       "value_say": null,
       "status": "missing",
-      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "source_say": "Not recorded by the study's files and not stated. Fill it in below.",
       "stated_by": [
         "Study duration"
       ]
@@ -70,7 +70,7 @@
       "value": null,
       "value_say": null,
       "status": "missing",
-      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "source_say": "Not recorded by the study's files and not stated. Fill it in below.",
       "stated_by": [
         "Number of dosing days"
       ]
@@ -81,7 +81,7 @@
       "value": null,
       "value_say": null,
       "status": "missing",
-      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "source_say": "Not recorded by the study's files and not stated. Fill it in below.",
       "stated_by": [
         "Dosing schedule"
       ]
@@ -92,7 +92,7 @@
       "value": null,
       "value_say": null,
       "status": "missing",
-      "source_say": "Not recorded by the study's files and not stated. State it in the study facts workbook.",
+      "source_say": "Not recorded by the study's files and not stated. Fill it in below.",
       "stated_by": [
         "Dose unit"
       ]
@@ -114,5 +114,161 @@
   "next": {
     "say": "Combine the files, then state what they do not record",
     "fix": "M3"
+  },
+  "form": {
+    "editable": true,
+    "locked_say": null,
+    "fields": [
+      {
+        "key": "species",
+        "label": "Species",
+        "help": "The species of the study's animals.",
+        "kind": "choice",
+        "allowed": [
+          "rat",
+          "mouse",
+          "human",
+          "rabbit",
+          "dog",
+          "monkey",
+          "zebrafish",
+          "guinea pig",
+          "hamster",
+          "pig"
+        ],
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "strain",
+        "label": "Strain",
+        "help": "The strain of the study's animals.",
+        "kind": "choice",
+        "allowed": [
+          "Sprague-Dawley",
+          "Wistar",
+          "Long-Evans",
+          "Fischer 344",
+          "Brown Norway",
+          "C57BL/6",
+          "BALB/c",
+          "CD-1",
+          "FVB/N",
+          "129",
+          "DBA/2",
+          "NOD",
+          "SCID",
+          "B6C3F1",
+          "B6D2F1"
+        ],
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "articleRoute",
+        "label": "Route of administration",
+        "help": "How the test article reached the animal.",
+        "kind": "choice",
+        "allowed": [
+          "gavage",
+          "oral",
+          "inhaled",
+          "transdermal"
+        ],
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "administrationMeans",
+        "label": "How it was given",
+        "help": "The means of administration: by gavage, in the feed or the drinking water, or (for inhalation) whole-body or nose-only exposure.",
+        "kind": "choice",
+        "allowed": [
+          "gavage",
+          "drinking water",
+          "dietary",
+          "whole-body",
+          "nose-only"
+        ],
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "articleVehicle",
+        "label": "Vehicle",
+        "help": "What the test article was given in. Leave empty for an inhalation study.",
+        "kind": "choice",
+        "allowed": [
+          "corn oil",
+          "feed",
+          "water",
+          "aerosol",
+          "gas"
+        ],
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "studyDuration",
+        "label": "Study duration",
+        "help": "The length of the study (5d is five days).",
+        "kind": "choice",
+        "allowed": [
+          "5d",
+          "28d",
+          "3h",
+          "6h",
+          "9h",
+          "24h",
+          "1d",
+          "3d",
+          "7d",
+          "14d"
+        ],
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "doseUnit",
+        "label": "Dose unit",
+        "help": "Only when the study's files do not agree on one: the unit of the doses.",
+        "kind": "choice",
+        "allowed": [
+          "mg/kg",
+          "ppm",
+          "ppb",
+          "mg/m3",
+          "µg/m3"
+        ],
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "dosingDays",
+        "label": "Number of dosing days",
+        "help": "A whole number: on how many days the animals were dosed.",
+        "kind": "number",
+        "allowed": null,
+        "value": null,
+        "recorded": null
+      },
+      {
+        "key": "dosingSchedule",
+        "label": "Dosing schedule",
+        "help": "How the dose was given on each of those days.",
+        "kind": "choice",
+        "allowed": [
+          "once daily",
+          "6 hours plus T90 per day"
+        ],
+        "value": null,
+        "recorded": null
+      }
+    ],
+    "details": [],
+    "import": {
+      "allowed": false,
+      "say": "Not available yet. It is for a study team that provides the study facts as a workbook."
+    }
   }
 }

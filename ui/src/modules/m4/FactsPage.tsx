@@ -1,32 +1,36 @@
-import { DownloadOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { UploadOutlined } from '@ant-design/icons'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Alert, Button, Card, Input, InputNumber, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import type { Fact, FactsView, MethodsDetail } from '../../api/facts'
+import type { ApiError } from '../../api/errors'
+import { saveFacts, type Fact, type FactsView, type SavedFacts } from '../../api/facts'
 import { runCheck } from '../../api/files'
 import { ItemList } from '../../kit/ItemList'
 import { Refusal } from '../../kit/Refusal'
 import { Wait } from '../../kit/Wait'
-import { BringIn } from '../m2/BringIn'
-import { useFacts } from './queries'
+import { studyKey } from '../../kit/useStudyState'
+import { factsKey, useFacts } from './queries'
 import {
   CHECK_BUTTON,
   CHECK_NOTE,
   CHECK_RUNNING,
   CONTRADICTION_TITLE,
-  DETAILS_LABEL,
-  DETAIL_NOT_STATED,
-  DETAIL_STATED,
-  DOWNLOAD,
+  FORM_TITLE,
+  FORM_WHY,
+  IMPORT,
+  IMPORT_LATER,
   LEDE,
+  NOT_SAVED,
+  NOT_STATED,
   NO_VALUE,
-  NO_WORKBOOK,
-  STEPS,
+  SAVE,
+  SAVE_NOTE,
   TITLE,
   WORKBOOK_TITLE,
-  WORKBOOK_WHY,
   detailsTitle,
   markOf,
+  recordedSay,
   workbookStates,
 } from './words'
 
@@ -35,11 +39,11 @@ import {
  * strain, route, vehicle, duration, dosing days and schedule, dose unit — and
  * where each fact comes from.
  *
- * Nothing is typed here. A fact no data file records is data, so it arrives
- * in the study facts workbook: this page hands the workbook out, takes it
- * back in through the same intake as every other file, and offers the file
- * check that makes it the study's statement. Everything shown is the
- * backend's (GET /api/v2/studies/{id}/facts).
+ * A fact no data file records is filled in here (the maintainer, 2026-12-02),
+ * with the details the Materials and Methods print. Taking the facts from a
+ * study team's workbook is for later: its control is shown and off. What can
+ * be filled in, the allowed values and every word of a refusal are the
+ * backend's (GET and PUT /api/v2/studies/{id}/facts).
  */
 export function FactsPage() {
   const { id = '' } = useParams()
@@ -118,7 +122,8 @@ export function FactsPage() {
         )}
 
         <Facts view={view} />
-        <Details view={view} />
+        {/* A new read of the facts fills the form again. */}
+        <FactsForm key={view.id} view={view} />
         <Workbook view={view} />
       </Space>
     </>
@@ -173,114 +178,172 @@ function Facts({ view }: { view: FactsView }) {
 }
 
 /**
- * What the Materials and Methods print that no data file records. Stated in
- * the same workbook; one left out prints as a placeholder, which holds
- * publishing. Nothing is typed here.
+ * The facts a person fills in: what no data file records, and the details
+ * the Materials and Methods print. One statement, saved whole. A fact the
+ * study's own files record is shown and not asked for. While a study facts
+ * workbook among the study's files is the statement, the form only shows.
  */
-function Details({ view }: { view: FactsView }) {
-  const details = view.details ?? []
-  if (details.length === 0) return null
-  const stated = details.filter((d) => d.stated).length
+function FactsForm({ view }: { view: FactsView }) {
+  const form = view.form
+  const client = useQueryClient()
+  const [fields, setFields] = useState<Record<string, string | number | null>>(() =>
+    Object.fromEntries((form?.fields ?? []).map((f) => [f.key, f.value])),
+  )
+  const [details, setDetails] = useState<Record<string, string | null>>(() =>
+    Object.fromEntries((form?.details ?? []).map((d) => [d.key, d.value])),
+  )
+  const [said, setSaid] = useState<string | null>(null)
+  const save = useMutation<SavedFacts, ApiError>({
+    mutationFn: () => saveFacts(view.id, { fields, details }),
+    onSuccess: (saved) => {
+      setSaid(saved.say)
+      // The save answers with the page as it now stands; the study's other reads follow.
+      client.setQueryData(factsKey(view.id), saved.view)
+      void client.invalidateQueries({ queryKey: studyKey(view.id) })
+    },
+  })
+  if (!form) return null
+  const off = !form.editable || save.isPending
+  const stated = form.details.filter((d) => (details[d.key] ?? '').trim()).length
+
   return (
-    <Card size="small" title={detailsTitle(stated, details.length)} data-testid="facts-details">
-      <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-        {view.details_say && <Typography.Text type="secondary">{view.details_say}</Typography.Text>}
-        <Table<MethodsDetail>
-          aria-label={DETAILS_LABEL}
-          size="small"
-          rowKey="key"
-          dataSource={details}
-          pagination={false}
-          scroll={{ x: true }}
-          columns={[
-            {
-              title: 'Detail',
-              key: 'label',
-              render: (_: unknown, d) => (
-                <Space orientation="vertical" size={0}>
-                  <Typography.Text>{d.label}</Typography.Text>
-                  <Typography.Text type="secondary">{d.prints_in}</Typography.Text>
-                </Space>
-              ),
-            },
-            {
-              title: 'What the Methods print',
-              key: 'value',
-              render: (_: unknown, d) =>
-                d.stated ? (
-                  <Typography.Text data-testid={`detail-${d.key}`}>{d.value}</Typography.Text>
-                ) : (
-                  <Typography.Text type="secondary" data-testid={`detail-${d.key}`}>
-                    {d.what}
-                  </Typography.Text>
-                ),
-            },
-            {
-              title: 'Stated',
-              key: 'stated',
-              render: (_: unknown, d) => (
-                <Tag color={d.stated ? 'green' : 'default'} data-testid={`detail-mark-${d.key}`}>
-                  {d.stated ? DETAIL_STATED : DETAIL_NOT_STATED}
-                </Tag>
-              ),
-            },
-          ]}
-        />
+    <Card size="small" title={FORM_TITLE} data-testid="facts-form">
+      <Space orientation="vertical" size="middle" style={{ display: 'flex' }}>
+        <Typography.Text type="secondary">{FORM_WHY}</Typography.Text>
+        {form.locked_say && <Alert type="info" showIcon message={form.locked_say} data-testid="facts-form-locked" />}
+
+        <Space orientation="vertical" size="small" style={{ display: 'flex' }}>
+          {form.fields.map((f) => {
+            const labelId = `fact-label-${f.key}`
+            return (
+              <div key={f.key} data-testid={`fill-${f.key}`}>
+                <Typography.Text strong id={labelId}>
+                  {f.label}
+                </Typography.Text>
+                <div>
+                  {f.recorded !== null ? (
+                    <Typography.Text type="secondary">{recordedSay(f.recorded)}</Typography.Text>
+                  ) : f.kind === 'choice' ? (
+                    <Select
+                      aria-labelledby={labelId}
+                      style={{ minWidth: 280 }}
+                      allowClear
+                      disabled={off}
+                      placeholder={NOT_STATED}
+                      value={fields[f.key] ?? undefined}
+                      options={(f.allowed ?? []).map((v) => ({ value: v, label: String(v) }))}
+                      onChange={(v: string | number | undefined) => {
+                        setSaid(null)
+                        setFields((was) => ({ ...was, [f.key]: v ?? null }))
+                      }}
+                    />
+                  ) : f.kind === 'number' ? (
+                    <InputNumber
+                      aria-labelledby={labelId}
+                      min={1}
+                      max={365}
+                      precision={0}
+                      disabled={off}
+                      placeholder={NOT_STATED}
+                      value={typeof fields[f.key] === 'number' ? (fields[f.key] as number) : null}
+                      onChange={(v) => {
+                        setSaid(null)
+                        setFields((was) => ({ ...was, [f.key]: v }))
+                      }}
+                    />
+                  ) : (
+                    <Input
+                      aria-labelledby={labelId}
+                      style={{ maxWidth: 280 }}
+                      disabled={off}
+                      placeholder={NOT_STATED}
+                      value={fields[f.key] === null || fields[f.key] === undefined ? '' : String(fields[f.key])}
+                      onChange={(e) => {
+                        setSaid(null)
+                        setFields((was) => ({ ...was, [f.key]: e.target.value || null }))
+                      }}
+                    />
+                  )}
+                </div>
+                <Typography.Text type="secondary">{f.help}</Typography.Text>
+              </div>
+            )
+          })}
+        </Space>
+
+        {form.details.length > 0 && (
+          <div data-testid="facts-details">
+            <Typography.Title level={5} style={{ marginTop: 0 }}>
+              {detailsTitle(stated, form.details.length)}
+            </Typography.Title>
+            {view.details_say && <Typography.Paragraph type="secondary">{view.details_say}</Typography.Paragraph>}
+            <Space orientation="vertical" size="small" style={{ display: 'flex' }}>
+              {form.details.map((d) => {
+                const labelId = `detail-label-${d.key}`
+                return (
+                  <div key={d.key} data-testid={`fill-detail-${d.key}`}>
+                    <Typography.Text strong id={labelId}>
+                      {d.label}
+                    </Typography.Text>{' '}
+                    <Typography.Text type="secondary">({d.prints_in})</Typography.Text>
+                    <Input.TextArea
+                      aria-labelledby={labelId}
+                      autoSize={{ minRows: 1, maxRows: 8 }}
+                      disabled={off}
+                      placeholder={d.help}
+                      value={details[d.key] ?? ''}
+                      onChange={(e) => {
+                        setSaid(null)
+                        setDetails((was) => ({ ...was, [d.key]: e.target.value || null }))
+                      }}
+                    />
+                  </div>
+                )
+              })}
+            </Space>
+          </div>
+        )}
+
+        {save.error && <Refusal error={save.error} studyId={view.id} title={NOT_SAVED} />}
+        {said && <Alert type="success" showIcon message={said} data-testid="facts-saved" />}
+        <Space wrap>
+          <Button type="primary" disabled={off} loading={save.isPending} onClick={() => save.mutate()} data-testid="facts-save">
+            {SAVE}
+          </Button>
+          <Typography.Text type="secondary">{SAVE_NOTE}</Typography.Text>
+        </Space>
       </Space>
     </Card>
   )
 }
 
+/**
+ * The study facts workbook: for a study team that provides the facts as a
+ * file. Not offered yet, so the control is there and off; a workbook already
+ * among the study's files is named, since it is then the statement.
+ */
 function Workbook({ view }: { view: FactsView }) {
+  const say = view.form?.import.say ?? IMPORT_LATER
   return (
     <Card size="small" title={WORKBOOK_TITLE} data-testid="facts-workbook">
-      <Space orientation="vertical" size="middle" style={{ display: 'flex' }}>
-        <Typography.Text type="secondary">{WORKBOOK_WHY}</Typography.Text>
-
-        {view.workbook ? (
+      <Space orientation="vertical" size="small" style={{ display: 'flex' }}>
+        {view.workbook && (
           <Alert
             type="info"
             showIcon
             message={workbookStates(view.workbook.name, view.workbook.states.length)}
-            description={view.workbook.states
-              .map((one) => `${one.label}: ${String(one.value)}`)
-              .join(' · ')}
+            description={view.workbook.states.map((one) => `${one.label}: ${String(one.value)}`).join(' · ')}
             data-testid="facts-workbook-taken"
           />
-        ) : (
-          <Typography.Text data-testid="facts-no-workbook">{NO_WORKBOOK}</Typography.Text>
         )}
-
-        <ol style={{ margin: 0, paddingInlineStart: 20 }}>
-          {STEPS.map((step) => (
-            <li key={step}>
-              <Typography.Text>{step}</Typography.Text>
-            </li>
-          ))}
-        </ol>
-
-        {view.download && (
-          <Space wrap>
-            <Button
-              type="primary"
-              icon={<DownloadOutlined aria-hidden />}
-              href={view.download.path}
-              download={view.download.name}
-              data-testid="facts-download"
-            >
-              {DOWNLOAD}
-            </Button>
-            <Typography.Text type="secondary">{view.download.say}</Typography.Text>
-          </Space>
-        )}
-
-        {view.bring_in && (
-          <BringIn
-            id={view.id}
-            act={{ allowed: view.bring_in.allowed, code: null, say: view.bring_in.say }}
-            filesToken={null}
-          />
-        )}
+        <Space wrap>
+          <Button icon={<UploadOutlined aria-hidden />} disabled data-testid="facts-import">
+            {IMPORT}
+          </Button>
+          <Typography.Text type="secondary" data-testid="facts-import-say">
+            {say}
+          </Typography.Text>
+        </Space>
       </Space>
     </Card>
   )
