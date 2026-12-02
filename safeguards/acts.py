@@ -26,6 +26,29 @@ from __future__ import annotations
 
 from safeguards.refusals import MethodNotChosen, PhaseRefusal, StudyRefusal
 from workflow.phases import NEXT_STEP, Action
+from workflow.store import DiskPoolStore
+
+
+class _LocatingStore(DiskPoolStore):
+    """The production store for a guard: the session folder is located, never
+    created (``DiskPoolStore.session_dir`` creates the folder it is asked for)."""
+
+    def session_dir(self, dtxsid: str):
+        from pipeline.session_store import session_path
+        return session_path(dtxsid)
+
+
+def reading_store(store=None):
+    """The store a guard reads through.  A guard checks and changes nothing,
+    and the production store creates the session folder it is asked for: a
+    refused act on a study that does not exist (or a report over a study that
+    is gone) would leave an empty folder behind, which then lists as a study.
+    So the production store (or none given) is replaced by one that locates
+    the folder; any other store (a front end's read-only one, a test's) is the
+    caller's and is used as given."""
+    if store is not None and type(store) is not DiskPoolStore:
+        return store
+    return _LocatingStore()
 
 
 def require_data_session(dtxsid: str, store=None) -> None:
@@ -39,6 +62,7 @@ def require_data_session(dtxsid: str, store=None) -> None:
     from rendering.report_compose import STUDIES_FILE
 
     if store is not None:
+        store = reading_store(store)
         clone = store.read_json(dtxsid, CLONE_FILE)
         listed = store.read_json(dtxsid, STUDIES_FILE)
     else:
@@ -99,7 +123,7 @@ def require_legal(dtxsid: str, act, store=None):
     from workflow.engine import WorkflowEngine
 
     act = Action(act)
-    st = WorkflowEngine(dtxsid, store).state()
+    st = WorkflowEngine(dtxsid, reading_store(store)).state()
     if act not in st.legal_actions:
         nxt = NEXT_STEP.get(st.phase)
         raise PhaseRefusal(
@@ -140,5 +164,5 @@ def require(dtxsid: str, act, store=None, *, method: bool = False):
         require_method_chosen(dtxsid)
         # Every study parameter recorded or stated, none assumed (2026-11-16).
         from safeguards.inputs import require_study_parameters
-        require_study_parameters(dtxsid, store)
+        require_study_parameters(dtxsid, reading_store(store))
     return st

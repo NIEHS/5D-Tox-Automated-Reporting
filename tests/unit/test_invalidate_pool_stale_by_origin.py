@@ -131,3 +131,55 @@ def test_full_ratchet_roundtrip(staged_session):
     reblessed = _load(d, "genomics_liver_male.json")
     assert reblessed["facts"] == ["final", "protected"]
     assert "stale" not in reblessed
+
+
+# --- what is said before the act is what the act does -------------------------
+
+def _everything_invalidation_touches(d):
+    """Every artifact invalidate_pool_artifacts deletes, beside the sections
+    the fixture staged, and two it keeps."""
+    for name in ("validation_report.json", "precedence.json", "_category_lookup.json",
+                 "genomics.sidecar.json", "animal_report.json", "integration_basis.json",
+                 "_cache_ntp_abc.json", "_cache_sections_abc.json", "session.duckdb",
+                 ".session_db.fingerprint", ".prepare_content.fingerprint",
+                 ".prepare_content.outputs.json",
+                 "_cache_bmds_abc.json", "_fingerprints.json"):      # the last two stay
+        (d / name).write_text("{}")
+    (d / "session_parquet").mkdir()
+    (d / "session_parquet" / "t.parquet").write_text("x")
+
+
+def _listing(d):
+    return {str(p.relative_to(d)): p.read_bytes() if p.is_file() else None
+            for p in sorted(d.rglob("*"))}
+
+
+def test_would_invalidate_lists_what_invalidation_does_and_changes_nothing(staged_session):
+    from pipeline.pool_state import invalidate_pool_artifacts, would_invalidate
+
+    dtxsid, d = staged_session
+    _everything_invalidation_touches(d)
+    before = _listing(d)
+    would = would_invalidate(dtxsid)
+    assert _listing(d) == before                       # a dry run: reads only
+
+    did = invalidate_pool_artifacts(dtxsid)
+    assert would == did                                # same names, same order
+    assert "integrated.json" in did["deleted"] and "session_parquet/" in did["deleted"]
+    assert "_cache_bmds_abc.json" not in did["deleted"]
+    assert sorted(did["marked_stale"]) == ["genomics_liver_male.json", "summary.json"]
+    # What the act reports is what happened on disk.
+    after = _listing(d)
+    gone = {n.split("/")[0] for n in before} - {n.split("/")[0] for n in after}
+    assert gone == {n.rstrip("/") for n in did["deleted"]}
+    # Done once, nothing is left to do, and the dry run says so.
+    assert would_invalidate(dtxsid) == {"deleted": [], "marked_stale": []}
+
+
+def test_would_invalidate_on_a_study_that_does_not_exist_creates_nothing(staged_session):
+    from pipeline.pool_state import would_invalidate
+
+    _, d = staged_session
+    assert would_invalidate("DTXSID_NOT_THERE") == {"deleted": [], "marked_stale": []}
+    assert not (d.parent / "DTXSID_NOT_THERE").exists()
+

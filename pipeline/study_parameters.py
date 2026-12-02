@@ -257,11 +257,13 @@ def stated_fields(dtxsid: str, store=None) -> dict:
 
 
 def recorded_dose_units(dtxsid: str) -> list[str]:
-    """The dose units the session's files record (their fingerprints)."""
-    from pipeline.pool_fingerprints import ensure_fingerprints
-    return [u for fp in ensure_fingerprints(dtxsid).values()
-            if (u := (fp.get("dose_unit") if isinstance(fp, dict)
-                      else getattr(fp, "dose_unit", None)))]
+    """The dose units the session's files record: what the file check wrote
+    about them (their fingerprints), read as recorded.  The files are not
+    fingerprinted again here: this is read by the guards and by the derived
+    state, which change nothing (a study whose files were never checked
+    records no unit, and its phase refuses Process before this is asked)."""
+    from pipeline.pool_fingerprints import recorded_fingerprints
+    return [u for fp in recorded_fingerprints(dtxsid) if (u := fp.get("dose_unit"))]
 
 
 def load(dtxsid: str, store=None, integrated: dict | None = None) -> StudyParameters:
