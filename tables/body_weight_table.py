@@ -82,6 +82,7 @@ from tables.table_builder_common import (
     finalize_footnotes,
     is_reportable_bmd,
     add_marker_ref,
+    imputation_footnote,
     mark_reviewed_bmd,
     reviewed_bmd_footnotes,
     excluded_by_endpoint,
@@ -208,6 +209,7 @@ def build_body_weight_table_from_sidecar(
     method=None,
     dispositions: dict[str, dict] | None = None,
     bmrs: list[dict] | None = None,
+    imputed_cells: dict | None = None,
 ) -> dict:
     """
     Build NIEHS Table 2 (Body Weights) directly from sidecar JSON files.
@@ -795,6 +797,11 @@ def build_body_weight_table_from_sidecar(
     # its note (mark_reviewed_bmd).
     for row, dose, n, reasons in excluded_cells:
         note_excluded_cell(footnotes, row, dose, n, reasons)
+    # The imputation footnote, as on the clinical pathology tables: the
+    # benchmark doses were modeled on a dataset with filled-in values.
+    note = imputation_footnote(imputed_cells, dose_unit)
+    if note:
+        footnotes.append(note)
     footnotes.extend(reviewed_bmd_footnotes(serialized))
     finalize_footnotes(footnotes, serialized)
 

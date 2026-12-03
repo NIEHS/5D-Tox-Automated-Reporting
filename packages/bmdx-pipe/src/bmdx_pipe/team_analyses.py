@@ -238,7 +238,9 @@ def attach(integrated: dict, project: dict | None, *, filename: str,
     """Combine a project's analyses of ``study_number`` with ``integrated``.
 
     Adds one record to ``integrated["_meta"]["team_analyses"]`` and the
-    imputed values it found to ``_meta["imputed_cells"]``; returns the record:
+    imputed values it found to ``_meta["imputed_cells"]`` (per assay, sex and
+    dose group: what the tables' imputation footnote is written from);
+    returns the record, which keeps them per endpoint as well:
 
         {file, study_number, basis,
          analyses: [{name, notes, assays: [[platform, sex], …]}],
@@ -273,12 +275,14 @@ def attach(integrated: dict, project: dict | None, *, filename: str,
                 "endpoint": where["endpoint"], "team_endpoint": endpoint["name"],
                 "bmd": endpoint["bmd"], "bmdl": endpoint["bmdl"], "bmdu": endpoint["bmdu"],
                 "best": endpoint["best"], "imputed": imputed, "differing": differing})
-            if [where["platform"], where["sex"]] not in assays:
-                assays.append([where["platform"], where["sex"]])
+            # The per-assay map the tables' imputation footnote is written from
+            # (the customer's rule: the footnote names the dose groups).
             cells = meta.setdefault("imputed_cells", {}) if imputed else None
             for dose, count in imputed.items():
                 by_dose = cells.setdefault(where["platform"], {}).setdefault(where["sex"] or "", {})
                 by_dose[dose] = by_dose.get(dose, 0) + count
+            if [where["platform"], where["sex"]] not in assays:
+                assays.append([where["platform"], where["sex"]])
         record["analyses"].append({"name": analysis["analysis"], "notes": analysis["notes"],
                                    "assays": assays})
     meta.setdefault(META_KEY, []).append(record)

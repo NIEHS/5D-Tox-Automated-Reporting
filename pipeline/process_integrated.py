@@ -1110,13 +1110,32 @@ async def _bmds_then_sections(ctx):
     await _get_sections(ctx)
 
 
+def _imputed_for_key(*, integrated_meta: dict, integrated: dict):
+    """What the sections cache key holds of imputation: the per-assay map of
+    the one-file-per-assay path, and, when the study team's analyses mark
+    endpoints (pipeline.bmd_imputed), those too.  A study with neither keeps
+    the key it had."""
+    from pipeline.bmd_imputed import imputed_by_endpoint
+
+    cells = integrated_meta.get("imputed_cells")
+    marked = imputed_by_endpoint(integrated)
+    if not marked:
+        return cells
+    return {"cells": cells,
+            "endpoints": sorted([list(k), v] for k, v in marked.items())}
+
+
 def _review_bmds(ctx) -> None:
     """Screen every apical BMD and apply the reviewer's decisions to the rows
     (pipeline.bmd_review), so the tables, narratives and BMD summary agree.
     The flags are written to bmd_flags.json: what the reviewer decides on, and
     what the publish gate reads."""
+    from pipeline.bmd_imputed import apply as mark_imputed
     from pipeline.bmd_review import FLAGS_FILE, apply_reviews, pending
 
+    # Which benchmark doses are the study team's and rest on filled-in values
+    # (the tables mark them; the application's own fits are not among them).
+    mark_imputed(ctx.platform_tables, ctx.integrated)
     ctx.bmd_flags = apply_reviews(ctx.platform_tables, ctx.bmd_reviews)
     waiting = {f["key"] for f in pending(ctx.bmd_flags)}
     (_session_dir(ctx.dtxsid) / FLAGS_FILE).write_text(
@@ -1348,7 +1367,7 @@ async def run_data(ctx) -> None:
     ctx.sections_hash = _hash_sections(
         ctx.ntp_hash, compound_name, dose_unit,
         sidecar_hash=sections_sidecar_hash,
-        imputed_cells=_meta.get("imputed_cells"),
+        imputed_cells=_imputed_for_key(integrated_meta=_meta, integrated=ctx.integrated),
         # The reviewer's UREP decisions change the rows the sections are built
         # from (pipeline.bmd_review), as the ToxicR fills do.
         bmds_hash=with_reviews(ctx.bmds_hash, ctx.bmd_reviews),

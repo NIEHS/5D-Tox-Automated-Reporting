@@ -120,3 +120,47 @@ def test_the_readers_of_bmdresult_see_the_teams_analysis():
     assert config["is_ncv"] is False
     # A study without such a project reads as before.
     assert _build_bmd_result_lookup(_study()) == {} and recorded_notes(_study()) == []
+
+
+# --- where a benchmark dose rests on filled-in values (pipeline.bmd_imputed) ---
+
+class _Row:
+    def __init__(self, label, **more):
+        self.label = label
+        for k, v in more.items():
+            setattr(self, k, v)
+
+
+def test_the_rows_whose_benchmark_dose_rests_on_filled_in_values_are_marked():
+    from pipeline import bmd_imputed
+    from tables.table_builder_common import imputation_footnote, mark_reviewed_bmd
+
+    study = _study()
+    team_analyses.attach(study, _project(TEAM), filename="x.bm2", study_number="108020004")
+    cholesterol, albumin = _Row("Cholesterol"), _Row("Albumin")
+    liver = _Row("Liver")                       # the team's values equal the study's
+    tables = {"Clinical Chemistry": {"Female": [cholesterol, albumin]},
+              "Organ Weight": {"Female": [liver]}}
+    assert bmd_imputed.apply(tables, study) == 1
+    assert cholesterol._imputed == {"count": 1, "doses": [10.0]}
+    assert albumin._imputed is None and liver._imputed is None
+
+    # A row the application's own fit filled is of the measured values: not marked.
+    refit = _Row("Cholesterol", _bmd_fill={"source": "toxicr"})
+    assert bmd_imputed.apply({"Clinical Chemistry": {"Female": [refit]}}, study) == 0
+
+    # The row keeps it as data (for the pages); nothing is printed from it.
+    entry, not_determined = {"bmd": "50.0", "bmdl": "20.0"}, {"bmd": "ND", "bmdl": "ND"}
+    mark_reviewed_bmd(entry, cholesterol)
+    mark_reviewed_bmd(not_determined, cholesterol)
+    assert entry["imputed"] == {"count": 1, "doses": [10.0]} and "marker_refs" not in entry
+    assert "imputed" not in not_determined
+
+    # What prints is the customer's footnote, from the per-assay map, on any apical table.
+    note = imputation_footnote(study["_meta"]["imputed_cells"]["Clinical Chemistry"], "mg/kg")
+    assert note["text"] == ("Benchmark dose modeling used an inferred dataset in which 1 "
+                            "missing individual value was replaced with the dose-group mean "
+                            "(affected dose group: 10 mg/kg).")
+    assert (note["id"], note["marker"]) == ("imputation", {"target": "none"})
+    assert imputation_footnote(None, "mg/kg") is None
+    assert imputation_footnote(study["_meta"]["imputed_cells"].get("Organ Weight"), "mg/kg") is None

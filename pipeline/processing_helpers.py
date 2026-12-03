@@ -672,6 +672,7 @@ def _build_section_cards(
                     method=method,
                     dispositions=dispositions,
                     bmrs=platform_bmrs(bmd_method, platform),
+                    imputed_cells=(imputed_cells or {}).get(platform),
                 )
 
                 # The sidecar builder returns a full apical_sections entry
@@ -784,6 +785,7 @@ def _build_section_cards(
                     design=design,
                     method=method,
                     bmrs=platform_bmrs(bmd_method, platform, ow_sex_allow),
+                    imputed_cells=(imputed_cells or {}).get(platform),
                 )
 
                 if ow_result and ow_result.get("table_data"):
@@ -1713,6 +1715,11 @@ def _build_apical_bmd_summary(
                     # Internal ToxicR join key (raw label); stripped after merge.
                     "_key": f"{sex}::{row.label}",
                 })
+                imputed = getattr(row, "_imputed", None)
+                if imputed and row.bmd_status == "viable":
+                    # The study team's analysis ran on filled-in values.
+                    raw_entries[-1]["imputed"] = {"count": imputed["count"],
+                                                  "doses": list(imputed["doses"])}
                 urep = getattr(row, "_urep", None)
                 if urep:
                     # A reviewer rejected this BMD (pipeline.bmd_review).

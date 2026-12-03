@@ -49,6 +49,7 @@ from tables.table_builder_common import (
     availability_footnotes,
     attach_n_row_marker_refs,
     roster_sidecars,
+    imputation_footnote,
     mark_reviewed_bmd,
     reviewed_bmd_footnotes,
     excluded_by_endpoint,
@@ -369,32 +370,9 @@ def build_clinical_pathology_table_from_sidecar(
     #
     # imputed_cells is {sex: {dose_str: count}} for this platform, recorded
     # by the BMDProject schema's legacy/truth dedup.
-    if imputed_cells:
-        affected_doses: set[float] = set()
-        total_imputed = 0
-        for sex_doses in imputed_cells.values():
-            for dose_str, count in sex_doses.items():
-                try:
-                    affected_doses.add(float(dose_str))
-                except (TypeError, ValueError):
-                    continue
-                total_imputed += count
-        if affected_doses:
-            dose_list = ", ".join(
-                format_dose_label(d, dose_unit)
-                for d in sorted(affected_doses)
-            )
-            value_word = "value" if total_imputed == 1 else "values"
-            was_were = "was" if total_imputed == 1 else "were"
-            group_word = "group" if len(affected_doses) == 1 else "groups"
-            footnotes.append(lettered_footnote(
-                f"Benchmark dose modeling used an inferred dataset in which "
-                f"{total_imputed} missing individual {value_word} {was_were} "
-                f"replaced with the dose-group mean (affected dose "
-                f"{group_word}: {dose_list} {dose_unit}).",
-                "imputation",
-                target="none",
-            ))
+    note = imputation_footnote(imputed_cells, dose_unit)
+    if note:
+        footnotes.append(note)
 
     # ── Cells without a value the package left out ────────────────────────
     for row, dose, n, reasons in excluded_cells:
