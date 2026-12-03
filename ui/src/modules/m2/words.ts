@@ -86,6 +86,12 @@ function count(n: number, one: string, many = `${one}s`): string {
 }
 
 export function contentsWords(row: FileRow): string {
+  if (row.bm2_analyses) {
+    const all = row.bm2_analyses.analyses
+    const own = all.filter((a) => a.belongs).length
+    const whose = row.bm2_analyses.needs_choice ? "this study's not settled" : `${own} of this study`
+    return `${count(all.length, 'analysis', 'analyses')} · ${whose}`
+  }
   if (row.bm2) {
     const parts = [count(row.bm2.experiments.length, 'experiment')]
     if (row.bm2.species) parts.push(row.bm2.species)

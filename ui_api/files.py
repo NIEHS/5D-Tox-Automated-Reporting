@@ -233,8 +233,10 @@ def _classification(session: Path, name: str, fp: dict, kind: str,
         "say": say_of(platform, data_type),
         "detected": {
             "platform": detected_platform, "data_type": detected_type,
-            "basis": "file_name" if detected_type else "none",
-            "say": ("From the file's name" if detected_type else
+            "basis": ("content" if detected_type in READ_FOR_ITSELF else
+                      "file_name" if detected_type else "none"),
+            "say": ("From what the file holds" if detected_type in READ_FOR_ITSELF else
+                    "From the file's name" if detected_type else
                     "The check could not tell what this file is from its name."),
             "say_full": say_of(detected_platform, detected_type),
         },
