@@ -164,3 +164,28 @@ def test_the_rows_whose_benchmark_dose_rests_on_filled_in_values_are_marked():
     assert (note["id"], note["marker"]) == ("imputation", {"target": "none"})
     assert imputation_footnote(None, "mg/kg") is None
     assert imputation_footnote(study["_meta"]["imputed_cells"].get("Organ Weight"), "mg/kg") is None
+
+
+def test_a_derived_endpoint_is_imputed_where_what_it_is_derived_from_is_missing():
+    """A relative organ weight is the organ's weight over the terminal body
+    weight: where the study's data has no organ weight for an animal, a
+    relative weight the project holds for it was filled in."""
+    study = _study()
+    organ = study["doseResponseExperiments"][1]
+    organ["probeResponses"][0]["responses"][5] = None            # animal 202's liver
+    relative = [7.0 / 190.0 * 1000, 7.1 / 191.0 * 1000, 7.5 / 192.0 * 1000,
+                7.6 / 193.0 * 1000, 9.0 / 194.0 * 1000, 46.5]
+    team = {"Liver Weight Relative": ("Organ Weight 23", relative, 30.0, 10.0),
+            # the same filled-in liver weight, analyzed as the absolute weight too
+            "Liver Weight Absolute": ("Organ Weight 76", [7.0, 7.1, 7.5, 7.6, 9.0, 9.1], 40.0, 30.0),
+            "A/G ratio": ("Clinical Chemistry 2", [3.0] * 6, 6.0, 3.0)}
+    record = team_analyses.attach(study, _project(team), filename="x.bm2",
+                                  study_number="108020004")
+    by = {r["team_endpoint"]: r for r in record["results"]}
+    assert by["Liver Weight Relative"]["imputed"] == {"100.0": 1}
+    assert by["Liver Weight Relative"]["differing"] == 0         # the other five agree
+    assert by["Liver Weight Absolute"]["imputed"] == {"100.0": 1}
+    # One measured value was filled in, and the footnote counts it once.
+    assert study["_meta"]["imputed_cells"]["Organ Weight"] == {"Female": {"100.0": 1}}
+    # The ratio cannot be derived here (the study has no total protein): not compared.
+    assert (by["A/G ratio"]["imputed"], by["A/G ratio"]["differing"]) == ({}, 0)

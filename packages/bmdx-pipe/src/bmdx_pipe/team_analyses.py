@@ -143,8 +143,15 @@ def _own_experiments(integrated: dict) -> list[dict]:
             if isinstance(probe, dict) and probe.get("id"):
                 probes[str(probe["id"])] = response.get("responses") or []
         treatments = [t for t in experiment.get("treatments") or [] if isinstance(t, dict)]
+        # The endpoints the application derives per animal from measured ones
+        # (relative organ weights, globulin, the albumin/globulin ratio), as
+        # the tables derive them: a derived value is missing where a value it
+        # is derived from is.
+        from .apical_report import _derived_protein_endpoints, _relative_organ_weights
+        vectors = list(probes.items())
+        derived = dict(_relative_organ_weights(vectors) + _derived_protein_endpoints(vectors))
         out.append({"name": experiment.get("name"), "platform": platform,
-                    "sex": _sex_of(experiment), "probes": probes,
+                    "sex": _sex_of(experiment), "probes": probes, "derived": derived,
                     "animals": [str(t.get("name")) for t in treatments],
                     "doses": [_number(t.get("dose")) for t in treatments]})
     return out
@@ -179,8 +186,9 @@ def _match(endpoint: dict, animals: list[str], own: list[dict]) -> dict:
     """Where an analyzed endpoint belongs in the study's data:
     {experiment, platform, sex, endpoint, source} or {why}.
 
-    ``source``: the endpoint of the study's data its values are compared
-    with (None for a derived one).  The experiment is one that shares the
+    ``source``: the endpoint its values are compared with: one of the
+    study's data, or one the application derives from them (None when it
+    cannot be derived).  The experiment is one that shares the
     analysis's animals; of those, the endpoint's kind first."""
     team = set(animals)
     sharing = [e for e in own
@@ -198,9 +206,11 @@ def _match(endpoint: dict, animals: list[str], own: list[dict]) -> dict:
             if derived:
                 organ = _plain(name[: -len("Relative")])
                 if organ in by_plain:
+                    label = f"{by_plain[organ]} Relative"
                     return {"experiment": experiment["name"],
                             "platform": experiment["platform"], "sex": experiment["sex"],
-                            "endpoint": f"{by_plain[organ]} Relative", "source": None}
+                            "endpoint": label,
+                            "source": label if label in experiment["derived"] else None}
     # An endpoint the application derives from measured ones (Globulin, the
     # albumin/globulin ratio): it belongs with the data it is derived from,
     # under the name the application gives it.
@@ -211,16 +221,44 @@ def _match(endpoint: dict, animals: list[str], own: list[dict]) -> dict:
         for experiment in sharing:
             if _plain(DERIVED_SOURCE[label]) in {_plain(p) for p in experiment["probes"]}:
                 return {"experiment": experiment["name"], "platform": experiment["platform"],
-                        "sex": experiment["sex"], "endpoint": label, "source": None}
+                        "sex": experiment["sex"], "endpoint": label,
+                        "source": label if label in experiment["derived"] else None}
     return {"why": "the study's data has no endpoint of this name"}
 
 
-def _compare(endpoint: dict, analysis: dict, experiment: dict, source: str) -> tuple[dict, int]:
-    """({dose: values imputed}, values that differ) between an analyzed
-    endpoint and the study's own, animal by animal."""
-    own_of = dict(zip(experiment["animals"], experiment["probes"].get(source) or []))
+def _measured_behind(experiment: dict, source: str) -> list[str]:
+    """The measured endpoints of the study's data a compared endpoint rests
+    on: itself, or — for one the application derives — what it is derived
+    from (the organ and the terminal body weight; total protein and albumin)."""
+    probes = experiment["probes"]
+    if source in probes:
+        return [source]
+    from .apical_report import DERIVED_SOURCE, _is_body_weight_label
+    if source in DERIVED_SOURCE:
+        wanted = {"total protein", "albumin", "globulin"}
+        return [p for p in probes if p.strip().lower() in wanted]
+    organ = source[: -len("Relative")].strip() if source.endswith("Relative") else source
+    return [p for p in probes if p == organ or _is_body_weight_label(p)]
+
+
+def _compare(endpoint: dict, analysis: dict, experiment: dict, source: str
+             ) -> tuple[dict, int, set]:
+    """({dose: values imputed}, values that differ, the measured values that
+    were filled in) between an analyzed endpoint and the study's own, animal
+    by animal.  The third is a set of (measured endpoint, animal, dose): a
+    missing organ weight filled in is one value, whether the project analyzed
+    the absolute weight, the relative weight, or both."""
+    derived = source not in experiment["probes"]
+    values = experiment["derived"].get(source) if derived else experiment["probes"].get(source)
+    own_of = dict(zip(experiment["animals"], values or []))
+    # A derived value is a quotient or a difference of measured ones, and the
+    # project keeps it in single precision: compared to five figures.
+    tolerance = 1e-5 if derived else 1e-6
+    behind = _measured_behind(experiment, source)
+    measured_of = {p: dict(zip(experiment["animals"], experiment["probes"][p])) for p in behind}
     imputed: dict[str, int] = {}
     differing = 0
+    filled: set = set()
     for animal, dose, value in zip(analysis["animals"], analysis["doses"], endpoint["values"]):
         mine, theirs = _number(own_of.get(animal)), _number(value)
         if theirs is None:
@@ -228,9 +266,11 @@ def _compare(endpoint: dict, analysis: dict, experiment: dict, source: str) -> t
         if mine is None:
             key = str(dose) if dose is not None else "?"
             imputed[key] = imputed.get(key, 0) + 1
-        elif not math.isclose(mine, theirs, rel_tol=1e-6, abs_tol=1e-9):
+            filled.update((p, animal, key) for p in behind
+                          if _missing(measured_of[p].get(animal)))
+        elif not math.isclose(mine, theirs, rel_tol=tolerance, abs_tol=1e-9):
             differing += 1
-    return imputed, differing
+    return imputed, differing, filled
 
 
 def attach(integrated: dict, project: dict | None, *, filename: str,
@@ -254,6 +294,7 @@ def attach(integrated: dict, project: dict | None, *, filename: str,
     record = {"file": filename, "study_number": study_number, "basis": basis,
               "analyses": [], "results": [], "unmatched": []}
     taken: set[tuple[str, str]] = set()
+    counted: dict[str, set] = {}
     for analysis in results(project, study_number):
         assays: list[list] = []
         for endpoint in analysis["endpoints"]:
@@ -265,10 +306,10 @@ def attach(integrated: dict, project: dict | None, *, filename: str,
                                             "endpoint": endpoint["name"], "why": where["why"]})
                 continue
             taken.add((where["experiment"], where["endpoint"]))
-            imputed, differing = ({}, 0)
+            imputed, differing, filled = ({}, 0, set())
             if where["source"]:
-                imputed, differing = _compare(endpoint, analysis, by_name[where["experiment"]],
-                                              where["source"])
+                imputed, differing, filled = _compare(
+                    endpoint, analysis, by_name[where["experiment"]], where["source"])
             record["results"].append({
                 "analysis": analysis["analysis"], "experiment": where["experiment"],
                 "platform": where["platform"], "sex": where["sex"],
@@ -277,10 +318,13 @@ def attach(integrated: dict, project: dict | None, *, filename: str,
                 "best": endpoint["best"], "imputed": imputed, "differing": differing})
             # The per-assay map the tables' imputation footnote is written from
             # (the customer's rule: the footnote names the dose groups).
-            cells = meta.setdefault("imputed_cells", {}) if imputed else None
-            for dose, count in imputed.items():
-                by_dose = cells.setdefault(where["platform"], {}).setdefault(where["sex"] or "", {})
-                by_dose[dose] = by_dose.get(dose, 0) + count
+            # It counts each filled-in measured value once, however many
+            # analyzed endpoints rest on it.
+            for cell in sorted(filled - counted.setdefault(where["experiment"], set())):
+                counted[where["experiment"]].add(cell)
+                by_dose = (meta.setdefault("imputed_cells", {})
+                           .setdefault(where["platform"], {}).setdefault(where["sex"] or "", {}))
+                by_dose[cell[2]] = by_dose.get(cell[2], 0) + 1
             if [where["platform"], where["sex"]] not in assays:
                 assays.append([where["platform"], where["sex"]])
         record["analyses"].append({"name": analysis["analysis"], "notes": analysis["notes"],
