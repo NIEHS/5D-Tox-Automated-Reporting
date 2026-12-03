@@ -24,7 +24,7 @@ describe('a study that is a report by itself', () => {
     expect(screen.getByTestId('strain')).toBeInTheDocument()
     expect(save()).toBeDisabled()
     expect(screen.queryByTestId('unsaved')).not.toBeInTheDocument()
-    expect(screen.getByTestId('setup-not-built')).toHaveTextContent('structure, its layout styles and its saved views are not set on this page yet')
+    expect(screen.getByTestId('setup-not-built')).toHaveTextContent('Which sections the report has is stated on the Report definition page')
   })
 
   it('an author typed and saved is what the report prints, and the page says it was saved', async () => {

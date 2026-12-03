@@ -178,9 +178,9 @@ def details_view(dtxsid: str) -> dict:
                         "title prints it in parentheses, for example "
                         "(Hsd:Sprague Dawley® SD®)."),
         "acts": {"save": _save_verdict(dtxsid, whose)},
-        "not_built": ("The report's structure, its layout styles and its saved views are "
-                      "not set on this page yet. The report definition is chosen on "
-                      "Method and report definition."),
+        "not_built": ("Which sections the report has is stated on the Report definition "
+                      "page, not here. The report's layout styles and its saved views are "
+                      "not set in this interface yet."),
         "say": say,
     }
 

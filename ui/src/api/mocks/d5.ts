@@ -115,7 +115,7 @@ function viewOf(id: string, k: Kept): ReportDetailsView {
     strain_help: "The supplier's designation of the animals' strain, as the report's title prints it in parentheses, for example (Hsd:Sprague Dawley® SD®).",
     acts: { save: k.parts.length > 0 ? { allowed: true, say: null } : { allowed: false, say: k.whose_say } },
     not_built:
-      "The report's structure, its layout styles and its saved views are not set on this page yet. The report definition is chosen on Method and report definition.",
+      "Which sections the report has is stated on the Report definition page, not here. The report's layout styles and its saved views are not set in this interface yet.",
     say: k.parts.length === 0 ? (k.whose_say ?? '') : missing.length > 0 ? missing.map((m) => m.say).join(' ') : "The report's details are stated.",
   }
 }
