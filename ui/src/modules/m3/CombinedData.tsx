@@ -198,7 +198,17 @@ function AssayChains({ assays, combined }: { assays: AssayChain[]; combined: boo
         {
           title: 'BMDExpress project',
           key: 'bm2',
-          render: (_, a) => (a.bm2 ? <FileName name={a.bm2} /> : <Typography.Text type="secondary">none</Typography.Text>),
+          render: (_, a) =>
+            a.bm2 ? (
+              <FileName name={a.bm2} />
+            ) : a.team_bm2 ? (
+              <Space orientation="vertical" size={0}>
+                <FileName name={a.team_bm2} />
+                <Typography.Text type="secondary">the study team&apos;s benchmark dose analyses</Typography.Text>
+              </Space>
+            ) : (
+              <Typography.Text type="secondary">none</Typography.Text>
+            ),
         },
         ...(combined
           ? [

@@ -55,6 +55,15 @@ function BenchmarkDoseNote({ sources, sex }: { sources: TableSources; sex: Table
         {b.models && b.models.length > 0 ? ` Models averaged: ${b.models.join(', ')}.` : ''}
         {b.analysis?.software ? ` The study's analysis was made with ${b.analysis.software}.` : ''}
       </Typography.Text>
+      {sex.team_analysis && (
+        <Typography.Text data-testid="team-analysis-note">
+          {`The study's analysis is in ${sex.team_analysis.file}. `}
+          {sex.team_analysis.values_filled_in > 0
+            ? `It was run on a dataset in which ${sex.team_analysis.values_filled_in} missing individual ${sex.team_analysis.values_filled_in === 1 ? 'value was' : 'values were'} replaced with the dose-group mean; the rows below say which benchmark doses rest on them. `
+            : "None of the values it was run on was filled in: every one is a value the study's data holds. "}
+          The means, the standard errors and the statistical tests of this table are of the measured values only.
+        </Typography.Text>
+      )}
     </Space>
   )
 }
@@ -196,6 +205,8 @@ function SexSources({ sources, sex }: { sources: TableSources; sex: TableSexSour
                   render: (_: unknown, r: SourceRow) =>
                     r.heading || r.count_row ? null : !isNumberPrinted(r.bmd) ? (
                       <Typography.Text type="secondary">none printed for this row</Typography.Text>
+                    ) : r.values_filled_in ? (
+                      <Tag color="gold">{`${sourceLabel ?? "The study's own analysis"}, run on ${r.values_filled_in} filled-in ${r.values_filled_in === 1 ? 'value' : 'values'} (dose ${(r.filled_in_doses ?? []).join(', ')})`}</Tag>
                     ) : sourceLabel ? (
                       sourceLabel
                     ) : (

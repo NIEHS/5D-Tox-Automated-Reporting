@@ -321,6 +321,27 @@ describe('follow a table back', () => {
     expect(female.getByText('A/G Ratio').closest('tr') as HTMLElement).toHaveTextContent('not known for this row')
   })
 
+  it("says which benchmark doses are the study team's analysis of filled-in values", async () => {
+    const answer = structuredClone(SOURCES_FINISHED['bm2_organ-weight']!)
+    const sex = answer.sexes[0]!
+    sex.benchmark_dose = { ...sex.benchmark_dose!, source: 'recorded' }
+    sex.team_analysis = { file: 'x_NonGenomic.bm2', study_number: '108020006', benchmark_doses: 4, values_filled_in: 2, values_differing: 0 }
+    const liver = sex.rows.find((r) => r.label === 'Liver Absolute (g)')!
+    liver.values_filled_in = 2
+    liver.filled_in_doses = [10, 50]
+    server.use(http.get('/api/v2/studies/:id/tables/:key/sources', () => HttpResponse.json(answer)))
+    const { user } = await open(DEMO_FINISHED_RAT)
+    await follow(user, 'Organ Weight')
+    const female = within(await screen.findByTestId('sources-Female'))
+    const note = female.getByTestId('team-analysis-note')
+    expect(note).toHaveTextContent("The study's analysis is in x_NonGenomic.bm2.")
+    expect(note).toHaveTextContent('2 missing individual values were replaced with the dose-group mean')
+    expect(note).toHaveTextContent('of the measured values only')
+    expect(female.getByText('Liver Absolute (g)').closest('tr') as HTMLElement).toHaveTextContent(
+      "The study's own analysis, run on 2 filled-in values (dose 10, 50)",
+    )
+  })
+
   it('follows a table that is counted from a file to that file and its workbook', async () => {
     const { user } = await open(DEMO_FINISHED_RAT)
     await follow(user, 'Clinical Observations')

@@ -147,7 +147,7 @@ def test_before_combining_the_files_and_each_assays_chain_are_shown(study):
     assays = {a["key"]: a for a in out["assays"]}
     assert assays["Clinical Chemistry|tox_study"] == {
         "key": "Clinical Chemistry|tox_study", "assay": "Clinical Chemistry",
-        "data_type": "tox_study", "workbook": WORKBOOK, "bm2": None,
+        "data_type": "tox_study", "workbook": WORKBOOK, "bm2": None, "team_bm2": None,
         "tables": [{"filename": TABLE,
                     "converted_from": {"filename": WORKBOOK, "recorded_in": "sidecar"}}]}
     assert assays["gene_expression"]["bm2"] == BM2
@@ -282,7 +282,8 @@ def test_a_table_is_followed_back_to_its_workbook(processed):
         True, None, None)
     assert albumin == {"label": "Albumin", "heading": False, "count_row": False,
                        "built_from": {"endpoints": ["Albumin"], "how": None},
-                       "endpoint_in_dataset": True, "bmd": "12.5", "bmdl": "6.1"}
+                       "endpoint_in_dataset": True, "bmd": "12.5", "bmdl": "6.1",
+                       "values_filled_in": None, "filled_in_doses": None}
     # A row the builder derives has no endpoint of its own name: it is
     # followed to the endpoints it is computed from (tables.row_sources).
     assert ratio["built_from"] == {"endpoints": ["Albumin", "Globulin"],

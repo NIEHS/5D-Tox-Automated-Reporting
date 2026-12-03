@@ -158,6 +158,16 @@ def _assays(session: Path, fps: dict[str, dict], source_files: dict | None) -> l
         return []
     name_of = {fp.get("file_id"): name for name, fp in fps.items()}
 
+    # The study team's project of benchmark dose analyses, per assay it has
+    # analyses of this study for (one file covers several assays).
+    from pipeline import bmd_analyses
+    team_of: dict[str, str] = {}
+    for name, fp in fps.items():
+        if fp.get("data_type") == bmd_analyses.DATA_TYPE and fp.get("bm2_analyses"):
+            held = bmd_analyses.read(fp, fps, session)
+            for kind in (held["kinds"] if held["chosen"] else []):
+                team_of.setdefault(kind, name)
+
     def named(file_id) -> str | None:
         return name_of.get(file_id) if isinstance(file_id, str) else None
 
@@ -179,6 +189,9 @@ def _assays(session: Path, fps: dict[str, dict], source_files: dict | None) -> l
                        for n in tables],
             "bm2": bm2,
         }
+        # The study team's analyses of this assay, when their project is
+        # among the files: where the assay's benchmark doses come from.
+        entry["team_bm2"] = team_of.get(entry["assay"] or "")
         if source_files is not None:
             taken = source_files.get(key)
             entry["taken_from"] = ({"filename": taken.get("filename"), "kind": taken.get("tier")}
@@ -628,6 +641,19 @@ def table_sources(dtxsid: str, key: str) -> dict:
         else:
             stops = None
 
+        # The study team's analysis of this assay and sex, when it is in the
+        # dataset: the file, and how many of the values it ran on were filled in.
+        team = None
+        for rec in (digest.get("team_analyses") or []) if digest else []:
+            mine = [r for r in rec["results"] if r["assay"] == assay
+                    and str(r["sex"] or "").lower() == str(sex).lower()]
+            if mine:
+                team = {"file": rec["file"], "study_number": rec["study_number"],
+                        "benchmark_doses": len(mine),
+                        "values_filled_in": sum(r["imputed"] for r in mine),
+                        "values_differing": sum(r["differing"] for r in mine)}
+                break
+
         def built_from(row: dict) -> dict | None:
             if counted or row.get("is_heading") or row.get("is_n_row"):
                 return None
@@ -642,6 +668,7 @@ def table_sources(dtxsid: str, key: str) -> dict:
             "counted_from_files": bool(counted),
             "stops": stops,
             "benchmark_dose": (_bmd_setting(record, assay, sex) if has_bmds and assay else None),
+            "team_analysis": team if has_bmds else None,
             "rows": [{
                 "label": row.get("label"),
                 "heading": bool(row.get("is_heading")),
@@ -657,6 +684,12 @@ def table_sources(dtxsid: str, key: str) -> dict:
                                         and not row.get("is_n_row") else None),
                 "bmd": row.get("bmd"),
                 "bmdl": row.get("bmdl"),
+                # Set when the row's benchmark dose is the study team's and
+                # its analysis ran on values filled in for missing ones.
+                "values_filled_in": ((row.get("imputed") or {}).get("count")
+                                     if isinstance(row.get("imputed"), dict) else None),
+                "filled_in_doses": ((row.get("imputed") or {}).get("doses")
+                                    if isinstance(row.get("imputed"), dict) else None),
             } for row in rows if isinstance(row, dict)] if isinstance(rows, list) else [],
         })
 

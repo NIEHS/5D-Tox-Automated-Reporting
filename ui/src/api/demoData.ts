@@ -62,6 +62,8 @@ export interface AssayChain {
   workbook: string | null
   tables: { filename: string; converted_from: ConvertedFrom | null }[]
   bm2: string | null
+  /** the study team's project of benchmark dose analyses that covers this assay */
+  team_bm2?: string | null
   /** only once the files are combined; null: the dataset names no file */
   taken_from?: TakenFrom | null
 }
@@ -245,6 +247,19 @@ export interface SourceRow {
   /** as printed; null when the table prints no benchmark dose */
   bmd: string | null
   bmdl: string | null
+  /** set when the benchmark dose is the study team's and its analysis ran on filled-in values */
+  values_filled_in?: number | null
+  filled_in_doses?: number[] | null
+}
+
+/** The study team's analysis of one assay and sex, as it is in the dataset. */
+export interface TeamAnalysisOfTable {
+  file: string
+  study_number: string | null
+  benchmark_doses: number
+  /** values the analysis ran on that were filled in for missing ones */
+  values_filled_in: number
+  values_differing: number
 }
 
 /** The first link of the chain that is not recorded; null when the chain is whole. */
@@ -261,6 +276,7 @@ export interface TableSexSources {
   counted_from_files: boolean
   stops: ChainStop | (string & {}) | null
   benchmark_dose: BenchmarkDoseSource | null
+  team_analysis?: TeamAnalysisOfTable | null
   rows: SourceRow[]
 }
 
