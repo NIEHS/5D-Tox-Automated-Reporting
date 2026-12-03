@@ -417,6 +417,9 @@ def _analyses_check_again(session, fp, held) -> str | None:
     was = recorded.get(str(fp.get("filename")))
     if was == held["chosen"]:
         return None
+    if held["basis"] != "stated":
+        return ("The last file check did not record which analyses are this study's. "
+                "Check the files again so that they are combined with the study's data.")
     return ("The choice was made after the last file check, which recorded "
             + (f"{was}" if was else "none") + ". Check the files again for it to take "
             "effect.")
