@@ -2,20 +2,20 @@
 ui_api.setup — the new interface's "Report setup" page (module D5), first
 version: who wrote the report and how it is published.
 
-The authors and contributors, the publication details (report number, DOI,
-date) and the strain designation of the title are in no data file: the study
+The authors and contributors and the publication details (report number, DOI,
+date) are in no data file: the study
 team states them, typed on this page (the maintainer's decision, 2026-12-01:
 they are details of the report, not of the data).  ``pipeline.report_details``
 is the one place they are read, checked and written; this module says, for the
 session the page is opened on, which of them are that session's to state, what
 is on record, and what the report prints from it.
 
-  a report over several studies   the people and the publication details;
-                                  each of its studies states its own strain
-                                  designation
-  a study of such a report        its strain designation alone; the rest is
-                                  its report's
-  a study that is a report alone  all four
+  a report over several studies   the people and the publication details
+  a study of such a report        nothing: they are its report's
+  a study that is a report alone  the people and the publication details
+
+The strain designation of the title is a study fact, stated with the strain on
+the Study facts page (ui_api.facts) and not here (2026-12-03: no overlap).
   a published book's content      nothing: the book's are the book's
 
 The view is derived from what is on disk and writes nothing.  The save goes
@@ -37,7 +37,15 @@ logger = logging.getLogger(__name__)
 SETUP_REFUSALS: dict[str, Refusal] = {
     "report_details_invalid": Refusal(422, (
         "The details were not saved: {problems}"), None),
+    "report_details_are_the_reports": Refusal(409, (
+        "This is a study of the report {parent}. The authors, contributors and "
+        "publication details are the report's, stated on its Report setup page."), "study"),
 }
+
+#: What this page states (the maintainer, 2026-12-03: no overlap with Study
+#: facts). The strain designation is a study fact: it is stated with the
+#: strain, on the Study facts page, and nowhere else.
+PAGE_PARTS = ("authors", "contributors", "publication")
 register(SETUP_REFUSALS)
 
 #: A person, as a row states them: the key, its heading, what to enter.
@@ -93,20 +101,24 @@ def _whose(dtxsid: str) -> dict:
                 "say": "This is the published book's own content. Its authors and "
                        "publication details are the book's, and are not stated here."}
     if kind == "report":
-        return {"role": "report", "parts": rd.PARTS_OF["report"], "report": None,
+        return {"role": "report", "parts": _here(rd.PARTS_OF["report"]), "report": None,
                 "members": members,
                 "say": "This report covers several studies. Its authors, contributors and "
-                       "publication details are stated here. The strain designation is "
-                       "stated on each study's own Report setup page."}
+                       "publication details are stated here, once for all of them."}
     if kind == "member":
         parent = relations.get("parent")
-        return {"role": "member", "parts": rd.PARTS_OF["member"], "report": parent,
+        return {"role": "member", "parts": _here(rd.PARTS_OF["member"]), "report": parent,
                 "members": [],
-                "say": f"This study is part of the report {parent}. Only its strain "
-                       "designation is stated here; the authors, contributors and "
-                       "publication details are the report's."}
-    return {"role": "study", "parts": rd.PARTS_OF["study"], "report": None, "members": [],
-            "say": None}
+                "say": f"This study is part of the report {parent}. The authors, "
+                       "contributors and publication details are the report's, and are "
+                       "stated on the report's Report setup page."}
+    return {"role": "study", "parts": _here(rd.PARTS_OF["study"]), "report": None,
+            "members": [], "say": None}
+
+
+def _here(parts) -> tuple[str, ...]:
+    """The details of a session that this page states."""
+    return tuple(p for p in parts if p in PAGE_PARTS)
 
 
 def _save_verdict(dtxsid: str, whose: dict) -> dict:
@@ -174,9 +186,6 @@ def details_view(dtxsid: str) -> dict:
                           for k, label, text in PERSON_FIELDS],
         "publication_fields": [{"key": k, "label": label, "help": text}
                                for k, label, text in PUBLICATION_FIELDS],
-        "strain_help": ("The supplier's designation of the animals' strain, as the report's "
-                        "title prints it in parentheses, for example "
-                        "(Hsd:Sprague Dawley® SD®)."),
         "acts": {"save": _save_verdict(dtxsid, whose)},
         "not_built": ("Which sections the report has is stated on the Report definition "
                       "page, not here. The report's layout styles and its saved views are "
@@ -197,6 +206,10 @@ def save_details(dtxsid: str, given: dict | None) -> dict:
 
     _session(dtxsid)
     whose = _whose(dtxsid)
+    if not whose["parts"] and whose["role"] == "member":
+        raise StudyRefusal("report_details_are_the_reports",
+                           f"{dtxsid} is a study of {whose['report']}", 409,
+                           {"id": dtxsid, "parent": whose["report"]})
     if not whose["parts"]:   # a published book's content
         raise StudyRefusal("read_only_session", f"{dtxsid} is published content", 409,
                            {"id": dtxsid})

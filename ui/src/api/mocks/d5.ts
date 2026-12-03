@@ -38,16 +38,16 @@ interface Kept {
   versions: number
 }
 
-const EMPTY = (): Required<ReportDetails> => ({ authors: [], contributors: [], publication: {}, strain_designation: '' })
+const EMPTY = (): Required<ReportDetails> => ({ authors: [], contributors: [], publication: {} })
 
 function start(): Record<string, Kept> {
   return {
-    [SETUP_STUDY]: { role: 'study', parts: ['authors', 'contributors', 'publication', 'strain_designation'], whose_say: null, report: null, members: [], saved: EMPTY(), versions: 0 },
+    [SETUP_STUDY]: { role: 'study', parts: ['authors', 'contributors', 'publication'], whose_say: null, report: null, members: [], saved: EMPTY(), versions: 0 },
     [SETUP_REPORT]: {
       role: 'report',
       parts: ['authors', 'contributors', 'publication'],
       whose_say:
-        "This report covers several studies. Its authors, contributors and publication details are stated here. The strain designation is stated on each study's own Report setup page.",
+        "This report covers several studies. Its authors, contributors and publication details are stated here, once for all of them.",
       report: null,
       members: [
         { key: 'rat', id: `${SETUP_REPORT}_rat` },
@@ -58,8 +58,8 @@ function start(): Record<string, Kept> {
     },
     [SETUP_MEMBER]: {
       role: 'member',
-      parts: ['strain_designation'],
-      whose_say: `This study is part of the report ${SETUP_REPORT}. Only its strain designation is stated here; the authors, contributors and publication details are the report's.`,
+      parts: [],
+      whose_say: `This study is part of the report ${SETUP_REPORT}. The authors, contributors and publication details are the report's, and are stated on the report's Report setup page.`,
       report: SETUP_REPORT,
       members: [],
       saved: EMPTY(),
@@ -112,7 +112,6 @@ function viewOf(id: string, k: Kept): ReportDetailsView {
     earlier_versions: Math.max(0, k.versions - 1),
     person_fields: PERSON_FIELDS,
     publication_fields: PUBLICATION_FIELDS,
-    strain_help: "The supplier's designation of the animals' strain, as the report's title prints it in parentheses, for example (Hsd:Sprague Dawley® SD®).",
     acts: { save: k.parts.length > 0 ? { allowed: true, say: null } : { allowed: false, say: k.whose_say } },
     not_built:
       "Which sections the report has is stated on the Report definition page, not here. The report's layout styles and its saved views are not set in this interface yet.",
@@ -151,7 +150,6 @@ function check(given: ReportDetails, parts: Part[]): { stated: ReportDetails; pr
     }
     stated.publication = pub
   }
-  if (parts.includes('strain_designation')) stated.strain_designation = (given.strain_designation ?? '').trim()
   return { stated, problems }
 }
 

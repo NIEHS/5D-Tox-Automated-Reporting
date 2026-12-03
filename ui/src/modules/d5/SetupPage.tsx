@@ -28,7 +28,6 @@ import {
   PUBLICATION_WHY,
   ROSTER_WORDS,
   SAVE,
-  STRAIN_TITLE,
   TITLE,
   TO_BE_ASSIGNED,
   UNSAVED,
@@ -62,7 +61,6 @@ function asDetails(form: ReportDetails, parts: string[]): ReportDetails {
   if (parts.includes('publication')) {
     out.publication = Object.fromEntries(Object.entries(form.publication ?? {}).filter(([, v]) => (v ?? '').trim()))
   }
-  if (parts.includes('strain_designation')) out.strain_designation = form.strain_designation ?? ''
   return out
 }
 
@@ -72,7 +70,6 @@ function same(a: ReportDetails, b: ReportDetails): boolean {
       authors: (d.authors ?? []).map((p) => [p.name, p.role, p.affiliation, p.contribution].map((v) => (v ?? '').trim())),
       contributors: (d.contributors ?? []).map((p) => [p.name, p.role, p.affiliation, p.contribution].map((v) => (v ?? '').trim())),
       publication: ['report_number', 'doi', 'report_date'].map((k) => ((d.publication ?? {})[k as PublicationKey] ?? '').trim()),
-      strain: (d.strain_designation ?? '').trim(),
     })
   return norm(a) === norm(b)
 }
@@ -241,7 +238,6 @@ function SetupOf({ id, view, said, onSaid }: { id: string; view: ReportDetailsVi
     authors: rosterOf(view.details, 'authors'),
     contributors: rosterOf(view.details, 'contributors'),
     publication: { ...(view.details.publication ?? {}) },
-    strain_designation: view.details.strain_designation ?? '',
   }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
@@ -291,8 +287,8 @@ function SetupOf({ id, view, said, onSaid }: { id: string; view: ReportDetailsVi
             ) : view.role === 'report' && view.members.length > 0 ? (
               <Space wrap>
                 {view.members.map((m) => (
-                  <Link key={m.id} to={moduleRoute('D5', m.id) ?? studyRoute(m.id)}>
-                    Open Report setup of the {m.key} study
+                  <Link key={m.id} to={moduleRoute('M4', m.id) ?? studyRoute(m.id)}>
+                    Open Study facts of the {m.key} study (its strain and designation)
                   </Link>
                 ))}
               </Space>
@@ -350,20 +346,6 @@ function SetupOf({ id, view, said, onSaid }: { id: string; view: ReportDetailsVi
         </Card>
       )}
 
-      {view.parts.includes('strain_designation') && (
-        <Card size="small" title={STRAIN_TITLE} data-testid="strain">
-          <label style={{ display: 'block', maxWidth: 520 }}>
-            <Input
-              aria-label={STRAIN_TITLE}
-              value={form.strain_designation ?? ''}
-              disabled={disabled}
-              onChange={(e) => change({ ...form, strain_designation: e.target.value })}
-            />
-            <Typography.Text type="secondary">{view.strain_help}</Typography.Text>
-          </label>
-        </Card>
-      )}
-
       {view.parts.length > 0 && (
         <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid="save-act">
           <Space wrap>
@@ -378,7 +360,6 @@ function SetupOf({ id, view, said, onSaid }: { id: string; view: ReportDetailsVi
                   authors: rosterOf(view.details, 'authors'),
                   contributors: rosterOf(view.details, 'contributors'),
                   publication: { ...(view.details.publication ?? {}) },
-                  strain_designation: view.details.strain_designation ?? '',
                 })
               }}
             >

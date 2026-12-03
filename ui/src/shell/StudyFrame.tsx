@@ -37,7 +37,8 @@ function StudyMenu({ studyId, kind, current, onPick }: { studyId: string; kind: 
     type: 'group' as const,
     key: g,
     label: GROUP_TITLES[g],
-    children: MODULES.filter((m) => m.group === g && m.id !== 'M1').map((m) => ({
+    // a study of a report states nothing on Report setup (its report does): the page is not listed for it
+    children: MODULES.filter((m) => m.group === g && m.id !== 'M1' && !(kind === 'member' && m.id === 'D5')).map((m) => ({
       key: m.slug,
       label: <Link to={moduleRoute(m.id, studyId) ?? studyRoute(studyId)}>{m.title}</Link>,
     })),

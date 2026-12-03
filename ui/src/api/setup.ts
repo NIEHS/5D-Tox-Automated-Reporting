@@ -20,14 +20,13 @@ export type PersonKey = 'name' | 'role' | 'affiliation' | 'contribution'
 export type Person = Record<PersonKey, string>
 export type Roster = 'authors' | 'contributors'
 export type PublicationKey = 'report_number' | 'doi' | 'report_date'
-export type Part = Roster | 'publication' | 'strain_designation'
+export type Part = Roster | 'publication'
 
 /** What a session states; a part that is not the session's is absent. */
 export interface ReportDetails {
   authors?: Person[]
   contributors?: Person[]
   publication?: Partial<Record<PublicationKey, string>>
-  strain_designation?: string
 }
 
 export interface FieldHelp<K extends string = string> {
@@ -59,7 +58,6 @@ export interface ReportDetailsView {
   earlier_versions: number
   person_fields: FieldHelp<PersonKey>[]
   publication_fields: FieldHelp<PublicationKey>[]
-  strain_help: string
   acts: { save: { allowed: boolean; say: string | null; counterpart?: string } }
   not_built: string
   say: string

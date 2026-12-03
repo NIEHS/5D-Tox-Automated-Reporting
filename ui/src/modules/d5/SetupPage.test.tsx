@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { SETUP_MEMBER, SETUP_REPORT, SETUP_STUDY } from '../../api/mocks/d5'
 import { renderApp } from '../../test/render'
@@ -21,7 +21,8 @@ describe('a study that is a report by itself', () => {
     expect(screen.getByTestId('none-authors')).toHaveTextContent('No author is listed.')
     expect(screen.getByTestId('printed-authors')).toHaveTextContent('[authors pending]')
     expect(screen.getByTestId('printed-publication')).toHaveTextContent('DOI: to be assigned upon publication')
-    expect(screen.getByTestId('strain')).toBeInTheDocument()
+    // the strain designation is a study fact: stated on Study facts, not here
+    expect(screen.queryByRole('textbox', { name: 'Strain designation' })).not.toBeInTheDocument()
     expect(save()).toBeDisabled()
     expect(screen.queryByTestId('unsaved')).not.toBeInTheDocument()
     expect(screen.getByTestId('setup-not-built')).toHaveTextContent('Which sections the report has is stated on the Report definition page')
@@ -80,34 +81,31 @@ describe('a study that is a report by itself', () => {
 
   it('discarding puts the form back to what is on record', async () => {
     const { user } = await open(SETUP_STUDY)
-    await user.type(screen.getByRole('textbox', { name: 'Strain designation' }), '(Hsd:Sprague Dawley SD)')
+    await user.type(screen.getByRole('textbox', { name: 'DOI' }), '10.22427/NIEHS-12')
     await user.click(screen.getByRole('button', { name: DISCARD }))
-    expect(screen.getByRole('textbox', { name: 'Strain designation' })).toHaveValue('')
+    expect(screen.getByRole('textbox', { name: 'DOI' })).toHaveValue('')
     expect(screen.queryByTestId('unsaved')).not.toBeInTheDocument()
   })
 })
 
 describe('a report over several studies, and a study of one', () => {
-  it('the report states the people and the publication details; the strain designation is each study’s', async () => {
+  it('the report states the people and the publication details, and points at each study’s facts for its strain', async () => {
     await open(SETUP_REPORT)
     const whose = screen.getByTestId('whose')
     expect(whose).toHaveTextContent('This report covers several studies.')
-    expect(within(whose).getByRole('link', { name: 'Open Report setup of the rat study' })).toHaveAttribute('href', `/studies/${SETUP_REPORT}_rat/setup`)
+    expect(within(whose).getByRole('link', { name: /Open Study facts of the rat study/ })).toHaveAttribute('href', `/studies/${SETUP_REPORT}_rat/facts`)
     expect(screen.getByRole('textbox', { name: 'Authors 1: Name' })).toHaveValue('A. Author')
     expect(screen.getByTestId('publication')).toBeInTheDocument()
     expect(screen.queryByTestId('strain')).not.toBeInTheDocument()
   })
 
-  it('a study of a report states its strain designation alone, and links to the report for the rest', async () => {
-    const { user } = await open(SETUP_MEMBER)
+  it('a study of a report states nothing here, and links to the report', async () => {
+    await open(SETUP_MEMBER)
     const whose = screen.getByTestId('whose')
     expect(whose).toHaveTextContent(`This study is part of the report ${SETUP_REPORT}.`)
     expect(within(whose).getByRole('link', { name: `Open Report setup of the report ${SETUP_REPORT}` })).toHaveAttribute('href', `/studies/${SETUP_REPORT}/setup`)
     expect(screen.queryByTestId('roster-authors')).not.toBeInTheDocument()
     expect(screen.queryByTestId('publication')).not.toBeInTheDocument()
-    await user.type(screen.getByRole('textbox', { name: 'Strain designation' }), '(Hsd:Sprague Dawley SD)')
-    await user.click(save())
-    await screen.findByTestId('saved')
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Strain designation' })).toHaveValue('(Hsd:Sprague Dawley SD)'))
+    expect(screen.queryByRole('button', { name: SAVE })).not.toBeInTheDocument()
   })
 })

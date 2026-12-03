@@ -41,12 +41,12 @@ PEOPLE = {"authors": [{"name": "A. Author", "role": "Study Scientist", "affiliat
                           "report_date": "April 2026"}}
 
 
-def test_a_study_alone_states_all_four_and_says_what_is_missing(store):
+def test_a_study_alone_states_the_people_and_publication_and_says_what_is_missing(store):
     view = details_view(STUDY)
     assert view["role"] == "study" and view["whose_say"] is None
-    assert view["parts"] == ["authors", "contributors", "publication", "strain_designation"]
-    assert view["details"] == {"authors": [], "contributors": [], "publication": {},
-                               "strain_designation": ""}
+    # The strain designation is a study fact: stated on Study facts, not here.
+    assert view["parts"] == ["authors", "contributors", "publication"]
+    assert view["details"] == {"authors": [], "contributors": [], "publication": {}}
     assert [m["part"] for m in view["missing"]] == ["authors", "contributors"]
     assert view["stated"] is False and view["earlier_versions"] == 0
     assert view["acts"]["save"] == {"allowed": True, "say": None}
@@ -59,6 +59,9 @@ def test_a_study_alone_states_all_four_and_says_what_is_missing(store):
 
 def test_saving_records_what_is_stated_and_serves_the_lines_the_report_prints(store):
     out = save_details(STUDY, {**PEOPLE, "strain_designation": "(Hsd:Sprague Dawley SD)"})
+    # A strain designation given here is not taken: it is a study fact.
+    assert not json.loads((store / STUDY / "front_matter.json").read_text()).get(
+        "strain_designation")
     assert out["changed"] is True and out["say"] == "Saved. The report prints these from now on."
     view = out["view"]
     assert view["missing"] == [] and view["say"] == "The report's details are stated."
@@ -66,28 +69,29 @@ def test_saving_records_what_is_stated_and_serves_the_lines_the_report_prints(st
     assert {p["label"]: p["value"] for p in view["printed"]["publication"]} == {
         "Report Series Number": "12", "DOI": "10.22427/NIEHS-12",
         "Publication Date": "April 2026"}
-    assert view["details"]["strain_designation"] == "(Hsd:Sprague Dawley SD)"
-    again = save_details(STUDY, {**PEOPLE, "strain_designation": "(Hsd:Sprague Dawley SD)"})
+    assert "strain_designation" not in view["details"]
+    again = save_details(STUDY, PEOPLE)
     assert again["changed"] is False and again["say"].startswith("Nothing was changed")
-    save_details(STUDY, {**PEOPLE, "strain_designation": ""})
+    save_details(STUDY, {**PEOPLE, "authors": []})
     assert details_view(STUDY)["earlier_versions"] == 1
 
 
-def test_a_report_states_the_people_and_each_of_its_studies_its_strain(store):
+def test_a_report_states_the_people_and_a_study_of_it_states_nothing_here(store):
     report = details_view(REPORT)
     assert report["role"] == "report"
     assert report["parts"] == ["authors", "contributors", "publication"]
-    assert "strain_designation" not in report["details"]
     assert [m["id"] for m in report["members"]] == [f"{REPORT}_rat", f"{REPORT}_mouse"]
-    assert "stated on each study's own Report setup page" in report["whose_say"]
+    assert "strain" not in report["whose_say"]
 
     rat = details_view(f"{REPORT}_rat")
     assert rat["role"] == "member" and rat["report"] == REPORT
-    assert rat["parts"] == ["strain_designation"] and rat["missing"] == []
-    # What a study of a report is given beside its strain is not taken.
-    save_details(f"{REPORT}_rat", {**PEOPLE, "strain_designation": "(Hsd:Sprague Dawley SD)"})
-    saved = json.loads((store / f"{REPORT}_rat" / "front_matter.json").read_text())
-    assert saved["authors"] == [] and saved["strain_designation"] == "(Hsd:Sprague Dawley SD)"
+    assert rat["parts"] == [] and rat["missing"] == []
+    assert rat["acts"]["save"]["allowed"] is False
+    assert "the report's Report setup page" in rat["whose_say"]
+    with pytest.raises(StudyRefusal) as refused:
+        save_details(f"{REPORT}_rat", {**PEOPLE, "strain_designation": "(Hsd:Sprague Dawley SD)"})
+    assert refused.value.code == "report_details_are_the_reports"
+    assert not (store / f"{REPORT}_rat" / "front_matter.json").exists()
 
 
 def test_what_is_wrong_is_refused_whole_with_where(store):
@@ -130,6 +134,6 @@ def test_the_routes_answer_and_refuse_in_the_envelope(store, client):
 def test_the_words_address_nobody(store):
     said = " ".join(r.say for r in SETUP_REFUSALS.values())
     view = details_view(REPORT)
-    said += " ".join([view["whose_say"], view["not_built"], view["strain_help"],
+    said += " ".join([view["whose_say"], view["not_built"],
                       *(f["help"] for f in view["person_fields"] + view["publication_fields"])])
     assert not re.search(r"\b(you|your|yours)\b", said, re.I)

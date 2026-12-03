@@ -477,11 +477,11 @@ groups:
         title: Show who wrote the report and how it is published (new interface)
         does: >
           The authors and contributors, the publication details (report
-          number, DOI, date) and the strain designation of the title, as they
-          are on record, with the lines the report prints from them. It says
-          which of them the session states: a report over several studies
-          states the people and the publication details, each of its studies
-          its own strain designation; a published book's content states none.
+          number, DOI, date), as they are on record, with the lines the report
+          prints from them. It says whether the session states them: a report
+          over several studies does, once for all its studies; a study of
+          such a report and a published book's content state none. The strain
+          designation of the title is a study fact, stated with the strain.
         reads: "`front_matter.json`."
         code:
           - ui_api.setup.details_view

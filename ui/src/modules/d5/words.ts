@@ -26,7 +26,6 @@ export const ROSTER_WORDS: Record<Roster, { title: string; one: string; add: str
 export const PUBLICATION_TITLE = 'Publication details'
 export const PUBLICATION_WHY =
   'The report number and the DOI are assigned at publication. Until they are stated the report prints "to be assigned upon publication".'
-export const STRAIN_TITLE = 'Strain designation'
 export const PRINTED_TITLE = 'What the report prints'
 export const PRINTED_WHY =
   'From what is saved, as the Word document lists them. Changes made above show here once they are saved. The Bookshelf view lists the same people by affiliation and contribution.'
