@@ -1237,11 +1237,72 @@ REVIEWED_BMD_NOTE = (
     "product of the BMD modeling approach.")
 
 
+def imputation_footnote(imputed_cells: dict | None, dose_unit: str) -> dict | None:
+    """The imputation footnote of an apical table, or None.
+
+    The BMD/BMDL values come from a modeling dataset in which missing
+    individual values were replaced with the dose-group mean (the study's
+    data leaves them missing; BMDExpress cannot fit a curve with gaps).  Per
+    Auerbach (Weekly Meeting 7, ~00:28) the report footnotes which dose groups
+    that affected.  The marker target is "none": the affected dose groups are
+    named in the text, and the imputation touched the modeling input, not the
+    mean +/- SE shown in the table.
+
+    ``imputed_cells``: {sex: {dose_str: count}} for the table's assay
+    (``integrated["_meta"]["imputed_cells"][assay]``)."""
+    if not imputed_cells:
+        return None
+    affected_doses: set[float] = set()
+    total_imputed = 0
+    for sex_doses in imputed_cells.values():
+        for dose_str, count in sex_doses.items():
+            try:
+                affected_doses.add(float(dose_str))
+            except (TypeError, ValueError):
+                continue
+            total_imputed += count
+    if not affected_doses:
+        return None
+    dose_list = ", ".join(format_dose_label(d, dose_unit) for d in sorted(affected_doses))
+    value_word = "value" if total_imputed == 1 else "values"
+    was_were = "was" if total_imputed == 1 else "were"
+    group_word = "group" if len(affected_doses) == 1 else "groups"
+    return lettered_footnote(
+        f"Benchmark dose modeling used an inferred dataset in which "
+        f"{total_imputed} missing individual {value_word} {was_were} "
+        f"replaced with the dose-group mean (affected dose "
+        f"{group_word}: {dose_list} {dose_unit}).",
+        "imputation",
+        target="none",
+    )
+
+
+def mark_imputed_bmd(entry: dict, stat_row) -> None:
+    """Keep on ``entry`` that its benchmark dose is the study team's and that
+    its analysis ran on filled-in values (``row._imputed``,
+    pipeline.bmd_imputed): data for the pages that follow a table back.
+    Nothing is printed from it; the table's imputation footnote is
+    ``imputation_footnote``."""
+    imputed = (stat_row.get("_imputed") if isinstance(stat_row, dict)
+               else getattr(stat_row, "_imputed", None))
+    if not imputed:
+        return
+    try:
+        float(str(entry.get("bmd")).lstrip("<").strip())
+    except (TypeError, ValueError):
+        return
+    entry["imputed"] = {"count": imputed["count"], "doses": list(imputed["doses"])}
+
+
 def mark_reviewed_bmd(entry: dict, stat_row) -> None:
-    """When the reviewer rejected ``stat_row``'s BMD, put its reviewed BMD and
+    """Keeps on ``entry`` that its benchmark dose rests on filled-in values
+    (``mark_imputed_bmd``), then:
+
+    When the reviewer rejected ``stat_row``'s BMD, put its reviewed BMD and
     BMDL in ``entry``'s cells and point both at the reviewed-BMD note
     (``reviewed_bmd_footnotes`` adds it).  Only a cell that would print UREP:
     one the builder's own rules leave ND (the statistical gate) stays ND."""
+    mark_imputed_bmd(entry, stat_row)
     urep = (stat_row.get("_urep") if isinstance(stat_row, dict)
             else getattr(stat_row, "_urep", None))
     if not urep or entry.get("bmd") != "UREP":

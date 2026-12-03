@@ -62,6 +62,7 @@ from tables.table_builder_common import (
     attach_n_row_marker_refs,
     roster_sidecars,
     add_marker_ref,
+    imputation_footnote,
     mark_reviewed_bmd,
     reviewed_bmd_footnotes,
     excluded_by_endpoint,
@@ -233,6 +234,7 @@ def build_organ_weight_table_from_sidecar(
     sex_allow: list[str] | None = None,
     method=None,
     bmrs: list[dict] | None = None,
+    imputed_cells: dict | None = None,
 ) -> dict:
     """
     Build NIEHS Table 3 (Organ Weights) from sidecar + NTP stats.
@@ -717,6 +719,11 @@ def build_organ_weight_table_from_sidecar(
     for row, dose, n, reasons in excluded_cells:
         note_excluded_cell(footnotes, row, dose, n, reasons)
 
+    # The imputation footnote, as on the clinical pathology tables: the
+    # benchmark doses were modeled on a dataset with filled-in values.
+    note = imputation_footnote(imputed_cells, dose_unit)
+    if note:
+        footnotes.append(note)
     # A BMD the reviewer rejected prints with its note (mark_reviewed_bmd).
     footnotes.extend(reviewed_bmd_footnotes(serialized))
     finalize_footnotes(footnotes, serialized)
