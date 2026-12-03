@@ -236,12 +236,23 @@ def stated(dtxsid: str) -> dict | None:
     return statement if isinstance(statement, dict) else None
 
 
-def record(dtxsid: str, sections, *, by: str = "person") -> dict:
-    """State which sections the study's report has.  Returns the statement."""
+def from_workbook(dtxsid: str) -> dict | None:
+    """``{file, study}`` when the statement came from a report definition
+    workbook (pipeline.report_definition_file), else None."""
+    source = (stated(dtxsid) or {}).get("source")
+    return source if isinstance(source, dict) and source.get("file") else None
+
+
+def record(dtxsid: str, sections, *, by: str = "person", source: dict | None = None) -> dict:
+    """State which sections the study's report has.  ``source``: the workbook
+    the statement came from and the study it was brought in with
+    (``{file, study}``).  Returns the statement."""
     from common.clock import now_iso
 
     statement = {"sections": check(sections), "layout": layout_name(),
                  "recorded_at": now_iso(), "by": by}
+    if source:
+        statement["source"] = source
     path = path_of(name_of(dtxsid))
     path.write_text(json.dumps(statement, indent=2) + "\n", encoding="utf-8")
     return statement

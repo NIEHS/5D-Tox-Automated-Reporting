@@ -1052,6 +1052,15 @@ def fingerprint_xlsx(
         fp.endpoint_names = [f"{k}={v}" for k, v in sorted(facts.items())]
         return fp
 
+    # --- The report definition workbook (report_definition) ---
+    # Which sections the report has, stated in a file.  Recognized by its
+    # sheet, never by its name.  It is no data: nothing is combined from it,
+    # so it has no "endpoint_names" (a dataset is not built from it).
+    from .report_definition import DATA_TYPE as _DEFINITION, is_report_definition_file
+    if is_report_definition_file(path):
+        fp.platform, fp.data_type = None, _DEFINITION
+        return fp
+
     file_size = os.path.getsize(path) if os.path.exists(path) else 0
     fp.platform, fp.data_type = detect_platform_and_type(filename, "xlsx", file_size)
 

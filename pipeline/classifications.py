@@ -56,6 +56,7 @@ READ_FOR_ITSELF = {
     "removal_reasons": "why each animal left the study",
     "excluded_values": "the values left out of the analysis",
     "study_facts": "the study facts no data file records",
+    "report_definition": "which sections the report has",
     "efdr_null": "a synthetic-null analysis, from which the empirical false discovery rate is counted",
     "inhaled_dose": "the theoretical inhaled dose of each exposure group",
     "tissue_concentration": "a summary of blood and tissue concentrations, kept for comparison",

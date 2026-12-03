@@ -234,6 +234,12 @@ def state_report_definition(dtxsid: str, sections, store=None) -> dict:
         raise StudyRefusal("definition_is_the_reports",
                            f"{dtxsid} is a study of the report {report}, which states the "
                            "definition", 409, {"id": dtxsid, "parent": report})
+    held = sd.from_workbook(dtxsid)
+    if held:
+        raise StudyRefusal("definition_from_workbook",
+                           f"{dtxsid}'s definition is stated by {held['file']}", 409,
+                           {"id": dtxsid, "file": held["file"],
+                            "study": held.get("study") or dtxsid})
     pin = dp.read_pin(dtxsid)
     if pin and pin.get("mode") == dp.FIXED:
         raise StudyRefusal("definition_fixed",
