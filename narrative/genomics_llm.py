@@ -520,6 +520,8 @@ Return ONLY valid JSON, no markdown formatting."""
                 existing["gene_set_narrative"] = gs_narr
                 existing["gene_narrative"] = gene_narr
                 existing["model_used"] = chosen_model
+                # The prompt, as sent, kept with the text it produced.
+                existing["prompt"] = {"system": system, "user": prompt}
                 existing["unresolved_citations"] = unresolved_citations
                 # Ensure the stratum's reference pool is present even when the
                 # enrichment context was a cache hit (so the pool wasn't written

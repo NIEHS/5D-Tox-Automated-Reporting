@@ -1258,6 +1258,8 @@ async def _get_methods(ctx):
 
     report_dict["section_key"] = "methods"
     report_dict["model_used"] = "claude-sonnet-4-6"
+    # The prompt, as sent, kept with the text it produced.
+    report_dict["prompt"] = {"system": system, "user": prompt}
 
     _save_cache(dtxsid, "methods", methods_hash, report_dict)
     ctx.methods_result = report_dict

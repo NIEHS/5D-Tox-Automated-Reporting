@@ -148,8 +148,11 @@ def load_definition(name: str, _seen: tuple[str, ...] = ()) -> dict | list:
     template comes back as read.  Composed once and kept while the files of
     the chain are unchanged (kept_while_unchanged); each call returns its own
     copy."""
+    # A definition created for a study is kept in the study store: the store
+    # is part of what names it (another store may hold the same study id).
+    import common.paths
     return kept_while_unchanged(
-        ("definition", str(_templates_dir()), name, _seen),
+        ("definition", str(_templates_dir()), str(common.paths.SESSIONS_DIR), name, _seen),
         lambda read: _compose(name, _seen, read))
 
 
