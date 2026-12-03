@@ -123,16 +123,27 @@ def _file_row(session: Path, filename: str, fp: dict, fps: dict | None = None) -
                 "assay": own["assay"], "data_type": fp.get("data_type"), "sexes": [],
                 "animals": own["animals"], "dose_groups": own["dose_groups"],
                 "dose_unit": fp.get("dose_unit"), "converted_from": None}
+    converted = _converted_from(session, filename, fp)
+    animals = len(fp.get("animal_ids") or [])
+    # What a text file is, by what is recorded of it: a table the application
+    # converted from a workbook, a table of per-animal (or per-sample) values
+    # the package supplied, or an export of results with no such values.
+    recognized = None
+    if fp.get("file_type") in ("txt", "csv") and fp.get("data_type") in ("tox_study",
+                                                                         "gene_expression"):
+        recognized = ("Converted table" if converted else
+                      "Data table" if animals else "Results export")
     return {
         "filename": filename,
         "file_type": fp.get("file_type"),
+        "recognized_say": recognized,
         "assay": fp.get("platform"),
         "data_type": fp.get("data_type"),
         "sexes": list(fp.get("sexes") or []),
-        "animals": len(fp.get("animal_ids") or []),
+        "animals": animals,
         "dose_groups": list(fp.get("dose_groups") or []),
         "dose_unit": fp.get("dose_unit"),
-        "converted_from": _converted_from(session, filename, fp),
+        "converted_from": converted,
     }
 
 

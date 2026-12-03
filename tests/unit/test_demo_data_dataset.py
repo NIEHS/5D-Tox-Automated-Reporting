@@ -132,7 +132,16 @@ def test_before_combining_the_files_and_each_assays_chain_are_shown(study):
     assert files[WORKBOOK] | {"converted_from": None} == {
         "filename": WORKBOOK, "file_type": "xlsx", "assay": "Clinical Chemistry",
         "data_type": "tox_study", "sexes": ["Male"], "animals": 3,
-        "dose_groups": [0.0, 10.0], "dose_unit": "ppm", "converted_from": None}
+        "dose_groups": [0.0, 10.0], "dose_unit": "ppm", "converted_from": None,
+        "recognized_say": None}
+    # A text file is worded by what is recorded of it: converted by the
+    # application, a table of per-animal values, or an export of results.
+    assert files[TABLE]["recognized_say"] == "Converted table"
+    from ui_api.dataset import _file_row
+    supplied = {"file_type": "txt", "data_type": "gene_expression", "animal_ids": ["a", "b"]}
+    assert _file_row(study, "Expression_Data.txt", supplied)["recognized_say"] == "Data table"
+    export = _file_row(study, "GO_Results.txt", supplied | {"animal_ids": []})
+    assert (export["recognized_say"], export["animals"]) == ("Results export", 0)
     # The table's sidecar names the workbook it was converted from.
     assert files[TABLE]["converted_from"] == {"filename": WORKBOOK, "recorded_in": "sidecar"}
     assays = {a["key"]: a for a in out["assays"]}

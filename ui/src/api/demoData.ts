@@ -39,7 +39,10 @@ export interface DatasetFile {
   assay: string | null
   data_type: string | null
   sexes: string[]
+  /** 0: the file holds no per-animal values; null: not known */
   animals: number | null
+  /** what a text file is, in words, when the backend can tell */
+  recognized_say?: string | null
   dose_groups: number[]
   dose_unit: string | null
   converted_from: ConvertedFrom | null

@@ -46,11 +46,11 @@ function FilesTable({ files }: { files: DatasetFile[] }) {
       dataSource={files}
       columns={[
         { title: 'File', key: 'file', render: (_, f) => <FileName name={f.filename} /> },
-        { title: 'Recognized as', key: 'type', render: (_, f) => fileTypeWords(f.file_type, f.data_type) },
+        { title: 'Recognized as', key: 'type', render: (_, f) => f.recognized_say ?? fileTypeWords(f.file_type, f.data_type) },
         { title: 'Assay', key: 'assay', render: (_, f) => f.assay ?? <Typography.Text type="secondary">none</Typography.Text> },
         { title: 'Kind of data', key: 'data', render: (_, f) => dataTypeWords(f.data_type) },
         { title: 'Sexes', key: 'sexes', render: (_, f) => f.sexes.join(', ') },
-        { title: 'Animals', key: 'animals', align: 'right', render: (_, f) => f.animals ?? NOT_RECORDED },
+        { title: 'Animals', key: 'animals', align: 'right', render: (_, f) => (f.animals == null ? NOT_RECORDED : f.animals === 0 ? <Typography.Text type="secondary">none</Typography.Text> : f.animals) },
         { title: 'Dose groups', key: 'doses', render: (_, f) => doseWords(f.dose_groups, f.dose_unit) },
       ]}
     />
