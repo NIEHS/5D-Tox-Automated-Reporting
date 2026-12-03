@@ -104,6 +104,24 @@ def require_classify(dtxsid: str, store=None) -> None:
     require(dtxsid, Action.CONFIRM_CLASSIFICATION, store)
 
 
+def state_bmd_analyses(dtxsid: str, filename: str, study_number: str | None, store) -> dict:
+    """A person's statement of which study's analyses a project of benchmark
+    dose analyses holds for this study (pipeline.bmd_analyses.state; None
+    withdraws it). Gated like saying what a file is. Nothing is combined from
+    such a project, so nothing computed changes."""
+    from pipeline import bmd_analyses
+    from pipeline.pool_fingerprints import recorded_fingerprints
+    from safeguards.refusals import StudyRefusal
+
+    require(dtxsid, Action.CONFIRM_CLASSIFICATION, store)
+    fps = {str(i): fp for i, fp in enumerate(recorded_fingerprints(dtxsid))}
+    try:
+        return bmd_analyses.state(store.session_dir(dtxsid), filename, study_number, fps)
+    except ValueError as bad:
+        raise StudyRefusal("bmd_analyses_choice_invalid", str(bad), 422,
+                           {"id": dtxsid, "file": filename, "why": str(bad)}) from None
+
+
 # --- the dataset --------------------------------------------------------------
 
 def integrate_step(dtxsid: str, identity: dict | None, store) -> dict:
