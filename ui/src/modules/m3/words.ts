@@ -29,6 +29,7 @@ const DATA_TYPES: Record<string, string> = {
   gene_expression: 'Gene expression',
   removal_reasons: 'Removal reasons',
   excluded_values: 'Values left out of the analysis',
+  bmd_analyses: 'The study team\u2019s benchmark dose analyses',
 }
 
 export const LEFT_OUT_TITLE = 'Values left out of the analysis'

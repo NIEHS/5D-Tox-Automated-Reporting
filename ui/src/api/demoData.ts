@@ -39,7 +39,7 @@ export interface DatasetFile {
   assay: string | null
   data_type: string | null
   sexes: string[]
-  animals: number
+  animals: number | null
   dose_groups: number[]
   dose_unit: string | null
   converted_from: ConvertedFrom | null

@@ -92,7 +92,37 @@ def _converted_from(session: Path, filename: str, fp: dict) -> dict | None:
     return None
 
 
-def _file_row(session: Path, filename: str, fp: dict) -> dict:
+def _team_project_row(session: Path, filename: str, fp: dict, fps: dict) -> dict:
+    """What the files table says of a project of the study team's benchmark
+    dose analyses: the animals and dose groups of its analyses of THIS study
+    (the file holds other studies' too), and the kinds of data they are of.
+    Read from the file's kept export; empty when there is none or when which
+    analyses are this study's is not settled."""
+    from bmdx_pipe import bm2_cache, team_analyses
+    from pipeline import bmd_analyses
+
+    held = bmd_analyses.read(fp, fps, session)
+    animals: set[str] = set()
+    doses: set[float] = set()
+    if held["chosen"]:
+        try:
+            project = bm2_cache.get_json(str((session / "files" / filename).resolve()))
+        except Exception:
+            project = None
+        for analysis in team_analyses.results(project, held["chosen"]):
+            animals.update(analysis["animals"])
+            doses.update(d for d in analysis["doses"] if d is not None)
+    return {"assay": ", ".join(held["kinds"]) or None, "animals": len(animals) or None,
+            "dose_groups": sorted(doses)}
+
+
+def _file_row(session: Path, filename: str, fp: dict, fps: dict | None = None) -> dict:
+    if fp.get("data_type") == "bmd_analyses" and fp.get("bm2_analyses"):
+        own = _team_project_row(session, filename, fp, fps or {})
+        return {"filename": filename, "file_type": fp.get("file_type"),
+                "assay": own["assay"], "data_type": fp.get("data_type"), "sexes": [],
+                "animals": own["animals"], "dose_groups": own["dose_groups"],
+                "dose_unit": fp.get("dose_unit"), "converted_from": None}
     return {
         "filename": filename,
         "file_type": fp.get("file_type"),
@@ -378,7 +408,7 @@ def study_dataset(dtxsid: str) -> dict:
     out: dict = {
         "id": dtxsid,
         "files_checked": (session / "validation_report.json").is_file(),
-        "files": [_file_row(session, name, fp) for name, fp in fps.items()],
+        "files": [_file_row(session, name, fp, fps) for name, fp in fps.items()],
         "assays": _assays(session, fps, digest["source_files"] if digest else None),
         "left_out": _left_out(session),
         "integrated": digest is not None,
