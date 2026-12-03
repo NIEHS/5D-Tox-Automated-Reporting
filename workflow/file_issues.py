@@ -200,6 +200,26 @@ ISSUES: dict[str, Words] = {
             "study's statement.",
         what_to_do="Remove the one that is not this study's.",
         group="fix"),
+    # --- the report definition workbook (pipeline.report_definition_file) ------
+    "report_definition_stated": Words(
+        say="{message}",
+        group="expected"),
+    "report_definition_unreadable": Words(
+        say="The report definition in {files} cannot be taken as it is: {message}",
+        what_to_do="Correct the workbook and bring it in again. Until then the "
+                   "report has no statement from it.",
+        group="fix"),
+    "several_report_definition_files": Words(
+        say="{files} are both report definition workbooks. Only one can state "
+            "the report's definition.",
+        what_to_do="Remove the one that is not this report's.",
+        group="fix"),
+    "report_definition_conflicts": Words(
+        say="The report definition in {files} cannot be taken: {message}",
+        what_to_do="Make the workbooks of the report's studies say the same, or "
+                   "remove one; a report fixed on its definition is set to follow "
+                   "it first.",
+        group="fix"),
     # --- the synthetic-null analyses behind the eFDR (pipeline.efdr_files) -----
     "efdr_null_found": Words(
         say="{message}",

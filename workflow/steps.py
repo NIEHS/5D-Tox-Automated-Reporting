@@ -272,6 +272,13 @@ def validate_step(dtxsid: str, store: PoolStore) -> dict:
         fps, store.session_dir(dtxsid))
     study_facts.apply(dtxsid, fps, store)
 
+    # The report definition workbook: which sections the report has, stated
+    # in a file. Checked and taken the same way.
+    from pipeline import report_definition_file
+    report_dict["issues"] = report_dict["issues"] + report_definition_file.check(
+        fps, dtxsid, store.session_dir(dtxsid))
+    report_definition_file.apply(dtxsid, fps, store)
+
     # The synthetic-null analyses behind the eFDR: read for themselves, never
     # combined.  After the study facts, whose statement may name the species.
     from pipeline import efdr_files
