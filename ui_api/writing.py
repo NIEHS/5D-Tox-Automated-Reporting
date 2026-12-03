@@ -717,7 +717,8 @@ def writing_part(dtxsid: str, part: str) -> dict:
     if part == "background":
         if is_member:
             raise missing("the Background is the report's")
-        return _background_part(dtxsid, session, titles.get("background"))
+        return _with_sources(_background_part(dtxsid, session, titles.get("background")),
+                             dtxsid, session, part)
     if is_report:
         raise missing("a report's other parts are its studies'")
     if part == "methods":
@@ -730,5 +731,14 @@ def writing_part(dtxsid: str, part: str) -> dict:
         return _summary_part(dtxsid, session, titles.get("summary"))
     for key, organ, sex in interpretation_keys(session):
         if key == part:
-            return _interpretation_part(dtxsid, session, key, organ, sex)
+            return _with_sources(_interpretation_part(dtxsid, session, key, organ, sex),
+                                 dtxsid, session, part)
     raise missing("no such part")
+
+
+def _with_sources(answer: dict, dtxsid: str, session: Path, part: str) -> dict:
+    """A part's answer with the sources recorded with it: each with the
+    sentences of the part that cite it and, for a paper, what the knowledge
+    base extracted from it (ui_api.writing_references.part_sources)."""
+    from ui_api.writing_references import part_sources
+    return {**answer, "sources": part_sources(dtxsid, session, part)}

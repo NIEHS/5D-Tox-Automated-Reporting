@@ -574,3 +574,50 @@ def test_a_text_written_with_its_prompt_kept_shows_it_as_sent(store):
     parts = {p["key"]: p for p in writing_overview(REPORT)["studies"][0]["parts"]}
     for key in ("methods", "bmd_summary", "genomics_liver_male"):
         assert parts[key]["recorded"]["prompt"] == "as_sent", key
+
+
+# -- the sources recorded with the written parts (2026-12-03) ----------------
+
+def test_the_recorded_sources_are_served_before_any_check(store, kb):
+    from ui_api.writing_references import references
+
+    out = references(REPORT)
+    assert out["printed"]["state"] == "not_checked" and out["entries"] == []
+    recorded = out["recorded"]
+    background, papers = recorded["groups"]
+    assert recorded["count"] == 4 and background["key"] == "background"
+    one, two = background["entries"]
+    assert one["entry"].startswith("PubChem Compound 1") and one["n"] is None
+    assert one["cited_in"][0]["part"] == "background"
+    assert one["cited_in"][0]["sentences"] == [
+        "Testane is a solvent [1].", "It is a liver toxicant [1, 2]."]
+    assert two["cited_in"][0]["sentences"] == ["It is a liver toxicant [1, 2]."]
+
+    assert papers["title"].endswith("rat study") and papers["cited"] == 2
+    a, b = papers["entries"]
+    assert a["title"] == "Nrf2 in the liver" and a["genes"] == ["NFE2L2"]
+    assert a["statements"] == ["Nrf2 protects the liver.", "Nrf2 induces NQO1."]
+    assert a["cited_in"] == [{
+        "part": "genomics_liver_male", "part_title": "Gene-level interpretation: liver, male",
+        "study": "rat", "study_id": STUDY,
+        "sentences": ["Nrf2 was activated [P1].", "Oxidative stress followed [P1, P2]."]}]
+    assert b["statements"] == [] and b["cited"] == 2          # a paper with nothing extracted
+
+    # A study of the report has its own papers, and no Background of its own.
+    own = references(STUDY)["recorded"]
+    assert [g["key"] for g in own["groups"]] == [f"papers-{STUDY}"]
+
+
+def test_a_part_shows_its_own_sources_with_where_it_cites_each(store, kb):
+    from ui_api.writing import writing_part
+
+    background = writing_part(REPORT, "background")["sources"]
+    assert background["cited"] == 2 and len(background["entries"]) == 2
+    assert background["entries"][0]["cited_in"][0]["sentences"][0] == "Testane is a solvent [1]."
+
+    papers = writing_part(STUDY, "genomics_liver_male")["sources"]
+    assert [e["title"] for e in papers["entries"]] == ["Nrf2 in the liver", "Heme oxygenase"]
+    assert papers["entries"][0]["statements"] == ["Nrf2 protects the liver.", "Nrf2 induces NQO1."]
+    assert papers["entries"][1]["cited_in"][0]["sentences"] == [
+        "Oxidative stress followed [P1, P2].", "HMOX1 rose [P2]."]
+    assert "sources" not in writing_part(STUDY, "methods")

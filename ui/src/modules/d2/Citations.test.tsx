@@ -1,5 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
+import { HttpResponse, http } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { server } from '../../api/mocks/node'
 import { DEMO_FINISHED, DEMO_FINISHED_RAT, DEMO_LIVE, DEMO_REFERENCES } from '../../api/mocks/fixtures/demo-writing'
 import { entryRow, openWriting } from './testing'
 
@@ -113,5 +115,63 @@ describe('the Citations tab', () => {
     expect(screen.queryByTestId('printed-check')).toBeNull()
     expect(screen.queryByTestId('reference-list')).toBeNull()
     expect(screen.getByTestId('check')).toHaveTextContent(DEMO_REFERENCES[DEMO_FINISHED_RAT]!.check.say)
+  })
+
+  it('shows the sources recorded with the written parts before any check: behind a control, each with its statements and where it is cited', async () => {
+    const blank = {
+      n: null, slug: null, listed: false, why_not_listed: null, study: null, study_id: DEMO_LIVE, entry: null, text: null,
+      url: null, title: null, year: null, venue: null, doi: null, genes: [], knowledge_base: null, checked: null, cited: 0,
+      cited_in: [], statements: null,
+    }
+    const recorded = {
+      say: 'The sources recorded with the written parts, whether or not the report was checked.',
+      count: 2,
+      groups: [
+        {
+          key: 'background',
+          title: "The Background's sources",
+          cited: 1,
+          entries: [
+            {
+              ...blank, kind: 'background_source', slug: 'background-1', entry: 'PubChem compound summary.', title: 'PubChem compound summary',
+              cited: 1,
+              cited_in: [{ part: 'background', part_title: 'Background', study: null, study_id: DEMO_LIVE, sentences: ['It is a solvent [1].'] }],
+            },
+          ],
+        },
+        {
+          key: 'papers-x',
+          title: 'The papers offered to the gene-level interpretations, rat study',
+          cited: 1,
+          entries: [
+            {
+              ...blank, kind: 'paper', slug: 'p1', title: 'Nrf2 in the liver', year: 2021, venue: 'Tox Sci', knowledge_base: 'kb-test',
+              cited: 1, statements: ['Nrf2 protects the liver.'],
+              cited_in: [
+                { part: 'genomics_liver_male', part_title: 'Gene-level interpretation: liver, male', study: 'rat', study_id: `${DEMO_LIVE}_rat`, sentences: ['Nrf2 was activated [P1].'] },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+    server.use(
+      http.get(`/api/v2/studies/${DEMO_LIVE}/references`, () => HttpResponse.json({ ...DEMO_REFERENCES[DEMO_LIVE]!, recorded })),
+    )
+    const { user } = await openWriting(DEMO_LIVE, '?tab=citations')
+    const card = within(await screen.findByTestId('recorded-sources'))
+    // nothing is listed until the control is opened
+    expect(card.queryByText('Nrf2 in the liver')).toBeNull()
+    await user.click(card.getByTestId('recorded-papers-x'))
+    await user.click(await card.findByText('Nrf2 in the liver'))
+    expect(await card.findByText('Nrf2 protects the liver.')).toBeInTheDocument()
+    expect(card.getByText('Nrf2 was activated [P1].')).toBeInTheDocument()
+    expect(card.getByRole('link', { name: 'Open this part' })).toHaveAttribute(
+      'href',
+      `/studies/${DEMO_LIVE}_rat/writing?part=genomics_liver_male`,
+    )
+    await user.click(card.getByTestId('recorded-background'))
+    await user.click(await card.findByText('PubChem compound summary'))
+    expect(await card.findByText('It is a solvent [1].')).toBeInTheDocument()
   })
 })

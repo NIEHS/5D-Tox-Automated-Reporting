@@ -33,6 +33,7 @@ Reading has no side effects.
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 
 from ui_api.writing import (
@@ -190,6 +191,164 @@ def _entry(dtxsid: str, source: dict, statements: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# The sources recorded with the written parts
+# ---------------------------------------------------------------------------
+
+RECORDED_SAY = ("The sources recorded with the written parts, whether or not the report's "
+                "citations were checked: the sources gathered for the Background, and the "
+                "papers of the knowledge base offered to each gene-level interpretation. "
+                "Each shows the sentences that cite it, as the writer wrote them, and for a "
+                "paper the statements the knowledge base extracted from it. They carry no "
+                "numbers: the report's numbers follow from what it prints, at the check.")
+
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
+_NUMBERED = re.compile(r"\[(\d+(?:\s*[,\-–]\s*\d+)*)\]")
+_POOLED = re.compile(r"\[(P\d+(?:\s*,\s*P\d+)*)\]")
+
+
+def _sentences(paragraphs) -> list[str]:
+    return [s.strip() for p in paragraphs or [] if isinstance(p, str)
+            for s in _SENTENCE_END.split(p) if s.strip()]
+
+
+def _blank(dtxsid: str, study: str | None) -> dict:
+    return {"n": None, "slug": None, "listed": False, "why_not_listed": None,
+            "study": study, "study_id": dtxsid, "entry": None, "text": None, "url": None,
+            "title": None, "year": None, "venue": None, "doi": None, "genes": [],
+            "knowledge_base": None, "checked": None, "cited": 0, "cited_in": [],
+            "statements": None}
+
+
+def _background_recorded(dtxsid: str, session: Path) -> list[dict]:
+    """The sources gathered for the Background, each with the sentences of
+    the Background that cite it by its number."""
+    from narrative.sources import _numbers
+
+    section = _json(session / "background.json")
+    if not isinstance(section, dict):
+        return []
+    lines = [l for l in section.get("references") or [] if isinstance(l, str)]
+    records = section.get("sources") if isinstance(section.get("sources"), list) else []
+    citing: dict[int, list[str]] = {}
+    for sentence in _sentences(section.get("paragraphs")):
+        for run in _NUMBERED.findall(sentence):
+            for n in _numbers(run):
+                if sentence not in citing.setdefault(n, []):
+                    citing[n].append(sentence)
+    out = []
+    for i, line in enumerate(lines):
+        match = re.match(r"\s*\[(\d+)\]\s*", line)
+        number = int(match.group(1)) if match else i + 1
+        record = records[i] if i < len(records) and isinstance(records[i], dict) else {}
+        said = citing.get(number, [])
+        out.append({**_blank(dtxsid, None), "kind": "background_source",
+                    "slug": f"background-{number}",
+                    "entry": line[match.end():] if match else line,
+                    "title": record.get("title"), "year": record.get("year"),
+                    "venue": record.get("container"), "url": record.get("url"),
+                    "cited": len(said),
+                    "cited_in": ([{"part": "background", "part_title": "Background",
+                                   "study": None, "study_id": dtxsid, "sentences": said}]
+                                 if said else [])})
+    return out
+
+
+def _papers_recorded(dtxsid: str, session: Path, study: str | None,
+                     only: str | None = None) -> list[dict]:
+    """The papers offered to a study's gene-level interpretations, each once,
+    with the sentences of each interpretation that cite it."""
+    from ui_api.writing import _paragraphs, interpretation_keys, interpretation_of
+
+    papers: dict[str, dict] = {}
+    for key, organ, sex in interpretation_keys(session):
+        if only is not None and key != only:
+            continue
+        cache = interpretation_of(session, organ, sex) or {}
+        kb = cache.get("knowledge_base") if isinstance(cache.get("knowledge_base"), dict) else {}
+        sentences = _sentences(_paragraphs(cache.get("gene_set_narrative"))
+                               + _paragraphs(cache.get("gene_narrative")))
+        citing: dict[str, list[str]] = {}
+        for sentence in sentences:
+            for run in _POOLED.findall(sentence):
+                for token in re.split(r"\s*,\s*", run):
+                    if sentence not in citing.setdefault(token, []):
+                        citing[token].append(sentence)
+        for paper in cache.get("reference_pool") or []:
+            if not isinstance(paper, dict) or not paper.get("paper_id"):
+                continue
+            doi = paper.get("doi") or None
+            entry = papers.setdefault(paper["paper_id"], {
+                **_blank(dtxsid, study), "kind": "paper", "slug": paper["paper_id"],
+                "paper_id": paper["paper_id"], "title": paper.get("title"),
+                "year": paper.get("year"), "venue": paper.get("venue"), "doi": doi,
+                "url": f"https://doi.org/{doi}" if doi else None,
+                "knowledge_base": kb.get("name")})
+            entry["genes"] = sorted(set(entry["genes"]) | set(paper.get("genes") or []))
+            said = citing.get(paper.get("token"), [])
+            if said:
+                entry["cited"] += len(said)
+                entry["cited_in"].append({
+                    "part": key, "part_title": interpretation_title(organ, sex),
+                    "study": study, "study_id": dtxsid, "sentences": said})
+    return list(papers.values())
+
+
+def part_sources(dtxsid: str, session: Path, part: str) -> dict | None:
+    """The sources recorded with one written part (the Background, or one
+    gene-level interpretation), each with the sentences of that part that
+    cite it and, for a paper, the knowledge base's statements. None for a
+    part that has no sources of its own."""
+    if part == "background":
+        entries = _background_recorded(dtxsid, session)
+        title = "The sources gathered for the Background"
+    elif part.startswith("genomics_"):
+        entries = _papers_recorded(dtxsid, session, None, only=part)
+        statements = _statements(entries)
+        for paper in entries:
+            paper["statements"] = statements.get((paper["knowledge_base"], paper.pop("paper_id")))
+        title = "The papers offered to the model"
+    else:
+        return None
+    if not entries:
+        return None
+    entries.sort(key=lambda e: e["cited"] == 0)
+    return {"title": title, "cited": sum(1 for e in entries if e["cited"]), "entries": entries}
+
+
+def _recorded(dtxsid: str, session: Path, kind: dict) -> dict:
+    """The sources recorded with the written parts, by where they come from;
+    within each, the cited ones first."""
+    from ui_api.studies import session_exists, session_folder
+
+    groups = []
+    if kind["kind"] != "member":
+        background = _background_recorded(dtxsid, session)
+        if background:
+            groups.append({"key": "background", "title": "The Background's sources",
+                           "entries": background})
+    members = ([(m["id"], m["key"]) for m in kind["relations"]["members"]
+                if session_exists(m["id"])]
+               if kind["kind"] == "report" else [(dtxsid, None)])
+    for sid, key in members:
+        papers = _papers_recorded(sid, session_folder(sid), key)
+        if papers:
+            statements = _statements(papers)
+            for paper in papers:
+                paper["statements"] = statements.get(
+                    (paper["knowledge_base"], paper.pop("paper_id")))
+            groups.append({
+                "key": f"papers-{sid}",
+                "title": ("The papers offered to the gene-level interpretations"
+                          + (f", {key} study" if key else "")),
+                "entries": papers})
+    for group in groups:
+        group["entries"].sort(key=lambda e: e["cited"] == 0)     # stable: cited first
+        group["cited"] = sum(1 for e in group["entries"] if e["cited"])
+    return {"say": RECORDED_SAY, "groups": groups,
+            "count": sum(len(g["entries"]) for g in groups)}
+
+
+# ---------------------------------------------------------------------------
 # The writers' check
 # ---------------------------------------------------------------------------
 
@@ -290,6 +449,7 @@ def references(dtxsid: str) -> dict:
         not_listed = [_entry(dtxsid, s, statements) for s in idle]
 
     untraced = sum(c["untraced"] for c in checks)
+    out["recorded"] = _recorded(dtxsid, session, kind)
     out.update({
         "entries": entries,
         "not_listed": not_listed,

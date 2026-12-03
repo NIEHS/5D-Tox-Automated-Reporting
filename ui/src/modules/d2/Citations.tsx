@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Collapse, Skeleton, Space, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -239,7 +239,7 @@ function keyOf(e: ReferenceEntry): string {
   return e.n !== null ? String(e.n) : (e.slug ?? e.entry ?? '')
 }
 
-function Entry({ e }: { e: ReferenceEntry }) {
+function Entry({ e, recorded }: { e: ReferenceEntry; recorded?: boolean }) {
   const sentences = e.cited_in.reduce((n, c) => n + c.sentences.length, 0)
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }} data-testid={`entry-${keyOf(e)}`}>
@@ -265,7 +265,7 @@ function Entry({ e }: { e: ReferenceEntry }) {
 
       <section aria-label="Sentences that cite it">
         <Typography.Title level={5} style={{ marginTop: 0 }}>
-          Sentences of the printed report that cite it ({sentences})
+          {recorded ? 'Where it is cited, as the writer wrote it' : 'Sentences of the printed report that cite it'} ({sentences})
         </Typography.Title>
         {e.cited_in.length === 0 ? (
           <Typography.Text type="secondary">{NOT_CITED}</Typography.Text>
@@ -308,7 +308,18 @@ function Entry({ e }: { e: ReferenceEntry }) {
   )
 }
 
-function ReferenceList({ entries, label, testid }: { entries: ReferenceEntry[]; label: string; testid: string }) {
+export function ReferenceList({
+  entries,
+  label,
+  testid,
+  recorded,
+}: {
+  entries: ReferenceEntry[]
+  label: string
+  testid: string
+  /** the sources recorded with the written parts: unnumbered, with where the writers cite each */
+  recorded?: boolean
+}) {
   const listed = entries.some((e) => e.listed)
   return (
     <Table<ReferenceEntry>
@@ -321,7 +332,7 @@ function ReferenceList({ entries, label, testid }: { entries: ReferenceEntry[]; 
       onRow={(e) => ({ 'data-entry': keyOf(e) }) as React.HTMLAttributes<HTMLTableRowElement>}
       expandable={{
         expandRowByClick: true,
-        expandedRowRender: (e) => <Entry e={e} />,
+        expandedRowRender: (e) => <Entry e={e} recorded={recorded} />,
       }}
       columns={[
         ...(listed ? [{ title: 'No.', key: 'n', width: 64, render: (_: unknown, e: ReferenceEntry) => (e.n !== null ? `[${e.n}]` : '') }] : []),
@@ -340,7 +351,7 @@ function ReferenceList({ entries, label, testid }: { entries: ReferenceEntry[]; 
           ),
         },
         { title: 'From', key: 'from', width: '20%', render: (_, e) => fromOf(e) },
-        listed
+        listed || recorded
           ? {
               title: 'Cited in',
               key: 'cited',
@@ -446,6 +457,32 @@ export function Citations({ studyId }: { studyId: string }) {
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
             <Typography.Text type="secondary">{NOT_LISTED_SAY}</Typography.Text>
             <ReferenceList entries={data.not_listed} label={NOT_LISTED_TITLE} testid="not-listed-list" />
+          </Space>
+        </Card>
+      )}
+      {data.recorded && data.recorded.groups.length > 0 && (
+        <Card size="small" title={`The sources recorded with the written parts (${data.recorded.count})`} data-testid="recorded-sources">
+          <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+            <Typography.Text type="secondary">{data.recorded.say}</Typography.Text>
+            <Collapse
+              size="small"
+              items={data.recorded.groups.map((g) => ({
+                key: g.key,
+                label: (
+                  <span data-testid={`recorded-${g.key}`}>
+                    {g.title}: {plural(g.entries.length, 'source', 'sources')}, {g.cited} cited. Show them
+                  </span>
+                ),
+                children: (
+                  <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                    <Typography.Text type="secondary">
+                      Choose a source to see the statements taken from it and where it is cited.
+                    </Typography.Text>
+                    <ReferenceList entries={g.entries} label={g.title} testid={`recorded-list-${g.key}`} recorded />
+                  </Space>
+                ),
+              }))}
+            />
           </Space>
         </Card>
       )}

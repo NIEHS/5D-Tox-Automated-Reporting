@@ -16,6 +16,7 @@ import { ItemList } from '../../kit/ItemList'
 import { moduleRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useStudyMutation } from '../../kit/useStudyState'
+import { ReferenceList } from './Citations'
 import { Outside, RecordTag, RecordedText, WrittenByTags } from './marks'
 import { useWritingPart } from './queries'
 import { MODEL_NOT_RECORDED, NOT_WRITTEN_YET, NO_MODEL, SHOW_TEXT, TAKE_RUN, TAKE_RUN_ELSEWHERE, plural } from './words'
@@ -358,6 +359,28 @@ function HowItWasWritten({ part, checkSays, canTake }: { part: PartDetail; check
       )}
 
       {part.citation_check && <CitationCheckBox check={part.citation_check} checkSays={checkSays} />}
+
+      {part.sources && (
+        <Card size="small" title={`${part.sources.title} (${part.sources.entries.length})`} data-testid="part-sources">
+          <Collapse
+            size="small"
+            items={[
+              {
+                key: 'sources',
+                label: `${plural(part.sources.entries.length, 'source', 'sources')}, ${part.sources.cited} cited in this text. Show them`,
+                children: (
+                  <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                    <Typography.Text type="secondary">
+                      Choose a source to see the statements taken from it and where this text cites it.
+                    </Typography.Text>
+                    <ReferenceList entries={part.sources.entries} label={part.sources.title} testid="part-sources-list" recorded />
+                  </Space>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      )}
     </Space>
   )
 }

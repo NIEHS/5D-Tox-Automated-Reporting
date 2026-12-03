@@ -167,6 +167,12 @@ export interface PartDetail extends PartSummary {
   /** an interpretation: the knowledge base recorded with it */
   knowledge_base?: { name: string | null; sha256: string | null } | null
   papers_offered?: PaperOffered[]
+  /**
+   * the sources recorded with this part, each with the sentences of the part
+   * that cite it and, for a paper, the knowledge base's statements; absent
+   * from a backend that predates it, null for a part with none
+   */
+  sources?: { title: string; cited: number; entries: ReferenceEntry[] } | null
   /** the Summary */
   template?: { version: number; in_use_version: number | null }
   unmatched_numbers?: string[] | null
@@ -279,6 +285,16 @@ export interface References {
   /** what the writers cited, against the sources offered to them */
   check: { untraced: number; removed: number; say: string; parts: CheckPart[] }
   knowledge_bases: KnowledgeBaseUsed[]
+  /**
+   * the sources recorded with the written parts, whether or not the report was
+   * checked: unnumbered, each with the sentences that cite it as the writer
+   * wrote them; absent from a backend that predates it
+   */
+  recorded?: {
+    say: string
+    count: number
+    groups: { key: string; title: string; cited: number; entries: ReferenceEntry[] }[]
+  }
 }
 
 export interface TakeRunResult {
