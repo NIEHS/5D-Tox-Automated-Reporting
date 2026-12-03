@@ -60,7 +60,7 @@ function FilesTable({ files }: { files: DatasetFile[] }) {
 /** The study team's benchmark dose analyses, as they were combined with the study's data. */
 function TeamBenchmarkDoses({ records }: { records: TeamAnalyses[] }) {
   if (records.length === 0) return null
-  const dose = (x: number | null) => (x == null ? 'No viable model' : x.toLocaleString('en-US', { maximumSignificantDigits: 4 }))
+  const dose = (x: number | null) => (x == null ? 'None' : x.toLocaleString('en-US', { maximumSignificantDigits: 4 }))
   return (
     <>
       {records.map((record) => (
@@ -82,6 +82,12 @@ function TeamBenchmarkDoses({ records }: { records: TeamAnalyses[] }) {
                 { title: "Named in the team's project", key: 'team', render: (_, r) => r.team_endpoint },
                 { title: 'BMD', key: 'bmd', align: 'right', render: (_, r) => dose(r.bmd) },
                 { title: 'BMDL', key: 'bmdl', align: 'right', render: (_, r) => (r.bmd == null ? '' : dose(r.bmdl)) },
+                {
+                  title: 'How it prints',
+                  key: 'prints',
+                  render: (_, r) =>
+                    r.prints_say ? <Tag color={r.prints === 'viable' ? 'green' : 'gold'}>{r.prints_say}</Tag> : NOT_RECORDED,
+                },
                 {
                   title: 'Values filled in',
                   key: 'imputed',

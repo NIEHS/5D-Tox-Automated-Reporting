@@ -124,6 +124,9 @@ export interface TeamBenchmarkDose {
   imputed_doses: string[]
   /** values that differ from the study's data */
   differing: number
+  /** its class under the study's acceptance rules; null when it cannot be told */
+  prints?: 'viable' | 'NVM' | 'failure' | 'NR' | null | (string & {})
+  prints_say?: string | null
 }
 
 /** One project of the study team's benchmark dose analyses, as it was combined. */

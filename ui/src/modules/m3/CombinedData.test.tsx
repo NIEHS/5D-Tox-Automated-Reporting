@@ -223,8 +223,8 @@ describe('after the files are combined', () => {
       basis: 'workbooks',
       analyses: 1,
       results: [
-        { assay: 'Clinical Chemistry', sex: 'Female', endpoint: 'Cholesterol', team_endpoint: 'Cholesterol', analysis: 'a', bmd: 259.4375, bmdl: 126.152, bmdu: null, imputed: 1, imputed_doses: ['10.0'], differing: 0 },
-        { assay: 'Organ Weight', sex: 'Female', endpoint: 'Liver', team_endpoint: 'Liver Weight Absolute', analysis: 'a', bmd: null, bmdl: null, bmdu: null, imputed: 0, imputed_doses: [], differing: 2 },
+        { assay: 'Clinical Chemistry', sex: 'Female', endpoint: 'Cholesterol', team_endpoint: 'Cholesterol', analysis: 'a', bmd: 259.4375, bmdl: 126.152, bmdu: null, imputed: 1, imputed_doses: ['10.0'], differing: 0, prints: 'viable', prints_say: 'As a benchmark dose' },
+        { assay: 'Organ Weight', sex: 'Female', endpoint: 'Liver', team_endpoint: 'Liver Weight Absolute', analysis: 'a', bmd: null, bmdl: null, bmdu: null, imputed: 0, imputed_doses: [], differing: 2, prints: 'failure', prints_say: 'NVM (no viable model: the analysis gave no result)' },
       ],
       imputed: 1,
       differing: 2,
@@ -238,7 +238,8 @@ describe('after the files are combined', () => {
     expect(cholesterol).toHaveTextContent('259.4')
     expect(cholesterol).toHaveTextContent('1 (dose 10.0)')
     const liver = table.getByText('Liver Weight Absolute').closest('tr') as HTMLElement
-    expect(liver).toHaveTextContent('No viable model')
+    expect(liver).toHaveTextContent('NVM (no viable model: the analysis gave no result)')
+    expect(cholesterol).toHaveTextContent('As a benchmark dose')
     expect(liver).toHaveTextContent('2')
     expect(screen.getByTestId('team-analyses-say')).toHaveTextContent('2 benchmark doses')
     expect(screen.getByTestId('team-analyses-unmatched')).toHaveTextContent('Glucose')

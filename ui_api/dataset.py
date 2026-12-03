@@ -281,7 +281,7 @@ def _digest(dtxsid: str, session: Path) -> dict | None:
                          for assay, key in _COUNTED_FROM.items()},
         "experiments": experiments,
         "own_bmd_analyses": len(results) + sum(len(r.get("analyses") or []) for r in team),
-        "team_analyses": [_team_record(r) for r in team],
+        "team_analyses": [_team_record(r, _dose_ranges(integrated)) for r in team],
     }
     with _DIGEST_LOCK:
         if len(_DIGEST_MEMO) >= _DIGEST_MEMO_MAX:
@@ -290,7 +290,60 @@ def _digest(dtxsid: str, session: Path) -> dict | None:
     return digest
 
 
-def _team_record(record: dict) -> dict:
+def _dose_ranges(integrated: dict) -> dict[str, tuple[float, float]]:
+    """Per experiment, its lowest dose above zero and its highest: what the
+    acceptance rules hold a benchmark dose against."""
+    out = {}
+    for exp in integrated.get("doseResponseExperiments") or []:
+        doses = [t.get("dose") for t in exp.get("treatments") or [] if isinstance(t, dict)]
+        above = [d for d in doses if isinstance(d, (int, float)) and d > 0]
+        if above:
+            out[exp.get("name")] = (min(above), max(above))
+    return out
+
+
+_PRINTS = {
+    "viable": "As a benchmark dose",
+    "NVM": "NVM (no viable model: the fit does not meet the acceptance rules)",
+    "failure": "NVM (no viable model: the analysis gave no result)",
+    "NR": "Not reportable (below a third of the lowest dose)",
+}
+
+
+def _as_printed(dtxsid: str, records: list[dict]) -> list[dict]:
+    """The records with how each benchmark dose prints: its class under the
+    study's acceptance rules (the method the study is pinned to), as the
+    tables and the benchmark dose summary class it."""
+    from bmdx_pipe.apical_report import _classify_bmd_result
+    from pipeline.method_profile import session_method
+
+    try:
+        criteria = session_method(dtxsid).acceptance_criteria()
+    except Exception:
+        criteria = None
+    out = []
+    for record in records:
+        rows = []
+        for r in record["results"]:
+            r = dict(r)
+            low, high = r.pop("_range", None) or (None, None)
+            best = r.pop("_best", None)
+            status = (_classify_bmd_result(r["bmd"], r["bmdl"], low, high, best, criteria)
+                      if criteria is not None and low is not None else None)
+            r["prints"] = status
+            r["prints_say"] = _PRINTS.get(status) if status else None
+            rows.append(r)
+        not_printed = sum(1 for r in rows if r["prints"] not in (None, "viable"))
+        say = record["say"]
+        if not_printed:
+            say += (f" {not_printed} of them "
+                    f"{'does' if not_printed == 1 else 'do'} not print as a benchmark dose "
+                    "under the study's acceptance rules.")
+        out.append({**record, "results": rows, "say": say})
+    return out
+
+
+def _team_record(record: dict, ranges: dict | None = None) -> dict:
     """One project of the study team's benchmark dose analyses, as it was
     combined: each benchmark dose with the study's endpoint it was attached
     to, the values the project filled in, the values that differ, and what
@@ -303,7 +356,9 @@ def _team_record(record: dict) -> dict:
             "team_endpoint": r.get("team_endpoint"), "analysis": r.get("analysis"),
             "bmd": r.get("bmd"), "bmdl": r.get("bmdl"), "bmdu": r.get("bmdu"),
             "imputed": sum(imputed.values()), "imputed_doses": sorted(imputed, key=float),
-            "differing": r.get("differing") or 0})
+            "differing": r.get("differing") or 0,
+            # What the acceptance rules class it by (taken off before serving).
+            "_range": (ranges or {}).get(r.get("experiment")), "_best": r.get("best")})
     imputed = sum(r["imputed"] for r in rows)
     differing = sum(r["differing"] for r in rows)
     unmatched = [{"endpoint": u.get("endpoint"), "analysis": u.get("analysis"),
@@ -429,7 +484,7 @@ def study_dataset(dtxsid: str) -> dict:
             "analyses": digest["own_bmd_analyses"],
             "experiments": [e["name"] for e in experiments if e["own_benchmark_doses"]],
         },
-        team_analyses=digest.get("team_analyses") or [],
+        team_analyses=_as_printed(dtxsid, digest.get("team_analyses") or []),
         accounting=_accounting(session),
     )
     return out

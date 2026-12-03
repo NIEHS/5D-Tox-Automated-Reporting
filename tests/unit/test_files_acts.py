@@ -725,7 +725,7 @@ def test_the_studys_own_workbooks_decide_without_anyone_choosing(client, study):
 
 
 def test_what_was_combined_from_the_teams_project_is_told_in_words():
-    from ui_api.dataset import _team_record
+    from ui_api.dataset import _as_printed, _team_record
 
     told = _team_record({
         "file": PROJECT, "study_number": "108020004", "basis": "workbooks",
@@ -749,3 +749,18 @@ def test_what_was_combined_from_the_teams_project_is_told_in_words():
         {"platform": "Organ Weight", "sex": "Female", "endpoint": "Liver",
          "team_endpoint": "Liver", "bmd": 1.0, "bmdl": 0.5, "imputed": {}, "differing": 0}]})
     assert "None of the values the analysis ran on was filled in" in nothing["say"]
+
+    # How each prints: its class under the study's acceptance rules.
+    raw = {"platform": "Organ Weight", "sex": "Female", "experiment": "ow",
+           "team_endpoint": "x", "imputed": {}, "differing": 0,
+           "best": {"success": "true", "rSquared": 0.9}}
+    ranged = _team_record({"file": PROJECT, "results": [
+        raw | {"endpoint": "Liver", "bmd": 245.5, "bmdl": 163.4},
+        raw | {"endpoint": "Kidney Relative", "bmd": 340.0, "bmdl": 7.0},    # BMD/BMDL > 20
+        raw | {"endpoint": "Heart", "bmd": None, "bmdl": None, "best": None}]},
+        {"ow": (1.0, 800.0)})
+    (shown,) = _as_printed(DTX, [ranged])
+    assert [r["prints"] for r in shown["results"]] == ["viable", "NVM", "failure"]
+    assert shown["results"][0]["prints_say"] == "As a benchmark dose"
+    assert "_range" not in shown["results"][0] and "_best" not in shown["results"][0]
+    assert "2 of them do not print as a benchmark dose" in shown["say"]
