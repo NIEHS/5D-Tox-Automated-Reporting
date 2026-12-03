@@ -5,11 +5,13 @@ non-genomic endpoints, arriving as a BMDExpress project.
 A package's ``…_NonGenomic_….bm2`` holds the team's benchmark dose analyses of
 the body weights, organ weights, clinical chemistry and hematology.  It is not
 one kind of data, and it often holds several studies' analyses at once
-(``bmdx_pipe.bm2_contents``).  The application computes these benchmark doses
-itself from the study's own data, so the project is not combined with
-anything: it is **read for itself and kept for comparison**, the way the
-synthetic-null analyses and the tissue concentration summary are.  Nothing
-has to be said about what it is.
+(``bmdx_pipe.bm2_contents``).  It is read for itself, so nothing has to be
+said about what it is, and **its analyses of this study are combined with the
+study's data** (``bmdx_pipe.team_analyses``, ADR-0042): the team's benchmark
+doses are printed as its analysis gave them, a value the project filled in
+for an animal is counted as imputed, and the application's own fit fills what
+the team did not model and is compared with what it did.  A study without
+such a file is computed by the application alone: the files brought in decide.
 
 What does have to be settled is **which of its analyses are this study's**:
 
@@ -109,13 +111,13 @@ def _count(n: int, one: str, many: str) -> str:
 
 def check(fps: dict, session_dir) -> list[dict]:
     """The file check's findings about each project of several kinds, as
-    ValidationIssue dicts.  None blocks: nothing is combined from the file.
+    ValidationIssue dicts.
 
       bmd_analyses_read       what it holds, which analyses are this study's
                               and which are set aside (information)
       bmd_analyses_unsettled  it holds analyses of studies the study's own
-                              files do not tell apart: a person chooses
-                              (a thing to look at)
+                              files do not tell apart: a person chooses,
+                              and until then nothing can be combined (an error)
     """
     from bmdx_pipe.file_integrator import ValidationIssue
 
@@ -137,8 +139,11 @@ def check(fps: dict, session_dir) -> list[dict]:
                             f"{'another study' if len(others) == 1 else 'other studies'} "
                             f"({', '.join(others)}) "
                             f"{'is' if total - len(mine) == 1 else 'are'} set aside.")
-            message += (" The application computes these benchmark doses itself; the "
-                        "project is kept for comparison and is not combined.")
+            message += (" The analyses of this study are combined with the study's data: "
+                        "each benchmark dose is printed as the team's analysis gave it, a "
+                        "value the project filled in for an animal is counted as imputed, "
+                        "and the application's own fit fills what the team did not model "
+                        "and is compared with what it did.")
             issues.append(ValidationIssue(
                 severity="info", platform=PLATFORM, issue_type="bmd_analyses_read",
                 message=message, files_involved=[fid],
@@ -151,15 +156,28 @@ def check(fps: dict, session_dir) -> list[dict]:
                    f"analyses is under" if own else
                    "none of the study's own files records a study number")
             issues.append(ValidationIssue(
-                severity="warning", platform=PLATFORM, issue_type="bmd_analyses_unsettled",
+                severity="error", platform=PLATFORM, issue_type="bmd_analyses_unsettled",
                 message=(f"{name} holds the study team's benchmark dose analyses of "
                          f"{_count(len(held['numbers']), 'study', 'studies')} "
                          f"({', '.join(held['numbers']) or 'no study number'}), and {why}. "
-                         f"Which of them are this study's is not settled. The project is "
-                         f"kept for comparison and is not combined."),
+                         f"Which of them are this study's is not settled, so its analyses "
+                         f"cannot be combined with the study's data."),
                 files_involved=[fid],
                 details={"choices": held["choices"], "own_numbers": own}))
     return [dataclasses.asdict(i) for i in issues]
+
+
+def to_combine(fps: dict, session_dir) -> list[dict]:
+    """The projects whose analyses of this study are combined with the
+    study's data: [{filename, study_number, basis}], by file name.  A project
+    that is not settled is not among them (the file check stops on it)."""
+    out = []
+    for fid, name in sorted(analysis_files(fps).items(), key=lambda kv: str(kv[1])):
+        held = read(fps[fid], fps, session_dir)
+        if held["chosen"]:
+            out.append({"filename": name, "study_number": held["chosen"],
+                        "basis": held["basis"]})
+    return out
 
 
 def state(session_dir, filename: str, study_number: str | None, fps: dict) -> dict:

@@ -89,8 +89,13 @@ def compute_basis(report: dict | None, precedence: list | None) -> str | None:
         ({"issue_index": c.get("issue_index"), "chosen": name(c.get("chosen_file_id"))}
          for c in (precedence or []) if isinstance(c, dict)),
         key=lambda c: json.dumps(c, sort_keys=True, default=str))
-    blob = json.dumps({"v": _BASIS_VERSION, "files": files, "coverage": coverage,
-                       "choices": choices}, sort_keys=True, default=str)
+    parts = {"v": _BASIS_VERSION, "files": files, "coverage": coverage, "choices": choices}
+    # The study team's projects whose analyses are combined, with the study
+    # number that decides which (a person may state it): present only when
+    # there is one, so a study without such a file keeps the basis it had.
+    if report.get("team_analyses"):
+        parts["team_analyses"] = report["team_analyses"]
+    blob = json.dumps(parts, sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 

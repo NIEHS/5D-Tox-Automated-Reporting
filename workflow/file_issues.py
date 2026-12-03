@@ -227,8 +227,8 @@ ISSUES: dict[str, Words] = {
     "bmd_analyses_unsettled": Words(
         say="{message}",
         what_to_do="Choose which study's analyses are this study's, on the file's "
-                   "row; or remove the file if none is.",
-        group="look"),
+                   "row, and check the files again; or remove the file if none is.",
+        group="fix"),
     # --- the synthetic-null analyses behind the eFDR (pipeline.efdr_files) -----
     "efdr_null_found": Words(
         say="{message}",

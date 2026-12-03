@@ -58,7 +58,7 @@ READ_FOR_ITSELF = {
     "study_facts": "the study facts no data file records",
     "report_definition": "which sections the report has",
     "bmd_analyses": ("the study team's benchmark dose analyses of several kinds of data, "
-                     "kept for comparison"),
+                     "combined with the study's data"),
     "efdr_null": "a synthetic-null analysis, from which the empirical false discovery rate is counted",
     "inhaled_dose": "the theoretical inhaled dose of each exposure group",
     "tissue_concentration": "a summary of blood and tissue concentrations, kept for comparison",

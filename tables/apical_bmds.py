@@ -139,14 +139,30 @@ def parse_bmd_configs(integrated: dict) -> dict[tuple[str, str], dict]:
     at endpoint time by _config_for (assay-family inference).
     """
     out: dict[tuple[str, str], dict] = {}
-    for b in integrated.get("bMDResult") or []:
-        notes = (b.get("analysisInfo") or {}).get("notes") or []
+    for sp, notes in recorded_notes(integrated):
         cfg = _parse_notes(notes)
-        sp = _sex_platform_from_source(cfg["data_source"])
-        if sp is None or cfg["bmr_type"] is None or cfg["bmr_factor"] is None:
+        if cfg["bmr_type"] is None or cfg["bmr_factor"] is None:
             continue
         cfg["bmr_config"] = "bm2_config"
         out[sp] = cfg
+    return out
+
+
+def recorded_notes(integrated: dict | None) -> list[tuple[tuple[str, str], list[str]]]:
+    """((sex, canonical platform), the analysis's notes) for every apical
+    analysis the study's dataset records: a merged project's ``bMDResult``
+    (its Data Source note names the sex and the assay), and the study team's
+    analyses combined with the study's data (``bmdx_pipe.team_analyses``:
+    the record says which sex and assay each covers)."""
+    from bmdx_pipe.team_analyses import notes_by_assay
+    out = []
+    for b in (integrated or {}).get("bMDResult") or []:
+        notes = (b.get("analysisInfo") or {}).get("notes") or []
+        sp = _sex_platform_from_source(_parse_notes(notes)["data_source"])
+        if sp is not None:
+            out.append((sp, notes))
+    for sex, platform, notes in notes_by_assay(integrated):
+        out.append(((str(sex).title(), _canon_platform(platform)), notes))
     return out
 
 
@@ -353,11 +369,8 @@ def apical_bmd_method(integrated: dict | None, method,
     integrated = integrated or {}
     configs = parse_bmd_configs(integrated)
     notes_of = {}
-    for b in integrated.get("bMDResult") or []:
-        notes = (b.get("analysisInfo") or {}).get("notes") or []
-        sp = _sex_platform_from_source(_parse_notes(notes)["data_source"])
-        if sp is not None:
-            notes_of.setdefault(sp, notes)
+    for sp, notes in recorded_notes(integrated):
+        notes_of.setdefault(sp, notes)
 
     groups: dict[str, dict] = {}
     for platform, sexes in platform_sexes.items():
