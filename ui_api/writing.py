@@ -360,17 +360,95 @@ def _results_summary(dtxsid: str) -> dict:
             "recorded": None}
 
 
+#: A section the report prints no table for, whose findings a group's
+#: paragraphs word: the clinical observations' incidence is given to the
+#: "Animal Condition, Body Weights, and Organ Weights" paragraphs
+#: (pipeline.process_integrated, generate_apical_narrative).
+_WORDED_IN = {"Clinical Observations": "animal_condition"}
+
+
+def _own_sentences(section: dict) -> list[str]:
+    narrative = section.get("narrative")
+    return ([narrative] if isinstance(narrative, str) else
+            [p for p in narrative or [] if isinstance(p, str)])
+
+
+def _result_groups(dtxsid: str) -> list[dict]:
+    """The paragraphs the report prints over several tables, in the report's
+    order, each with the platforms of the tables under it:
+    ``[{key, title, paragraphs, platforms}]``. The report words the body
+    weights, the organ weights and the clinical observations in one group of
+    paragraphs, and the clinical pathology in another
+    (rendering.report_data_overlays.load_group_narratives, the accessor the
+    renderers read); which tables stand under which is the report's tree.
+    [] when the tree cannot be built or the study has no such paragraphs."""
+    from document_model.document_tree import walk_tree
+    from document_model.view_config import build_view_tree
+    from rendering.report_data_overlays import load_group_narratives
+
+    worded = load_group_narratives(session_of(dtxsid))
+    if not worded:
+        return []
+    try:
+        tree = build_view_tree(dtxsid, "")
+    except Exception as exc:  # noqa: BLE001 — the tables are then listed one by one
+        logger.warning("Results of %s not grouped as printed: %s", dtxsid, exc)
+        return []
+    groups: list[dict] = []
+
+    def see(node) -> None:
+        key = getattr(node, "narrative_key", None)
+        if node.node_type != "narrative+tables" or key not in worded:
+            return
+        if any(g["key"] == key for g in groups):
+            return
+        groups.append({"key": key, "title": worded[key].get("title") or node.title or key,
+                       "paragraphs": list(worded[key]["paragraphs"]),
+                       "platforms": [c.platform for c in node.children or []
+                                     if getattr(c, "platform", None)]})
+    walk_tree(tree, see)
+    return groups
+
+
+def sentences_printed_with(dtxsid: str, key: str) -> list[str]:
+    """The sentences the report prints with a results table: the paragraphs
+    of the group it stands under, else the table's own."""
+    section = _sections(dtxsid).get(key) or {}
+    for group in _result_groups(dtxsid):
+        if section.get("platform") in group["platforms"]:
+            return group["paragraphs"]
+    return _own_sentences(section)
+
+
 def _results_part(dtxsid: str) -> dict:
     out = _results_summary(dtxsid)
     tables = _result_sections(dtxsid)
-    blocks = []
+    groups = _result_groups(dtxsid)
+    blocks, placed = [], set()
+    for group in groups:
+        under = [(k, s) for platform in group["platforms"] for k, s in tables
+                 if s.get("platform") == platform]
+        also = [(k, s) for k, s in tables if _WORDED_IN.get(s.get("platform")) == group["key"]
+                and s.get("platform") not in group["platforms"]]
+        placed |= {k for k, _ in under} | {k for k, _ in also}
+        blocks.append({
+            "key": f"group:{group['key']}", "heading": group["title"], "written_by": DATA,
+            "caption": None, "paragraphs": group["paragraphs"],
+            "tables": [{"key": k, "heading": s.get("title") or k, "caption": s.get("caption")}
+                       for k, s in under],
+            "also": [{"key": k, "heading": s.get("title") or k,
+                      "say": "The report prints no table for it. Its findings are worded "
+                             "in the paragraphs above."} for k, s in also]})
     for key, section in tables:
-        narrative = section.get("narrative")
-        paragraphs = ([narrative] if isinstance(narrative, str) else
-                      [p for p in narrative or [] if isinstance(p, str)])
+        if key in placed:
+            continue
         blocks.append({"key": key, "heading": section.get("title") or key, "written_by": DATA,
-                       "caption": section.get("caption"), "paragraphs": paragraphs})
-    return {**out, "text": blocks, "given": [],
+                       "caption": section.get("caption"), "paragraphs": _own_sentences(section)})
+    return {**out, "text": blocks,
+            "text_say": ("The sentences are shown as the report prints them: one group of "
+                         "paragraphs over the tables it words, with each table beneath it."
+                         if groups else None),
+            "given": [],
             "say": None if tables else "No results tables yet: they are built when the "
                                        "study is processed."}
 

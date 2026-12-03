@@ -104,9 +104,8 @@ def table_as_printed(dtxsid: str, key: str) -> dict:
              "why": "its definition leaves the table out, or the section has no table."})
 
     styles = "\n".join(s.text or "" for s in root.iter("style"))
-    narrative = section.get("narrative")
-    paragraphs = ([narrative] if isinstance(narrative, str)
-                  else [p for p in narrative or [] if isinstance(p, str)])
+    from ui_api.writing import sentences_printed_with
+    paragraphs = sentences_printed_with(dtxsid, key)
     text = "".join(f"<p>{_html.escape(p)}</p>" for p in paragraphs)
     tables = "".join(lxml_html.tostring(el, encoding="unicode") for el in objects)
     document = (

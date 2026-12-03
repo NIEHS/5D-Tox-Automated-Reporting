@@ -102,6 +102,10 @@ export interface TextBlock {
   written_by?: WrittenBy | (string & {})
   caption?: string | null
   paragraphs: string[]
+  /** a group of paragraphs the report prints over several tables: the tables under it, in the report's order */
+  tables?: { key: string; heading: string; caption: string | null }[]
+  /** the data those paragraphs also word, for which the report prints no table */
+  also?: { key: string; heading: string; say: string }[]
 }
 
 export interface GivenItem {

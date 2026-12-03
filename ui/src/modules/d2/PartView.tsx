@@ -32,7 +32,7 @@ import { MODEL_NOT_RECORDED, NOT_WRITTEN_YET, NO_MODEL, SHOW_TEXT, TAKE_RUN, TAK
  */
 
 /** A results table as the report prints it, in a window: the Bookshelf's own form, read from the backend when opened. */
-function TableAsPrintedWindow({ studyId, block, onClose }: { studyId: string; block: TextBlock; onClose: () => void }) {
+function TableAsPrintedWindow({ studyId, block, onClose }: { studyId: string; block: Pick<TextBlock, 'key' | 'heading'>; onClose: () => void }) {
   const key = block.key ?? ''
   const table = useQuery<TableAsPrinted, ApiError>({
     queryKey: ['table-as-printed', studyId, key],
@@ -61,7 +61,7 @@ function TableAsPrintedWindow({ studyId, block, onClose }: { studyId: string; bl
 }
 
 function TextBlocks({ blocks, studyId, tables }: { blocks: TextBlock[]; studyId?: string; tables?: boolean }) {
-  const [shown, setShown] = useState<TextBlock | null>(null)
+  const [shown, setShown] = useState<Pick<TextBlock, 'key' | 'heading'> | null>(null)
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {blocks.map((b, i) => (
@@ -87,7 +87,8 @@ function TextBlocks({ blocks, studyId, tables }: { blocks: TextBlock[]; studyId?
             </Button>
           )}
           {b.paragraphs.length === 0 ? (
-            <Typography.Text type="secondary">No text under this heading.</Typography.Text>
+            // a table of the results has its sentences where the report prints them, or none: never "no text"
+            tables ? null : <Typography.Text type="secondary">No text under this heading.</Typography.Text>
           ) : (
             b.paragraphs.map((p, j) => (
               <Typography.Paragraph key={j} style={{ marginBottom: 8 }}>
@@ -95,6 +96,29 @@ function TextBlocks({ blocks, studyId, tables }: { blocks: TextBlock[]; studyId?
               </Typography.Paragraph>
             ))
           )}
+          {(b.tables ?? []).map((t) => (
+            <div key={t.key} data-testid={`table-of-${t.key}`} style={{ margin: '8px 0 0', paddingInlineStart: 12, borderInlineStart: '3px solid rgba(5, 5, 5, 0.08)' }}>
+              <Typography.Text strong>{t.heading}</Typography.Text>
+              {t.caption && (
+                <Typography.Paragraph type="secondary" style={{ margin: '2px 0 4px' }}>
+                  Table: {t.caption}
+                </Typography.Paragraph>
+              )}
+              {studyId && t.caption && (
+                <Button size="small" onClick={() => setShown(t)} data-testid={`view-table-${t.key}`}>
+                  View the table as the report prints it
+                </Button>
+              )}
+            </div>
+          ))}
+          {(b.also ?? []).map((a) => (
+            <div key={a.key} data-testid={`also-${a.key}`} style={{ margin: '8px 0 0', paddingInlineStart: 12, borderInlineStart: '3px solid rgba(5, 5, 5, 0.08)' }}>
+              <Typography.Text strong>{a.heading}</Typography.Text>
+              <Typography.Paragraph type="secondary" style={{ margin: '2px 0 0' }}>
+                {a.say}
+              </Typography.Paragraph>
+            </div>
+          ))}
         </section>
       ))}
       {shown && studyId && <TableAsPrintedWindow studyId={studyId} block={shown} onClose={() => setShown(null)} />}

@@ -661,3 +661,45 @@ def test_a_results_table_is_served_as_the_report_prints_it(store, monkeypatch):
     with pytest.raises(StudyRefusal) as unprinted:
         writing_tables.table_as_printed(STUDY, "bm2_body-weight")
     assert unprinted.value.code == "results_table_not_printed"
+
+
+# -- the results text grouped as the report prints it (2026-12-03) -----------
+
+def test_results_show_the_paragraphs_the_report_prints_over_its_tables(store, monkeypatch):
+    from types import SimpleNamespace as Node
+
+    import document_model.view_config as view_config
+    from ui_api.writing import sentences_printed_with, writing_part
+
+    study = store / STUDY
+    body = json.loads((study / "bm2_body-weight.json").read_text())
+    _write(study, "bm2_body-weight.json", {**body, "platform": "Body Weight", "narrative": []})
+    _write(study, "bm2_clinical-observations.json", {
+        "title": "Clinical Observations", "platform": "Clinical Observations",
+        "narrative": [], "approved": False, "source": "generated", "version": 1})
+    _write(study, "bm2_hematology.json", {
+        "title": "Hematology", "platform": "Hematology", "caption": "Hematology data",
+        "narrative": ["Reticulocytes rose."], "approved": False, "source": "generated",
+        "version": 1})
+    _write(study, "_cache_sections_h1.json", {"sections": [], "unified_narratives": {
+        "apical": {"title": "Animal Condition, Body Weights, and Organ Weights",
+                   "paragraphs": ["Signs were seen.", "No change in body weight (Table 2)."]}}})
+    group = Node(id="animal-condition-study", node_type="narrative+tables", title="",
+                 narrative_key="animal_condition",
+                 children=[Node(id="table-body-weight", node_type="table",
+                                platform="Body Weight", children=[], title="")])
+    monkeypatch.setattr(view_config, "build_view_tree", lambda dtxsid, view: [group])
+
+    part = writing_part(STUDY, "results")
+    grouped, alone = part["text"]
+    assert grouped["heading"] == "Animal Condition, Body Weights, and Organ Weights"
+    assert grouped["paragraphs"] == ["Signs were seen.", "No change in body weight (Table 2)."]
+    assert grouped["tables"] == [{"key": "bm2_body-weight", "heading": "Body Weight",
+                                  "caption": "Body weights"}]
+    assert [a["heading"] for a in grouped["also"]] == ["Clinical Observations"]
+    assert "prints no table" in grouped["also"][0]["say"]
+    # A table no group words keeps its own sentences.
+    assert (alone["key"], alone["paragraphs"]) == ("bm2_hematology", ["Reticulocytes rose."])
+    assert "as the report prints them" in part["text_say"]
+    assert sentences_printed_with(STUDY, "bm2_body-weight") == grouped["paragraphs"]
+    assert sentences_printed_with(STUDY, "bm2_hematology") == ["Reticulocytes rose."]

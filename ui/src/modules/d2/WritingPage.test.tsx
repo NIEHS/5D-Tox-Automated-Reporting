@@ -164,6 +164,35 @@ describe('one part: the text beside how it was written', () => {
     expect(frame).toHaveAttribute('sandbox', '')
   })
 
+  it('the results show the paragraphs the report prints over its tables, with each table beneath them', async () => {
+    const real = (await (await fetch(`/api/v2/studies/${DEMO_FINISHED_RAT}/writing/results`)).json()) as Record<string, unknown>
+    server.use(
+      http.get(`/api/v2/studies/${DEMO_FINISHED_RAT}/writing/results`, () =>
+        HttpResponse.json({
+          ...real,
+          text: [
+            {
+              key: 'group:animal_condition',
+              heading: 'Animal Condition, Body Weights, and Organ Weights',
+              written_by: 'data',
+              caption: null,
+              paragraphs: ['No significant changes in terminal body weight occurred (Table 2).'],
+              tables: [{ key: 'bm2_body-weight', heading: 'Body Weight', caption: 'Summary of Body Weights' }],
+              also: [{ key: 'bm2_clinical-observations', heading: 'Clinical Observations', say: 'The report prints no table for it. Its findings are worded in the paragraphs above.' }],
+            },
+          ],
+        }),
+      ),
+    )
+    const { user } = await openWriting(DEMO_FINISHED_RAT)
+    const view = await openPart('results', user)
+    expect(within(view).getByText('No significant changes in terminal body weight occurred (Table 2).')).toBeInTheDocument()
+    expect(within(view).queryByText('No text under this heading.')).toBeNull()
+    expect(within(view).getByTestId('also-bm2_clinical-observations')).toHaveTextContent('The report prints no table for it.')
+    await user.click(within(within(view).getByTestId('table-of-bm2_body-weight')).getByRole('button', { name: 'View the table as the report prints it' }))
+    expect(await screen.findByTestId('table-as-printed')).toHaveAttribute('srcdoc', expect.stringContaining('bm2_body-weight'))
+  })
+
   it('the Summary: built by rule, the template version, no run recorded, and what a run would send labeled as rebuilt', async () => {
     const { user } = await openWriting(DEMO_FINISHED_RAT)
     const view = await openPart('summary', user)
