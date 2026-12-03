@@ -1,10 +1,10 @@
-import { UploadOutlined } from '@ant-design/icons'
+import { DownloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Input, InputNumber, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import type { ApiError } from '../../api/errors'
-import { saveFacts, type Fact, type FactsView, type SavedFacts } from '../../api/facts'
+import { factsPaths, saveFacts, type Fact, type FactsView, type SavedFacts } from '../../api/facts'
 import { runCheck } from '../../api/files'
 import { ItemList } from '../../kit/ItemList'
 import { Refusal } from '../../kit/Refusal'
@@ -19,6 +19,8 @@ import {
   DESIGNATION_ONLY,
   FORM_TITLE,
   FORM_WHY,
+  DOWNLOAD,
+  DOWNLOAD_SAY,
   IMPORT,
   IMPORT_LATER,
   LEDE,
@@ -364,6 +366,13 @@ function Workbook({ view }: { view: FactsView }) {
             data-testid="facts-workbook-taken"
           />
         )}
+        <Space wrap>
+          {/* the study's facts as a workbook, to read in a spreadsheet: what is stated is filled in */}
+          <Button icon={<DownloadOutlined aria-hidden />} href={factsPaths.workbook(view.id)} download data-testid="facts-download">
+            {DOWNLOAD}
+          </Button>
+          <Typography.Text type="secondary">{DOWNLOAD_SAY}</Typography.Text>
+        </Space>
         <Space wrap>
           <Button icon={<UploadOutlined aria-hidden />} disabled data-testid="facts-import">
             {IMPORT}

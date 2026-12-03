@@ -111,7 +111,8 @@ describe('the study’s facts', () => {
     expect(control).toBeDisabled()
     expect(control).toHaveTextContent('Import a study facts workbook')
     expect(screen.getByTestId('facts-import-say')).toHaveTextContent(served(MISSING).form?.import.say ?? '?')
-    expect(screen.queryByTestId('facts-download')).toBeNull()
+    // the workbook can be downloaded to read; bringing one in is what is not offered
+    expect(screen.getByTestId('facts-download')).toHaveAttribute('href', `/api/v2/studies/${MISSING}/facts/workbook`)
     expect(within(screen.getByTestId('facts-workbook')).queryByTestId('dropzone')).toBeNull()
   })
 

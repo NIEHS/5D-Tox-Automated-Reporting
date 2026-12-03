@@ -32,6 +32,9 @@ export function markOf(fact: Fact): Mark {
 export const NO_VALUE = 'Not settled'
 
 export const WORKBOOK_TITLE = 'The study facts workbook'
+export const DOWNLOAD = 'Download the study facts workbook'
+export const DOWNLOAD_SAY =
+  'The facts of this study as a workbook, to read in a spreadsheet: what is stated is filled in. Downloading changes nothing.'
 export const IMPORT = 'Import a study facts workbook'
 export const IMPORT_LATER = 'Not available yet. It is for a study team that provides the study facts as a workbook.'
 
