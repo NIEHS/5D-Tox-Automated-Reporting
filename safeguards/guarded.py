@@ -107,8 +107,8 @@ def require_classify(dtxsid: str, store=None) -> None:
 def state_bmd_analyses(dtxsid: str, filename: str, study_number: str | None, store) -> dict:
     """A person's statement of which study's analyses a project of benchmark
     dose analyses holds for this study (pipeline.bmd_analyses.state; None
-    withdraws it). Gated like saying what a file is. Nothing is combined from
-    such a project, so nothing computed changes."""
+    withdraws it). Gated like saying what a file is. The choice takes effect
+    at the next file check, which records it; the dataset is then out of date."""
     from pipeline import bmd_analyses
     from pipeline.pool_fingerprints import recorded_fingerprints
     from safeguards.refusals import StudyRefusal

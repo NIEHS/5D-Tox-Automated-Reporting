@@ -976,6 +976,7 @@ def integrate_pool(
     llm_generate_json: Any = None,
     approved_metadata: dict[str, dict] | None = None,
     study_structure: dict | None = None,
+    team_analyses: list[dict] | None = None,
 ) -> dict:
     """
     Merge all pool files into a single unified BMDProject JSON.
@@ -1006,6 +1007,10 @@ def integrate_pool(
                            (see _apply_approved_metadata).
         study_structure:   The StudyStructure (as a dict) the pool's study
                            workbooks describe; kept in _meta.study_structure.
+        team_analyses:     The study team's non-genomic BMDExpress projects
+                           among the files, each {filename, study_number,
+                           basis}: their analyses of this study are combined
+                           with the study's data (team_analyses.attach).
 
     Returns:
         The merged BMDProject dict, also saved to sessions/{dtxsid}/integrated.json.
@@ -1328,6 +1333,24 @@ def integrate_pool(
     if approved_metadata:
         _apply_approved_metadata(all_experiments, approved_metadata, provenance)
     integrated["_meta"]["metadata_provenance"] = provenance
+
+    # --- The study team's own benchmark dose analyses ---
+    # A non-genomic project is not merged as a file (one experiment of it
+    # spans several assays, one file several studies): its analyses of this
+    # study are attached to the study's own endpoints, and the values it
+    # filled in are counted.  After the metadata, which names each
+    # experiment's assay and sex.
+    for given in team_analyses or []:
+        from . import bm2_cache
+        from .file_integrator import _export_and_cache_bm2_json
+        from .team_analyses import attach
+        path = os.path.abspath(os.path.join(files_dir, given["filename"]))
+        project = bm2_cache.get_json(path) or _export_and_cache_bm2_json(path)
+        if project is None:
+            raise ValueError(f"{given['filename']} could not be read, so its benchmark dose "
+                             "analyses cannot be combined")
+        attach(integrated, project, filename=given["filename"],
+               study_number=given.get("study_number"), basis=given.get("basis"))
 
     # --- Write _category_lookup to a separate sidecar file ---
     # The category lookup can be 10+ MB of JSON.  Keeping it out of

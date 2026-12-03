@@ -79,7 +79,8 @@ def test_the_studys_own_workbooks_decide_which_analyses_are_its(tmp_path):
     assert (issue["severity"], issue["issue_type"]) == ("info", "bmd_analyses_read")
     assert "1 analysis is of this study (108020004)" in issue["message"]
     assert "2 analyses of other studies (108020005, 108020006) are set aside" in issue["message"]
-    assert "is not combined" in issue["message"]
+    assert "combined with the study's data" in issue["message"]
+    assert bmd_analyses.to_combine(_fps(), tmp_path) == [{"filename": "x_NonGenomic.bm2", "study_number": "108020004", "basis": "workbooks"}]
     held = bmd_analyses.read(_fps()["p"], _fps(), tmp_path)
     assert held["basis"] == "workbooks"
     assert [a["belongs"] for a in held["analyses"]] == [True, False, False]
@@ -89,7 +90,7 @@ def test_the_studys_own_workbooks_decide_which_analyses_are_its(tmp_path):
 def test_what_the_files_do_not_decide_is_asked_and_blocks_nothing(tmp_path, own):
     fps = _fps(own)
     (issue,) = bmd_analyses.check(fps, tmp_path)
-    assert (issue["severity"], issue["issue_type"]) == ("warning", "bmd_analyses_unsettled")
+    assert (issue["severity"], issue["issue_type"]) == ("error", "bmd_analyses_unsettled")
     assert issue["details"]["choices"] == ["108020004", "108020005", "108020006"]
     assert all(a["belongs"] is None for a in bmd_analyses.read(fps["p"], fps, tmp_path)["analyses"])
 

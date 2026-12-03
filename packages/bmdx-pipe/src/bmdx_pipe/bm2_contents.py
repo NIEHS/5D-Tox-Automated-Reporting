@@ -33,7 +33,8 @@ import re
 
 #: The data type of a project read this way: the study team's benchmark dose
 #: analyses of several kinds of data (or of several studies), read for
-#: themselves and kept for comparison — never combined with the study's data.
+#: themselves; the analyses of this study are combined with the study's data
+#: (team_analyses).
 DATA_TYPE = "bmd_analyses"
 
 #: The kinds a category names, as the application names them.

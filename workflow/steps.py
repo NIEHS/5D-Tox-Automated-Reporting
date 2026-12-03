@@ -281,10 +281,15 @@ def validate_step(dtxsid: str, store: PoolStore) -> dict:
 
     # The study team's own benchmark dose analyses of the non-genomic
     # endpoints (a project of several kinds, often of several studies): read
-    # for themselves, never combined.
+    # for themselves; their analyses of this study are combined with the
+    # study's data (bmdx_pipe.team_analyses).  Which study's they are is
+    # recorded with the check, so the dataset is built from what was checked.
     from pipeline import bmd_analyses
     report_dict["issues"] = report_dict["issues"] + bmd_analyses.check(
         fps, store.session_dir(dtxsid))
+    combined = bmd_analyses.to_combine(fps, store.session_dir(dtxsid))
+    if combined:
+        report_dict["team_analyses"] = combined
 
     # The synthetic-null analyses behind the eFDR: read for themselves, never
     # combined.  After the study facts, whose statement may name the species.
@@ -905,6 +910,7 @@ def integrate_step(dtxsid: str, identity: dict | None, store: PoolStore) -> dict
             llm_generate_json=_llm_generate_json,
             approved_metadata=approved_metadata or None,
             study_structure=report.get("study_structure") if isinstance(report, dict) else None,
+            team_analyses=report.get("team_analyses") if isinstance(report, dict) else None,
         )
         _check_dataset(dtxsid, integrated)
     except Exception as e:

@@ -562,6 +562,27 @@ def _build_bmd_result_lookup(bm2_json: dict, criteria=None) -> dict[tuple[str, s
                 "status": status,
             }
 
+    # The study team's own analyses, combined with the study's data
+    # (team_analyses): each result is the benchmark dose of one of the study's
+    # endpoints, classified against that endpoint's experiment's doses.
+    from .team_analyses import lookup_entries
+    by_name = {e.get("name"): e for e in exps.values()}
+    for entry in lookup_entries(bm2_json):
+        key = (entry.get("experiment"), entry.get("endpoint"))
+        exp = by_name.get(key[0])
+        if exp is None or key in lookup:
+            continue
+        if key[0] not in dose_range_cache:
+            doses = [t["dose"] for t in exp.get("treatments", []) if isinstance(t, dict)]
+            nonzero = [d for d in doses if d > 0]
+            dose_range_cache[key[0]] = ((min(nonzero), max(nonzero)) if nonzero else (0.0, 0.0))
+        lnzd, high = dose_range_cache[key[0]]
+        lookup[key] = {
+            "bmd": entry.get("bmd"), "bmdl": entry.get("bmdl"), "bmdu": entry.get("bmdu"),
+            "status": _classify_bmd_result(entry.get("bmd"), entry.get("bmdl"), lnzd, high,
+                                           entry.get("best"), criteria),
+        }
+
     return lookup
 
 
