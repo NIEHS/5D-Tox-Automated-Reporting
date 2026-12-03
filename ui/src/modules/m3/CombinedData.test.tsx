@@ -216,6 +216,34 @@ describe('after the files are combined', () => {
     expect(screen.queryByTestId('left-out')).not.toBeInTheDocument()
   })
 
+  it("lists the study team's benchmark doses as they were combined, with the values filled in", async () => {
+    const team = {
+      file: 'x_NonGenomic.bm2',
+      study_number: '108020006',
+      basis: 'workbooks',
+      analyses: 1,
+      results: [
+        { assay: 'Clinical Chemistry', sex: 'Female', endpoint: 'Cholesterol', team_endpoint: 'Cholesterol', analysis: 'a', bmd: 259.4375, bmdl: 126.152, bmdu: null, imputed: 1, imputed_doses: ['10.0'], differing: 0 },
+        { assay: 'Organ Weight', sex: 'Female', endpoint: 'Liver', team_endpoint: 'Liver Weight Absolute', analysis: 'a', bmd: null, bmdl: null, bmdu: null, imputed: 0, imputed_doses: [], differing: 2 },
+      ],
+      imputed: 1,
+      differing: 2,
+      unmatched: [{ endpoint: 'Glucose', analysis: 'a', why: "the study's data has no endpoint of this name" }],
+      say: "2 benchmark doses of the study team's analysis are in the dataset.",
+    }
+    server.use(http.get(`/api/v2/studies/${DEMO_FINISHED_RAT}/dataset`, () => HttpResponse.json({ ...DATASET_FINISHED, team_analyses: [team] })))
+    await open(DEMO_FINISHED_RAT)
+    const table = within(await screen.findByTestId('team-analyses'))
+    const cholesterol = table.getByText('259.4').closest('tr') as HTMLElement
+    expect(cholesterol).toHaveTextContent('259.4')
+    expect(cholesterol).toHaveTextContent('1 (dose 10.0)')
+    const liver = table.getByText('Liver Weight Absolute').closest('tr') as HTMLElement
+    expect(liver).toHaveTextContent('No viable model')
+    expect(liver).toHaveTextContent('2')
+    expect(screen.getByTestId('team-analyses-say')).toHaveTextContent('2 benchmark doses')
+    expect(screen.getByTestId('team-analyses-unmatched')).toHaveTextContent('Glucose')
+  })
+
   it("shows the animal accounting's summary", async () => {
     await open(DEMO_FINISHED_RAT)
     const accounting = await screen.findByTestId('accounting')

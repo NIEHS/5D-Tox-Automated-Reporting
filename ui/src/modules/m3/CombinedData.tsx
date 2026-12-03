@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Collapse, Descriptions, Skeleton, Space, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { runIntegrate, type AssayChain, type Dataset, type DatasetExperiment, type DatasetFile, type IntegrateSummary, type LeftOutValue } from '../../api/demoData'
+import { runIntegrate, type AssayChain, type Dataset, type DatasetExperiment, type DatasetFile, type IntegrateSummary, type LeftOutValue, type TeamAnalyses, type TeamBenchmarkDose } from '../../api/demoData'
 import type { ExistingStudyState } from '../../api/types'
 import { formatClock } from '../../kit/elapsed'
 import { moduleById, moduleRoute } from '../../kit/modules'
@@ -54,6 +54,56 @@ function FilesTable({ files }: { files: DatasetFile[] }) {
         { title: 'Dose groups', key: 'doses', render: (_, f) => doseWords(f.dose_groups, f.dose_unit) },
       ]}
     />
+  )
+}
+
+/** The study team's benchmark dose analyses, as they were combined with the study's data. */
+function TeamBenchmarkDoses({ records }: { records: TeamAnalyses[] }) {
+  if (records.length === 0) return null
+  const dose = (x: number | null) => (x == null ? 'No viable model' : x.toLocaleString('en-US', { maximumSignificantDigits: 4 }))
+  return (
+    <>
+      {records.map((record) => (
+        <Card key={record.file} size="small" title="The study team's benchmark dose analyses" extra={<FileName name={record.file} />}>
+          <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+            <Typography.Text data-testid="team-analyses-say">{record.say}</Typography.Text>
+            <Table<TeamBenchmarkDose>
+              aria-label="The study team's benchmark doses"
+              data-testid="team-analyses"
+              size="small"
+              rowKey={(r) => `${r.assay}|${r.sex}|${r.endpoint}`}
+              pagination={false}
+              scroll={{ x: true }}
+              dataSource={record.results}
+              columns={[
+                { title: 'Assay', key: 'assay', render: (_, r) => r.assay ?? NOT_RECORDED },
+                { title: 'Sex', key: 'sex', render: (_, r) => capital(r.sex) },
+                { title: "Endpoint in the study's data", key: 'endpoint', render: (_, r) => r.endpoint },
+                { title: "Named in the team's project", key: 'team', render: (_, r) => r.team_endpoint },
+                { title: 'BMD', key: 'bmd', align: 'right', render: (_, r) => dose(r.bmd) },
+                { title: 'BMDL', key: 'bmdl', align: 'right', render: (_, r) => (r.bmd == null ? '' : dose(r.bmdl)) },
+                {
+                  title: 'Values filled in',
+                  key: 'imputed',
+                  align: 'right',
+                  render: (_, r) => (r.imputed ? <Tag color="gold">{`${r.imputed} (dose ${r.imputed_doses.join(', ')})`}</Tag> : 'None'),
+                },
+                { title: 'Values that differ', key: 'differing', align: 'right', render: (_, r) => (r.differing ? <Tag color="red">{r.differing}</Tag> : 'None') },
+              ]}
+            />
+            {record.unmatched.length > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                data-testid="team-analyses-unmatched"
+                title="Analyzed endpoints that could not be attached"
+                description={record.unmatched.map((u) => `${u.endpoint}: ${u.why}`).join('; ')}
+              />
+            )}
+          </Space>
+        </Card>
+      ))}
+    </>
   )
 }
 
@@ -432,6 +482,7 @@ function CombinedDataOf({ id }: { id: string }) {
             <Card size="small" title="From workbook to dataset, by assay" extra={<Typography.Text type="secondary">as the file check and the dataset recorded it</Typography.Text>}>
               <AssayChains assays={d.assays} combined />
             </Card>
+            <TeamBenchmarkDoses records={d.team_analyses ?? []} />
             <LeftOut values={d.left_out} />
             <Card size="small" title="Follow a table back">
               <FollowTable studyId={id} />

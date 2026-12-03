@@ -56,6 +56,9 @@ export function Bm2AnalysesPanel({ name, held, view }: { name: string; held: Hel
       </Typography.Text>
       {held.basis_say && <Typography.Text type="secondary">{held.basis_say}</Typography.Text>}
       <Typography.Text type="secondary">{held.kept_say}</Typography.Text>
+      {held.check_again_say && (
+        <Alert type="warning" showIcon data-testid="analyses-check-again" title={held.check_again_say} />
+      )}
 
       {held.needs_choice && (
         <Alert

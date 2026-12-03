@@ -423,8 +423,9 @@ def state_analyses_study(dtxsid: str, name: str, study_number: str | None, *,
 
     Such a project often holds several studies' analyses
     (``pipeline.bmd_analyses``). The study's own workbooks usually say which
-    are this study's; when they do not, a person chooses here. Nothing is
-    combined from the project, so nothing computed changes.
+    are this study's; when they do not, a person chooses here. The project's
+    analyses of this study are combined with the study's data, so the choice
+    takes effect at the next file check, which records it.
     """
     from safeguards import guarded
     from ui_api.demo import require_not_reference
@@ -439,9 +440,10 @@ def state_analyses_study(dtxsid: str, name: str, study_number: str | None, *,
     guarded.state_bmd_analyses(dtxsid, name, number, DiskPoolStore())
     logger.info("%s: the analyses of %s stated as study %s", dtxsid, name, number)
     return _said(dtxsid, session, [name],
-                 (f"The analyses under {number} in {name} are recorded as this study's."
+                 (f"The analyses under {number} in {name} are recorded as this study's. "
+                  "Check the files again for the choice to take effect."
                   if number else
-                  f"The choice about {name} was taken back."))
+                  f"The choice about {name} was taken back. Check the files again."))
 
 
 def clear_classification(dtxsid: str, name: str, *,

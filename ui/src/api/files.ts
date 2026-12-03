@@ -373,6 +373,8 @@ export interface Bm2Analysis {
 export interface Bm2Analyses {
   say: string
   kept_say: string
+  /** set when the choice is not the one the last file check recorded */
+  check_again_say?: string | null
   chosen: string | null
   basis: 'workbooks' | 'stated' | null | (string & {})
   basis_say: string | null

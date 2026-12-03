@@ -107,6 +107,38 @@ export interface LeftOutValue {
   stated_in: string | null
 }
 
+/** One benchmark dose of the study team's analysis, on the study's own endpoint. */
+export interface TeamBenchmarkDose {
+  assay: string | null
+  sex: string | null
+  /** the endpoint as the study's data names it */
+  endpoint: string
+  /** the endpoint as the team's project names it */
+  team_endpoint: string
+  analysis: string | null
+  bmd: number | null
+  bmdl: number | null
+  bmdu: number | null
+  /** values the project filled in for an animal the study's data has no value for */
+  imputed: number
+  imputed_doses: string[]
+  /** values that differ from the study's data */
+  differing: number
+}
+
+/** One project of the study team's benchmark dose analyses, as it was combined. */
+export interface TeamAnalyses {
+  file: string
+  study_number: string | null
+  basis: string | null
+  analyses: number
+  results: TeamBenchmarkDose[]
+  imputed: number
+  differing: number
+  unmatched: { endpoint: string; analysis: string | null; why: string }[]
+  say: string
+}
+
 export interface Dataset {
   id: string
   files_checked: boolean
@@ -118,6 +150,8 @@ export interface Dataset {
   integrated_at: string | null
   experiments: DatasetExperiment[] | null
   own_bmd_analysis: { analyses: number; experiments: string[] } | null
+  /** the study team's benchmark dose analyses combined with the study's data */
+  team_analyses?: TeamAnalyses[]
   accounting: Accounting | null
 }
 

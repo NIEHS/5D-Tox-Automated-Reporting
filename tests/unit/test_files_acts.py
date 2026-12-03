@@ -687,7 +687,9 @@ def test_a_project_of_several_studies_is_shown_analysis_by_analysis(client, stud
     assert [a["belongs"] for a in held["analyses"]] == [None, None]
     assert held["analyses"][0]["endpoints"][0] == {"name": "Cholesterol",
                                                    "kind": "Clinical Chemistry"}
-    assert "is not combined" in held["kept_say"]
+    assert "combined with the study's data" in held["kept_say"]
+    assert "cannot be combined" in held["say"]
+    assert held["check_again_say"] is None              # nothing chosen, nothing recorded
 
 
 def test_a_person_chooses_which_studys_analyses_are_this_studys(client, study):
@@ -698,6 +700,9 @@ def test_a_person_chooses_which_studys_analyses_are_this_studys(client, study):
     assert (held["chosen"], held["basis"], held["needs_choice"]) == ("108020005", "stated", False)
     assert [a["belongs"] for a in held["analyses"]] == [False, True]
     assert "1 of its 2 analyses are of this study (108020005)" in held["say"]
+    # The file check records the choice; one made after it waits for the next check.
+    assert "Check the files again" in held["check_again_say"]
+    assert "Check the files again" in r.json()["say"]
     assert json.loads((study / "bmd_analyses.json").read_text())["files"] == {
         PROJECT: "108020005"}
 
@@ -717,3 +722,30 @@ def test_the_studys_own_workbooks_decide_without_anyone_choosing(client, study):
     held = row_of(view(client), PROJECT)["bm2_analyses"]
     assert (held["chosen"], held["basis"], held["needs_choice"]) == ("108020004", "workbooks", False)
     assert held["kinds"] == ["Organ Weight", "Clinical Chemistry"]
+
+
+def test_what_was_combined_from_the_teams_project_is_told_in_words():
+    from ui_api.dataset import _team_record
+
+    told = _team_record({
+        "file": PROJECT, "study_number": "108020004", "basis": "workbooks",
+        "analyses": [{"name": "a", "notes": [], "assays": [["Clinical Chemistry", "Female"]]}],
+        "results": [
+            {"analysis": "a", "experiment": "clin_chem_truth_female",
+             "platform": "Clinical Chemistry", "sex": "Female", "endpoint": "Cholesterol",
+             "team_endpoint": "Cholesterol", "bmd": 259.4, "bmdl": 126.2, "bmdu": None,
+             "best": None, "imputed": {"50.0": 1, "10.0": 2}, "differing": 0},
+            {"analysis": "a", "experiment": "organ_weights_truth_female",
+             "platform": "Organ Weight", "sex": "Female", "endpoint": "Liver",
+             "team_endpoint": "Liver Weight Absolute", "bmd": None, "bmdl": None,
+             "bmdu": None, "best": None, "imputed": {}, "differing": 1}],
+        "unmatched": [{"analysis": "a", "endpoint": "Glucose", "why": "no such endpoint"}]})
+    assert (told["imputed"], told["differing"], told["analyses"]) == (3, 1, 1)
+    assert told["results"][0]["imputed_doses"] == ["10.0", "50.0"]
+    assert "2 benchmark doses of the study team's analysis are in the dataset" in told["say"]
+    assert "3 values the analysis ran on were filled in" in told["say"]
+    assert "1 value differs" in told["say"] and "1 analyzed endpoint could not" in told["say"]
+    nothing = _team_record({"file": PROJECT, "results": [
+        {"platform": "Organ Weight", "sex": "Female", "endpoint": "Liver",
+         "team_endpoint": "Liver", "bmd": 1.0, "bmdl": 0.5, "imputed": {}, "differing": 0}]})
+    assert "None of the values the analysis ran on was filled in" in nothing["say"]

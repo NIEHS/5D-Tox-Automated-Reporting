@@ -30,7 +30,8 @@ function held(chosen: string | null): Bm2Analyses {
     say: chosen
       ? `1 of its 2 analyses are of this study (${chosen}): Body Weight.`
       : "It holds analyses of 108020004 and 108020005. Which are this study's is not settled.",
-    kept_say: "This project is the study team's own analyses: it is kept for comparison and is not combined.",
+    kept_say: "Its analyses of this study are combined with the study's data.",
+    check_again_say: chosen ? 'The choice was made after the last file check, which recorded none. Check the files again for it to take effect.' : null,
     chosen,
     basis: chosen ? 'stated' : null,
     basis_say: chosen ? "A person said these are this study's." : null,
@@ -74,6 +75,7 @@ describe('a project of benchmark dose analyses', () => {
     expect(panel.getAllByText('Not settled')).toHaveLength(2)
     expect(panel.getByText('Cholesterol (Clinical Chemistry)')).toBeInTheDocument()
     expect(panel.getByTestId('analyses-state')).toBeDisabled()
+    expect(panel.queryByTestId('analyses-check-again')).toBeNull()
 
     const user = userEvent.setup()
     await user.click(panel.getByRole('combobox', { name: "The study number of this study's analyses" }))
@@ -95,6 +97,7 @@ describe('a project of benchmark dose analyses', () => {
     expect(panel.getByText("This study's")).toBeInTheDocument()
     expect(panel.getByText('Set aside')).toBeInTheDocument()
     expect(panel.getByText("A person said these are this study's.")).toBeInTheDocument()
+    expect(panel.getByTestId('analyses-check-again')).toHaveTextContent('Check the files again')
     await userEvent.click(panel.getByTestId('analyses-take-back'))
     await waitFor(() => expect(sent).toEqual([{ study_number: null, files_token: 't1' }]))
   })

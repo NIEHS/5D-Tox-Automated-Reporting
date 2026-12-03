@@ -377,12 +377,18 @@ def _analyses_of(session: Path, fp: dict, fps: dict[str, dict], classify: dict) 
         say = (f"It holds analyses of {_and(held['numbers']) or 'no study number'}. Which "
                "are this study's is not settled: the study's own files do not say.")
     allowed = bool(classify.get("allowed")) or classify.get("code") == "read_for_itself"
+    if not held["chosen"]:
+        say += " Until it is, its analyses cannot be combined with the study's data."
     return {
         "say": say,
-        "kept_say": ("The application computes these benchmark doses itself from the "
-                     "study's data. This project is the study team's own analyses: it is "
-                     "kept for comparison and is not combined, so nothing has to be said "
-                     "about what it is."),
+        "kept_say": ("This project is the study team's own benchmark dose analyses. Its "
+                     "analyses of this study are combined with the study's data: each "
+                     "benchmark dose is printed as the team's analysis gave it, a value "
+                     "the project filled in for an animal is counted as imputed, and the "
+                     "application's own fit fills what the team did not model and is "
+                     "compared with what it did. The Combined data page lists what was "
+                     "combined."),
+        "check_again_say": _analyses_check_again(session, fp, held),
         "chosen": held["chosen"], "basis": held["basis"],
         "basis_say": _ANALYSES_BASIS.get(held["basis"] or ""),
         "needs_choice": held["chosen"] is None,
@@ -398,6 +404,22 @@ def _analyses_of(session: Path, fp: dict, fps: dict[str, dict], classify: dict) 
                      for a in held["analyses"]],
         "act": {"allowed": allowed, "say": None if allowed else classify.get("say")},
     }
+
+
+def _analyses_check_again(session, fp, held) -> str | None:
+    """Words when the choice of this study's analyses is not the one the last
+    file check recorded (the check records it; the dataset is built from what
+    was checked): the files have to be checked again. None when they agree."""
+    report = _read(session / "validation_report.json")
+    recorded = {str(r.get("filename")): r.get("study_number")
+                for r in (report.get("team_analyses") or [] if isinstance(report, dict) else [])
+                if isinstance(r, dict)}
+    was = recorded.get(str(fp.get("filename")))
+    if was == held["chosen"]:
+        return None
+    return ("The choice was made after the last file check, which recorded "
+            + (f"{was}" if was else "none") + ". Check the files again for it to take "
+            "effect.")
 
 
 def _and(items: list[str]) -> str:

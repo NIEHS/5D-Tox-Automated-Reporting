@@ -215,6 +215,12 @@ def _digest(dtxsid: str, session: Path) -> dict | None:
         elif of is not None:
             analysed_refs.add(of)
 
+    # The study team's analyses combined with the study's data
+    # (bmdx_pipe.team_analyses): each result is on one of these experiments.
+    team = [r for r in meta.get("team_analyses") or [] if isinstance(r, dict)]
+    for record in team:
+        analysed_names.update(r.get("experiment") for r in record.get("results") or [])
+
     experiments = []
     for exp in integrated.get("doseResponseExperiments") or []:
         desc = exp.get("experimentDescription") or {}
@@ -244,13 +250,57 @@ def _digest(dtxsid: str, session: Path) -> dict | None:
         "counted_from": {assay: [Path(str(p)).name for p in meta.get(key) or []]
                          for assay, key in _COUNTED_FROM.items()},
         "experiments": experiments,
-        "own_bmd_analyses": len(results),
+        "own_bmd_analyses": len(results) + sum(len(r.get("analyses") or []) for r in team),
+        "team_analyses": [_team_record(r) for r in team],
     }
     with _DIGEST_LOCK:
         if len(_DIGEST_MEMO) >= _DIGEST_MEMO_MAX:
             _DIGEST_MEMO.clear()
         _DIGEST_MEMO[key] = digest
     return digest
+
+
+def _team_record(record: dict) -> dict:
+    """One project of the study team's benchmark dose analyses, as it was
+    combined: each benchmark dose with the study's endpoint it was attached
+    to, the values the project filled in, the values that differ, and what
+    could not be attached."""
+    rows = []
+    for r in record.get("results") or []:
+        imputed = r.get("imputed") or {}
+        rows.append({
+            "assay": r.get("platform"), "sex": r.get("sex"), "endpoint": r.get("endpoint"),
+            "team_endpoint": r.get("team_endpoint"), "analysis": r.get("analysis"),
+            "bmd": r.get("bmd"), "bmdl": r.get("bmdl"), "bmdu": r.get("bmdu"),
+            "imputed": sum(imputed.values()), "imputed_doses": sorted(imputed, key=float),
+            "differing": r.get("differing") or 0})
+    imputed = sum(r["imputed"] for r in rows)
+    differing = sum(r["differing"] for r in rows)
+    unmatched = [{"endpoint": u.get("endpoint"), "analysis": u.get("analysis"),
+                  "why": u.get("why")} for u in record.get("unmatched") or []]
+
+    def count(n, one, many):
+        return f"{n} {one if n == 1 else many}"
+
+    say = (f"{count(len(rows), 'benchmark dose', 'benchmark doses')} of the study team's "
+           f"analysis {'is' if len(rows) == 1 else 'are'} in the dataset, each on the "
+           "study's own endpoint, and printed as the team's analysis gave "
+           f"{'it' if len(rows) == 1 else 'them'}. ")
+    say += ("None of the values the analysis ran on was filled in: every one is a value "
+            "the study's data holds. " if not imputed else
+            f"{count(imputed, 'value', 'values')} the analysis ran on "
+            f"{'was' if imputed == 1 else 'were'} filled in for an animal whose value the "
+            "study's data leaves missing (imputed). ")
+    if differing:
+        say += (f"{count(differing, 'value differs', 'values differ')} from the study's "
+                "data. ")
+    if unmatched:
+        say += (f"{count(len(unmatched), 'analyzed endpoint', 'analyzed endpoints')} could "
+                "not be attached.")
+    return {"file": record.get("file"), "study_number": record.get("study_number"),
+            "basis": record.get("basis"), "analyses": len(record.get("analyses") or []),
+            "results": rows, "imputed": imputed, "differing": differing,
+            "unmatched": unmatched, "say": say.strip()}
 
 
 def _accounting(session: Path) -> dict | None:
@@ -335,6 +385,7 @@ def study_dataset(dtxsid: str) -> dict:
         "integrated_at": None,
         "experiments": None,
         "own_bmd_analysis": None,
+        "team_analyses": [],
         "accounting": None,
     }
     if digest is None:
@@ -348,6 +399,7 @@ def study_dataset(dtxsid: str) -> dict:
             "analyses": digest["own_bmd_analyses"],
             "experiments": [e["name"] for e in experiments if e["own_benchmark_doses"]],
         },
+        team_analyses=digest.get("team_analyses") or [],
         accounting=_accounting(session),
     )
     return out
