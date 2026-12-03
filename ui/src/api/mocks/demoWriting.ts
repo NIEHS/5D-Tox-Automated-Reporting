@@ -95,6 +95,16 @@ export function createDemoWritingHandlers({ stepDelayMs = 0 }: { stepDelayMs?: n
       return overview ? HttpResponse.json(overview) : undefined
     }),
 
+    http.get(`${API_V2}/studies/:id/writing/results/tables/:key`, ({ params }) =>
+      HttpResponse.json({
+        id: String(params.id),
+        key: String(params.key),
+        title: 'Table',
+        tables: 1,
+        html: `<!doctype html><html><body><h3>Table 2. As the report prints it (${String(params.key)})</h3><table><tr><td>190.0 ± 3.8</td></tr></table></body></html>`,
+      }),
+    ),
+
     http.get(`${API_V2}/studies/:id/writing/:part`, ({ params }) => {
       const id = String(params.id)
       if (!DEMO_STATES[id]) return undefined

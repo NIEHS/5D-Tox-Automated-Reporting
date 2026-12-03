@@ -621,3 +621,43 @@ def test_a_part_shows_its_own_sources_with_where_it_cites_each(store, kb):
     assert papers["entries"][1]["cited_in"][0]["sentences"] == [
         "Oxidative stress followed [P1, P2].", "HMOX1 rose [P2]."]
     assert "sources" not in writing_part(STUDY, "methods")
+
+
+# -- a results table as the report prints it (2026-12-03) --------------------
+
+_BOOK = """<!doctype html><html><head><style>.bk-object{display:none}</style></head><body>
+<div class="iconblock table-wrap" id="T-table-body-weight">thumb</div>
+<div class="bk-object" id="obj-T-table-body-weight"><h3><span class="label">Table 2</span>
+<span class="title">Body weights</span></h3><div class="large_tbl"><table><tr><td>190.0</td></tr>
+</table></div><p class="no_margin">A footnote.</p></div>
+<div class="bk-object" id="obj-T-table-organ-weight"><table><tr><td>other</td></tr></table></div>
+</body></html>"""
+
+
+def test_a_results_table_is_served_as_the_report_prints_it(store, monkeypatch):
+    from safeguards.refusals import StudyRefusal
+    from ui_api import writing_tables
+
+    path = store / STUDY / "bm2_body-weight.json"
+    section = json.loads(path.read_text())
+    path.write_text(json.dumps({**section, "platform": "Body Weight"}))
+    monkeypatch.setattr(writing_tables, "_book_page", lambda dtxsid: _BOOK)
+    monkeypatch.setattr(
+        writing_tables, "_node_ids",
+        lambda dtxsid, platform: ["table-body-weight"] if platform == "Body Weight" else [])
+
+    out = writing_tables.table_as_printed(STUDY, "bm2_body-weight")
+    assert out["tables"] == 1 and out["title"] == "Body Weight"
+    page = out["html"]
+    assert "Table 2" in page and "190.0" in page and "A footnote." in page
+    assert "<p>Weights fell.</p>" in page                 # the sentences printed with it
+    assert "other" not in page                            # another section's table
+    assert ".bk-object{display:block" in page             # shown, not the hidden lightbox object
+
+    with pytest.raises(StudyRefusal) as none:
+        writing_tables.table_as_printed(STUDY, "bm2_nope")
+    assert none.value.code == "results_table_not_found"
+    monkeypatch.setattr(writing_tables, "_node_ids", lambda dtxsid, platform: [])
+    with pytest.raises(StudyRefusal) as unprinted:
+        writing_tables.table_as_printed(STUDY, "bm2_body-weight")
+    assert unprinted.value.code == "results_table_not_printed"

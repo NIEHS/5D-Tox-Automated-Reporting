@@ -57,6 +57,14 @@ def api_v2_writing_part(dtxsid: str, part: str):
     return JSONResponse(writing_part(dtxsid, part))
 
 
+@router.get("/studies/{dtxsid}/writing/results/tables/{key}")
+def api_v2_table_as_printed(dtxsid: str, key: str):
+    """One results table as the report prints it, with the sentences printed
+    with it (ui_api.writing_tables.table_as_printed)."""
+    from ui_api.writing_tables import table_as_printed
+    return JSONResponse(table_as_printed(dtxsid, key))
+
+
 @router.get("/studies/{dtxsid}/references")
 def api_v2_references(dtxsid: str):
     """Where the citation check stands, the reference list it derived and the

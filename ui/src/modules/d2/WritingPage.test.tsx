@@ -153,6 +153,17 @@ describe('one part: the text beside how it was written', () => {
     )
   })
 
+  it('a results table opens in a window as the report prints it', async () => {
+    const { user } = await openWriting(DEMO_FINISHED_RAT)
+    const view = await openPart('results', user)
+    const buttons = within(view).getAllByRole('button', { name: 'View the table as the report prints it' })
+    expect(buttons.length).toBeGreaterThan(0)
+    await user.click(buttons[0]!)
+    const frame = await screen.findByTestId('table-as-printed')
+    expect(frame).toHaveAttribute('srcdoc', expect.stringContaining('As the report prints it'))
+    expect(frame).toHaveAttribute('sandbox', '')
+  })
+
   it('the Summary: built by rule, the template version, no run recorded, and what a run would send labeled as rebuilt', async () => {
     const { user } = await openWriting(DEMO_FINISHED_RAT)
     const view = await openPart('summary', user)

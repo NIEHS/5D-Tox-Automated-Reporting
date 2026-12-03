@@ -688,6 +688,21 @@ groups:
           - ui_api.writing.writing_part
           - narrative.methods_prompt.build_methods_prompt
           - narrative.summary_llm.render_for_session
+      - op: GET /api/v2/studies/{dtxsid}/writing/results/tables/{key}
+        title: Show one results table as the report prints it
+        does: >
+          One results table of a study the way a reader gets it: its label
+          and caption, its body and its footnotes, in the form of the
+          Bookshelf view, with the sentences the report prints with it. The
+          table is lifted from the study's Bookshelf view, which is rendered
+          once and kept while the study is unchanged, so the first table
+          asked for takes a few seconds. Refused, in words, for a section the
+          study does not have and for one the report prints no table for.
+          Nothing is changed by asking.
+        reads: "the study's results sections and its Process results."
+        code:
+          - ui_api.writing_tables.table_as_printed
+          - rendering.preview_surface.render_preview
       - op: POST /api/v2/studies/{dtxsid}/writing/background
         title: Write the Background and save it as a draft (new interface)
         does: >

@@ -1,16 +1,20 @@
-import { App, Alert, Button, Card, Col, Collapse, Descriptions, Row, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { useQuery } from '@tanstack/react-query'
+import { App, Alert, Button, Card, Col, Collapse, Descriptions, Modal, Row, Skeleton, Space, Spin, Table, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
+  getTableAsPrinted,
   takeSummaryRun,
   type GivenItem,
   type PaperOffered,
   type PartCitationCheck,
   type PartDetail,
   type SummaryRun,
+  type TableAsPrinted,
   type TextBlock,
 } from '../../api/demoWriting'
 import { noopOf } from '../../api/client'
+import type { ApiError } from '../../api/errors'
 import type { Noop } from '../../api/types'
 import { ItemList } from '../../kit/ItemList'
 import { moduleRoute } from '../../kit/modules'
@@ -27,7 +31,37 @@ import { MODEL_NOT_RECORDED, NOT_WRITTEN_YET, NO_MODEL, SHOW_TEXT, TAKE_RUN, TAK
  * here.
  */
 
-function TextBlocks({ blocks }: { blocks: TextBlock[] }) {
+/** A results table as the report prints it, in a window: the Bookshelf's own form, read from the backend when opened. */
+function TableAsPrintedWindow({ studyId, block, onClose }: { studyId: string; block: TextBlock; onClose: () => void }) {
+  const key = block.key ?? ''
+  const table = useQuery<TableAsPrinted, ApiError>({
+    queryKey: ['table-as-printed', studyId, key],
+    queryFn: ({ signal }) => getTableAsPrinted(studyId, key, signal),
+    retry: false,
+  })
+  return (
+    <Modal open title={block.heading ?? 'The table as printed'} width="min(1280px, 96vw)" footer={null} onCancel={onClose} destroyOnHidden>
+      {table.isPending ? (
+        <Spin description="Rendering the table as the report prints it. The first table of a study takes a few seconds.">
+          <div style={{ minHeight: 160 }} />
+        </Spin>
+      ) : table.error ? (
+        <Refusal error={table.error} studyId={studyId} title="The table could not be shown" />
+      ) : (
+        <iframe
+          title={`${block.heading ?? 'Table'}, as the report prints it`}
+          data-testid="table-as-printed"
+          srcDoc={table.data.html}
+          sandbox=""
+          style={{ width: '100%', height: '74vh', border: '1px solid rgba(5, 5, 5, 0.08)', borderRadius: 6, background: '#fff' }}
+        />
+      )}
+    </Modal>
+  )
+}
+
+function TextBlocks({ blocks, studyId, tables }: { blocks: TextBlock[]; studyId?: string; tables?: boolean }) {
+  const [shown, setShown] = useState<TextBlock | null>(null)
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {blocks.map((b, i) => (
@@ -47,6 +81,11 @@ function TextBlocks({ blocks }: { blocks: TextBlock[] }) {
               Table: {b.caption}
             </Typography.Paragraph>
           )}
+          {tables && studyId && b.key && b.caption && (
+            <Button size="small" style={{ marginBottom: 8 }} onClick={() => setShown(b)} data-testid={`view-table-${b.key}`}>
+              View the table as the report prints it
+            </Button>
+          )}
           {b.paragraphs.length === 0 ? (
             <Typography.Text type="secondary">No text under this heading.</Typography.Text>
           ) : (
@@ -58,6 +97,7 @@ function TextBlocks({ blocks }: { blocks: TextBlock[] }) {
           )}
         </section>
       ))}
+      {shown && studyId && <TableAsPrintedWindow studyId={studyId} block={shown} onClose={() => setShown(null)} />}
     </Space>
   )
 }
@@ -448,7 +488,7 @@ export function PartView({
             <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
               {!data.exists && <Alert type="info" showIcon title={NOT_WRITTEN_YET} description={data.say ?? undefined} />}
               {data.text_say && <Typography.Text type="secondary">{data.text_say}</Typography.Text>}
-              <TextBlocks blocks={data.text} />
+              <TextBlocks blocks={data.text} studyId={studyId} tables={data.key === 'results'} />
               {data.key === 'results' && datasetRoute && (
                 <Link to={datasetRoute}>Follow a table back to the files it was built from (Combined data)</Link>
               )}

@@ -14,6 +14,7 @@ export const writingPaths = {
   writing: (id: string) => `${API_V2}/studies/${enc(id)}/writing`,
   part: (id: string, part: string) => `${API_V2}/studies/${enc(id)}/writing/${enc(part)}`,
   references: (id: string) => `${API_V2}/studies/${enc(id)}/references`,
+  tableAsPrinted: (id: string, key: string) => `${API_V2}/studies/${enc(id)}/writing/results/tables/${enc(key)}`,
   checkCitations: (id: string) => `${API_V2}/studies/${enc(id)}/citations/check`,
   writeBackground: (id: string) => `${API_V2}/studies/${enc(id)}/writing/background`,
   runSummary: (id: string) => `${API_V2}/studies/${enc(id)}/writing/summary`,
@@ -311,6 +312,20 @@ export function getWriting(id: string, signal?: AbortSignal): Promise<WritingOve
 /** One written part in full, from the session that holds it. No side effect. */
 export function getWritingPart(studyId: string, part: string, signal?: AbortSignal): Promise<PartDetail> {
   return getJson<PartDetail>(writingPaths.part(studyId, part), signal)
+}
+
+/** One results table as the report prints it: a page of its own, in the Bookshelf's form. */
+export interface TableAsPrinted {
+  id: string
+  key: string
+  title: string
+  tables: number
+  html: string
+}
+
+/** A results table as printed, with the sentences printed with it. No side effect. */
+export function getTableAsPrinted(studyId: string, key: string, signal?: AbortSignal): Promise<TableAsPrinted> {
+  return getJson<TableAsPrinted>(writingPaths.tableAsPrinted(studyId, key), signal)
 }
 
 /** Check the report's citations as it is presented and record the result: a run's events (§4.4). */
