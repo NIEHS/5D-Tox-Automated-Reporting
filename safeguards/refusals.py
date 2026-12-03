@@ -211,7 +211,7 @@ REFUSALS: dict[str, Refusal] = {
         "changed. Set it to follow its definition first, on the Report definition page."),
         "method_and_document"),
     "bmd_analyses_choice_invalid": Refusal(422, (
-        "The choice was not recorded: {why}."), "M2"),
+        "The choice was not recorded: {why}."), "files"),
     "definition_from_workbook": Refusal(409, (
         "The report's sections are stated by the report definition workbook {file}, "
         "among the files of {study}. To change them, change the workbook and bring it "
