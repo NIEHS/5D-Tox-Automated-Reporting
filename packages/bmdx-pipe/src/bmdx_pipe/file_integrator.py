@@ -679,6 +679,13 @@ class FileFingerprint:
     test_articles: list[str] = field(default_factory=list)
     test_article_basis: str | None = None
 
+    # What a non-genomic BMDExpress project holds, analysis by analysis
+    # (bm2_contents.analyses): each benchmark dose analysis with the study
+    # number its experiment's name begins with, its endpoints, and the kind
+    # of each as the project's own category analysis names it.  [] for any
+    # other file and for a genomic project.
+    bm2_analyses: list[dict] = field(default_factory=list)
+
     # Long-format flag — True when a txt/csv file has NTP long format
     # (one row per animal × observation, with Concentration/Animal ID/Sex
     # columns).  These need conversion to wide format before integration.
@@ -1600,6 +1607,22 @@ def fingerprint_bm2(
     # genomic project in the combined dataset.
     if is_synthetic_null(fp.experiment_names):
         fp.platform, fp.data_type = None, EFDR_NULL
+        fp.test_articles, fp.test_article_basis = [], "none"
+        return fp
+
+    # --- The study team's analyses of several kinds of data, or studies ---
+    # A non-genomic project holds the benchmark dose analyses of every
+    # endpoint the team modeled, often for several studies at once.  It is no
+    # one platform's file, and its own category analysis says which endpoint
+    # is which kind (bm2_contents).  Such a project is read for itself and
+    # kept for comparison: never combined, so nothing has to be said about it
+    # and no model is asked what it is.
+    from . import bm2_contents
+    fp.bm2_analyses = bm2_contents.analyses(bm2_json)
+    if bm2_contents.is_several(fp.bm2_analyses):
+        fp.platform, fp.data_type = None, bm2_contents.DATA_TYPE
+        fp.endpoint_names = list(dict.fromkeys(
+            e["name"] for a in fp.bm2_analyses for e in a["endpoints"]))
         fp.test_articles, fp.test_article_basis = [], "none"
         return fp
 

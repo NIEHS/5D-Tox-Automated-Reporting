@@ -220,6 +220,15 @@ ISSUES: dict[str, Words] = {
                    "remove one; a report fixed on its definition is set to follow "
                    "it first.",
         group="fix"),
+    # --- the study team's benchmark dose analyses (pipeline.bmd_analyses) ------
+    "bmd_analyses_read": Words(
+        say="{message}",
+        group="expected"),
+    "bmd_analyses_unsettled": Words(
+        say="{message}",
+        what_to_do="Choose which study's analyses are this study's, on the file's "
+                   "row; or remove the file if none is.",
+        group="look"),
     # --- the synthetic-null analyses behind the eFDR (pipeline.efdr_files) -----
     "efdr_null_found": Words(
         say="{message}",

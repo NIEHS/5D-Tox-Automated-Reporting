@@ -279,6 +279,13 @@ def validate_step(dtxsid: str, store: PoolStore) -> dict:
         fps, dtxsid, store.session_dir(dtxsid))
     report_definition_file.apply(dtxsid, fps, store)
 
+    # The study team's own benchmark dose analyses of the non-genomic
+    # endpoints (a project of several kinds, often of several studies): read
+    # for themselves, never combined.
+    from pipeline import bmd_analyses
+    report_dict["issues"] = report_dict["issues"] + bmd_analyses.check(
+        fps, store.session_dir(dtxsid))
+
     # The synthetic-null analyses behind the eFDR: read for themselves, never
     # combined.  After the study facts, whose statement may name the species.
     from pipeline import efdr_files
