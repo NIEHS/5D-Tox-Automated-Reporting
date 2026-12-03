@@ -116,6 +116,11 @@ describe('one part: the text beside how it was written', () => {
     expect(prompt).toHaveTextContent('The prompt itself was not recorded.')
     await user.click(within(prompt).getByText('Show the text'))
     expect(await within(prompt).findByLabelText('The prompt')).toHaveTextContent('Generate the Materials and Methods section')
+    // clicking the text opens it in a window made for reading
+    await user.click(within(prompt).getByLabelText('The prompt'))
+    const reading = await screen.findByTestId('recorded-text-reading')
+    expect(reading).toHaveTextContent('Generate the Materials and Methods section')
+    expect(within(screen.getByRole('dialog')).getByText('The prompt')).toBeInTheDocument()
   })
 
   it('an interpretation: the text given to the model as sent, the whole prompt not recorded, the knowledge base and the papers offered', async () => {

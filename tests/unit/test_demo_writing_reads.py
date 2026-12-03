@@ -539,3 +539,38 @@ def test_the_wording_addresses_nobody(store, kb):
         "summary_is_a_studys",
         "summary_not_ready", "summary_run_not_found", "model_not_allowed", "writing_failed")]
     assert [t for t in texts if SECOND_PERSON.search(t) or "wizard" in t.lower()] == []
+
+
+# -- the prompt is kept with the text (2026-12-03) ---------------------------
+
+def _keep_prompt(store, name, words):
+    """Add the prompt, as a generator now keeps it, to a recorded text."""
+    path = store / STUDY / name
+    kept = json.loads(path.read_text())
+    kept["prompt"] = {"system": "SYS", "user": words}
+    mtime = path.stat().st_mtime
+    path.write_text(json.dumps(kept))
+    os.utime(path, (mtime, mtime))
+
+
+def test_a_text_written_with_its_prompt_kept_shows_it_as_sent(store):
+    from ui_api.writing import writing_overview, writing_part
+
+    _keep_prompt(store, "_cache_methods_h1.json", "Write the Methods of Testane.")
+    _keep_prompt(store, "_cache_apical_narrative_h1.json", "Interpret these benchmark doses.")
+    _keep_prompt(store, "_cache_interpretation_liver_male_aaa.json", "Interpret these genes.")
+
+    facts, prompt = writing_part(STUDY, "methods")["given"]
+    assert facts["record"] == "recorded"
+    assert prompt["record"] == "as_sent" and "Write the Methods of Testane." in prompt["text"]
+    assert prompt["text"].startswith("SYSTEM INSTRUCTIONS\n\nSYS")
+
+    (given,) = writing_part(STUDY, "bmd_summary")["given"]
+    assert given["record"] == "as_sent" and "Interpret these benchmark doses." in given["text"]
+
+    whole = writing_part(STUDY, "genomics_liver_male")["given"][-1]
+    assert whole["record"] == "as_sent" and "Interpret these genes." in whole["text"]
+
+    parts = {p["key"]: p for p in writing_overview(REPORT)["studies"][0]["parts"]}
+    for key in ("methods", "bmd_summary", "genomics_liver_male"):
+        assert parts[key]["recorded"]["prompt"] == "as_sent", key

@@ -122,6 +122,17 @@ def _prompt_text(prompt: dict) -> str:
             f"PROMPT\n\n{prompt.get('user') or ''}")
 
 
+def _sent(cache: dict | None) -> dict | None:
+    """The prompt kept with a written text, as sent ({system, user}), or None
+    for a text written before prompts were kept with it (2026-12-03)."""
+    prompt = (cache or {}).get("prompt")
+    return prompt if isinstance(prompt, dict) and (prompt.get("user") or prompt.get("system")) else None
+
+
+_SENT_SAY = ("Recorded with the text, as sent to the model: the fixed instructions and "
+             "everything stated to it.")
+
+
 def _given(ident: str, title: str, record: str, say: str, text: str | None = None) -> dict:
     return {"id": ident, "title": title, "record": record, "say": say,
             "text": text if record != NOT_RECORDED else None,
@@ -268,7 +279,10 @@ def _methods_summary(dtxsid: str, session: Path, title: str | None, definition_o
             "model": (cache or {}).get("model_used"),
             "exists": bool(subsections), "approved": False,
             "subsections": [{k: s[k] for k in ("key", "heading", "written_by")} for s in subsections],
-            "recorded": ({"prompt": REBUILT, "inputs": RECORDED,
+            "recorded": ({"prompt": AS_SENT, "inputs": RECORDED,
+                          "say": "The exact prompt sent to the model is recorded."}
+                         if _sent(cache) else
+                         {"prompt": REBUILT, "inputs": RECORDED,
                           "say": "The facts given to the model are recorded. The prompt is not; "
                                  "it can be rebuilt from the recorded facts."}
                          if cache and isinstance(cache.get("context"), dict) else
@@ -287,12 +301,16 @@ def _methods_part(dtxsid: str, session: Path, title: str | None, definition_of: 
     subsections, rebuilt = _methods_subsections(dtxsid, session, cache, definition_of)
     context = cache.get("context") if isinstance(cache.get("context"), dict) else None
     given = []
+    sent = _sent(cache)
     if context:
         given.append(_given(
             "facts", "The facts taken from the study's data", RECORDED,
             "Recorded with the result. The subsections built from the data are assembled "
             "from these facts; the prompt for the others states them to the model.",
             _facts_text(context)))
+    if sent:
+        given.append(_given("prompt", "The prompt", AS_SENT, _SENT_SAY, _prompt_text(sent)))
+    elif context:
         try:
             from narrative.methods_models import MethodsContext
             from narrative.methods_prompt import build_methods_prompt
@@ -370,7 +388,10 @@ def _bmd_summary(dtxsid: str, session: Path) -> dict:
                               "of benchmark doses, are written by a language model.",
             "model": (cache or {}).get("model_used"),
             "exists": bool((cache or {}).get("paragraphs")), "approved": False,
-            "recorded": ({"prompt": NOT_RECORDED, "inputs": NOT_RECORDED,
+            "recorded": ({"prompt": AS_SENT, "inputs": RECORDED,
+                          "say": "The exact prompt sent to the model is recorded."}
+                         if _sent(cache) else
+                         {"prompt": NOT_RECORDED, "inputs": NOT_RECORDED,
                           "say": "Neither the prompt nor the findings given to the model "
                                  "were recorded."} if cache else None)}
 
@@ -384,9 +405,13 @@ def _bmd_part(dtxsid: str, session: Path) -> dict:
                        "the study is processed."}
     return {**out,
             "text": [{"heading": None, "paragraphs": list(cache.get("paragraphs") or [])}],
-            "given": [_given("prompt", "The prompt", NOT_RECORDED,
+            "given": [_given("prompt", "The prompt", AS_SENT, _SENT_SAY,
+                             _prompt_text(_sent(cache)))
+                      if _sent(cache) else
+                      _given("prompt", "The prompt", NOT_RECORDED,
                              "Only the text and the model's name were recorded. The prompt, "
-                             "and the list of findings it stated, were not.")]}
+                             "and the list of findings it stated, were not. Prompts are kept "
+                             "with a text written from now on.")]}
 
 
 # ---------------------------------------------------------------------------
@@ -436,7 +461,10 @@ def _interpretation_summary(dtxsid: str, session: Path, key: str, organ: str, se
             "model": cache.get("model_used"),
             "exists": bool(cache.get("gene_set_narrative") or cache.get("gene_narrative")),
             "approved": False,
-            "recorded": {"prompt": NOT_RECORDED,
+            "recorded": {"prompt": AS_SENT, "inputs": RECORDED,
+                         "say": "The exact prompt sent to the model is recorded."}
+                        if _sent(cache) else
+                        {"prompt": NOT_RECORDED,
                          "inputs": RECORDED if has_inputs else NOT_RECORDED,
                          "say": ("The text given to the model and the papers offered to it "
                                  "are recorded. The fixed instructions around them are not."
@@ -458,10 +486,15 @@ def _interpretation_part(dtxsid: str, session: Path, key: str, organ: str, sex: 
             "Recorded with the result. The program placed this text inside the prompt, "
             "between a fixed opening and fixed closing instructions, followed by the list "
             "of papers offered (below).", cache["context_text"]))
-    given.append(_given(
-        "prompt", "The whole prompt", NOT_RECORDED,
-        "The fixed instructions around the recorded text were not kept with the result. "
-        "They are in the program (narrative/genomics_llm.py), which may have changed since."))
+    if _sent(cache):
+        given.append(_given("prompt", "The whole prompt", AS_SENT, _SENT_SAY,
+                            _prompt_text(_sent(cache))))
+    else:
+        given.append(_given(
+            "prompt", "The whole prompt", NOT_RECORDED,
+            "The fixed instructions around the recorded text were not kept with the result. "
+            "They are in the program (narrative/genomics_llm.py), which may have changed "
+            "since. Prompts are kept with a text written from now on."))
     unresolved = [w for w in cache.get("unresolved_citations") or [] if isinstance(w, dict)]
     untraced = sum(len(w.get("tokens") or []) for w in unresolved)
     kb = cache.get("knowledge_base") if isinstance(cache.get("knowledge_base"), dict) else None
