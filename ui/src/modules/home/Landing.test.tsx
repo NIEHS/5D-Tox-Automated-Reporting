@@ -91,7 +91,7 @@ describe('the first page', () => {
 
   it('addresses nobody and is American', () => {
     const second = /\b(you|your|yours|yourself)\b/i
-    const british = /\b(\w*colour\w*|\w*behaviour\w*|analyse[ds]?|\w*(?:organi|summari|recogni)s(?:e[ds]?|ing|ation\w*)|cent(?:re|red)|programme|grey)\b/i
+    const british = /\b(\w*colour\w*|\w*behaviour\w*|analysed?|\w*(?:organi|summari|recogni)s(?:e[ds]?|ing|ation\w*)|cent(?:re|red)|programme|grey)\b/i
     for (const [file, source] of Object.entries(SOURCES)) {
       const visible = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`])\/\/.*$/gm, '$1').replace(/^import .*$/gm, ' ')
       expect(second.test(visible), file).toBe(false)

@@ -87,6 +87,21 @@ def api_v2_state_classification(dtxsid: str, name: str, body: Classification):
         dtxsid, name, body.platform, body.data_type, files_token=body.files_token))
 
 
+class AnalysesStudy(BaseModel):
+    study_number: str | None = None
+    files_token: str | None = None
+
+
+@router.put("/studies/{dtxsid}/files/{name}/analyses-study")
+def api_v2_state_analyses_study(dtxsid: str, name: str, body: AnalysesStudy):
+    """Choose which study's analyses a project of benchmark dose analyses
+    holds for this study (ui_api.files_acts.state_analyses_study); a null
+    study number takes the choice back."""
+    from ui_api.files_acts import state_analyses_study
+    return JSONResponse(state_analyses_study(dtxsid, name, body.study_number,
+                                             files_token=body.files_token))
+
+
 @router.delete("/studies/{dtxsid}/files/{name}/classification")
 def api_v2_clear_classification(dtxsid: str, name: str, files_token: str | None = None):
     """Take back what a person said this file is

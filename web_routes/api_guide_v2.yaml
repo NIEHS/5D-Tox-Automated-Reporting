@@ -184,6 +184,28 @@ groups:
           - pipeline.classifications.state
           - workflow.steps.confirm_metadata_step
         notebook: 7. Confirm the file classification
+      - op: PUT /api/v2/studies/{dtxsid}/files/{name}/analyses-study
+        title: Choose which study's analyses a BMDExpress project holds for this study (new interface)
+        does: >
+          A study team's non-genomic BMDExpress project holds the benchmark
+          dose analyses of several kinds of data (body weights, organ
+          weights, clinical chemistry, hematology), and often of several
+          studies at once. The file check reads each analysis with the study
+          number its experiment's name begins with and the kind of each
+          endpoint as the project's own category analysis names it, takes the
+          analyses under the study's own number as this study's, and sets the
+          rest aside. When the study's own files do not decide whose they
+          are, a person chooses here; a null study number takes the choice
+          back. The application computes these benchmark doses itself, so
+          the project is kept for comparison and never combined: the choice
+          changes nothing computed. A study number the project has no
+          analysis under is refused.
+        writes: "`bmd_analyses.json`."
+        code:
+          - ui_api.files_acts.state_analyses_study
+          - safeguards.guarded.state_bmd_analyses
+          - pipeline.bmd_analyses.state
+        notebook: 7. Confirm the file classification
       - op: DELETE /api/v2/studies/{dtxsid}/files/{name}/classification
         title: Take back what a person said a data file is (new interface)
         does: >

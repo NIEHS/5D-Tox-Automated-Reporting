@@ -416,6 +416,34 @@ def state_classification(dtxsid: str, name: str, platform: str | None,
                  f"{name} is recorded as what a person says it is.")
 
 
+def state_analyses_study(dtxsid: str, name: str, study_number: str | None, *,
+                         files_token: str | None = None) -> dict:
+    """Keep a person's choice of which study's analyses a project of
+    benchmark dose analyses holds for this study (None takes it back).
+
+    Such a project often holds several studies' analyses
+    (``pipeline.bmd_analyses``). The study's own workbooks usually say which
+    are this study's; when they do not, a person chooses here. Nothing is
+    combined from the project, so nothing computed changes.
+    """
+    from safeguards import guarded
+    from ui_api.demo import require_not_reference
+    from ui_api.files import _session
+    from workflow.store import DiskPoolStore
+
+    session = _session(dtxsid)
+    require_not_reference(dtxsid)
+    _guard_token(session, files_token)
+    _file_in(session, name)
+    number = (study_number or "").strip() or None
+    guarded.state_bmd_analyses(dtxsid, name, number, DiskPoolStore())
+    logger.info("%s: the analyses of %s stated as study %s", dtxsid, name, number)
+    return _said(dtxsid, session, [name],
+                 (f"The analyses under {number} in {name} are recorded as this study's."
+                  if number else
+                  f"The choice about {name} was taken back."))
+
+
 def clear_classification(dtxsid: str, name: str, *,
                          files_token: str | None = None) -> dict:
     """Drop the statement about this file, leaving what the check read.

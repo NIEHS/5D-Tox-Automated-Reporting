@@ -84,7 +84,7 @@ BRITISH = re.compile(
     r"\b(\w*colour\w*|\w*behaviour\w*|\w*favour\w*|\w*(?:organi|summari|recogni|normali|"
     r"categori|standardi|materiali|optimi|minimi|customi|finali|initiali|visuali|prioriti|"
     r"harmoni|utili|characteri|speciali|generali|synchroni|authori|digiti|randomi)"
-    r"s(?:e[ds]?|ing|ation\w*)|analyse[ds]?|emphasise[ds]?|modell(?:ed|ing)|labell(?:ed|ing)|"
+    r"s(?:e[ds]?|ing|ation\w*)|analysed?|emphasise[ds]?|modell(?:ed|ing)|labell(?:ed|ing)|"
     r"cent(?:re|red)|programme|licence|catalogue[ds]?|grey)\b", re.I)
 
 

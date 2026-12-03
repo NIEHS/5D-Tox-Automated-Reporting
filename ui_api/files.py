@@ -346,6 +346,65 @@ def _bm2_of(fp: dict) -> dict:
     }
 
 
+_ANALYSES_BASIS = {
+    "workbooks": "The study's own workbooks record this study number.",
+    "stated": "A person said these are this study's.",
+}
+
+
+def _analyses_of(session: Path, fp: dict, fps: dict[str, dict], classify: dict) -> dict | None:
+    """What a project of the study team's benchmark dose analyses holds
+    (pipeline.bmd_analyses): each analysis with its study number, its
+    endpoints and the kind of each, and whether it is taken as this study's
+    or set aside. When the study's own files do not decide whose they are,
+    ``needs_choice`` is set and ``choices`` are the study numbers a person
+    may choose among. None for any other file."""
+    from pipeline import bmd_analyses
+
+    if (fp.get("data_type") != bmd_analyses.DATA_TYPE) or not fp.get("bm2_analyses"):
+        return None
+    held = bmd_analyses.read(fp, fps, session)
+    mine = [a for a in held["analyses"] if a["belongs"]]
+    others = len(held["analyses"]) - len(mine)
+    if held["chosen"]:
+        say = (f"{len(mine)} of its {len(held['analyses'])} analyses are of this study "
+               f"({held['chosen']}): {', '.join(held['kinds']) or 'no kind named'}."
+               + (f" The other {others} are of {_and([n for n in held['numbers'] if n != held['chosen']])} "
+                  "and are set aside." if others else ""))
+    else:
+        say = (f"It holds analyses of {_and(held['numbers']) or 'no study number'}. Which "
+               "are this study's is not settled: the study's own files do not say.")
+    allowed = bool(classify.get("allowed")) or classify.get("code") == "read_for_itself"
+    return {
+        "say": say,
+        "kept_say": ("The application computes these benchmark doses itself from the "
+                     "study's data. This project is the study team's own analyses: it is "
+                     "kept for comparison and is not combined, so nothing has to be said "
+                     "about what it is."),
+        "chosen": held["chosen"], "basis": held["basis"],
+        "basis_say": _ANALYSES_BASIS.get(held["basis"] or ""),
+        "needs_choice": held["chosen"] is None,
+        "choices": [{"study_number": n,
+                     "analyses": sum(1 for a in held["analyses"] if a["study_number"] == n),
+                     "own": n in held["own_numbers"]} for n in held["choices"]],
+        "kinds": held["kinds"],
+        "analyses": [{"name": a.get("name"), "experiment": a.get("experiment"),
+                      "study_number": a.get("study_number"), "belongs": a["belongs"],
+                      "kinds": list(a.get("kinds") or []), "unnamed": a.get("unnamed", 0),
+                      "endpoints": [{"name": e["name"], "kind": e.get("kind")}
+                                    for e in a.get("endpoints") or []]}
+                     for a in held["analyses"]],
+        "act": {"allowed": allowed, "say": None if allowed else classify.get("say")},
+    }
+
+
+def _and(items: list[str]) -> str:
+    items = [str(i) for i in items if i]
+    if len(items) <= 2:
+        return " and ".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
 def _tables_of(fp: dict) -> list[dict]:
     """What the check recorded of a file's contents. Read as written."""
     if not fp:
@@ -437,6 +496,10 @@ def _file_row(session: Path, name: str, files: dict[str, dict], fps: dict[str, d
         "read": read,
         "comparison": comparison,
         "bm2": (_bm2_of(fp) if kind == "bm2" else None),
+        # A project of the study team's benchmark dose analyses: what it
+        # holds, analysis by analysis, and which of it is this study's.
+        "bm2_analyses": (_analyses_of(session, fp, fps, acts["classify"])
+                         if kind == "bm2" else None),
         "bm2_changes": None,       # what a project fills in or leaves out: not built yet
         "narrow_choices": None,    # keeping only this study's experiments: not built yet
         "study_number": fp.get("study_number"),

@@ -634,3 +634,86 @@ def test_no_guess_before_the_files_are_checked(client, study):
     r = client.post(GUESS)
     assert r.status_code == 409
     assert view(client)["acts"]["guess"]["allowed"] is False
+
+
+# ---------------------------------------------------------------------------
+# A project of the study team's benchmark dose analyses (2026-12-03)
+# ---------------------------------------------------------------------------
+
+PROJECT = "x_NonGenomic.bm2"
+
+
+def _with_project(study, client, own_number=None):
+    """A checked study holding a project of several studies' analyses, as the
+    file check records one (bmdx_pipe.bm2_contents)."""
+    checked(study, client)
+    (study / "files" / PROJECT).write_bytes(b"a project")
+    path = study / "_fingerprints.json"
+    doc = json.loads(path.read_text())
+    fps = doc["fingerprints"] if "fingerprints" in doc else doc
+    model = dict(next(iter(fps.values())))
+    def analysis(number, endpoints):
+        return {"name": f"{number}_Input_BMD", "experiment": f"{number}_Input",
+                "study_number": number, "unnamed": 0,
+                "kinds": sorted({k for _, k in endpoints}),
+                "endpoints": [{"name": n, "kind": k, "category": f"{k} 1"} for n, k in endpoints]}
+    fps[PROJECT] = {**{k: (type(v)() if isinstance(v, (list, dict)) else None)
+                       for k, v in model.items()},
+                    "file_id": PROJECT, "filename": PROJECT, "file_type": "bm2", "tier": 3,
+                    "ts_added": "t", "data_type": "bmd_analyses",
+                    "bm2_analyses": [
+                        analysis("108020004", [("Cholesterol", "Clinical Chemistry"),
+                                               ("Liver Weight Relative", "Organ Weight")]),
+                        analysis("108020005", [("Body Weight Gain", "Body Weight")])]}
+    if own_number:
+        for fp in fps.values():
+            if fp.get("filename") == "body_weight_truth_male.txt":
+                fp["study_number"], fp["file_type"] = own_number, "xlsx"
+    path.write_text(json.dumps(doc))
+    # The record on disk is what is read: not the copy this process holds.
+    from pipeline import pool_fingerprints
+    pool_fingerprints._pool_fingerprints.pop(DTX, None)
+    return study
+
+
+def test_a_project_of_several_studies_is_shown_analysis_by_analysis(client, study):
+    _with_project(study, client)
+    shown = row_of(view(client), PROJECT)
+    assert shown["classification"]["status"] == "read_for_itself"
+    assert shown["pending"] == []                       # nothing has to be said about it
+    held = shown["bm2_analyses"]
+    assert held["needs_choice"] is True and held["chosen"] is None
+    assert [c["study_number"] for c in held["choices"]] == ["108020004", "108020005"]
+    assert [a["belongs"] for a in held["analyses"]] == [None, None]
+    assert held["analyses"][0]["endpoints"][0] == {"name": "Cholesterol",
+                                                   "kind": "Clinical Chemistry"}
+    assert "is not combined" in held["kept_say"]
+
+
+def test_a_person_chooses_which_studys_analyses_are_this_studys(client, study):
+    _with_project(study, client)
+    r = client.put(f"{CLASSIFIED}/{PROJECT}/analyses-study", json={"study_number": "108020005"})
+    assert r.status_code == 200, r.text
+    held = row_of(view(client), PROJECT)["bm2_analyses"]
+    assert (held["chosen"], held["basis"], held["needs_choice"]) == ("108020005", "stated", False)
+    assert [a["belongs"] for a in held["analyses"]] == [False, True]
+    assert "1 of its 2 analyses are of this study (108020005)" in held["say"]
+    assert json.loads((study / "bmd_analyses.json").read_text())["files"] == {
+        PROJECT: "108020005"}
+
+    refused = client.put(f"{CLASSIFIED}/{PROJECT}/analyses-study",
+                         json={"study_number": "999999999"})
+    assert refused.status_code == 422
+    assert refused.json()["error"]["code"] == "bmd_analyses_choice_invalid"
+    assert "has no analysis under 999999999" in refused.json()["error"]["say"]
+
+    assert client.put(f"{CLASSIFIED}/{PROJECT}/analyses-study",
+                      json={"study_number": None}).status_code == 200
+    assert row_of(view(client), PROJECT)["bm2_analyses"]["needs_choice"] is True
+
+
+def test_the_studys_own_workbooks_decide_without_anyone_choosing(client, study):
+    _with_project(study, client, own_number="108020004")
+    held = row_of(view(client), PROJECT)["bm2_analyses"]
+    assert (held["chosen"], held["basis"], held["needs_choice"]) == ("108020004", "workbooks", False)
+    assert held["kinds"] == ["Organ Weight", "Clinical Chemistry"]

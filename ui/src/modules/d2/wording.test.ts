@@ -23,7 +23,7 @@ const SECOND_PERSON = /\b(you|your|yours|yourself)\b/i
 const THE_WORD = ['wiz', 'ard'].join('')
 const NAMED = new RegExp(THE_WORD, 'i')
 const BRITISH =
-  /\b(\w*colour\w*|\w*behaviour\w*|\w*favour\w*|\w*(?:organi|summari|recogni|normali|categori|standardi|optimi|minimi|customi|finali|initiali|visuali|prioriti|utili|characteri|speciali|generali|authori)s(?:e[ds]?|ing|ation\w*)|analyse[ds]?|emphasise[ds]?|modell(?:ed|ing)|labell(?:ed|ing)|cent(?:re|red)|programme|licence|catalogue[ds]?|grey)\b/i
+  /\b(\w*colour\w*|\w*behaviour\w*|\w*favour\w*|\w*(?:organi|summari|recogni|normali|categori|standardi|optimi|minimi|customi|finali|initiali|visuali|prioriti|utili|characteri|speciali|generali|authori)s(?:e[ds]?|ing|ation\w*)|analysed?|emphasise[ds]?|modell(?:ed|ing)|labell(?:ed|ing)|cent(?:re|red)|programme|licence|catalogue[ds]?|grey)\b/i
 
 /** The code without its comments and its import lines. */
 function visible(source: string): string {

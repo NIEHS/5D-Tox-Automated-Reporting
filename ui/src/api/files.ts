@@ -20,6 +20,8 @@ export const filesPaths = {
     `${API_V2}/studies/${enc(id)}/files/${enc(name)}/removal-preview`,
   classification: (id: string, name: string) =>
     `${API_V2}/studies/${enc(id)}/files/${enc(name)}/classification`,
+  analysesStudy: (id: string, name: string) =>
+    `${API_V2}/studies/${enc(id)}/files/${enc(name)}/analyses-study`,
   confirm: (id: string) => `${API_V2}/studies/${enc(id)}/files/classification/confirm`,
   guess: (id: string) => `${API_V2}/studies/${enc(id)}/files/classification/guess`,
   reset: (id: string) => `${API_V2}/studies/${enc(id)}/files/reset`,
@@ -145,6 +147,8 @@ export interface FileRow {
     fix: string
   } | null
   bm2: Bm2 | null
+  /** a project of the study team's benchmark dose analyses: what it holds; absent from a backend that predates it */
+  bm2_analyses?: Bm2Analyses | null
   bm2_changes: null
   narrow_choices: null
   study_number: string | null
@@ -347,6 +351,47 @@ export function stateClassification(
 ): Promise<Said> {
   return sendJson<Said>('PUT', filesPaths.classification(id, name), {
     ...said,
+    files_token: filesToken ?? null,
+  }).then((body) => body as Said)
+}
+
+/** One benchmark dose analysis of a project, as the file check read it. */
+export interface Bm2Analysis {
+  name: string | null
+  experiment: string | null
+  /** the study number its experiment's name begins with */
+  study_number: string | null
+  /** this study's (true), another study's and set aside (false), or not settled (null) */
+  belongs: boolean | null
+  kinds: string[]
+  /** how many of its endpoints no category names */
+  unnamed: number
+  endpoints: { name: string; kind: string | null }[]
+}
+
+/** What a project of the study team's benchmark dose analyses holds, and which of it is this study's. */
+export interface Bm2Analyses {
+  say: string
+  kept_say: string
+  chosen: string | null
+  basis: 'workbooks' | 'stated' | null | (string & {})
+  basis_say: string | null
+  needs_choice: boolean
+  choices: { study_number: string; analyses: number; own: boolean }[]
+  kinds: string[]
+  analyses: Bm2Analysis[]
+  act: Verdict
+}
+
+/** Choose which study's analyses a project holds for this study; null takes the choice back. */
+export function stateAnalysesStudy(
+  id: string,
+  name: string,
+  studyNumber: string | null,
+  filesToken?: string | null,
+): Promise<Said> {
+  return sendJson<Said>('PUT', filesPaths.analysesStudy(id, name), {
+    study_number: studyNumber,
     files_token: filesToken ?? null,
   }).then((body) => body as Said)
 }

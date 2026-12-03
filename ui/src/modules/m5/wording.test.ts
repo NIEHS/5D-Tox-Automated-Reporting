@@ -16,7 +16,7 @@ const sources = import.meta.glob<string>('./*.{ts,tsx}', {
 const SECOND_PERSON = /\b(you|your|yours|yourself)\b/i
 // As tests/unit/test_api_guide.py checks the API page's guide.
 const BRITISH =
-  /\b(\w*colour\w*|\w*behaviour\w*|\w*favour\w*|\w*(?:organi|summari|recogni|normali|categori|standardi|materiali|optimi|minimi|customi|finali|initiali|visuali|prioriti|harmoni|utili|characteri|speciali|generali|synchroni|authori|digiti|randomi)s(?:e[ds]?|ing|ation\w*)|analyse[ds]?|emphasise[ds]?|modell(?:ed|ing)|labell(?:ed|ing)|cent(?:re|red)|programme|licence|catalogue[ds]?|grey)\b/i
+  /\b(\w*colour\w*|\w*behaviour\w*|\w*favour\w*|\w*(?:organi|summari|recogni|normali|categori|standardi|materiali|optimi|minimi|customi|finali|initiali|visuali|prioriti|harmoni|utili|characteri|speciali|generali|synchroni|authori|digiti|randomi)s(?:e[ds]?|ing|ation\w*)|analysed?|emphasise[ds]?|modell(?:ed|ing)|labell(?:ed|ing)|cent(?:re|red)|programme|licence|catalogue[ds]?|grey)\b/i
 
 const pages = Object.entries(sources).filter(([path]) => !/\.test\.tsx?$/.test(path))
 

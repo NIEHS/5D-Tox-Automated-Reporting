@@ -11,6 +11,7 @@ import { Wait } from '../../kit/Wait'
 import { BringIn } from './BringIn'
 import { ConfirmAllRead, GuessMark, SayWhatItIs } from './SayWhatItIs'
 import { useFiles } from './queries'
+import { Bm2AnalysesPanel } from './Bm2Analyses'
 import {
   CHECK_AGAIN,
   CHECK_BUTTON,
@@ -433,7 +434,15 @@ function FileDetail({ row, view }: { row: FileRow; view: FilesView }) {
       ),
     })
   }
-  if (row.bm2) {
+  if (row.bm2_analyses) {
+    // The study team's own benchmark dose analyses: what the project holds,
+    // analysis by analysis, and which of it is this study's.
+    items.push({
+      key: 'analyses',
+      label: 'What it holds',
+      children: <Bm2AnalysesPanel name={row.name} held={row.bm2_analyses} view={view} />,
+    })
+  } else if (row.bm2) {
     items.push({
       key: 'experiments',
       label: 'Its experiments',
