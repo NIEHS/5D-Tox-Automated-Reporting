@@ -379,8 +379,8 @@ def test_a_placeholder_a_detail_clears_points_to_the_study_facts_workbook():
     item, = publish_readiness_state(Engine())["items"]
     assert (item["id"], item["fix"], item["study"]) == ("pending.text", "M4", "X_rat")
     assert item["details"] == ["animalSource", "quarantine"]
-    assert 'the rows "Methods: Animal source", "Methods: Quarantine" of the study facts workbook' \
-        in item["say"]
+    assert 'State "Animal source", "Quarantine" on the Study facts page' in item["say"]
+    assert "workbook" not in item["say"]
     assert "process the study again" in item["say"]
 
 
