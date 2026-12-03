@@ -17,6 +17,7 @@ export const pinsPaths = {
   method: (id: string) => `${API_V2}/studies/${enc(id)}/pins/method`,
   definition: (id: string) => `${API_V2}/studies/${enc(id)}/pins/definition`,
   sections: (id: string) => `${API_V2}/studies/${enc(id)}/pins/definition/sections`,
+  workbook: (id: string) => `${API_V2}/studies/${enc(id)}/pins/definition/workbook`,
 }
 
 export interface Allowed {
@@ -73,6 +74,10 @@ export interface DefinitionSections extends DefinitionChoices {
   stated: boolean
   say: string
   act: Allowed & { fix_study?: string | null }
+  /** the report definition workbook the statement came from, and the study whose files hold it */
+  workbook?: { file: string; study?: string | null } | null
+  /** the sections as a workbook to download; absent from a backend that predates it, null where not offered */
+  download?: { study: string; say: string } | null
 }
 
 export interface PinsView {

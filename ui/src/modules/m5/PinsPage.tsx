@@ -1,8 +1,9 @@
+import { DownloadOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Descriptions, Popconfirm, Skeleton, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/errors'
-import { chooseMethod, pinDefinition, stateSections, type MethodChoice, type PinsView } from '../../api/pins'
+import { chooseMethod, pinDefinition, pinsPaths, stateSections, type MethodChoice, type PinsView } from '../../api/pins'
 import { SectionsChoice } from '../../kit/SectionsChoice'
 import { sectionsChosen } from '../../kit/sectionsChosen'
 import { ItemList } from '../../kit/ItemList'
@@ -27,6 +28,7 @@ import {
   DEFINITION_TITLE,
   DEFINITION_WHY,
   SECTIONS_CREATE,
+  SECTIONS_DOWNLOAD,
   SECTIONS_OPEN_REPORT,
   SECTIONS_SAVE,
   SECTIONS_TITLE,
@@ -343,6 +345,14 @@ function Sections({
           />
         )}
         <SectionsChoice choices={sections} value={ticked} onChange={setTicked} disabled={!allowed || busy} />
+        {sections.download && (
+          <Space wrap>
+            <Button icon={<DownloadOutlined aria-hidden />} href={pinsPaths.workbook(view.id)} download data-testid="definition-download">
+              {SECTIONS_DOWNLOAD}
+            </Button>
+            <Typography.Text type="secondary">{sections.download.say}</Typography.Text>
+          </Space>
+        )}
         {allowed && (
           <Space wrap>
             <Button

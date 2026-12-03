@@ -163,3 +163,24 @@ def test_a_study_of_a_report_reads_the_reports_sections(client, study, sessions_
     r = client.put(f"/api/v2/studies/{member}/pins/definition/sections",
                    json={"sections": sd.basic_sections()})
     assert r.status_code == 409 and r.json()["error"]["code"] == "definition_is_the_reports"
+
+
+def test_sections_stated_by_a_workbook_are_shown_locked_and_can_be_downloaded(client, study):
+    from document_model import session_definition as sd
+    from pipeline import report_definition_file as rdf
+
+    chosen = sd.basic_sections() + ["appendix-b"]
+    sd.record(DTX, chosen, by="file", source={"file": "definition.xlsx", "study": DTX})
+    sections = client.get(f"{BASE}/pins").json()["definition"]["sections"]
+    assert sections["workbook"] == {"file": "definition.xlsx", "study": DTX}
+    assert sections["act"]["allowed"] is False and "definition.xlsx" in sections["act"]["say"]
+    r = client.put(f"{BASE}/pins/definition/sections", json={"sections": sd.basic_sections()})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "definition_from_workbook"
+    assert "definition.xlsx" in r.json()["error"]["say"]
+
+    got = client.get(f"{BASE}/pins/definition/workbook")
+    assert got.status_code == 200 and "definition.xlsx" in got.headers["content-disposition"]
+    path = study / "downloaded.xlsx"
+    path.write_bytes(got.content)
+    assert rdf.read(path) == (sd.check(chosen), [])        # answered as stated
+    path.unlink()

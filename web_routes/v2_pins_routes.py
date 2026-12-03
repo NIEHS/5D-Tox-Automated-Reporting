@@ -62,6 +62,24 @@ def api_v2_pin_definition(dtxsid: str, body: DefinitionChoice):
     return JSONResponse(pin_definition(dtxsid, body.mode))
 
 
+@router.get("/studies/{dtxsid}/pins/definition/workbook")
+def api_v2_definition_workbook(dtxsid: str):
+    """The report definition workbook, already answered
+    (ui_api.pins.definition_workbook): one row per section a report may have,
+    answered yes or no. A study team answers it and provides it with the
+    study's files; the file check takes it as the report's statement."""
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from ui_api.pins import definition_workbook
+    content, name = definition_workbook(dtxsid)
+    return Response(
+        content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+
+
 @router.put("/studies/{dtxsid}/pins/definition/sections")
 def api_v2_state_sections(dtxsid: str, body: DefinitionSections):
     """A person's statement of which sections the report has

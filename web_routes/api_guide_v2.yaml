@@ -630,6 +630,22 @@ groups:
           - safeguards.guarded.pin_definition
           - document_model.definition_pin.pin_definition
         notebook: 10. Method profile and document definition
+      - op: GET /api/v2/studies/{dtxsid}/pins/definition/workbook
+        title: Download the report definition workbook (new interface)
+        does: >
+          The report's sections as a workbook: one row per section a report
+          may have or leave out, answered yes or no with what is stated now
+          (the basic layout when nothing is). It is for reading in a
+          spreadsheet, and for a study team that provides the definition with
+          its data package: the workbook is answered and brought in with a
+          study's files, where the file check reads it and takes it as the
+          report's statement. For a study of a report over several studies it
+          is the report's. Nothing is written by downloading it.
+        reads: "`report_definition.json`."
+        code:
+          - ui_api.pins.definition_workbook
+          - pipeline.report_definition_file.template
+        notebook: 10. Method profile and document definition
       - op: PUT /api/v2/studies/{dtxsid}/pins/definition/sections
         title: State which sections the report has (new interface)
         does: >

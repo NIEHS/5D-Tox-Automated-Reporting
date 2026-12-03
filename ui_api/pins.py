@@ -177,6 +177,13 @@ def _sections(dtxsid: str, state: dict) -> dict:
         act = {"allowed": False, "fix_study": parent,
                "say": f"This is a study of the report {parent}. Which sections the report "
                       "has is stated for the report."}
+    elif sd.from_workbook(owner):
+        held = sd.from_workbook(owner)
+        act = {"allowed": False, "fix_study": None,
+               "say": f"The sections are stated by the report definition workbook "
+                      f"{held['file']}, among the files of {held.get('study') or owner}. To "
+                      "change them, change the workbook and bring it in again, or remove it "
+                      "from the study's files."}
     elif mode == dp.FIXED:
         act = {"allowed": False, "fix_study": None,
                "say": "The report is fixed on its definition as it was. Set it to follow "
@@ -186,6 +193,12 @@ def _sections(dtxsid: str, state: dict) -> dict:
     choices = definition_choices((statement or {}).get("sections") if statement else None)
     return {
         "stated": statement is not None,
+        "workbook": sd.from_workbook(owner),
+        "download": None if kind == "companion" else {
+            "study": owner,
+            "say": "The sections as a workbook, to read in a spreadsheet or to give a "
+                   "study team to answer and provide with the data package. Downloading "
+                   "changes nothing."},
         "say": ("These are the sections stated for the report." if statement else
                 "No definition was created for this report: it is written in the "
                 "definition named above. Saving the sections below creates one, from "
@@ -264,6 +277,33 @@ def choose_method(dtxsid: str, name: str | None) -> dict:
     view = pins_view(dtxsid)
     return {"id": dtxsid, "name": pin["name"], "mode": mp.pin_mode(pin),
             "say": view["method"]["say"], "view": view}
+
+
+def definition_workbook(dtxsid: str) -> tuple[bytes, str]:
+    """The report definition workbook, answered with what is stated now (else
+    the basic layout), and its file name. For a study of a report: the
+    report's. Nothing is written into the study."""
+    import tempfile
+    from pathlib import Path
+
+    from document_model import session_definition as sd
+    from pipeline import report_definition_file as rdf
+    from ui_api.read_model import study_state
+
+    _session(dtxsid)
+    state = study_state(dtxsid)
+    if state.get("kind") == "companion":
+        raise StudyRefusal("read_only_session", f"{dtxsid} is published content", 409,
+                           {"id": dtxsid})
+    parent = (state.get("relations") or {}).get("parent")
+    owner = parent if state.get("kind") == "member" and parent else dtxsid
+    statement = sd.stated(owner)
+    held = sd.from_workbook(owner)
+    name = held["file"] if held else f"{owner} report definition.xlsx"
+    with tempfile.TemporaryDirectory() as scratch:
+        path = rdf.template(Path(scratch) / "definition.xlsx", report=owner,
+                            chosen=(statement or {}).get("sections") if statement else None)
+        return path.read_bytes(), name
 
 
 def state_sections(dtxsid: str, sections) -> dict:

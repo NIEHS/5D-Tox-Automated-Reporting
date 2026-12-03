@@ -18,6 +18,8 @@ const SECTIONS: DefinitionSections = {
   stated: true,
   say: 'These are the sections stated for the report.',
   act: { allowed: true, say: null, fix_study: null },
+  workbook: null,
+  download: { study: 'DTXSID6020430', say: 'The sections as a workbook. Downloading changes nothing.' },
   layout_say: 'Every report has the basic layout: the title page and contents, the Background, the Materials and Methods, the Results, the Summary and the References.',
   choose_say: 'Tick the sections this report has. A section whose data never arrives is left out of the report.',
   groups: [

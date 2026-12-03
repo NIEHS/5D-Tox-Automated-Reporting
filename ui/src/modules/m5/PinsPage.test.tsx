@@ -118,6 +118,7 @@ describe('the sections of the report', () => {
     expect(card.getByRole('checkbox', { name: 'Internal Dose Assessment' })).not.toBeChecked()
     expect(card.getByRole('checkbox', { name: 'Foreword' })).not.toBeChecked()
     expect(screen.getByTestId('save-sections')).toBeDisabled()
+    expect(screen.getByTestId('definition-download')).toHaveAttribute('href', `/api/v2/studies/${REPORT}/pins/definition/workbook`)
   })
 
   it('saves the sections ticked; a part goes with the section it is within', async () => {
