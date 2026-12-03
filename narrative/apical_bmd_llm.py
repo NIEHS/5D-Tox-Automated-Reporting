@@ -235,7 +235,10 @@ async def generate_apical_bmd_narrative_async(
 
         # Split on blank lines to produce a list of paragraphs.
         paras = [p.strip() for p in raw.split("\n\n") if p.strip()]
-        result = {"paragraphs": paras, "model_used": DEFAULT_CLAUDE_MODEL}
+        # The prompt is kept with the text it produced, as sent: a person
+        # reading the text can see what the model was given (2026-12-03).
+        result = {"paragraphs": paras, "model_used": DEFAULT_CLAUDE_MODEL,
+                  "prompt": {"system": _APICAL_BMD_SYSTEM, "user": prompt}}
 
         # Cache the result.
         cache_path.write_text(json.dumps(result))
