@@ -299,3 +299,69 @@ def test_a_gene_shows_its_consensus_go_terms_and_pathways(kbs):
     assert {t["field"] for t in v["together"]} == {"genes", "organs"}
     organ = browse.value("tox", "organs", "liver")
     assert organ["consensus"] is None and organ["go_terms"] is None       # a gene's, not an organ's
+
+
+# ---------------------------------------------------------------------------
+# Two fields side by side
+# ---------------------------------------------------------------------------
+
+GRID_GENES = [("p1", "CYP1A1"), ("p2", "CYP1A1"), ("p3", "CYP1A1"), ("p2", "AHR"), ("p3", "AHR"),
+              ("p4", "TNF")]
+GRID_ORGANS = [("p1", "liver"), ("p2", "liver"), ("p2", "kidney"), ("p3", "kidney"), ("p4", "lung")]
+TOX_QUERY = QUERY + "consensus: {field: genes, by: organs, strong: 3, moderate: 2}\n"
+
+
+def _grid_kb(name="tox"):
+    _make(name, tox=True, text=TOX_QUERY, paper_genes=GRID_GENES, paper_organs=GRID_ORGANS,
+          genes=[("CYP1A1", "consensus", 3, ["liver", "kidney"]), ("AHR", "moderate", 2, ["kidney"]),
+                 ("TNF", "single", 1, ["lung"]), ("ACTB", None, None, [])])
+
+
+def test_the_grid_counts_the_papers_two_values_were_read_out_of_together(kbs):
+    _grid_kb()
+    g = browse.grid("tox")
+    assert (g["rows_field"], g["cols_field"]) == ("genes", "organs")        # the query's consensus
+    assert g["cols"] == [{"value": "kidney", "papers": 2}, {"value": "liver", "papers": 2},
+                         {"value": "lung", "papers": 1}]
+    rows = {r["value"]: r for r in g["rows"]}
+    assert [r["value"] for r in g["rows"]] == ["CYP1A1", "AHR", "TNF"]      # by papers
+    assert rows["CYP1A1"]["cells"] == [2, 2, 0] and rows["CYP1A1"]["papers"] == 3
+    assert rows["AHR"]["cells"] == [2, 1, 0] and rows["TNF"]["cells"] == [0, 0, 1]
+    assert rows["CYP1A1"]["evidence"] == "consensus" and rows["TNF"]["evidence"] == "single"
+    assert g["max"] == 2 and g["rows_available"] == 3
+    assert g["levels"] == ["consensus", "moderate", "single"]
+
+
+def test_the_grid_is_sorted_by_a_column_kept_by_level_and_cut_to_size(kbs):
+    _grid_kb()
+    by_lung = browse.grid("tox", sort="lung")
+    assert [r["value"] for r in by_lung["rows"]][0] == "TNF" and by_lung["sort"] == "lung"
+    strong = browse.grid("tox", evidence=["consensus", "moderate"])
+    assert [r["value"] for r in strong["rows"]] == ["CYP1A1", "AHR"] and strong["rows_available"] == 2
+    small = browse.grid("tox", rows=1, cols=2)
+    assert len(small["rows"]) == 1 and len(small["cols"]) == 2 and small["rows_available"] == 3
+    turned = browse.grid("tox", "organs", "genes")
+    assert turned["rows"][0]["value"] in ("kidney", "liver") and turned["levels"] == []
+    for bad in (dict(sort="spleen"), dict(rows_field="genes", cols_field="genes"),
+                dict(rows_field="rivers"), dict(rows_field="organs", cols_field="genes",
+                                                evidence=["consensus"])):
+        with pytest.raises(ValueError):
+            browse.grid("tox", **bad)
+
+
+def test_a_knowledge_base_with_fewer_than_two_fields_has_no_grid(kbs):
+    _make("one", entities=[("p1", "rivers", "nile")])
+    assert browse.grid_fields("one")["rows_field"] is None
+    with pytest.raises(ValueError, match="fewer than two"):
+        browse.grid("one")
+    _make("two", entities=ENTS)                      # no consensus stated: the first two fields
+    assert (browse.grid("two")["rows_field"], browse.grid("two")["cols_field"]) == ("methods", "rivers")
+
+
+def test_the_papers_of_one_cell_are_those_with_both_values(kbs):
+    _grid_kb()
+    cell = dict(field="genes", value="CYP1A1", also_field="organs", also_value="kidney")
+    assert [r["paper_id"] for r in browse.papers("tox", **cell)["rows"]] == ["p2", "p3"]
+    assert browse.facets("tox", **cell)["total"] == 2
+    with pytest.raises(ValueError, match="together"):
+        browse.papers("tox", also_field="organs")
