@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Collapse, Descriptions, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Collapse, Descriptions, Skeleton, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { runIntegrate, type AssayChain, type Dataset, type DatasetExperiment, type DatasetFile, type IntegrateSummary, type LeftOutValue, type TeamAnalyses, type TeamBenchmarkDose } from '../../api/demoData'
@@ -92,11 +92,37 @@ function TeamBenchmarkDoses({ records }: { records: TeamAnalyses[] }) {
                   title: 'Values filled in',
                   key: 'imputed',
                   align: 'right',
-                  render: (_, r) => (r.imputed ? <Tag color="gold">{`${r.imputed} (dose ${r.imputed_doses.join(', ')})`}</Tag> : 'None'),
+                  render: (_, r) =>
+                    r.compared === false ? (
+                      <Tooltip title={r.not_compared_say}>
+                        <Tag color="orange">Not compared</Tag>
+                      </Tooltip>
+                    ) : r.imputed ? (
+                      <Tag color="gold">{`${r.imputed} (dose ${r.imputed_doses.join(', ')})`}</Tag>
+                    ) : (
+                      'None'
+                    ),
                 },
-                { title: 'Values that differ', key: 'differing', align: 'right', render: (_, r) => (r.differing ? <Tag color="red">{r.differing}</Tag> : 'None') },
+                {
+                  title: 'Values that differ',
+                  key: 'differing',
+                  align: 'right',
+                  render: (_, r) => (r.compared === false ? <Tag color="orange">Not compared</Tag> : r.differing ? <Tag color="red">{r.differing}</Tag> : 'None'),
+                },
               ]}
             />
+            {record.results.some((r) => r.compared === false) && (
+              <Alert
+                type="warning"
+                showIcon
+                data-testid="team-analyses-not-compared"
+                title="Not compared"
+                description={`${record.results
+                  .filter((r) => r.compared === false)
+                  .map((r) => r.endpoint)
+                  .join(', ')}: the application calculates ${record.results.filter((r) => r.compared === false).length === 1 ? 'this endpoint' : 'these endpoints'}, and the study's data does not hold what ${record.results.filter((r) => r.compared === false).length === 1 ? 'it is' : 'they are'} calculated from, so there was nothing to hold the team's values against.`}
+              />
+            )}
             {record.unmatched.length > 0 && (
               <Alert
                 type="warning"

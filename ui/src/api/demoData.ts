@@ -129,6 +129,9 @@ export interface TeamBenchmarkDose {
   imputed_doses: string[]
   /** values that differ from the study's data */
   differing: number
+  /** false: there was nothing to hold the project's values against */
+  compared?: boolean
+  not_compared_say?: string | null
   /** its class under the study's acceptance rules; null when it cannot be told */
   prints?: 'viable' | 'NVM' | 'failure' | 'NR' | null | (string & {})
   prints_say?: string | null

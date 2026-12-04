@@ -225,6 +225,7 @@ describe('after the files are combined', () => {
       results: [
         { assay: 'Clinical Chemistry', sex: 'Female', endpoint: 'Cholesterol', team_endpoint: 'Cholesterol', analysis: 'a', bmd: 259.4375, bmdl: 126.152, bmdu: null, imputed: 1, imputed_doses: ['10.0'], differing: 0, prints: 'viable', prints_say: 'As a benchmark dose' },
         { assay: 'Organ Weight', sex: 'Female', endpoint: 'Liver', team_endpoint: 'Liver Weight Absolute', analysis: 'a', bmd: null, bmdl: null, bmdu: null, imputed: 0, imputed_doses: [], differing: 2, prints: 'failure', prints_say: 'NVM (no viable model: the analysis gave no result)' },
+        { assay: 'Clinical Chemistry', sex: 'Female', endpoint: 'A/G Ratio', team_endpoint: 'A/G ratio', analysis: 'a', bmd: 6, bmdl: 3, bmdu: null, imputed: 0, imputed_doses: [], differing: 0, compared: false, not_compared_say: 'Not compared: the application calculates this endpoint.', prints: 'viable', prints_say: 'As a benchmark dose' },
       ],
       imputed: 1,
       differing: 2,
@@ -243,6 +244,9 @@ describe('after the files are combined', () => {
     expect(liver).toHaveTextContent('2')
     expect(screen.getByTestId('team-analyses-say')).toHaveTextContent('2 benchmark doses')
     expect(screen.getByTestId('team-analyses-unmatched')).toHaveTextContent('Glucose')
+    const ratio = table.getByText('A/G ratio').closest('tr') as HTMLElement
+    expect(within(ratio).getAllByText('Not compared')).toHaveLength(2)
+    expect(screen.getByTestId('team-analyses-not-compared')).toHaveTextContent('A/G Ratio: the application calculates this endpoint')
   })
 
   it("shows the animal accounting's summary", async () => {

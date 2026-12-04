@@ -749,6 +749,14 @@ def test_what_was_combined_from_the_teams_project_is_told_in_words():
         {"platform": "Organ Weight", "sex": "Female", "endpoint": "Liver",
          "team_endpoint": "Liver", "bmd": 1.0, "bmdl": 0.5, "imputed": {}, "differing": 0}]})
     assert "None of the values the analysis ran on was filled in" in nothing["say"]
+    assert nothing["results"][0]["compared"] is True       # an older record says nothing
+    unknown = _team_record({"file": PROJECT, "results": [
+        {"platform": "Clinical Chemistry", "sex": "Female", "endpoint": "A/G Ratio",
+         "team_endpoint": "A/G ratio", "bmd": 6.0, "bmdl": 3.0, "imputed": {},
+         "differing": 0, "compared": False}]})
+    assert unknown["results"][0]["not_compared_say"].startswith("Not compared")
+    assert "1 benchmark dose could not be compared" in unknown["say"]
+    assert "every one is a value" not in unknown["say"]
 
     # How each prints: its class under the study's acceptance rules.
     raw = {"platform": "Organ Weight", "sex": "Female", "experiment": "ow",

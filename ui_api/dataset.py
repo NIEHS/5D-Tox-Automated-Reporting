@@ -381,6 +381,13 @@ def _team_record(record: dict, ranges: dict | None = None) -> dict:
             "bmd": r.get("bmd"), "bmdl": r.get("bmdl"), "bmdu": r.get("bmdu"),
             "imputed": sum(imputed.values()), "imputed_doses": sorted(imputed, key=float),
             "differing": r.get("differing") or 0,
+            # False: nothing to hold the project's values against (a record
+            # from before this was kept says nothing: it was compared).
+            "compared": r.get("compared", True),
+            "not_compared_say": (None if r.get("compared", True) else
+                                 "Not compared: the application calculates this endpoint, "
+                                 "and the study's data does not hold what it is "
+                                 "calculated from."),
             # What the acceptance rules class it by (taken off before serving).
             "_range": (ranges or {}).get(r.get("experiment")), "_best": r.get("best")})
     imputed = sum(r["imputed"] for r in rows)
@@ -395,14 +402,22 @@ def _team_record(record: dict, ranges: dict | None = None) -> dict:
            f"analysis {'is' if len(rows) == 1 else 'are'} in the dataset, each on the "
            "study's own endpoint, and printed as the team's analysis gave "
            f"{'it' if len(rows) == 1 else 'them'}. ")
-    say += ("None of the values the analysis ran on was filled in: every one is a value "
-            "the study's data holds. " if not imputed else
+    compared_all = all(r["compared"] for r in rows)
+    say += (("None of the values the analysis ran on was filled in: every one is a value "
+             "the study's data holds. " if compared_all else
+             "None of the values that could be compared was filled in. ") if not imputed else
             f"{count(imputed, 'value', 'values')} the analysis ran on "
             f"{'was' if imputed == 1 else 'were'} filled in for an animal whose value the "
             "study's data leaves missing (imputed). ")
     if differing:
         say += (f"{count(differing, 'value differs', 'values differ')} from the study's "
                 "data. ")
+    not_compared = sum(1 for r in rows if not r["compared"])
+    if not_compared:
+        say += (f"{count(not_compared, 'benchmark dose', 'benchmark doses')} could not be "
+                "compared with the study's data, so whether "
+                f"{'it rests' if not_compared == 1 else 'they rest'} on filled-in values "
+                "is not known. ")
     if unmatched:
         say += (f"{count(len(unmatched), 'analyzed endpoint', 'analyzed endpoints')} could "
                 "not be attached.")
