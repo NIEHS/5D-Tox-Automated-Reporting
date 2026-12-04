@@ -1032,6 +1032,19 @@ groups:
         code:
           - ui_api.kb_browse.value_view
           - knowledge_base.browse.value
+      - op: GET /api/v2/knowledge-bases/{name}/grid
+        title: Set two kinds of value of a knowledge base side by side (new interface)
+        does: >
+          For the most frequent values of two fields (the query's consensus
+          field by what it groups by, unless asked otherwise): the number of
+          papers each pair was read out of together. The rows can be sorted
+          by a column, kept by their level in the consensus, and cut to
+          size. A number is a count of papers that name both values, not a
+          finding. Writes nothing.
+        changes: false
+        code:
+          - ui_api.kb_browse.grid_view
+          - knowledge_base.browse.grid
       - op: GET /api/v2/knowledge-bases/{name}/compare/{other}
         title: Compare two knowledge bases (new interface)
         does: >

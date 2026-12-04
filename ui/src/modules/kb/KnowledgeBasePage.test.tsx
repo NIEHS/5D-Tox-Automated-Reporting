@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { KB_DEFAULT, KB_OTHER, KB_STOPPED } from '../../api/mocks/crawl'
 import { knowledgeBaseRoute } from '../../kit/modules'
@@ -221,6 +221,69 @@ describe('one value', () => {
   it('without a value there is no such tab', async () => {
     await open(`/knowledge-bases/${KB_DEFAULT}?tab=value`)
     expect(screen.queryByRole('tab', { name: /A value/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('genes by organs', () => {
+  const rowNames = () =>
+    within(screen.getByTestId('kb-grid'))
+      .getAllByRole('rowheader')
+      .map((h) => within(h).getByRole('link').textContent)
+
+  it('is a tab named after the two kinds of value, and a table with every number on the page', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('tab', { name: 'Genes by organs' }))
+    const grid = await screen.findByTestId('kb-grid')
+    expect(grid).toHaveTextContent('Each cell is the number of papers a value of “genes” and a value of “organs” were both read out of.')
+    expect(grid).toHaveTextContent('A number is a count of papers, not a finding')
+    expect(rowNames()).toEqual(['NPPA', 'CYP1A1', 'NPPB', 'SLC22A6'])
+    expect(within(grid).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['genes', 'In all', 'heart', 'kidney', 'liver'])
+    const nppa = within(screen.getByTestId('grid-row-NPPA'))
+    expect(nppa.getByRole('link', { name: 'NPPA and heart: 2 papers' })).toHaveTextContent('2')
+    expect(nppa.getByRole('cell', { name: 'NPPA and liver: 0 papers' })).toBeEmptyDOMElement() // no paper: no shade, no link
+    expect(screen.getByTestId('grid-row-NPPA')).toHaveTextContent('Strong agreement')
+    expect(screen.getByTestId('grid-scale')).toHaveTextContent('Papers in a cell:12')
+  })
+
+  it('a column orders the rows, and the levels of agreement keep some of them', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=grid`)
+    await screen.findByTestId('kb-grid')
+    expect(screen.getByTestId('grid-order')).toHaveTextContent('Rows in the order of the papers each was read out of, in all.')
+    await user.click(screen.getByRole('button', { name: 'Order the rows by liver' }))
+    await waitFor(() => expect(rowNames()[0]).toBe('CYP1A1'))
+    expect(screen.getByTestId('grid-order')).toHaveTextContent('Rows in the order of the column “liver”.')
+    await user.click(screen.getByRole('button', { name: 'Order by all papers' }))
+    await waitFor(() => expect(rowNames()[0]).toBe('NPPA'))
+
+    await user.click(screen.getByRole('checkbox', { name: 'Strong agreement' }))
+    await waitFor(() => expect(rowNames()).toEqual(['NPPA']))
+    await user.click(screen.getByRole('checkbox', { name: 'Moderate agreement' }))
+    await waitFor(() => expect(rowNames()).toEqual(['NPPA', 'CYP1A1']))
+  })
+
+  it('two changes made before the page has drawn the first both take effect', async () => {
+    await open(`/knowledge-bases/${KB_DEFAULT}?tab=grid`)
+    await screen.findByTestId('kb-grid')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Moderate agreement' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Order the rows by liver' }))
+    await waitFor(() => expect(screen.getByTestId('grid-order')).toHaveTextContent('Rows in the order of the column “liver”.'))
+    await waitFor(() => expect(rowNames()).toEqual(['CYP1A1'])) // the level was not lost to the order
+    expect(screen.getByRole('checkbox', { name: 'Moderate agreement' })).toBeChecked()
+  })
+
+  it('a cell opens the papers both values were read out of, and a row opens its value', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=grid`)
+    await user.click(await screen.findByRole('link', { name: 'NPPA and heart: 2 papers' }))
+    await says('2 papers fit.')
+    expect(screen.getByTestId('also-has')).toHaveTextContent('Only the papers that “heart” (organs) was also read out of are listed.')
+    expect(titles()).toEqual(['Cardiac gene expression after exposure', 'Heart failure markers'])
+    await user.click(screen.getByRole('button', { name: 'Drop this second value' }))
+    await says('2 papers fit.') // every paper with NPPA is a heart paper here
+    expect(screen.queryByTestId('also-has')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Genes by organs' }))
+    await user.click(within(await screen.findByTestId('grid-row-NPPB')).getByRole('link', { name: 'NPPB' }))
+    expect(await screen.findByTestId('kb-value')).toHaveTextContent('genes: NPPB')
   })
 })
 

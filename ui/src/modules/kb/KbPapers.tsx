@@ -1,9 +1,9 @@
 import { Alert, AutoComplete, Button, Checkbox, Input, InputNumber, Select, Space, Table, Tag, Typography } from 'antd'
 import type { TableProps } from 'antd'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
 import type { KbFacets, KbOverview, PaperFilters, PaperRow, PaperSort } from '../../api/kbBrowse'
 import { Refusal } from '../../kit/Refusal'
+import { only, useAddress } from './address'
 import {
   ANY_CRAWL,
   CLAIMS,
@@ -12,6 +12,7 @@ import {
   CLAIMS_WITHOUT,
   CLEAR,
   CRAWL,
+  DROP_ALSO,
   FIELD,
   FIELD_PICK,
   REVIEW,
@@ -23,6 +24,7 @@ import {
   VALUE,
   YEAR_FROM,
   YEAR_TO,
+  alsoHas,
   notIn,
 } from './browseWords'
 import { here } from './helpers'
@@ -59,6 +61,8 @@ function filtersOf(params: URLSearchParams): PaperFilters & { page: number } {
     year_to: int(params.get('year_to')),
     field: field && value ? field : undefined,
     value: field && value ? value : undefined,
+    also_field: params.get('also_field') && params.get('also_value') ? (params.get('also_field') as string) : undefined,
+    also_value: params.get('also_field') && params.get('also_value') ? (params.get('also_value') as string) : undefined,
     with_claims: flag(params.get('with_claims')),
     seeds: flag(params.get('seeds')),
     not_in: params.get('not_in') ?? undefined,
@@ -70,24 +74,24 @@ function filtersOf(params: URLSearchParams): PaperFilters & { page: number } {
 
 export function KbPapers({ view, active }: { view: KbOverview; active: boolean }) {
   const name = view.name
-  const [params, setParams] = useSearchParams()
+  const [params, change] = useAddress()
   const { page, sort, descending, ...filters } = filtersOf(params)
   const read = useKbPapers(name, { ...filters, sort, descending, offset: (page - 1) * PAGE, limit: PAGE }, active)
   const facets = useKbFacets(name, filters, active).data
 
   /** Change what is asked for; a change of filter or sort goes back to the first page. */
   function ask(patch: Record<string, string | number | boolean | undefined>) {
-    const next = new URLSearchParams(params)
-    next.set('tab', 'papers')
-    if (!('page' in patch) && !('paper' in patch)) next.delete('page')
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === undefined || value === '') next.delete(key)
-      else next.set(key, String(value))
-    }
-    setParams(next)
+    change((next) => {
+      next.set('tab', 'papers')
+      if (!('page' in patch) && !('paper' in patch)) next.delete('page')
+      for (const [key, value] of Object.entries(patch)) {
+        if (value === undefined || value === '') next.delete(key)
+        else next.set(key, String(value))
+      }
+    })
   }
 
-  const filtered = ['search', 'source', 'year_from', 'year_to', 'field', 'with_claims', 'seeds', 'not_in'].some((k) => params.has(k))
+  const filtered = ['search', 'source', 'year_from', 'year_to', 'field', 'also_field', 'with_claims', 'seeds', 'not_in'].some((k) => params.has(k))
   const order = (key: PaperSort) => (sort === key ? (descending ? 'descend' : 'ascend') : null)
   const left = new Map((facets?.sources ?? []).map((s) => [s.source, s.papers]))
 
@@ -140,6 +144,20 @@ export function KbPapers({ view, active }: { view: KbOverview; active: boolean }
         />
       )}
 
+      {filters.also_field && filters.also_value && (
+        <Alert
+          type="info"
+          showIcon
+          data-testid="also-has"
+          title={alsoHas(filters.also_field, filters.also_value)}
+          action={
+            <Button size="small" onClick={() => ask({ also_field: undefined, also_value: undefined })}>
+              {DROP_ALSO}
+            </Button>
+          }
+        />
+      )}
+
       <Space wrap align="end" data-testid="paper-filters">
         <Labeled label={SEARCH}>
           <Input.Search key={filters.search ?? ''} aria-label={SEARCH} allowClear style={{ width: 300 }} defaultValue={filters.search} onSearch={(v) => ask({ search: v.trim() })} />
@@ -183,7 +201,7 @@ export function KbPapers({ view, active }: { view: KbOverview; active: boolean }
           {SEEDS_ONLY}
           {count(facets?.seeds)}
         </Checkbox>
-        <Button disabled={!filtered} onClick={() => setParams({ tab: 'papers' })}>
+        <Button disabled={!filtered} onClick={() => change(only('papers'))}>
           {CLEAR}
         </Button>
       </Space>

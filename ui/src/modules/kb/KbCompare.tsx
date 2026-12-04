@@ -1,7 +1,8 @@
 import { Card, Col, Collapse, Row, Select, Skeleton, Space, Statistic, Table, Tag, Typography } from 'antd'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import type { KbComparison, KbOverview } from '../../api/kbBrowse'
 import { Refusal } from '../../kit/Refusal'
+import { useAddress } from './address'
 import {
   COMPARE_EVIDENCE,
   COMPARE_EVIDENCE_WHY,
@@ -32,7 +33,7 @@ import { DEFAULT_TAG } from './words'
  */
 export function KbCompare({ view, active }: { view: KbOverview; active: boolean }) {
   const name = view.name
-  const [params, setParams] = useSearchParams()
+  const [params, change] = useAddress()
   const asked = params.get('with')
   const other = asked && view.others.includes(asked) ? asked : null
   const read = useKbComparison(name, active ? other : null)
@@ -50,7 +51,10 @@ export function KbCompare({ view, active }: { view: KbOverview; active: boolean 
             style={{ minWidth: 260 }}
             placeholder={COMPARE_PICK}
             value={other ?? undefined}
-            onChange={(v) => setParams({ tab: 'compare', with: v })}
+            onChange={(v) => change((next) => {
+              next.set('tab', 'compare')
+              next.set('with', v)
+            })}
             options={view.others.map((o) => ({ value: o, label: o }))}
           />
         </label>

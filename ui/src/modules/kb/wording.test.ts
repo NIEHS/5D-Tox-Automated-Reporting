@@ -34,6 +34,8 @@ describe('the wording of Crawl queries', () => {
     expect(names).toContain('./charts.tsx')
     expect(names).toContain('./KbClaims.tsx')
     expect(names).toContain('./KbValue.tsx')
+    expect(names).toContain('./KbGrid.tsx')
+    expect(names).toContain('./address.ts')
     expect(names).toContain('./PaperDrawer.tsx')
   })
 

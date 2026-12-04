@@ -131,7 +131,10 @@ def overview_view(name: str) -> dict:
     for e in view["evidence"]:
         e["label"] = EVIDENCE_WORDS.get(e["evidence"], e["evidence"])
 
+    pair = browse.grid_fields(name)
     return {**view, "tiles": tiles, "notice": notice,
+            "grid": ({"rows_field": pair["rows_field"], "cols_field": pair["cols_field"]}
+                     if pair["rows_field"] else None),
             "query": {"name": query.get("name")},
             "default": registry.default_name() == name,
             "finished": manifest.get("finished"), "others": _others(name),
@@ -277,3 +280,48 @@ def value_view(name: str, field: str, value: str) -> dict:
         v["pathways_say"] = (f"It is in {_n(len(v['pathways']), 'pathway')}." if v["pathways"]
                              else "It is in no pathway of this knowledge base.")
     return v
+
+
+# ---------------------------------------------------------------------------
+# Two fields side by side
+# ---------------------------------------------------------------------------
+
+BROWSE_REFUSALS_GRID: dict[str, Refusal] = {
+    "kb_grid_unavailable": Refusal(409, (
+        "A grid sets two kinds of value side by side, and the knowledge base {name} "
+        "has fewer than two read out of its papers."), None),
+    "kb_grid_request_invalid": Refusal(422, (
+        "The grid was asked for in a way that can't be answered ({why}). This is a "
+        "fault in the page, not in the knowledge base."), None),
+}
+register(BROWSE_REFUSALS_GRID)
+
+
+def grid_view(name: str, rows_field: str | None = None, cols_field: str | None = None, *,
+              rows: int = 30, cols: int = 12, sort: str | None = None,
+              evidence: list[str] | None = None) -> dict:
+    """Two fields of the knowledge base side by side (knowledge_base.browse.grid)."""
+    _require(name)
+    if browse.grid_fields(name)["rows_field"] is None:
+        raise Refused("kb_grid_unavailable", "fewer than two fields", 409, {"name": name})
+    try:
+        g = browse.grid(name, rows_field, cols_field, rows=rows, cols=cols, sort=sort,
+                        evidence=evidence or None)
+    except ValueError as e:
+        raise Refused("kb_grid_request_invalid", str(e), 422, {"why": str(e)}) from None
+    rf, cf = g["rows_field"], g["cols_field"]
+    for r in g["rows"]:
+        r["label"] = EVIDENCE_WORDS.get(r["evidence"], r["evidence"]) if r["evidence"] else None
+    g["level_options"] = [{"evidence": e, "label": EVIDENCE_WORDS.get(e, e)} for e in g["levels"]]
+    shown = len(g["rows"])
+    which = (f"the {shown:,} read out of the most papers that also have “{g['sort']}”"
+             if g["sort"] else f"the {shown:,} read out of the most papers")
+    g["say"] = (f"Each cell is the number of papers a value of “{rf}” and a value of “{cf}” "
+                f"were both read out of. The rows are {which}"
+                + (f", of {g['rows_available']:,}" if g["rows_available"] > shown else "")
+                + f"; the columns are the {len(g['cols']):,} most frequent values of “{cf}”.")
+    g["cell_say"] = ("A number is a count of papers, not a finding: the papers name both values, "
+                     "and may say nothing of one about the other. A cell opens its papers.")
+    g["spelling_say"] = ("Values are as the papers gave them and the query's rules spelled them, "
+                         "so one thing may stand in two columns under two names.")
+    return g

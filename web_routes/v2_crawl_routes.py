@@ -26,7 +26,7 @@ cannot be started twice through two front ends.
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -145,6 +145,7 @@ def api_v2_kb_overview(name: str):
 def api_v2_kb_papers(name: str, search: str = "", source: str | None = None,
                      year_from: int | None = None, year_to: int | None = None,
                      field: str | None = None, value: str | None = None,
+                     also_field: str | None = None, also_value: str | None = None,
                      with_claims: bool | None = None, seeds: bool | None = None,
                      not_in: str | None = None, sort: str = "relevance",
                      descending: bool = True, offset: int = 0, limit: int = 50):
@@ -152,7 +153,8 @@ def api_v2_kb_papers(name: str, search: str = "", source: str | None = None,
     from ui_api.kb_browse import papers_view
     return JSONResponse(papers_view(
         name, search=search, source=source, year_from=year_from, year_to=year_to, field=field,
-        value=value, with_claims=with_claims, seeds=seeds, not_in=not_in, sort=sort,
+        value=value, also_field=also_field, also_value=also_value,
+        with_claims=with_claims, seeds=seeds, not_in=not_in, sort=sort,
         descending=descending, offset=offset, limit=limit))
 
 
@@ -175,13 +177,15 @@ def api_v2_kb_compare(name: str, other: str):
 def api_v2_kb_facets(name: str, search: str = "", source: str | None = None,
                      year_from: int | None = None, year_to: int | None = None,
                      field: str | None = None, value: str | None = None,
+                     also_field: str | None = None, also_value: str | None = None,
                      with_claims: bool | None = None, seeds: bool | None = None,
                      not_in: str | None = None):
     """The counts beside the filters of a knowledge base's paper list."""
     from ui_api.kb_browse import facets_view
     return JSONResponse(facets_view(
         name, search=search, source=source, year_from=year_from, year_to=year_to, field=field,
-        value=value, with_claims=with_claims, seeds=seeds, not_in=not_in))
+        value=value, also_field=also_field, also_value=also_value,
+        with_claims=with_claims, seeds=seeds, not_in=not_in))
 
 
 @router.get("/knowledge-bases/{name}/claims")
@@ -199,3 +203,13 @@ def api_v2_kb_value(name: str, field: str, value: str):
     """One value read out of a knowledge base's papers."""
     from ui_api.kb_browse import value_view
     return JSONResponse(value_view(name, field, value))
+
+
+@router.get("/knowledge-bases/{name}/grid")
+def api_v2_kb_grid(name: str, rows_field: str | None = None, cols_field: str | None = None,
+                   rows: int = 30, cols: int = 12, sort: str | None = None,
+                   evidence: list[str] | None = Query(default=None)):
+    """Two kinds of value read out of a knowledge base's papers, side by side."""
+    from ui_api.kb_browse import grid_view
+    return JSONResponse(grid_view(name, rows_field, cols_field, rows=rows, cols=cols, sort=sort,
+                                  evidence=evidence))

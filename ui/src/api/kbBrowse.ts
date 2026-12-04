@@ -57,6 +57,8 @@ export interface KbOverview {
   fields: FieldValues[]
   evidence: { evidence: string; label: string; values: number }[]
   holds: string[]
+  /** the two fields the grid is drawn between; null when the knowledge base has fewer than two */
+  grid: { rows_field: string; cols_field: string } | null
 }
 
 export type PaperSort = 'relevance' | 'year' | 'citations' | 'title' | 'claims'
@@ -69,6 +71,9 @@ export interface PaperFilters {
   year_to?: number
   field?: string
   value?: string
+  /** a second value the paper must have beside the first: one cell of the grid */
+  also_field?: string
+  also_value?: string
   with_claims?: boolean
   seeds?: boolean
   not_in?: string
@@ -254,4 +259,50 @@ export function getKbClaims(kb: string, filters: ClaimFilters, signal?: AbortSig
 export function getKbValue(kb: string, field: string, value: string, signal?: AbortSignal): Promise<KbValue> {
   const q = new URLSearchParams({ field, value })
   return getJson<KbValue>(`${API_V2}/knowledge-bases/${enc(kb)}/value?${q.toString()}`, signal)
+}
+
+// ---------------------------------------------------------------------------
+// Two fields side by side
+// ---------------------------------------------------------------------------
+
+export interface GridRow {
+  value: string
+  /** the papers the value was read out of, in all */
+  papers: number
+  evidence: string | null
+  label: string | null
+  /** one count per column, in the columns' order */
+  cells: number[]
+}
+
+export interface KbGrid {
+  name: string
+  rows_field: string
+  cols_field: string
+  fields: string[]
+  cols: ValueCount[]
+  rows: GridRow[]
+  rows_available: number
+  sort: string | null
+  evidence: string[]
+  level_options: { evidence: string; label: string }[]
+  max: number
+  say: string
+  cell_say: string
+  spelling_say: string
+}
+
+export interface GridAsk {
+  rows?: number
+  sort?: string
+  evidence?: string[]
+}
+
+export function getKbGrid(kb: string, ask: GridAsk, signal?: AbortSignal): Promise<KbGrid> {
+  const q = new URLSearchParams()
+  if (ask.rows) q.set('rows', String(ask.rows))
+  if (ask.sort) q.set('sort', ask.sort)
+  for (const e of ask.evidence ?? []) q.append('evidence', e)
+  const tail = q.toString()
+  return getJson<KbGrid>(`${API_V2}/knowledge-bases/${enc(kb)}/grid${tail ? `?${tail}` : ''}`, signal)
 }

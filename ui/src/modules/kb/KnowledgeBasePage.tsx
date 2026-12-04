@@ -1,10 +1,12 @@
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { Skeleton, Space, Tabs, Tag, Typography } from 'antd'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { Refusal } from '../../kit/Refusal'
-import { KB_TITLE, TAB_CLAIMS, TAB_COMPARE, TAB_OVERVIEW, TAB_PAPERS, TAB_VALUE } from './browseWords'
+import { only, useAddress } from './address'
+import { KB_TITLE, TAB_CLAIMS, TAB_COMPARE, TAB_OVERVIEW, TAB_PAPERS, TAB_VALUE, gridTab } from './browseWords'
 import { KbClaims } from './KbClaims'
 import { KbCompare } from './KbCompare'
+import { KbGridTab } from './KbGrid'
 import { KbOverviewTab } from './KbOverview'
 import { KbPapers } from './KbPapers'
 import { KbValue } from './KbValue'
@@ -24,12 +26,12 @@ import { BACK, DEFAULT_TAG, MADE_FROM } from './words'
  * step of looking.
  */
 
-const TABS = ['overview', 'papers', 'claims', 'value', 'compare'] as const
+const TABS = ['overview', 'papers', 'claims', 'grid', 'value', 'compare'] as const
 type TabKey = (typeof TABS)[number]
 
 export function KnowledgeBasePage() {
   const { name = '' } = useParams()
-  const [params, setParams] = useSearchParams()
+  const [params, change] = useAddress()
   const navigate = useNavigate()
   const read = useKbOverview(name)
   const asked = params.get('tab')
@@ -53,10 +55,10 @@ export function KnowledgeBasePage() {
   const value = params.get('value')
   /** Open another paper, or close the one that is open, leaving the rest of the address as it is. */
   function withPaper(id: string | undefined) {
-    const next = new URLSearchParams(params)
-    if (id) next.set('paper', id)
-    else next.delete('paper')
-    setParams(next)
+    change((next) => {
+      if (id) next.set('paper', id)
+      else next.delete('paper')
+    })
   }
   return (
     <Space orientation="vertical" size="middle" style={{ display: 'flex' }}>
@@ -73,11 +75,12 @@ export function KnowledgeBasePage() {
       </div>
       <Tabs
         activeKey={tab}
-        onChange={(key) => setParams(key === 'overview' ? {} : { tab: key })}
+        onChange={(key) => change(key === 'overview' ? (next) => [...next.keys()].forEach((k) => next.delete(k)) : only(key))}
         items={[
           { key: 'overview', label: TAB_OVERVIEW, children: <KbOverviewTab view={view} /> },
           { key: 'papers', label: TAB_PAPERS, children: <KbPapers view={view} active={tab === 'papers'} /> },
           { key: 'claims', label: TAB_CLAIMS, children: <KbClaims view={view} active={tab === 'claims'} /> },
+          ...(view.grid ? [{ key: 'grid', label: gridTab(view.grid.rows_field, view.grid.cols_field), children: <KbGridTab view={view} active={tab === 'grid'} /> }] : []),
           // A value's page is reached from a value, never from an empty tab.
           ...(tab === 'value' && value ? [{ key: 'value', label: `${TAB_VALUE}: ${value}`, children: <KbValue view={view} /> }] : []),
           { key: 'compare', label: TAB_COMPARE, children: <KbCompare view={view} active={tab === 'compare'} /> },

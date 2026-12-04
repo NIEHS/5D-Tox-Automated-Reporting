@@ -146,3 +146,30 @@ def test_a_gene_page_says_its_consensus_and_annotations(kbs):
                                      "1 different value of what the consensus groups by.")
     assert v["go_say"] == "No GO term is annotated to it in this knowledge base."
     assert v["pathways_say"] == "It is in no pathway of this knowledge base."
+
+
+def test_the_grid_is_worded_and_refused(kbs, client):
+    from tests.unit.test_kb_browse import _grid_kb
+    _grid_kb()
+    g = kb_browse.grid_view("tox")
+    assert g["say"] == ("Each cell is the number of papers a value of “genes” and a value of "
+                        "“organs” were both read out of. The rows are the 3 read out of the most "
+                        "papers; the columns are the 3 most frequent values of “organs”.")
+    assert g["rows"][0]["label"] == "Strong agreement"
+    assert g["level_options"][0] == {"evidence": "consensus", "label": "Strong agreement"}
+    cut = kb_browse.grid_view("tox", rows=2, sort="kidney")
+    assert "the 2 read out of the most papers that also have “kidney”, of 3;" in cut["say"]
+    _make("one", entities=[("p1", "rivers", "nile")])
+    for read, code in ((lambda: kb_browse.grid_view("one"), "kb_grid_unavailable"),
+                       (lambda: kb_browse.grid_view("tox", sort="spleen"), "kb_grid_request_invalid"),
+                       (lambda: kb_browse.grid_view("nothing"), "knowledge_base_unknown")):
+        with pytest.raises(Refused) as e:
+            read()
+        assert _code(e) == code
+
+    r = client.get("/api/v2/knowledge-bases/tox/grid",
+                   params=[("evidence", "consensus"), ("evidence", "moderate"), ("rows", "5")])
+    assert r.status_code == 200 and [x["value"] for x in r.json()["rows"]] == ["CYP1A1", "AHR"]
+    cell = {"field": "genes", "value": "CYP1A1", "also_field": "organs", "also_value": "kidney"}
+    assert client.get("/api/v2/knowledge-bases/tox/papers", params=cell).json()["total"] == 2
+    assert client.get("/api/v2/knowledge-bases/tox/facets", params=cell).json()["total"] == 2

@@ -5,14 +5,17 @@ import {
   getKbClaims,
   getKbComparison,
   getKbFacets,
+  getKbGrid,
   getKbOverview,
   getKbPaper,
   getKbPapers,
   getKbValue,
   type ClaimFilters,
   type ClaimPage,
+  type GridAsk,
   type KbComparison,
   type KbFacets,
+  type KbGrid,
   type KbOverview,
   type KbValue,
   type PaperDetail,
@@ -119,6 +122,16 @@ export function useKbValue(kb: string, field: string | null, value: string | nul
     queryKey: [...crawlKey, 'kb', kb, 'value', field, value],
     queryFn: ({ signal }) => getKbValue(kb, field as string, value as string, signal),
     enabled: Boolean(field && value),
+    ...KEPT,
+  })
+}
+
+export function useKbGrid(kb: string, ask: GridAsk, enabled: boolean) {
+  return useQuery<KbGrid, ApiError>({
+    queryKey: [...crawlKey, 'kb', kb, 'grid', ask],
+    queryFn: ({ signal }) => getKbGrid(kb, ask, signal),
+    enabled,
+    placeholderData: keepPreviousData,
     ...KEPT,
   })
 }

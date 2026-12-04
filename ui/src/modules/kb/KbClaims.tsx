@@ -1,7 +1,7 @@
 import { Alert, Button, Input, Select, Space, Table, Typography } from 'antd'
-import { useSearchParams } from 'react-router'
 import type { ClaimRow, KbOverview } from '../../api/kbBrowse'
 import { Refusal } from '../../kit/Refusal'
+import { useAddress } from './address'
 import { ALL_CLAIMS, ANY_CRAWL, CLAIM, CLAIMS_OF, CLAIM_SEARCH, CRAWL, PAPER_TITLE, UNTITLED } from './browseWords'
 import { here } from './helpers'
 import { Labeled } from './KbPapers'
@@ -17,7 +17,7 @@ const PAGE = 25
 
 export function KbClaims({ view, active }: { view: KbOverview; active: boolean }) {
   const name = view.name
-  const [params, setParams] = useSearchParams()
+  const [params, change] = useAddress()
   const search = params.get('search') ?? undefined
   const source = params.get('source') ?? undefined
   const field = params.get('field') ?? undefined
@@ -28,14 +28,14 @@ export function KbClaims({ view, active }: { view: KbOverview; active: boolean }
   const read = useKbClaims(name, { search, source, ...of, offset: (page - 1) * PAGE, limit: PAGE }, active)
 
   function ask(patch: Record<string, string | number | undefined>) {
-    const next = new URLSearchParams(params)
-    next.set('tab', 'claims')
-    if (!('page' in patch) && !('paper' in patch)) next.delete('page')
-    for (const [key, v] of Object.entries(patch)) {
-      if (v === undefined || v === '') next.delete(key)
-      else next.set(key, String(v))
-    }
-    setParams(next)
+    change((next) => {
+      next.set('tab', 'claims')
+      if (!('page' in patch) && !('paper' in patch)) next.delete('page')
+      for (const [key, v] of Object.entries(patch)) {
+        if (v === undefined || v === '') next.delete(key)
+        else next.set(key, String(v))
+      }
+    })
   }
 
   return (

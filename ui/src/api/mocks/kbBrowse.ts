@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { KbComparison, KbFacets, KbOverview, KbValue, PaperDetail, PaperRow } from '../kbBrowse'
+import type { KbComparison, KbFacets, KbGrid, KbOverview, KbValue, PaperDetail, PaperRow } from '../kbBrowse'
 import type { ErrorEnvelope } from '../types'
 import { KB_DEFAULT, KB_OTHER, KB_STOPPED } from './crawl'
 
@@ -132,6 +132,7 @@ function overview(name: string): KbOverview {
       { evidence: 'single', label: 'Named in one paper', values: 3 },
     ],
     holds: ['claims', 'genes', 'go', 'organs', 'papers', 'pathways'],
+    grid: { rows_field: 'genes', cols_field: 'organs' },
   }
 }
 
@@ -224,6 +225,7 @@ function kept(name: string, q: URLSearchParams, lift: string[] = []): Paper[] {
       (!get('year_from') || (p.year !== null && p.year >= Number(get('year_from')))) &&
       (!get('year_to') || (p.year !== null && p.year <= Number(get('year_to')))) &&
       (!field || (p.values[field] ?? []).includes(q.get('value') ?? '')) &&
+      (!q.get('also_field') || (p.values[q.get('also_field')!] ?? []).includes(q.get('also_value') ?? '')) &&
       (get('with_claims') === null || p.claims > 0 === (get('with_claims') === 'true')) &&
       (get('seeds') === null || p.is_seed === (get('seeds') === 'true')) &&
       !exclude.has(p.paper_id),
@@ -277,6 +279,52 @@ function valueOf(name: string, field: string, value: string): KbValue | null {
     go_say: gene ? '1 GO term annotated to it.' : undefined,
     pathways: gene ? [] : null,
     pathways_say: gene ? 'It is in no pathway of this knowledge base.' : undefined,
+  }
+}
+
+const LEVELS: Record<string, [string, string]> = { NPPA: ['consensus', 'Strong agreement'], CYP1A1: ['moderate', 'Moderate agreement'] }
+
+function gridOf(name: string, q: URLSearchParams): KbGrid {
+  const papers = PAPERS[name]!
+  const cols = topValues(papers, 'organs')
+  const sort = q.get('sort')
+  const keep = q.getAll('evidence')
+  const limit = Number(q.get('rows') ?? 30)
+  const all = topValues(papers, 'genes')
+    .filter((g) => keep.length === 0 || keep.includes(LEVELS[g.value]?.[0] ?? 'single'))
+    .map((g) => {
+      const mine = papers.filter((p) => (p.values.genes ?? []).includes(g.value))
+      return {
+        value: g.value,
+        papers: g.papers,
+        evidence: LEVELS[g.value]?.[0] ?? 'single',
+        label: LEVELS[g.value]?.[1] ?? 'Named in one paper',
+        cells: cols.map((c) => mine.filter((p) => (p.values.organs ?? []).includes(c.value)).length),
+      }
+    })
+  const at = sort ? cols.findIndex((c) => c.value === sort) : -1
+  if (at >= 0) all.sort((x, y) => y.cells[at]! - x.cells[at]! || y.papers - x.papers || x.value.localeCompare(y.value))
+  const rows = all.slice(0, limit)
+  const which = sort ? `the ${rows.length} read out of the most papers that also have “${sort}”` : `the ${rows.length} read out of the most papers`
+  return {
+    name,
+    rows_field: 'genes',
+    cols_field: 'organs',
+    fields: ['genes', 'organs'],
+    cols,
+    rows,
+    rows_available: all.length,
+    sort,
+    evidence: keep,
+    level_options: [
+      { evidence: 'consensus', label: 'Strong agreement' },
+      { evidence: 'moderate', label: 'Moderate agreement' },
+      { evidence: 'single', label: 'Named in one paper' },
+    ],
+    max: Math.max(0, ...rows.flatMap((r) => r.cells)),
+    say: `Each cell is the number of papers a value of “genes” and a value of “organs” were both read out of. The rows are ${which}${all.length > rows.length ? `, of ${all.length}` : ''}; the columns are the ${cols.length} most frequent values of “organs”.`,
+    cell_say: 'A number is a count of papers, not a finding: the papers name both values, and may say nothing of one about the other. A cell opens its papers.',
+    spelling_say: "Values are as the papers gave them and the query's rules spelled them, so one thing may stand in two columns under two names.",
   }
 }
 
@@ -384,6 +432,11 @@ export function createKbBrowseHandlers() {
             404,
             `No paper of the knowledge base ${name} has the value “${value}” of “${field}”. It may be spelled another way there: look for it among the values on the page of what the knowledge base holds.`,
           )
+    }),
+
+    http.get(`${API_V2}/knowledge-bases/:name/grid`, ({ params, request }) => {
+      const name = String(params.name)
+      return refusedKb(name) ?? HttpResponse.json(gridOf(name, new URL(request.url).searchParams))
     }),
 
     http.get(`${API_V2}/knowledge-bases/:name/papers/:id`, ({ params }) => {

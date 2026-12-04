@@ -80,3 +80,16 @@ export const GO_TERMS = 'GO terms'
 export const PATHWAYS = 'Pathways'
 export const MORE = (n: number) => `and ${n.toLocaleString('en-US')} more`
 export const OPEN_VALUE = 'Open the page of this value'
+
+export const gridTab = (rows: string, cols: string) => `${rows.charAt(0).toUpperCase()}${rows.slice(1)} by ${cols}`
+export const GRID_ROWS = 'Rows shown'
+export const GRID_LEVELS = 'Keep the rows whose level of agreement is'
+export const GRID_SORTED = (col: string) => `Rows in the order of the column “${col}”.`
+export const GRID_UNSORTED = 'Rows in the order of the papers each was read out of, in all.'
+export const GRID_SORT_ALL = 'Order by all papers'
+export const GRID_SORT_BY = (col: string) => `Order the rows by ${col}`
+export const GRID_SCALE = 'Papers in a cell'
+export const GRID_ALL = 'In all'
+export const GRID_NONE = 'No row fits.'
+export const alsoHas = (field: string, value: string) => `Only the papers that “${value}” (${field}) was also read out of are listed.`
+export const DROP_ALSO = 'Drop this second value'
