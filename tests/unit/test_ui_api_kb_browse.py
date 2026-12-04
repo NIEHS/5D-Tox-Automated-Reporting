@@ -1,0 +1,108 @@
+"""The new interface's pages for looking at a knowledge base (ui_api.kb_browse):
+the core's reads, refused and worded for a person."""
+
+from __future__ import annotations
+
+import pytest
+
+from knowledge_base import registry
+from safeguards.refusals import Refused
+from tests.unit.test_kb_browse import PAPERS, QUERY, _make, kbs  # noqa: F401 — the toy knowledge bases
+from ui_api import kb_browse
+from ui_api.refusals import explain
+
+
+def _code(exc) -> str:
+    return explain(exc.value)["error"]["code"]
+
+
+def test_the_overview_says_what_it_holds_and_what_to_notice(kbs):
+    _make("kb", entities=[("p1", "rivers", "nile")])
+    _make("other")
+    view = kb_browse.overview_view("kb")
+    assert view["say"] == ("kb holds 4 papers from 2 crawls of the query q, and 3 claims read out "
+                           "of 2 papers.")
+    assert {t["key"]: t["value"] for t in view["tiles"]} == {
+        "papers": 4, "with_claims": 2, "claims": 3, "citation_edges": 2}
+    assert view["notice"] == [
+        "2 papers (50%) have no claim: nothing was read out of them.",
+        "1 paper has no abstract on record.",
+        "1 paper has no DOI, so a reference to it cannot be checked by DOI.",
+        "1 paper has no year on record."]
+    assert view["relevance"]["say"].startswith(
+        "A crawl keeps a paper whose relevance score is at least 0.3, the query's threshold. "
+        "1 paper (33%) scored within 0.1 of it")
+    assert view["by_source"][0]["say"] == "2 papers, 1 seed; 2 papers with claims."
+    assert "1 different value of “rivers”, read out of 1 paper" in view["fields"][0]["say"]
+    assert view["others"] == ["other"] and view["default"] is False
+
+
+def test_what_cannot_be_looked_at_is_refused_in_plain_words(kbs):
+    _make("kb")
+    registry.kb_dir("half").mkdir()
+    registry.write_manifest("half", {"query": {"name": "q", "text": ""}, "complete": False,
+                                     "stages": [{"stage": "crawl", "status": "failed"}]})
+    for name, code in (("nothing", "knowledge_base_unknown"), ("half", "knowledge_base_unfinished"),
+                       ("not a name", "knowledge_base_unknown")):
+        for read in (lambda n=name: kb_browse.overview_view(n), lambda n=name: kb_browse.papers_view(n),
+                     lambda n=name: kb_browse.paper_view(n, "p1"),
+                     lambda n=name: kb_browse.compare_view("kb", n)):
+            with pytest.raises(Refused) as e:
+                read()
+            assert _code(e) == code, name
+    with pytest.raises(Refused) as e:
+        kb_browse.paper_view("kb", "p9")
+    assert _code(e) == "kb_paper_not_found"
+    with pytest.raises(Refused) as e:
+        kb_browse.compare_view("kb", "kb")
+    assert _code(e) == "kb_compare_same"
+    with pytest.raises(Refused) as e:
+        kb_browse.papers_view("kb", sort="nonsense")
+    assert _code(e) == "kb_papers_request_invalid"
+    with pytest.raises(Refused) as e:
+        kb_browse.papers_view("kb", not_in="kb")
+    assert _code(e) == "kb_compare_same"
+
+
+def test_a_page_of_papers_and_one_paper_are_worded(kbs):
+    _make("kb")
+    assert kb_browse.papers_view("kb")["say"] == "4 papers fit."
+    assert kb_browse.papers_view("kb", search="renal")["say"] == "1 paper fits."
+    assert kb_browse.papers_view("kb", search="zzz")["say"] == "No paper fits."
+    p = kb_browse.paper_view("kb", "p1")
+    assert p["doi_url"] == "https://doi.org/10.1/p1"
+    assert p["claims_say"] == "2 claims read out of this paper."
+    assert p["links_say"] == "Among the papers of kb: it cites 1 paper and is cited by 1 paper."
+    old = kb_browse.paper_view("kb", "p4")
+    assert old["doi_url"] is None and old["claims_say"] == "No claim was read out of this paper."
+
+
+def test_a_comparison_says_what_one_holds_that_the_other_does_not(kbs):
+    _make("old", tox=True, paper_genes=[("p1", "CYP1A1")], genes=[("CYP1A1", "moderate", 2, [])])
+    _make("new", tox=True, papers=PAPERS[:3] + [("p5", "New", 2025, "main", 0.7, False)],
+          text=QUERY + "# edited\n", paper_genes=[("p1", "CYP1A1"), ("p5", "HAVCR1")],
+          genes=[("CYP1A1", "consensus", 4, []), ("HAVCR1", "single", 1, [])])
+    out = kb_browse.compare_view("old", "new")
+    assert out["say"] == ("new holds 1 paper that old does not, and lacks 1 paper that old holds. "
+                          "3 papers are in both.")
+    assert out["query"]["say"] == "They were made from different texts of the query q."
+    assert out["fields"][0]["say"] == "“genes”: 2 values in new against 1 in old; 1 in both."
+    assert {e["say"] for e in out["evidence"]} == {
+        "Moderate agreement → Strong agreement", "Not counted in old → Named in one paper"}
+    assert kb_browse.papers_view("new", not_in="old")["say"] == "1 paper fits; it is not in old."
+
+
+def test_the_routes_answer(kbs, client):
+    _make("kb")
+    _make("other", papers=PAPERS[:2], claims=(), edges=())
+    assert client.get("/api/v2/knowledge-bases/kb/overview").json()["counts"]["papers"] == 4
+    r = client.get("/api/v2/knowledge-bases/kb/papers", params={
+        "search": "kidney", "sort": "year", "descending": "false", "limit": 1})
+    assert r.status_code == 200 and r.json()["rows"][0]["paper_id"] == "p2"
+    assert client.get("/api/v2/knowledge-bases/kb/papers", params={"not_in": "other"}).json()["total"] == 2
+    assert client.get("/api/v2/knowledge-bases/kb/papers/p1").json()["claims"]
+    assert client.get("/api/v2/knowledge-bases/kb/compare/other").json()["papers"]["only_a"] == 2
+    r = client.get("/api/v2/knowledge-bases/nothing/overview")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "knowledge_base_unknown"
+    r = client.get("/api/v2/knowledge-bases/kb/papers/p9")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "kb_paper_not_found"

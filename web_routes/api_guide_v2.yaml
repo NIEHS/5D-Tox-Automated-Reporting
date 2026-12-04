@@ -963,6 +963,53 @@ groups:
           - ui_api.crawl.make_default
           - safeguards.guarded.set_default_knowledge_base
 
+      - op: GET /api/v2/knowledge-bases/{name}/overview
+        title: Show what a knowledge base holds (new interface)
+        does: >
+          For a finished knowledge base: its papers per crawl of the query,
+          per year and per relevance score against the query's threshold; how
+          many papers have claims; the values read out of the papers, most
+          frequent first, under the name the query gave each field; the
+          agreement of the consensus; and what to notice (papers with no
+          claim, no abstract, no DOI). Writes nothing.
+        reads: the knowledge base's database and its `manifest.json`.
+        changes: false
+        code:
+          - ui_api.kb_browse.overview_view
+          - knowledge_base.browse.overview
+      - op: GET /api/v2/knowledge-bases/{name}/papers
+        title: List a knowledge base's papers, filtered and sorted (new interface)
+        does: >
+          One page of papers. Filters: words looked for in the title, the
+          venue, the DOI and the claims; the crawl that found the paper; a
+          range of years; a value read out of the paper; with or without
+          claims; seed papers; and the papers another knowledge base does not
+          hold. Writes nothing.
+        changes: false
+        code:
+          - ui_api.kb_browse.papers_view
+          - knowledge_base.browse.papers
+      - op: GET /api/v2/knowledge-bases/{name}/papers/{paper_id}
+        title: Show one paper of a knowledge base (new interface)
+        does: >
+          Its abstract, its claims, the values read out of it, and the papers
+          of the same knowledge base it cites and is cited by.
+        changes: false
+        code:
+          - ui_api.kb_browse.paper_view
+          - knowledge_base.browse.paper
+      - op: GET /api/v2/knowledge-bases/{name}/compare/{other}
+        title: Compare two knowledge bases (new interface)
+        does: >
+          The papers the two share and the ones only one holds, overall and
+          per crawl; the values only one holds, most frequent first; the
+          consensus that changed; the rows per table; and the difference of
+          the two query texts. Writes nothing.
+        changes: false
+        code:
+          - ui_api.kb_browse.compare_view
+          - knowledge_base.browse.compare
+
   - key: review
     operations:
       - op: GET /api/v2/studies/{dtxsid}/state

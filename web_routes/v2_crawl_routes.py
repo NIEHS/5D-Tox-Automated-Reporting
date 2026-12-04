@@ -128,3 +128,44 @@ def api_v2_make_default(body: DefaultToSet):
     """Make a knowledge base the one a report reads when its definition names
     none."""
     return JSONResponse(crawl.make_default(body.name))
+
+
+# ---------------------------------------------------------------------------
+# Looking at a knowledge base (ui_api.kb_browse)
+# ---------------------------------------------------------------------------
+
+@router.get("/knowledge-bases/{name}/overview")
+def api_v2_kb_overview(name: str):
+    """What a finished knowledge base holds, and what to notice about it."""
+    from ui_api.kb_browse import overview_view
+    return JSONResponse(overview_view(name))
+
+
+@router.get("/knowledge-bases/{name}/papers")
+def api_v2_kb_papers(name: str, search: str = "", source: str | None = None,
+                     year_from: int | None = None, year_to: int | None = None,
+                     field: str | None = None, value: str | None = None,
+                     with_claims: bool | None = None, seeds: bool | None = None,
+                     not_in: str | None = None, sort: str = "relevance",
+                     descending: bool = True, offset: int = 0, limit: int = 50):
+    """A page of a knowledge base's papers, filtered and sorted."""
+    from ui_api.kb_browse import papers_view
+    return JSONResponse(papers_view(
+        name, search=search, source=source, year_from=year_from, year_to=year_to, field=field,
+        value=value, with_claims=with_claims, seeds=seeds, not_in=not_in, sort=sort,
+        descending=descending, offset=offset, limit=limit))
+
+
+@router.get("/knowledge-bases/{name}/papers/{paper_id}")
+def api_v2_kb_paper(name: str, paper_id: str):
+    """One paper of a knowledge base: its claims, the values read out of it,
+    and the papers of the knowledge base it cites and is cited by."""
+    from ui_api.kb_browse import paper_view
+    return JSONResponse(paper_view(name, paper_id))
+
+
+@router.get("/knowledge-bases/{name}/compare/{other}")
+def api_v2_kb_compare(name: str, other: str):
+    """How the knowledge base ``other`` differs from ``name``."""
+    from ui_api.kb_browse import compare_view
+    return JSONResponse(compare_view(name, other))

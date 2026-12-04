@@ -12,7 +12,8 @@ import {
 } from '../../api/crawl'
 import { ApiError } from '../../api/errors'
 import { Refusal } from '../../kit/Refusal'
-import { here, queryRoute, when } from './helpers'
+import { LOOK } from './browseWords'
+import { here, kbRoute, queryRoute, when } from './helpers'
 import { crawlKey } from './queries'
 import {
   DEFAULT_TAG,
@@ -175,6 +176,11 @@ export function KnowledgeBaseCard({ kb, showQuery = true }: { kb: KnowledgeBase;
             </Button>
             {!resume.allowed && resume.say && <Typography.Text type="secondary">{resume.say}</Typography.Text>}
           </Space>
+        )}
+        {kb.state === 'finished' && (
+          <Link to={kbRoute(kb.name)} data-testid={`look-${kb.name}`}>
+            {LOOK}
+          </Link>
         )}
         {kb.state === 'finished' && !kb.default && (
           <Space wrap>
