@@ -254,6 +254,21 @@ function Entry({ e, recorded }: { e: ReferenceEntry; recorded?: boolean }) {
           {e.entry ?? e.title ?? e.text}
         </Typography.Paragraph>
         {e.url && <Outside href={e.url}>{e.doi ? `https://doi.org/${e.doi}` : e.url}</Outside>}
+        {e.prefill && (
+          <div style={{ marginTop: 8 }}>
+            <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>
+              {e.kind === 'unknown'
+                ? 'Give this citation its source: it is then listed like any other.'
+                : 'Add it to the sources kept with this study: it can then be cited at a sentence of any section.'}
+            </Typography.Paragraph>
+            <AddSource studyId={e.study_id} initial={e.prefill} label="Add this source" testid={`add-this-${keyOf(e)}`} />
+          </div>
+        )}
+        {e.added_by_hand && (
+          <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+            Kept with this study among the sources added by hand: it can be cited at a sentence of any section.
+          </Typography.Paragraph>
+        )}
         {(e.kind === 'boilerplate' || e.kind === 'person_source') && e.slug && (
           <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
             Text cites it as{' '}

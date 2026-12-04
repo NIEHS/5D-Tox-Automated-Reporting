@@ -12,12 +12,12 @@ import { AddSource } from './AddSource'
 
 const ID = 'DTXSID9000001'
 
-function show() {
+function show(props: Partial<Parameters<typeof AddSource>[0]> = {}) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <App>
-          <AddSource studyId={ID} />
+          <AddSource studyId={ID} {...props} />
         </App>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -52,6 +52,25 @@ describe('adding a source by hand', () => {
     const added = await screen.findByTestId('source-added')
     expect(added).toHaveTextContent('The source is recorded.')
     expect(added).toHaveTextContent('[[cite:s0123456789]]')
+  })
+
+  it('starts from what is recorded of a listed source, and keeps the name the text cites it by', async () => {
+    const sent: unknown[] = []
+    server.use(
+      http.post(`/api/v2/studies/${ID}/sources`, async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({ ok: true, slug: 'doe2020', token: '[[cite:doe2020]]', entry: 'Doe J. A paper. 2020.', added: true, say: 'The source is recorded.' })
+      }),
+    )
+    show({ initial: { kind: 'paper', title: 'A paper', year: '2020', slug: 'doe2020' }, label: 'Add this source', testid: 'add-this' })
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId('add-this'))
+    expect(await screen.findByLabelText('Title')).toHaveValue('A paper')
+    expect(screen.getByText('[[cite:doe2020]]')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Authors'), 'Doe J')
+    await user.click(screen.getByRole('button', { name: 'Record the source' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ kind: 'paper', title: 'A paper', year: '2020', authors: 'Doe J', slug: 'doe2020' })
   })
 
   it('shows the refusal in the words of the backend when the entry is not complete', async () => {

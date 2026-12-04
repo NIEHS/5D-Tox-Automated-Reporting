@@ -218,7 +218,46 @@ def _blank(dtxsid: str, study: str | None) -> dict:
             "study": study, "study_id": dtxsid, "entry": None, "text": None, "url": None,
             "title": None, "year": None, "venue": None, "doi": None, "genes": [],
             "knowledge_base": None, "checked": None, "cited": 0, "cited_in": [],
-            "statements": None}
+            "statements": None,
+            # What "Add this source" starts from (the parts of the entry that
+            # are recorded); None for a source that is already one a person
+            # can place (the library's, one added by hand).
+            "prefill": None, "added_by_hand": False}
+
+
+def _addable(session: Path, entries: list[dict]) -> list[dict]:
+    """Mark, on each entry that has a ``prefill``, whether the study already
+    holds it among the sources added by hand (the same DOI, address or
+    entry): it is then not offered again."""
+    from narrative.sources import identity_of, load_session_sources
+
+    held = {r.get("identity") for r in load_session_sources(session).values()}
+    for e in entries:
+        fill = e.get("prefill")
+        if fill and identity_of(fill) in held:
+            e["prefill"], e["added_by_hand"] = None, True
+    return entries
+
+
+def _clean(fields: dict) -> dict:
+    return {k: v for k, v in fields.items() if v not in (None, "", [])}
+
+
+def _prefill_background(line: str, record: dict) -> dict:
+    """A Background source as the parts of an entry: its record when the
+    gatherer kept one, else the line as given and its address."""
+    from narrative.sources import background_source
+
+    if record.get("title"):
+        return _clean({"kind": record.get("kind") or "other",
+                       "authors": "\n".join(record.get("authors") or []),
+                       "title": record.get("title"), "container": record.get("container"),
+                       "year": str(record["year"]) if record.get("year") else None,
+                       "volume": record.get("volume"), "issue": record.get("issue"),
+                       "pages": record.get("pages"), "doi": record.get("doi"),
+                       "url": record.get("url")})
+    as_line = background_source(line)
+    return _clean({"kind": as_line["kind"], "text": as_line["text"], "url": as_line["url"]})
 
 
 def _background_recorded(dtxsid: str, session: Path) -> list[dict]:
@@ -248,6 +287,7 @@ def _background_recorded(dtxsid: str, session: Path) -> list[dict]:
                     "entry": line[match.end():] if match else line,
                     "title": record.get("title"), "year": record.get("year"),
                     "venue": record.get("container"), "url": record.get("url"),
+                    "prefill": _prefill_background(line[match.end():] if match else line, record),
                     "cited": len(said),
                     "cited_in": ([{"part": "background", "part_title": "Background",
                                    "study": None, "study_id": dtxsid, "sentences": said}]
@@ -284,7 +324,11 @@ def _papers_recorded(dtxsid: str, session: Path, study: str | None,
                 "paper_id": paper["paper_id"], "title": paper.get("title"),
                 "year": paper.get("year"), "venue": paper.get("venue"), "doi": doi,
                 "url": f"https://doi.org/{doi}" if doi else None,
-                "knowledge_base": kb.get("name")})
+                "knowledge_base": kb.get("name"),
+                "prefill": _clean({
+                    "kind": "paper", "authors": "\n".join(paper.get("authors") or []),
+                    "title": paper.get("title"), "container": paper.get("venue"),
+                    "year": str(paper["year"]) if paper.get("year") else None, "doi": doi})})
             entry["genes"] = sorted(set(entry["genes"]) | set(paper.get("genes") or []))
             said = citing.get(paper.get("token"), [])
             if said:
@@ -345,6 +389,8 @@ def _token_entries(dtxsid: str, session: Path, part: str, part_title: str | None
             return {**_blank(dtxsid, None), "kind": "unknown", "slug": slug,
                     "entry": f"No source is recorded under “{slug}”. The citation names "
                              "nothing the report can list.",
+                    # Added under the name the text already cites it by.
+                    "prefill": {"kind": "paper", "slug": slug},
                     "cited": len(said),
                     "cited_in": [{"part": part, "part_title": part_title or part, "study": None,
                                   "study_id": dtxsid, "sentences": said}]}
@@ -390,7 +436,7 @@ def part_sources(dtxsid: str, session: Path, part: str, text=None,
         title = "The papers offered to the model"
     by_token, idle = _token_entries(dtxsid, session, part, part_title, text)
     recorded = len(entries)
-    entries = entries + by_token + idle
+    entries = _addable(session, entries + by_token + idle)
     entries.sort(key=lambda e: e["cited"] == 0)                  # stable: cited first
     cited = sum(1 for e in entries if e["cited"])
     unknown = sum(1 for e in entries if e["kind"] == "unknown")
@@ -508,6 +554,8 @@ def _recorded(dtxsid: str, session: Path, kind: dict) -> dict:
                        "title": "Sources that can be cited and that no section cites",
                        "entries": can_be_cited})
     for group in groups:
+        for sid in {e["study_id"] for e in group["entries"]}:
+            _addable(session_folder(sid), [e for e in group["entries"] if e["study_id"] == sid])
         group["entries"].sort(key=lambda e: e["cited"] == 0)     # stable: cited first
         group["cited"] = sum(1 for e in group["entries"] if e["cited"])
     return {"say": RECORDED_SAY, "groups": groups,

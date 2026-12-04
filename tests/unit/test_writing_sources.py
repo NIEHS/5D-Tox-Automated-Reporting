@@ -152,3 +152,43 @@ def test_a_citation_placed_in_an_approved_section_leaves_it_approved(study):
     assert json.loads((study / "summary.json").read_text())["approved"] is True
     assert remove_placed_citation("DTXSID9000001", made["id"])["ok"] is True
     assert writing_part("DTXSID9000001", "summary")["approved"] is True
+
+
+# --- "Add this source": a listed source becomes one a person can place --------
+
+def test_an_unknown_citation_is_given_its_source_under_the_name_the_text_uses(study):
+    from ui_api.studies import StudyRefusal
+    from ui_api.writing_acts import add_source
+    from ui_api.writing_references import part_sources
+
+    out = part_sources("DTXSID9000001", study, "methods", TEXT, "Materials and Methods")
+    unknown = next(e for e in out["entries"] if e["kind"] == "unknown")
+    assert unknown["prefill"] == {"kind": "paper", "slug": "nosuchthing"}
+    # The library's own are not offered: they can already be placed.
+    assert next(e for e in out["entries"] if e["slug"] == "jonckheere1954")["prefill"] is None
+
+    with pytest.raises(StudyRefusal):                      # a library name is not taken over
+        add_source("DTXSID9000001", {"kind": "book", "authors": "Doe J", "title": "A book",
+                                     "year": "1999", "slug": "jonckheere1954"})
+    added = add_source("DTXSID9000001", {**unknown["prefill"], "kind": "book",
+                                         "authors": "Doe J", "title": "A book", "year": "1999"})
+    assert added["slug"] == "nosuchthing" and added["token"] == "[[cite:nosuchthing]]"
+
+    after = part_sources("DTXSID9000001", study, "methods", TEXT, "Materials and Methods")
+    now = next(e for e in after["entries"] if e["slug"] == "nosuchthing")
+    assert (now["kind"], now["cited"], after["unknown"]) == ("person_source", 1, 0)
+    assert "Doe J" in now["entry"] and now["prefill"] is None
+
+
+def test_a_listed_source_is_offered_once_and_not_after_it_is_added(study):
+    from ui_api.writing_acts import add_source
+    from ui_api.writing_references import _addable, _blank
+
+    fill = {"kind": "paper", "authors": "Doe J", "title": "A paper", "container": "J Tox",
+            "year": "2020", "doi": "10.1000/xyz"}
+    entry = {**_blank("DTXSID9000001", None), "kind": "paper", "slug": "abc", "prefill": dict(fill)}
+    assert _addable(study, [entry])[0]["prefill"] == fill           # offered
+    add_source("DTXSID9000001", fill)
+    again = {**_blank("DTXSID9000001", None), "kind": "paper", "slug": "abc", "prefill": dict(fill)}
+    (marked,) = _addable(study, [again])
+    assert marked["prefill"] is None and marked["added_by_hand"] is True

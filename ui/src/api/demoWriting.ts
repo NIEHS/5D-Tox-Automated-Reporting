@@ -220,6 +220,10 @@ export interface ReferenceEntry {
   study_id: string
   /** the entry as the list prints it */
   entry: string | null
+  /** what "Add this source" starts from; null or absent when it is not offered */
+  prefill?: SourceToAdd | null
+  /** the study already holds it among the sources added by hand */
+  added_by_hand?: boolean
   /** a source recorded as one line */
   text: string | null
   url: string | null
@@ -374,6 +378,10 @@ export function takeSummaryRun(id: string, runId: string): Promise<WithNoop<Take
 /** A source a person adds: its kind and the parts of its entry. */
 export interface SourceToAdd {
   kind: string
+  /** the entry as one line, for a source recorded that way */
+  text?: string
+  /** the name text already cites it by, for a citation that named no source */
+  slug?: string
   authors?: string
   title?: string
   container?: string

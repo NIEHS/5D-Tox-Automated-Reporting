@@ -21,7 +21,18 @@ const KINDS: { value: string; label: string }[] = [
   { value: 'other', label: 'Other' },
 ]
 
-export function AddSource({ studyId }: { studyId: string }) {
+export function AddSource({
+  studyId,
+  initial,
+  label = 'Add a source by hand',
+  testid = 'add-source',
+}: {
+  studyId: string
+  /** the parts of the entry already recorded, to start the form from */
+  initial?: SourceToAdd
+  label?: string
+  testid?: string
+}) {
   const [open, setOpen] = useState(false)
   const [added, setAdded] = useState<AddedSource | null>(null)
   const [form] = Form.useForm<SourceToAdd>()
@@ -34,8 +45,15 @@ export function AddSource({ studyId }: { studyId: string }) {
   })
   return (
     <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-      <Button data-testid="add-source" onClick={() => { add.reset(); setOpen(true) }}>
-        Add a source by hand
+      <Button
+        data-testid={testid}
+        onClick={(event) => {
+          event.stopPropagation()
+          add.reset()
+          setOpen(true)
+        }}
+      >
+        {label}
       </Button>
       {added && (
         <Alert
@@ -60,7 +78,7 @@ export function AddSource({ studyId }: { studyId: string }) {
       )}
       <Modal
         open={open}
-        title="Add a source by hand"
+        title={label}
         okText="Record the source"
         confirmLoading={add.isPending}
         onOk={() => form.submit()}
@@ -72,7 +90,18 @@ export function AddSource({ studyId }: { studyId: string }) {
             The source is recorded with this study. It is listed in the references once printed text cites it, numbered at its first citation like every other source.
           </Typography.Text>
           {add.error && <Refusal error={add.error} studyId={studyId} title="The source was not recorded" />}
-          <Form form={form} layout="vertical" initialValues={{ kind: 'paper' }} onFinish={(values) => add.mutate(values)}>
+          {initial?.slug && (
+            <Typography.Text>
+              The text already cites this source as{' '}
+              <Typography.Text code>{`[[cite:${initial.slug}]]`}</Typography.Text>. It is recorded under that name, so the citation then names it.
+            </Typography.Text>
+          )}
+          <Form
+            form={form}
+            layout="vertical"
+            initialValues={{ kind: 'paper', ...initial }}
+            onFinish={(values) => add.mutate(initial?.slug ? { ...values, slug: initial.slug } : values)}
+          >
             <Form.Item name="kind" label="Kind of source" rules={[{ required: true }]}>
               <Select options={KINDS} aria-label="Kind of source" />
             </Form.Item>
@@ -104,6 +133,9 @@ export function AddSource({ studyId }: { studyId: string }) {
             </Form.Item>
             <Form.Item name="url" label="Address">
               <Input placeholder="https://" />
+            </Form.Item>
+            <Form.Item name="text" label="The entry as one line" extra="For a source kept as one line, with no separate title.">
+              <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} />
             </Form.Item>
           </Form>
         </Space>

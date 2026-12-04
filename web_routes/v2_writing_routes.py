@@ -95,6 +95,8 @@ class SourceToAdd(BaseModel):
     doi: str | None = None
     url: str | None = None
     text: str | None = None
+    # the name text already cites it by, for a citation that named no source
+    slug: str | None = None
 
 
 @router.post("/studies/{dtxsid}/sources")

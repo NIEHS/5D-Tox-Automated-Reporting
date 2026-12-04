@@ -440,6 +440,21 @@ def add_source(dtxsid: str, fields: dict) -> dict:
         value = fields.get(name)
         if value not in (None, "") and str(value).strip():
             record[name] = str(value).strip()
+    # A name the text already cites the source by (a citation that named no
+    # source): the record is kept under it, so that citation now resolves.
+    name = str(fields.get("slug") or "").strip()
+    if name:
+        import re
+        from narrative.sources import load_library
+        if not re.fullmatch(r"[a-z][a-z0-9_\-]*", name) or re.fullmatch(r"s[0-9a-f]{10}", name):
+            raise StudyRefusal("source_incomplete", f"{name!r} is not a usable name", 422,
+                               {"id": dtxsid, "missing": "a usable name (lower-case letters, "
+                                                         "digits, '-' and '_')"})
+        if name in load_library():
+            raise StudyRefusal("source_incomplete", f"{name!r} is a source of the library",
+                               422, {"id": dtxsid, "missing": "a name the definitions' "
+                                     "source library does not already use"})
+        record["slug"] = name
     missing = missing_fields(record)
     if missing:
         raise StudyRefusal("source_incomplete",
