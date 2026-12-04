@@ -1099,6 +1099,15 @@ def load_session_data(
     from roundtrip.overrides import load_overrides
     data["overrides"] = load_overrides(dtxsid)
 
+    # ── The citations a person placed in this session's text ──────────
+    # Applied to the text as loaded (narrative.placed_citations): the stored
+    # text is not changed.  Before the studies are merged, so each study's
+    # placements are applied to its own text.
+    from narrative.placed_citations import apply_to_data, load as load_placed
+    placed = load_placed(session_dir)
+    if placed:
+        data["citations_placed"] = sorted(apply_to_data(data, placed))
+
     # ── A report over several studies (ADR-0029 §9) ───────────────────
     # The studies' data merged into the report's (rendering.report_compose);
     # a no-op for a single-study session.
