@@ -8,7 +8,11 @@ import { sourcesBySlug } from './sourcesBySlug'
 /** "Highlight sources in text": each citation is marked and names its source. */
 
 const entry = (slug: string, text: string) => ({ slug, entry: text }) as ReferenceEntry
-const SOURCES = sourcesBySlug([entry('jonckheere1954', 'Jonckheere AR. Biometrika. 1954.'), entry('background-2', 'ATSDR Toxicological Profile.')])
+const SOURCES = sourcesBySlug([
+  entry('jonckheere1954', 'Jonckheere AR. Biometrika. 1954.'),
+  entry('background-2', 'ATSDR Toxicological Profile.'),
+  { slug: 'abc123', token: 'P1', entry: null, title: 'Nrf2 in the liver', venue: 'Redox Biology', year: 2024 } as unknown as ReferenceEntry,
+])
 
 describe('highlighting the sources in a text', () => {
   it('marks tokens, numbers and offered papers, and leaves the words as they are', async () => {
@@ -27,6 +31,10 @@ describe('highlighting the sources in a text', () => {
     expect(await screen.findByText('Jonckheere AR. Biometrika. 1954.')).toBeInTheDocument()
     await userEvent.hover(marks[1] as HTMLElement)
     expect(await screen.findByText('ATSDR Toxicological Profile.')).toBeInTheDocument()
+    // a paper offered to the model is named by its token; one of the two here is not among the sources
+    await userEvent.hover(marks[2] as HTMLElement)
+    expect(await screen.findByText('Nrf2 in the liver. Redox Biology. 2024')).toBeInTheDocument()
+    expect(marks[2]).toHaveAttribute('data-unknown', 'true')
   })
 
   it('leaves a text with no citation unmarked', () => {

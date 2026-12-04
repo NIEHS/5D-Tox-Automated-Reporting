@@ -330,6 +330,10 @@ def _papers_recorded(dtxsid: str, session: Path, study: str | None,
                     "title": paper.get("title"), "container": paper.get("venue"),
                     "year": str(paper["year"]) if paper.get("year") else None, "doi": doi})})
             entry["genes"] = sorted(set(entry["genes"]) | set(paper.get("genes") or []))
+            # The name this interpretation's text cites the paper by ("P2"):
+            # one interpretation's own, so only told for a single part.
+            if only is not None and paper.get("token"):
+                entry["token"] = paper["token"]
             said = citing.get(paper.get("token"), [])
             if said:
                 entry["cited"] += len(said)

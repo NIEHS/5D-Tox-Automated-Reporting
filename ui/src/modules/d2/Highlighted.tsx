@@ -15,7 +15,8 @@ const TOKEN = /\[\[cite:([A-Za-z0-9_.-]+)\]\]/g
 function namesOf(mark: string): string[] {
   const tokens = [...mark.matchAll(TOKEN)].map((m) => m[1] as string)
   if (tokens.length) return tokens
-  if (/^\[P/.test(mark)) return []
+  // "[P1, P3]": papers offered to the model, by the names its text cites them by
+  if (/^\[P/.test(mark)) return mark.slice(1, -1).split(',').map((x) => x.trim())
   // "[1, 4]" and "[2-4]": the Background's own numbers
   const numbers: number[] = []
   for (const piece of mark.slice(1, -1).split(',')) {
@@ -37,10 +38,8 @@ export function Highlighted({ text, sources }: { text: string; sources: Map<stri
     const unknown = names.length > 0 && known.length < names.length
     const says =
       known.length > 0
-        ? known.map((e) => e.entry ?? e.title ?? e.text ?? e.slug).join(' · ')
-        : names.length === 0
-          ? 'A paper of the knowledge base that was offered to the model'
-          : 'This citation names no recorded source'
+        ? known.map((e) => e.entry ?? ([e.title, e.venue, e.year].filter(Boolean).join('. ') || e.text || e.slug)).join(' · ')
+        : 'This citation names no recorded source'
     pieces.push(
       <Tooltip key={start} title={says}>
         <mark

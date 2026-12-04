@@ -628,6 +628,8 @@ def test_a_part_shows_its_own_sources_with_where_it_cites_each(store, kb):
 
     papers = writing_part(STUDY, "genomics_liver_male")["sources"]
     assert [e["title"] for e in papers["entries"][:2]] == ["Nrf2 in the liver", "Heme oxygenase"]
+    # Each carries the name this interpretation's text cites it by.
+    assert [e["token"] for e in papers["entries"][:2]] == ["P1", "P2"]
     assert papers["entries"][0]["statements"] == ["Nrf2 protects the liver.", "Nrf2 induces NQO1."]
     assert papers["entries"][1]["cited_in"][0]["sentences"] == [
         "Oxidative stress followed [P1, P2].", "HMOX1 rose [P2]."]

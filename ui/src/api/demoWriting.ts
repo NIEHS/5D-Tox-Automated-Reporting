@@ -220,6 +220,8 @@ export interface ReferenceEntry {
   study_id: string
   /** the entry as the list prints it */
   entry: string | null
+  /** a paper offered to a model: the name that part's text cites it by ("P2") */
+  token?: string | null
   /** what "Add this source" starts from; null or absent when it is not offered */
   prefill?: SourceToAdd | null
   /** the study already holds it among the sources added by hand */
