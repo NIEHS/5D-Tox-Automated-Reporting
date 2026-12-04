@@ -220,3 +220,82 @@ def test_the_baseline_knowledge_base_reads(monkeypatch):
     page = browse.papers("baseline-2026-05", limit=5)
     assert page["total"] == view["counts"]["papers"] and len(page["rows"]) == 5
     assert browse.paper("baseline-2026-05", page["rows"][0]["paper_id"])["title"]
+
+
+# ---------------------------------------------------------------------------
+# The counts beside the filters, the claims, one value
+# ---------------------------------------------------------------------------
+
+ENTS = [("p1", "rivers", "nile"), ("p2", "rivers", "nile"), ("p2", "rivers", "amazon"),
+        ("p3", "rivers", "volga"), ("p1", "methods", "rna-seq"), ("p2", "methods", "rna-seq")]
+
+
+def test_the_counts_beside_the_filters_follow_the_other_filters(kbs):
+    _make("kb", entities=ENTS)
+    f = browse.facets("kb")
+    assert f["total"] == 4
+    assert f["sources"] == [{"source": "main", "papers": 2}, {"source": "organ", "papers": 2}]
+    assert f["claims"] == {"with": 2, "without": 2} and f["seeds"] == 1
+    assert f["years"] == {"from": 2019, "to": 2023}
+    rivers = next(x for x in f["fields"] if x["field"] == "rivers")
+    assert rivers["values"][0] == {"value": "nile", "papers": 2}
+
+    # a filter's own counts are taken with that filter lifted; the others follow it
+    f = browse.facets("kb", source="main", field="rivers", value="amazon")
+    assert f["total"] == 1
+    assert f["sources"] == [{"source": "main", "papers": 1}]            # where amazon is
+    rivers = next(x for x in f["fields"] if x["field"] == "rivers")
+    assert {v["value"]: v["papers"] for v in rivers["values"]} == {"nile": 2, "amazon": 1}  # within main
+    assert f["claims"] == {"with": 1, "without": 0}
+    assert browse.facets("kb", with_claims=False)["claims"] == {"with": 2, "without": 2}
+
+
+def test_the_claims_are_searched_by_their_own_words_and_paged(kbs):
+    _make("kb", entities=ENTS)
+    page = browse.claims("kb")
+    assert page["total"] == 3 and page["papers"] == 2
+    assert page["rows"][0]["paper_id"] == "p1" and page["rows"][0]["title"].startswith("Liver")
+    found = browse.claims("kb", search="RENAL")
+    assert [r["claim"] for r in found["rows"]] == ["Transporters mediate renal injury."]
+    assert browse.claims("kb", search="liver transcriptomics")["total"] == 0     # a title is not a claim
+    assert browse.claims("kb", field="rivers", value="amazon")["total"] == 1
+    assert browse.claims("kb", source="organ")["total"] == 0
+    second = browse.claims("kb", offset=2, limit=1)
+    assert second["total"] == 3 and len(second["rows"]) == 1
+    _make("bare", claims=())
+    assert browse.claims("bare")["total"] == 0
+
+
+def test_one_value_shows_its_papers_and_what_is_read_out_with_it(kbs):
+    _make("kb", entities=ENTS)
+    v = browse.value("kb", "rivers", "nile")
+    assert v["papers"] == 2 and v["claims"] == 3
+    assert v["by_source"] == [{"source": "main", "papers": 2}]
+    assert v["by_year"] == [{"year": 2019, "papers": 1}, {"year": 2021, "papers": 1}]
+    together = {t["field"]: t["top"] for t in v["together"]}
+    assert together["methods"] == [{"value": "rna-seq", "papers": 2}]
+    assert together["rivers"] == [{"value": "amazon", "papers": 1}]          # not itself
+    assert v["consensus"] is None and v["go_terms"] is None and v["pathways"] is None
+    for field, value in (("rivers", "danube"), ("lakes", "nile")):
+        with pytest.raises(browse.NoSuchValue):
+            browse.value("kb", field, value)
+
+
+def test_a_gene_shows_its_consensus_go_terms_and_pathways(kbs):
+    _make("tox", tox=True, paper_genes=[("p1", "CYP1A1"), ("p2", "CYP1A1"), ("p2", "AHR")],
+          paper_organs=[("p1", "liver"), ("p2", "kidney")],
+          genes=[("CYP1A1", "consensus", 4, ["liver", "kidney"])])
+    con = duckdb.connect(str(registry.kb_dir("tox") / registry.DB_FILE))
+    con.execute("INSERT INTO go_terms VALUES ('GO:1', 'xenobiotic metabolic process', 1, 0, 0)")
+    con.execute("INSERT INTO gene_go_terms VALUES ('CYP1A1', 'GO:1', 'rat', 'Cyp1a1'), "
+                "('CYP1A1', 'GO:1', 'human', NULL)")
+    con.execute("INSERT INTO pathways VALUES ('CYP1A1', 'kegg', 'hsa00980', 'Xenobiotics', 'human')")
+    con.close()
+    v = browse.value("tox", "genes", "CYP1A1")
+    assert v["papers"] == 2
+    assert v["consensus"] == {"evidence": "consensus", "count": 4, "by": ["liver", "kidney"]}
+    assert v["go_terms"] == [{"go_id": "GO:1", "go_term": "xenobiotic metabolic process"}]
+    assert v["pathways"] == [{"db": "kegg", "id": "hsa00980", "name": "Xenobiotics", "species": "human"}]
+    assert {t["field"] for t in v["together"]} == {"genes", "organs"}
+    organ = browse.value("tox", "organs", "liver")
+    assert organ["consensus"] is None and organ["go_terms"] is None       # a gene's, not an organ's

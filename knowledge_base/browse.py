@@ -10,8 +10,13 @@ what a crawl produced, so a person can judge it before a report reads it:
                         values extracted from the papers, most frequent first;
                         the agreement of the consensus
   papers(name, …)       the papers, filtered, sorted and paged
+  facets(name, …)       the counts beside the paper list's filters
   paper(name, id)       one paper: its abstract, its claims, the values
                         extracted from it, the papers it cites and is cited by
+  claims(name, …)       the claims read out of the papers, searched and paged
+  value(name, f, v)     one extracted value: its papers per crawl and year,
+                        the values read out of the same papers, and for a
+                        gene its consensus, GO terms and pathways
   compare(a, b)         the papers the two share and the ones only one holds,
                         per crawl; the extracted values gained and lost; the
                         consensus that changed; the two query texts
@@ -174,6 +179,58 @@ def overview(name: str, top: int = 15) -> dict:
 # The papers
 # ---------------------------------------------------------------------------
 
+def _condition(con, *, search: str = "", source: str | None = None,
+               year_from: int | None = None, year_to: int | None = None,
+               field: str | None = None, value: str | None = None,
+               with_claims: bool | None = None, seeds: bool | None = None,
+               not_in: str | None = None) -> tuple[str, list]:
+    """The WHERE condition over ``papers p`` of a set of filters, with its
+    parameters.  ``not_in`` reads the database attached as ``other``."""
+    if (field is None) != (value is None):
+        raise ValueError("a field and its value are given together")
+    has_claims = "paper_claims" in _tables(con)
+    where, params = ["true"], []
+    term = (search or "").strip()
+    if term:
+        like = f"%{term}%"
+        clause = "(p.title ILIKE ? OR p.venue ILIKE ? OR p.doi ILIKE ?"
+        params += [like, like, like]
+        if has_claims:
+            clause += (" OR p.paper_id IN (SELECT paper_id FROM paper_claims "
+                       "WHERE claim ILIKE ?)")
+            params.append(like)
+        where.append(clause + ")")
+    if source is not None:
+        where.append("p.source = ?")
+        params.append(source)
+    if year_from is not None:
+        where.append("p.year >= ?")
+        params.append(int(year_from))
+    if year_to is not None:
+        where.append("p.year <= ?")
+        params.append(int(year_to))
+    if field is not None:
+        ents = _entities_sql(con)
+        if not ents:
+            where.append("false")
+        else:
+            where.append(f"p.paper_id IN (SELECT paper_id FROM ({ents}) "
+                         "WHERE field = ? AND value = ?)")
+            params += [field, value]
+    if with_claims is not None:
+        if has_claims:
+            where.append(f"p.paper_id {'IN' if with_claims else 'NOT IN'} "
+                         "(SELECT paper_id FROM paper_claims)")
+        elif with_claims:
+            where.append("false")
+    if seeds is not None:
+        where.append("coalesce(p.is_seed, false) = ?")
+        params.append(bool(seeds))
+    if not_in is not None:
+        where.append("p.paper_id NOT IN (SELECT paper_id FROM other.papers)")
+    return " AND ".join(where), params
+
+
 def papers(name: str, *, search: str = "", source: str | None = None,
            year_from: int | None = None, year_to: int | None = None,
            field: str | None = None, value: str | None = None,
@@ -186,53 +243,13 @@ def papers(name: str, *, search: str = "", source: str | None = None,
     knowledge base does not hold.  Returns ``{total, offset, limit, rows}``."""
     if sort not in SORTS:
         raise ValueError(f"papers are sorted by one of {sorted(SORTS)}, not {sort!r}")
-    if (field is None) != (value is None):
-        raise ValueError("a field and its value are given together")
     limit = max(1, min(int(limit), PAGE_MAX))
     offset = max(0, int(offset))
     with _open(name, not_in) as con:
-        tables = _tables(con)
-        has_claims = "paper_claims" in tables
-        where, params = ["true"], []
-        term = (search or "").strip()
-        if term:
-            like = f"%{term}%"
-            clause = "(p.title ILIKE ? OR p.venue ILIKE ? OR p.doi ILIKE ?"
-            params += [like, like, like]
-            if has_claims:
-                clause += (" OR p.paper_id IN (SELECT paper_id FROM paper_claims "
-                           "WHERE claim ILIKE ?)")
-                params.append(like)
-            where.append(clause + ")")
-        if source is not None:
-            where.append("p.source = ?")
-            params.append(source)
-        if year_from is not None:
-            where.append("p.year >= ?")
-            params.append(int(year_from))
-        if year_to is not None:
-            where.append("p.year <= ?")
-            params.append(int(year_to))
-        if field is not None:
-            ents = _entities_sql(con)
-            if not ents:
-                where.append("false")
-            else:
-                where.append(f"p.paper_id IN (SELECT paper_id FROM ({ents}) "
-                             "WHERE field = ? AND value = ?)")
-                params += [field, value]
-        if with_claims is not None:
-            if has_claims:
-                where.append(f"p.paper_id {'IN' if with_claims else 'NOT IN'} "
-                             "(SELECT paper_id FROM paper_claims)")
-            elif with_claims:
-                where.append("false")
-        if seeds is not None:
-            where.append("coalesce(p.is_seed, false) = ?")
-            params.append(bool(seeds))
-        if not_in is not None:
-            where.append("p.paper_id NOT IN (SELECT paper_id FROM other.papers)")
-        condition = " AND ".join(where)
+        has_claims = "paper_claims" in _tables(con)
+        condition, params = _condition(con, search=search, source=source, year_from=year_from,
+                                       year_to=year_to, field=field, value=value,
+                                       with_claims=with_claims, seeds=seeds, not_in=not_in)
 
         total = con.execute(f"SELECT count(*) FROM papers p WHERE {condition}", params).fetchone()[0]
         claims = ("(SELECT count(*) FROM paper_claims c WHERE c.paper_id = p.paper_id)"
@@ -286,6 +303,173 @@ def paper(name: str, paper_id: str) -> dict:
                                                                                   [paper_id]).fetchall()]
         out.update(linked)
     return {"name": name, **out}
+
+
+def facets(name: str, top: int = 12, **filters) -> dict:
+    """The counts beside the filters of the paper list: how many of the
+    papers the filters keep each crawl, each most frequent value of each field,
+    and each choice (claims, seeds) would leave.  A filter's own counts are
+    taken with that filter lifted, so the other choices of it stay visible.
+    ``filters`` are those of ``papers``."""
+    not_in = filters.get("not_in")
+    with _open(name, not_in) as con:
+        tables = _tables(con)
+
+        def without(*keys: str) -> tuple[str, list]:
+            return _condition(con, **{k: v for k, v in filters.items() if k not in keys})
+
+        condition, params = _condition(con, **filters)
+        total = con.execute(f"SELECT count(*) FROM papers p WHERE {condition}", params).fetchone()[0]
+
+        cond, par = without("source")
+        sources = [{"source": s, "papers": n} for s, n in con.execute(
+            f"SELECT p.source, count(*) FROM papers p WHERE {cond} GROUP BY p.source "
+            "ORDER BY count(*) DESC, p.source", par).fetchall()]
+
+        fields = []
+        ents = _entities_sql(con)
+        if ents:
+            cond, par = without("field", "value")
+            names = [f for (f,) in con.execute(
+                f"SELECT DISTINCT field FROM ({ents}) ORDER BY field").fetchall()]
+            for field in names:
+                values = con.execute(f"""
+                    SELECT e.value, count(DISTINCT e.paper_id) AS n
+                    FROM ({ents}) e JOIN papers p ON p.paper_id = e.paper_id
+                    WHERE e.field = ? AND {cond}
+                    GROUP BY e.value ORDER BY n DESC, e.value LIMIT ?""",
+                                     [field] + par + [top]).fetchall()
+                fields.append({"field": field,
+                               "values": [{"value": v, "papers": n} for v, n in values]})
+
+        cond, par = without("with_claims")
+        if "paper_claims" in tables:
+            with_claims = con.execute(
+                f"SELECT count(*) FROM papers p WHERE {cond} AND p.paper_id IN "
+                "(SELECT paper_id FROM paper_claims)", par).fetchone()[0]
+        else:
+            with_claims = 0
+        every = con.execute(f"SELECT count(*) FROM papers p WHERE {cond}", par).fetchone()[0]
+
+        cond, par = without("seeds")
+        seeds = con.execute(
+            f"SELECT count(*) FROM papers p WHERE {cond} AND coalesce(p.is_seed, false)",
+            par).fetchone()[0]
+
+        cond, par = without("year_from", "year_to")
+        low, high = con.execute(
+            f"SELECT min(p.year), max(p.year) FROM papers p WHERE {cond}", par).fetchone()
+    return {"name": name, "total": total, "sources": sources, "fields": fields,
+            "claims": {"with": with_claims, "without": every - with_claims},
+            "seeds": seeds, "years": {"from": low, "to": high}}
+
+
+# ---------------------------------------------------------------------------
+# The claims
+# ---------------------------------------------------------------------------
+
+def claims(name: str, *, search: str = "", source: str | None = None,
+           field: str | None = None, value: str | None = None,
+           offset: int = 0, limit: int = 50) -> dict:
+    """A page of the claims read out of the papers of ``name``, each with its
+    paper.  ``search`` is looked for in the claim's own words; ``field`` +
+    ``value`` keep the claims of the papers that value was read out of;
+    ``source`` those of one crawl.  The most relevant papers come first.
+    Returns ``{total, papers, offset, limit, rows}``."""
+    limit = max(1, min(int(limit), PAGE_MAX))
+    offset = max(0, int(offset))
+    with _open(name) as con:
+        if "paper_claims" not in _tables(con):
+            return {"name": name, "total": 0, "papers": 0, "offset": offset, "limit": limit,
+                    "rows": []}
+        condition, params = _condition(con, source=source, field=field, value=value)
+        term = (search or "").strip()
+        if term:
+            condition += " AND c.claim ILIKE ?"
+            params.append(f"%{term}%")
+        joined = f"FROM paper_claims c JOIN papers p ON p.paper_id = c.paper_id WHERE {condition}"
+        total, papers_n = con.execute(
+            f"SELECT count(*), count(DISTINCT c.paper_id) {joined}", params).fetchone()
+        columns = ("paper_id", "claim", "title", "year", "source", "relevance_score")
+        rows = con.execute(f"""
+            SELECT c.paper_id, c.claim, p.title, p.year, p.source, p.relevance_score {joined}
+            ORDER BY p.relevance_score DESC NULLS LAST, c.paper_id, c.claim
+            LIMIT ? OFFSET ?""", params + [limit, offset]).fetchall()
+    return {"name": name, "total": total, "papers": papers_n, "offset": offset, "limit": limit,
+            "rows": [dict(zip(columns, r)) for r in rows]}
+
+
+# ---------------------------------------------------------------------------
+# One value read out of the papers
+# ---------------------------------------------------------------------------
+
+class NoSuchValue(LookupError):
+    """No paper of the knowledge base has that value of that field."""
+
+
+def value(name: str, field: str, value: str, top: int = 12) -> dict:
+    """One value of one field (a gene, an organ, whatever the query named):
+    the papers it was read out of (how many, per crawl, per year), how many
+    claims those papers carry, and the values of every field most often read
+    out of the same papers.  For a value of ``genes`` in a database of the
+    toxicogenomics contract: its place in the consensus, its GO terms and its
+    pathways."""
+    with _open(name) as con:
+        tables = _tables(con)
+        ents = _entities_sql(con)
+        if not ents:
+            raise NoSuchValue(f"knowledge base {name!r} keeps no values read out of its papers")
+        mine = f"(SELECT DISTINCT paper_id FROM ({ents}) WHERE field = ? AND value = ?)"
+        key = [field, value]
+        n = con.execute(f"SELECT count(*) FROM {mine}", key).fetchone()[0]
+        if n == 0:
+            raise NoSuchValue(f"no paper of {name!r} has the value {value!r} of {field!r}")
+
+        by_source = [{"source": s, "papers": c} for s, c in con.execute(
+            f"SELECT p.source, count(*) FROM papers p JOIN {mine} m USING (paper_id) "
+            "GROUP BY p.source ORDER BY count(*) DESC, p.source", key).fetchall()]
+        by_year = [{"year": y, "papers": c} for y, c in con.execute(
+            f"SELECT p.year, count(*) FROM papers p JOIN {mine} m USING (paper_id) "
+            "WHERE p.year IS NOT NULL GROUP BY p.year ORDER BY p.year", key).fetchall()]
+        claims_n = (con.execute(
+            f"SELECT count(*) FROM paper_claims c JOIN {mine} m USING (paper_id)", key).fetchone()[0]
+            if "paper_claims" in tables else 0)
+
+        together = []
+        names = [f for (f,) in con.execute(
+            f"SELECT DISTINCT field FROM ({ents}) ORDER BY field").fetchall()]
+        for other in names:
+            rows = con.execute(f"""
+                SELECT e.value, count(DISTINCT e.paper_id) AS c
+                FROM ({ents}) e JOIN {mine} m USING (paper_id)
+                WHERE e.field = ? AND NOT (e.field = ? AND e.value = ?)
+                GROUP BY e.value ORDER BY c DESC, e.value LIMIT ?""",
+                               key + [other, field, value, top]).fetchall()
+            if rows:
+                together.append({"field": other, "top": [{"value": v, "papers": c} for v, c in rows]})
+
+        out = {"name": name, "field": field, "value": value, "papers": n, "claims": claims_n,
+               "by_source": by_source, "by_year": by_year, "together": together,
+               "consensus": None, "go_terms": None, "pathways": None}
+        if field == "genes":
+            if "genes" in tables:
+                row = con.execute("SELECT evidence, mention_count, organs FROM genes "
+                                  "WHERE gene_symbol = ?", [value]).fetchone()
+                if row:
+                    out["consensus"] = {"evidence": row[0], "count": row[1],
+                                        "by": list(row[2] or [])}
+            if {"gene_go_terms", "go_terms"} <= tables:
+                out["go_terms"] = [{"go_id": i, "go_term": t} for i, t in con.execute("""
+                    SELECT DISTINCT g.go_id, t.go_term FROM gene_go_terms g
+                    LEFT JOIN go_terms t USING (go_id)
+                    WHERE g.gene_symbol = ? ORDER BY t.go_term, g.go_id""", [value]).fetchall()]
+            if "pathways" in tables:
+                out["pathways"] = [{"db": d, "id": i, "name": nm, "species": sp}
+                                   for d, i, nm, sp in con.execute("""
+                    SELECT DISTINCT pathway_db, pathway_id, pathway_name, species FROM pathways
+                    WHERE gene_symbol = ? ORDER BY pathway_db, pathway_name, pathway_id""",
+                                                                   [value]).fetchall()]
+    return out
 
 
 # ---------------------------------------------------------------------------
