@@ -998,6 +998,40 @@ groups:
         code:
           - ui_api.kb_browse.paper_view
           - knowledge_base.browse.paper
+      - op: GET /api/v2/knowledge-bases/{name}/facets
+        title: Count what each filter of the paper list would leave (new interface)
+        does: >
+          Under the filters in force: how many papers each crawl, each of the
+          most frequent values of each field, and each choice (with or without
+          claims, seed papers) would leave. A filter's own counts are taken
+          with that filter lifted, so its other choices stay visible. Writes
+          nothing.
+        changes: false
+        code:
+          - ui_api.kb_browse.facets_view
+          - knowledge_base.browse.facets
+      - op: GET /api/v2/knowledge-bases/{name}/claims
+        title: List the claims read out of a knowledge base's papers (new interface)
+        does: >
+          One page of claims, each with its paper. Words are looked for in
+          the claims as written; a value keeps the claims of the papers it
+          was read out of; a crawl keeps its papers' claims. Writes nothing.
+        changes: false
+        code:
+          - ui_api.kb_browse.claims_view
+          - knowledge_base.browse.claims
+      - op: GET /api/v2/knowledge-bases/{name}/value
+        title: Show one value read out of a knowledge base's papers (new interface)
+        does: >
+          For a value of a field (a gene, an organ, whatever the query named):
+          the papers it was read out of, per crawl and per year; how many
+          claims they carry; the values most often read out of the same
+          papers; and for a gene its place in the consensus, its GO terms and
+          its pathways. Writes nothing.
+        changes: false
+        code:
+          - ui_api.kb_browse.value_view
+          - knowledge_base.browse.value
       - op: GET /api/v2/knowledge-bases/{name}/compare/{other}
         title: Compare two knowledge bases (new interface)
         does: >

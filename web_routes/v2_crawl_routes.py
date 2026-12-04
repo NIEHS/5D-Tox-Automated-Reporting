@@ -169,3 +169,33 @@ def api_v2_kb_compare(name: str, other: str):
     """How the knowledge base ``other`` differs from ``name``."""
     from ui_api.kb_browse import compare_view
     return JSONResponse(compare_view(name, other))
+
+
+@router.get("/knowledge-bases/{name}/facets")
+def api_v2_kb_facets(name: str, search: str = "", source: str | None = None,
+                     year_from: int | None = None, year_to: int | None = None,
+                     field: str | None = None, value: str | None = None,
+                     with_claims: bool | None = None, seeds: bool | None = None,
+                     not_in: str | None = None):
+    """The counts beside the filters of a knowledge base's paper list."""
+    from ui_api.kb_browse import facets_view
+    return JSONResponse(facets_view(
+        name, search=search, source=source, year_from=year_from, year_to=year_to, field=field,
+        value=value, with_claims=with_claims, seeds=seeds, not_in=not_in))
+
+
+@router.get("/knowledge-bases/{name}/claims")
+def api_v2_kb_claims(name: str, search: str = "", source: str | None = None,
+                     field: str | None = None, value: str | None = None,
+                     offset: int = 0, limit: int = 50):
+    """A page of the claims read out of a knowledge base's papers."""
+    from ui_api.kb_browse import claims_view
+    return JSONResponse(claims_view(name, search=search, source=source, field=field, value=value,
+                                    offset=offset, limit=limit))
+
+
+@router.get("/knowledge-bases/{name}/value")
+def api_v2_kb_value(name: str, field: str, value: str):
+    """One value read out of a knowledge base's papers."""
+    from ui_api.kb_browse import value_view
+    return JSONResponse(value_view(name, field, value))

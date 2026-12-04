@@ -1,18 +1,21 @@
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { Skeleton, Space, Tabs, Tag, Typography } from 'antd'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Refusal } from '../../kit/Refusal'
-import { KB_TITLE, TAB_COMPARE, TAB_OVERVIEW, TAB_PAPERS } from './browseWords'
+import { KB_TITLE, TAB_CLAIMS, TAB_COMPARE, TAB_OVERVIEW, TAB_PAPERS, TAB_VALUE } from './browseWords'
+import { KbClaims } from './KbClaims'
 import { KbCompare } from './KbCompare'
 import { KbOverviewTab } from './KbOverview'
 import { KbPapers } from './KbPapers'
-import { here, queryRoute } from './helpers'
+import { KbValue } from './KbValue'
+import { PaperDrawer } from './PaperDrawer'
+import { here, kbRoute, queryRoute } from './helpers'
 import { useKbOverview } from './queries'
 import { BACK, DEFAULT_TAG, MADE_FROM } from './words'
 
 /**
- * One finished knowledge base, to look at: what it holds, its papers, and how
- * another differs from it. Everything is read; nothing here changes a
+ * One finished knowledge base, to look at: what it holds, its papers, its
+ * claims, one value read out of the papers, and how another differs from it. Everything is read; nothing here changes a
  * knowledge base.
  *
  * The tab and everything a tab is asked for (a filter, a sort, the page, the
@@ -21,12 +24,13 @@ import { BACK, DEFAULT_TAG, MADE_FROM } from './words'
  * step of looking.
  */
 
-const TABS = ['overview', 'papers', 'compare'] as const
+const TABS = ['overview', 'papers', 'claims', 'value', 'compare'] as const
 type TabKey = (typeof TABS)[number]
 
 export function KnowledgeBasePage() {
   const { name = '' } = useParams()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const read = useKbOverview(name)
   const asked = params.get('tab')
   const tab: TabKey = TABS.includes(asked as TabKey) ? (asked as TabKey) : 'overview'
@@ -46,6 +50,14 @@ export function KnowledgeBasePage() {
     )
   }
   const view = read.data
+  const value = params.get('value')
+  /** Open another paper, or close the one that is open, leaving the rest of the address as it is. */
+  function withPaper(id: string | undefined) {
+    const next = new URLSearchParams(params)
+    if (id) next.set('paper', id)
+    else next.delete('paper')
+    setParams(next)
+  }
   return (
     <Space orientation="vertical" size="middle" style={{ display: 'flex' }}>
       <div>
@@ -65,8 +77,18 @@ export function KnowledgeBasePage() {
         items={[
           { key: 'overview', label: TAB_OVERVIEW, children: <KbOverviewTab view={view} /> },
           { key: 'papers', label: TAB_PAPERS, children: <KbPapers view={view} active={tab === 'papers'} /> },
+          { key: 'claims', label: TAB_CLAIMS, children: <KbClaims view={view} active={tab === 'claims'} /> },
+          // A value's page is reached from a value, never from an empty tab.
+          ...(tab === 'value' && value ? [{ key: 'value', label: `${TAB_VALUE}: ${value}`, children: <KbValue view={view} /> }] : []),
           { key: 'compare', label: TAB_COMPARE, children: <KbCompare view={view} active={tab === 'compare'} /> },
         ]}
+      />
+      <PaperDrawer
+        kb={name}
+        id={params.get('paper')}
+        onClose={() => withPaper(undefined)}
+        onOpen={(id) => withPaper(id)}
+        onValue={(field, v) => void navigate(kbRoute(name, { tab: 'value', field, value: v }))}
       />
     </Space>
   )

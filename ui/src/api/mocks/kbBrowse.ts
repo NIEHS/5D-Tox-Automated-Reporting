@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { KbComparison, KbOverview, PaperDetail, PaperRow } from '../kbBrowse'
+import type { KbComparison, KbFacets, KbOverview, KbValue, PaperDetail, PaperRow } from '../kbBrowse'
 import type { ErrorEnvelope } from '../types'
 import { KB_DEFAULT, KB_OTHER, KB_STOPPED } from './crawl'
 
@@ -210,6 +210,76 @@ function comparison(a: string, b: string): KbComparison {
   }
 }
 
+/** The papers the filters of a request keep; `lift` names filters to leave out. */
+function kept(name: string, q: URLSearchParams, lift: string[] = []): Paper[] {
+  const get = (key: string) => (lift.includes(key) ? null : q.get(key))
+  const term = (get('search') ?? '').toLowerCase()
+  const other = get('not_in')
+  const exclude = new Set((other ? PAPERS[other] ?? [] : []).map((p) => p.paper_id))
+  const field = lift.includes('field') ? null : q.get('field')
+  return PAPERS[name]!.filter(
+    (p) =>
+      (!term || `${p.title} ${p.venue} ${p.doi} ${p.claimsText.join(' ')}`.toLowerCase().includes(term)) &&
+      (!get('source') || p.source === get('source')) &&
+      (!get('year_from') || (p.year !== null && p.year >= Number(get('year_from')))) &&
+      (!get('year_to') || (p.year !== null && p.year <= Number(get('year_to')))) &&
+      (!field || (p.values[field] ?? []).includes(q.get('value') ?? '')) &&
+      (get('with_claims') === null || p.claims > 0 === (get('with_claims') === 'true')) &&
+      (get('seeds') === null || p.is_seed === (get('seeds') === 'true')) &&
+      !exclude.has(p.paper_id),
+  )
+}
+
+function facets(name: string, q: URLSearchParams): KbFacets {
+  const bySource = new Map<string, number>()
+  for (const p of kept(name, q, ['source'])) bySource.set(p.source, (bySource.get(p.source) ?? 0) + 1)
+  const forClaims = kept(name, q, ['with_claims'])
+  const withClaims = forClaims.filter((p) => p.claims > 0).length
+  const years = kept(name, q, ['year_from', 'year_to']).map((p) => p.year).filter((y): y is number => y !== null)
+  return {
+    name,
+    total: kept(name, q).length,
+    sources: [...bySource].map(([source, papers]) => ({ source, papers })).sort((x, y) => y.papers - x.papers || x.source.localeCompare(y.source)),
+    fields: ['genes', 'organs'].map((field) => ({ field, values: topValues(kept(name, q, ['field']), field) })),
+    claims: { with: withClaims, without: forClaims.length - withClaims },
+    seeds: kept(name, q, ['seeds']).filter((p) => p.is_seed).length,
+    years: { from: years.length ? Math.min(...years) : null, to: years.length ? Math.max(...years) : null },
+  }
+}
+
+function valueOf(name: string, field: string, value: string): KbValue | null {
+  const mine = PAPERS[name]!.filter((p) => (p.values[field] ?? []).includes(value))
+  if (mine.length === 0) return null
+  const claims = mine.reduce((sum, p) => sum + p.claims, 0)
+  const sources = [...new Set(mine.map((p) => p.source))]
+  const years = [...new Set(mine.map((p) => p.year).filter((y): y is number => y !== null))].sort()
+  const gene = field === 'genes'
+  return {
+    name,
+    field,
+    value,
+    papers: mine.length,
+    claims,
+    say: `“${value}” was read out of ${n(mine.length, 'paper')} of ${name} as one of the “${field}”. Those papers carry ${n(claims, 'claim')}.`,
+    by_source: sources.map((source) => ({ source, papers: mine.filter((p) => p.source === source).length })),
+    by_year: years.map((year) => ({ year, papers: mine.filter((p) => p.year === year).length })),
+    together: ['genes', 'organs']
+      .map((other) => ({
+        field: other,
+        say: other === field ? `Other values of “${other}” read out of the same papers` : `Values of “${other}” read out of the same papers`,
+        top: topValues(mine, other).filter((v) => !(other === field && v.value === value)),
+      }))
+      .filter((t) => t.top.length > 0),
+    consensus: gene
+      ? { evidence: 'consensus', label: 'Strong agreement', count: 4, by: ['heart'], say: 'Strong agreement: counted 4 times across the papers, with 1 different value of what the consensus groups by.' }
+      : null,
+    go_terms: gene ? [{ go_id: 'GO:0003085', go_term: 'negative regulation of systemic arterial blood pressure' }] : null,
+    go_say: gene ? '1 GO term annotated to it.' : undefined,
+    pathways: gene ? [] : null,
+    pathways_say: gene ? 'It is in no pathway of this knowledge base.' : undefined,
+  }
+}
+
 const SORTS: Record<string, (p: Paper) => number | string | null> = {
   relevance: (p) => p.relevance_score,
   year: (p) => p.year,
@@ -230,20 +300,8 @@ export function createKbBrowseHandlers() {
       const refused = refusedKb(name)
       if (refused) return refused
       const q = new URL(request.url).searchParams
-      const term = (q.get('search') ?? '').toLowerCase()
       const other = q.get('not_in')
-      const exclude = new Set((other ? PAPERS[other] ?? [] : []).map((p) => p.paper_id))
-      let rows = PAPERS[name]!.filter(
-        (p) =>
-          (!term || `${p.title} ${p.venue} ${p.doi} ${p.claimsText.join(' ')}`.toLowerCase().includes(term)) &&
-          (!q.get('source') || p.source === q.get('source')) &&
-          (!q.get('year_from') || (p.year !== null && p.year >= Number(q.get('year_from')))) &&
-          (!q.get('year_to') || (p.year !== null && p.year <= Number(q.get('year_to')))) &&
-          (!q.get('field') || (p.values[q.get('field')!] ?? []).includes(q.get('value') ?? '')) &&
-          (q.get('with_claims') === null || p.claims > 0 === (q.get('with_claims') === 'true')) &&
-          (q.get('seeds') === null || p.is_seed === (q.get('seeds') === 'true')) &&
-          !exclude.has(p.paper_id),
-      )
+      let rows = kept(name, q)
       const key = SORTS[q.get('sort') ?? 'relevance'] ?? SORTS.relevance!
       const down = q.get('descending') !== 'false'
       rows = [...rows].sort((x, y) => {
@@ -271,6 +329,61 @@ export function createKbBrowseHandlers() {
           return row
         }),
       })
+    }),
+
+    http.get(`${API_V2}/knowledge-bases/:name/facets`, ({ params, request }) => {
+      const name = String(params.name)
+      return refusedKb(name) ?? HttpResponse.json(facets(name, new URL(request.url).searchParams))
+    }),
+
+    http.get(`${API_V2}/knowledge-bases/:name/claims`, ({ params, request }) => {
+      const name = String(params.name)
+      const refused = refusedKb(name)
+      if (refused) return refused
+      const q = new URL(request.url).searchParams
+      const term = (q.get('search') ?? '').toLowerCase()
+      const papers = kept(name, new URLSearchParams([...q].filter(([k]) => ['source', 'field', 'value'].includes(k))))
+      const rows = [...papers]
+        .sort((x, y) => (y.relevance_score ?? -1) - (x.relevance_score ?? -1))
+        .flatMap((p) =>
+          p.claimsText
+            .filter((c) => !term || c.toLowerCase().includes(term))
+            .map((claim) => ({ paper_id: p.paper_id, claim, title: p.title, year: p.year, source: p.source, relevance_score: p.relevance_score })),
+        )
+      const offset = Number(q.get('offset') ?? 0)
+      const limit = Number(q.get('limit') ?? 50)
+      const from = new Set(rows.map((r) => r.paper_id)).size
+      return HttpResponse.json({
+        name,
+        total: rows.length,
+        papers: from,
+        offset,
+        limit,
+        rows: rows.slice(offset, offset + limit),
+        say:
+          rows.length === 0
+            ? 'No claim fits.'
+            : `${n(rows.length, 'claim')} ${rows.length === 1 ? 'fits' : 'fit'}, read out of ${n(from, 'paper')}. The claims of the most relevant papers come first.`,
+        search_say:
+          'The words are looked for in the claims as they are written. A paper may name a thing another way than the knowledge base does: a gene by its common name, say.',
+      })
+    }),
+
+    http.get(`${API_V2}/knowledge-bases/:name/value`, ({ params, request }) => {
+      const name = String(params.name)
+      const refused = refusedKb(name)
+      if (refused) return refused
+      const q = new URL(request.url).searchParams
+      const field = q.get('field') ?? ''
+      const value = q.get('value') ?? ''
+      const v = valueOf(name, field, value)
+      return v
+        ? HttpResponse.json(v)
+        : envelope(
+            'kb_value_not_found',
+            404,
+            `No paper of the knowledge base ${name} has the value “${value}” of “${field}”. It may be spelled another way there: look for it among the values on the page of what the knowledge base holds.`,
+          )
     }),
 
     http.get(`${API_V2}/knowledge-bases/:name/papers/:id`, ({ params }) => {

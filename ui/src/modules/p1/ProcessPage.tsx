@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router'
 import { runAnalysis, type Comparison, type KnowledgeBaseUse, type ProcessSummary, type StudyParameters } from '../../api/demoData'
 import type { ExistingStudyState } from '../../api/types'
 import { ItemList } from '../../kit/ItemList'
-import { moduleById, moduleRoute } from '../../kit/modules'
+import { knowledgeBaseRoute, moduleById, moduleRoute } from '../../kit/modules'
 import { Pending } from '../../kit/Pending'
 import { Provenance } from '../../kit/Provenance'
 import { Refusal } from '../../kit/Refusal'
@@ -189,6 +189,11 @@ function KnowledgeBaseCard({ kb }: { kb: KnowledgeBaseUse }) {
       <Descriptions.Item label="Knowledge base">
         <Space wrap size="small">
           <Typography.Text strong>{kb.name ?? 'None'}</Typography.Text>
+          {kb.name && kb.usable && (
+            <Link to={knowledgeBaseRoute(kb.name)} data-testid="look-at-kb">
+              Look at what it holds
+            </Link>
+          )}
           <Typography.Text type="secondary">{knowledgeBaseSourceWords(kb.source)}</Typography.Text>
           {kb.usable ? <Tag color="green">Usable</Tag> : <Tag color="red">Not usable</Tag>}
         </Space>

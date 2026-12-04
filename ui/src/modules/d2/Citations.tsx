@@ -11,7 +11,7 @@ import {
   type References,
 } from '../../api/demoWriting'
 import { ItemList } from '../../kit/ItemList'
-import { studyRoute } from '../../kit/modules'
+import { knowledgeBaseRoute, studyRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { Wait, type WaitOutcome } from '../../kit/Wait'
 import { AddSource } from './AddSource'
@@ -198,7 +198,9 @@ function KnowledgeBases({ kbs }: { kbs: KnowledgeBaseUsed[] }) {
           <Space key={kb.study_id} wrap>
             <Typography.Text strong>{studyLabel(kb.study)}:</Typography.Text>
             {kb.usable ? (
-              <Typography.Text>knowledge base {kb.name}</Typography.Text>
+              <Typography.Text>
+                knowledge base {kb.name ? <Link to={knowledgeBaseRoute(kb.name)}>{kb.name}</Link> : null}
+              </Typography.Text>
             ) : (
               <Typography.Text type="warning">no knowledge base could be read</Typography.Text>
             )}
@@ -254,6 +256,13 @@ function Entry({ e, recorded }: { e: ReferenceEntry; recorded?: boolean }) {
           {e.entry ?? e.title ?? e.text}
         </Typography.Paragraph>
         {e.url && <Outside href={e.url}>{e.doi ? `https://doi.org/${e.doi}` : e.url}</Outside>}
+        {e.kind === 'paper' && e.knowledge_base && e.slug && (
+          <div>
+            <Link to={knowledgeBaseRoute(e.knowledge_base, { tab: 'papers', paper: e.slug })} data-testid="paper-in-kb">
+              Open this paper in the knowledge base {e.knowledge_base}
+            </Link>
+          </div>
+        )}
         {e.prefill && (
           <div style={{ marginTop: 8 }}>
             <Typography.Paragraph type="secondary" style={{ marginBottom: 4 }}>

@@ -106,3 +106,43 @@ def test_the_routes_answer(kbs, client):
     assert r.status_code == 404 and r.json()["error"]["code"] == "knowledge_base_unknown"
     r = client.get("/api/v2/knowledge-bases/kb/papers/p9")
     assert r.status_code == 404 and r.json()["error"]["code"] == "kb_paper_not_found"
+
+
+def test_the_counts_the_claims_and_a_value_are_worded_and_refused(kbs, client):
+    from tests.unit.test_kb_browse import ENTS
+    _make("kb", entities=ENTS)
+    assert kb_browse.facets_view("kb", source="main")["total"] == 2
+    page = kb_browse.claims_view("kb", search="renal")
+    assert page["say"] == ("1 claim fits, read out of 1 paper. The claims of the most relevant "
+                           "papers come first.")
+    assert kb_browse.claims_view("kb", search="zzz")["say"] == "No claim fits."
+    v = kb_browse.value_view("kb", "rivers", "nile")
+    assert v["say"] == ("“nile” was read out of 2 papers of kb as one of the “rivers”. Those "
+                        "papers carry 3 claims.")
+    assert {t["say"] for t in v["together"]} == {
+        "Other values of “rivers” read out of the same papers",
+        "Values of “methods” read out of the same papers"}
+    with pytest.raises(Refused) as e:
+        kb_browse.value_view("kb", "rivers", "danube")
+    assert _code(e) == "kb_value_not_found"
+    assert "spelled another way" in explain(e.value)["error"]["say"]
+    for read in (lambda: kb_browse.facets_view("nothing"), lambda: kb_browse.claims_view("nothing"),
+                 lambda: kb_browse.value_view("nothing", "rivers", "nile")):
+        with pytest.raises(Refused) as e:
+            read()
+        assert _code(e) == "knowledge_base_unknown"
+
+    assert client.get("/api/v2/knowledge-bases/kb/facets", params={"with_claims": "true"}).json()["total"] == 2
+    assert client.get("/api/v2/knowledge-bases/kb/claims", params={"field": "rivers", "value": "amazon"}).json()["total"] == 1
+    r = client.get("/api/v2/knowledge-bases/kb/value", params={"field": "rivers", "value": "a/b c"})
+    assert r.status_code == 404 and r.json()["error"]["code"] == "kb_value_not_found"
+    assert client.get("/api/v2/knowledge-bases/kb/value", params={"field": "rivers", "value": "nile"}).json()["papers"] == 2
+
+
+def test_a_gene_page_says_its_consensus_and_annotations(kbs):
+    _make("tox", tox=True, paper_genes=[("p1", "CYP1A1")], genes=[("CYP1A1", "consensus", 4, ["liver"])])
+    v = kb_browse.value_view("tox", "genes", "CYP1A1")
+    assert v["consensus"]["say"] == ("Strong agreement: counted 4 times across the papers, with "
+                                     "1 different value of what the consensus groups by.")
+    assert v["go_say"] == "No GO term is annotated to it in this knowledge base."
+    assert v["pathways_say"] == "It is in no pathway of this knowledge base."

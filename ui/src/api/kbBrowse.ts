@@ -153,7 +153,7 @@ export function getKbOverview(kb: string, signal?: AbortSignal): Promise<KbOverv
 }
 
 /** The filters as the request's query string; what is not set is left out. */
-export function paperQuery(filters: PaperFilters): string {
+export function paperQuery(filters: PaperFilters | ClaimFilters): string {
   const q = new URLSearchParams()
   for (const [key, value] of Object.entries(filters)) {
     if (value === undefined || value === '') continue
@@ -173,4 +173,85 @@ export function getKbPaper(kb: string, id: string, signal?: AbortSignal): Promis
 
 export function getKbComparison(kb: string, other: string, signal?: AbortSignal): Promise<KbComparison> {
   return getJson<KbComparison>(kbPaths.compare(kb, other), signal)
+}
+
+// ---------------------------------------------------------------------------
+// The counts beside the filters, the claims, one value
+// ---------------------------------------------------------------------------
+
+export interface ValueCount {
+  value: string
+  papers: number
+}
+
+/** How many papers each choice of a filter would leave, under the other filters in force. */
+export interface KbFacets {
+  name: string
+  total: number
+  sources: { source: string; papers: number }[]
+  fields: { field: string; values: ValueCount[] }[]
+  claims: { with: number; without: number }
+  seeds: number
+  years: { from: number | null; to: number | null }
+}
+
+export interface ClaimFilters {
+  search?: string
+  source?: string
+  field?: string
+  value?: string
+  offset?: number
+  limit?: number
+}
+
+export interface ClaimRow {
+  paper_id: string
+  claim: string
+  title: string | null
+  year: number | null
+  source: string
+  relevance_score: number | null
+}
+
+export interface ClaimPage {
+  name: string
+  total: number
+  papers: number
+  offset: number
+  limit: number
+  rows: ClaimRow[]
+  say: string
+  search_say: string
+}
+
+export interface KbValue {
+  name: string
+  field: string
+  value: string
+  papers: number
+  claims: number
+  say: string
+  by_source: { source: string; papers: number }[]
+  by_year: { year: number; papers: number }[]
+  together: { field: string; say: string; top: ValueCount[] }[]
+  consensus: { evidence: string | null; label: string | null; count: number | null; by: string[]; say: string } | null
+  go_terms: { go_id: string; go_term: string | null }[] | null
+  go_say?: string
+  pathways: { db: string; id: string; name: string | null; species: string | null }[] | null
+  pathways_say?: string
+}
+
+export function getKbFacets(kb: string, filters: PaperFilters, signal?: AbortSignal): Promise<KbFacets> {
+  const q = paperQuery(filters)
+  return getJson<KbFacets>(`${API_V2}/knowledge-bases/${enc(kb)}/facets${q ? `?${q}` : ''}`, signal)
+}
+
+export function getKbClaims(kb: string, filters: ClaimFilters, signal?: AbortSignal): Promise<ClaimPage> {
+  const q = paperQuery(filters)
+  return getJson<ClaimPage>(`${API_V2}/knowledge-bases/${enc(kb)}/claims${q ? `?${q}` : ''}`, signal)
+}
+
+export function getKbValue(kb: string, field: string, value: string, signal?: AbortSignal): Promise<KbValue> {
+  const q = new URLSearchParams({ field, value })
+  return getJson<KbValue>(`${API_V2}/knowledge-bases/${enc(kb)}/value?${q.toString()}`, signal)
 }

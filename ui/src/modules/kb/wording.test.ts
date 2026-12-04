@@ -32,6 +32,9 @@ describe('the wording of Crawl queries', () => {
     expect(names).toContain('./KbPapers.tsx')
     expect(names).toContain('./browseWords.ts')
     expect(names).toContain('./charts.tsx')
+    expect(names).toContain('./KbClaims.tsx')
+    expect(names).toContain('./KbValue.tsx')
+    expect(names).toContain('./PaperDrawer.tsx')
   })
 
   it.each(pages)('%s addresses nobody and is American', (_path, text) => {

@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { KB_DEFAULT, KB_OTHER, KB_STOPPED } from '../../api/mocks/crawl'
+import { knowledgeBaseRoute } from '../../kit/modules'
 import { renderApp } from '../../test/render'
-import { CLEAR, LOOK, SEARCH, SEE_PAPERS, SHOW_ALL, TAB_COMPARE, TAB_PAPERS } from './browseWords'
+import { ALL_CLAIMS, CLAIM_SEARCH, CLEAR, LIST_CLAIMS, LIST_PAPERS, LOOK, SEARCH, SEE_PAPERS, SHOW_ALL, TAB_CLAIMS, TAB_COMPARE, TAB_PAPERS } from './browseWords'
 
 /** A finished knowledge base, looked at: what it holds, its papers, a comparison. */
 
@@ -69,6 +70,8 @@ describe('what it holds', () => {
 
     await user.click(screen.getByRole('tab', { name: 'What it holds' }))
     await user.click(within(screen.getByTestId('field-organs')).getByRole('link', { name: 'liver' }))
+    expect(await screen.findByTestId('kb-value')).toHaveTextContent('“liver” was read out of 1 paper')
+    await user.click(screen.getByRole('button', { name: LIST_PAPERS }))
     await says('1 paper fits.')
     expect(titles()).toEqual(['Liver transcriptomics of a solvent'])
   })
@@ -113,8 +116,26 @@ describe('its papers', () => {
     await waitFor(() => expect(screen.getByTestId('paper')).toHaveTextContent('Transporters mediate renal injury.'))
 
     await user.click(within(screen.getByTestId('paper-values')).getByRole('button', { name: 'kidney' }))
-    await says('1 paper fits.')
+    expect(await screen.findByTestId('kb-value')).toHaveTextContent('organs: kidney')
     expect(screen.queryByTestId('paper')).not.toBeInTheDocument()
+  })
+
+  it('beside each choice of a filter is the number of papers it would leave', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=papers`)
+    await says('6 papers fit.')
+    expect(await screen.findByRole('checkbox', { name: 'Seed papers only (1)' })).toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: 'Claims' }))
+    expect(await screen.findByText('With claims (4)')).toBeInTheDocument()
+    expect(screen.getByText('Without claims (2)')).toBeInTheDocument()
+  })
+
+  it('the numbers follow the other filters, and a choice that leaves nothing says 0', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=papers&source=heart`)
+    await says('3 papers fit.')
+    expect(await screen.findByRole('checkbox', { name: 'Seed papers only (0)' })).toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: 'Claims' }))
+    expect(await screen.findByText('With claims (2)')).toBeInTheDocument()
+    expect(screen.getByText('Without claims (1)')).toBeInTheDocument()
   })
 
   it('a paper with nothing on record says so', async () => {
@@ -123,6 +144,83 @@ describe('its papers', () => {
     expect(paper).toHaveTextContent('No claim was read out of this paper.')
     expect(paper).toHaveTextContent('No DOI is on record.')
     expect(paper).toHaveTextContent('No abstract is on record.')
+  })
+})
+
+describe('from a study', () => {
+  it('the address a cited paper links to opens that paper in its knowledge base', async () => {
+    const to = knowledgeBaseRoute(KB_DEFAULT, { tab: 'papers', paper: 'p2' })
+    expect(to).toBe(`/knowledge-bases/${KB_DEFAULT}?tab=papers&paper=p2`)
+    await open(to)
+    expect(await screen.findByTestId('paper')).toHaveTextContent('Kidney transporters and toxicity')
+  })
+
+  it('a paper the knowledge base does not hold says so', async () => {
+    await open(knowledgeBaseRoute(KB_DEFAULT, { tab: 'papers', paper: 'zzz' }))
+    expect(await screen.findByText('The paper could not be read')).toBeInTheDocument()
+    expect(screen.getByText(/holds no paper with this id/)).toBeInTheDocument()
+  })
+})
+
+describe('its claims', () => {
+  const claimsSay = (text: string) => waitFor(() => expect(screen.getByTestId('claims-say')).toHaveTextContent(text))
+
+  it('are a list of their own, searched by their words, each leading to its paper', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('tab', { name: TAB_CLAIMS }))
+    await claimsSay('5 claims fit, read out of 4 papers.')
+    const rows = () => within(screen.getByTestId('kb-claims')).getAllByRole('row').slice(1)
+    expect(rows()[0]).toHaveTextContent('The solvent induces Cyp1a1 in liver.') // the most relevant paper first
+
+    await user.type(screen.getByRole('searchbox', { name: CLAIM_SEARCH }), 'injury{Enter}')
+    await claimsSay('2 claims fit, read out of 2 papers.')
+    expect(screen.getByTestId('kb-claims')).toHaveTextContent('A paper may name a thing another way than the knowledge base does')
+
+    await user.click(within(rows()[0]!).getByRole('button', { name: 'Kidney transporters and toxicity' }))
+    expect(await screen.findByTestId('paper')).toHaveTextContent('Transporters mediate renal injury.')
+  })
+
+  it('can be narrowed to the papers a value was read out of', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=claims&field=organs&value=heart`)
+    await claimsSay('2 claims fit, read out of 2 papers.')
+    expect(screen.getByTestId('claims-of')).toHaveTextContent('Only the claims of the papers that “heart” (organs) was read out of are listed.')
+    await user.click(screen.getByRole('button', { name: ALL_CLAIMS }))
+    await claimsSay('5 claims fit')
+  })
+})
+
+describe('one value', () => {
+  it('has a page: its papers per crawl and year, what is read out with it, and for a gene its annotations', async () => {
+    await open(`/knowledge-bases/${KB_DEFAULT}?tab=value&field=genes&value=NPPA`)
+    const page = await screen.findByTestId('kb-value')
+    expect(page).toHaveTextContent('“NPPA” was read out of 2 papers of baseline-2026-05 as one of the “genes”. Those papers carry 2 claims.')
+    expect(screen.getByRole('tab', { name: 'A value: NPPA' })).toHaveAttribute('aria-selected', 'true')
+    expect(within(screen.getByTestId('value-sources')).getByRole('listitem', { name: 'heart: 2' })).toBeInTheDocument()
+    expect(screen.getByTestId('value-consensus')).toHaveTextContent('Strong agreement: counted 4 times across the papers')
+    expect(screen.getByTestId('value-go')).toHaveTextContent('negative regulation of systemic arterial blood pressure')
+    expect(screen.getByTestId('value-pathways')).toHaveTextContent('It is in no pathway of this knowledge base.')
+    expect(within(screen.getByTestId('together-genes')).getByRole('listitem', { name: 'NPPB: 1' })).toBeInTheDocument()
+  })
+
+  it('leads on: to a value read out with it, to its papers, to their claims', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=value&field=genes&value=NPPA`)
+    await user.click(within(await screen.findByTestId('together-organs')).getByRole('link', { name: 'heart' }))
+    await waitFor(() => expect(screen.getByTestId('kb-value')).toHaveTextContent('“heart” was read out of 2 papers'))
+    expect(screen.queryByTestId('value-go')).not.toBeInTheDocument() // an organ has no annotations
+
+    await user.click(screen.getByRole('button', { name: LIST_CLAIMS }))
+    await waitFor(() => expect(screen.getByTestId('claims-say')).toHaveTextContent('2 claims fit'))
+  })
+
+  it('a value no paper has says it may be spelled another way', async () => {
+    await open(`/knowledge-bases/${KB_DEFAULT}?tab=value&field=genes&value=NRF2`)
+    expect(await screen.findByText('This value cannot be shown')).toBeInTheDocument()
+    expect(screen.getByText(/It may be spelled another way there/)).toBeInTheDocument()
+  })
+
+  it('without a value there is no such tab', async () => {
+    await open(`/knowledge-bases/${KB_DEFAULT}?tab=value`)
+    expect(screen.queryByRole('tab', { name: /A value/ })).not.toBeInTheDocument()
   })
 })
 

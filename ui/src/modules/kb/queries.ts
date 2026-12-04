@@ -2,12 +2,19 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getCrawlPage, getQuery, type CrawlPageView, type QueryView } from '../../api/crawl'
 import type { ApiError } from '../../api/errors'
 import {
+  getKbClaims,
   getKbComparison,
+  getKbFacets,
   getKbOverview,
   getKbPaper,
   getKbPapers,
+  getKbValue,
+  type ClaimFilters,
+  type ClaimPage,
   type KbComparison,
+  type KbFacets,
   type KbOverview,
+  type KbValue,
   type PaperDetail,
   type PaperFilters,
   type PaperPage,
@@ -82,6 +89,36 @@ export function useKbComparison(kb: string, other: string | null) {
     queryKey: [...crawlKey, 'kb', kb, 'compare', other],
     queryFn: ({ signal }) => getKbComparison(kb, other as string, signal),
     enabled: Boolean(other),
+    ...KEPT,
+  })
+}
+
+/** The counts beside the paper list's filters, under the filters in force. */
+export function useKbFacets(kb: string, filters: PaperFilters, enabled: boolean) {
+  return useQuery<KbFacets, ApiError>({
+    queryKey: [...crawlKey, 'kb', kb, 'facets', filters],
+    queryFn: ({ signal }) => getKbFacets(kb, filters, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    ...KEPT,
+  })
+}
+
+export function useKbClaims(kb: string, filters: ClaimFilters, enabled: boolean) {
+  return useQuery<ClaimPage, ApiError>({
+    queryKey: [...crawlKey, 'kb', kb, 'claims', filters],
+    queryFn: ({ signal }) => getKbClaims(kb, filters, signal),
+    enabled,
+    placeholderData: keepPreviousData,
+    ...KEPT,
+  })
+}
+
+export function useKbValue(kb: string, field: string | null, value: string | null) {
+  return useQuery<KbValue, ApiError>({
+    queryKey: [...crawlKey, 'kb', kb, 'value', field, value],
+    queryFn: ({ signal }) => getKbValue(kb, field as string, value as string, signal),
+    enabled: Boolean(field && value),
     ...KEPT,
   })
 }

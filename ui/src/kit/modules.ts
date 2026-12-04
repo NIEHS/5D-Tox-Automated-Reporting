@@ -57,3 +57,14 @@ export function moduleRoute(id: ModuleId, studyId?: string): string | undefined 
 export function studyRoute(studyId: string): string {
   return `/studies/${encodeURIComponent(studyId)}`
 }
+
+/**
+ * A knowledge base's page (outside any study), at a tab, with what the tab
+ * is asked for: `{ tab: 'papers', paper: id }` opens one paper.
+ */
+export function knowledgeBaseRoute(name: string, params: Record<string, string | number | boolean | undefined> = {}): string {
+  const q = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') q.set(key, String(value))
+  const tail = q.toString()
+  return `/knowledge-bases/${encodeURIComponent(name)}${tail ? `?${tail}` : ''}`
+}

@@ -138,7 +138,7 @@ function Comparison({ c }: { c: KbComparison }) {
                           <Typography.Text type="secondary">{NONE}</Typography.Text>
                         ) : (
                           values.map((v) => (
-                            <Link key={v.value} to={kbRoute(mine, { tab: 'papers', field: f.field, value: v.value })} title={`Not read out of any paper of ${theirs}`}>
+                            <Link key={v.value} to={kbRoute(mine, { tab: 'value', field: f.field, value: v.value })} title={`Not read out of any paper of ${theirs}`}>
                               <Tag style={{ cursor: 'pointer' }}>
                                 {v.value} ({number(v.papers)})
                               </Tag>

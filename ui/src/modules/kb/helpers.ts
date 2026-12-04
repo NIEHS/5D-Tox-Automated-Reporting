@@ -23,10 +23,5 @@ export function when(iso: string | null): string | null {
   return new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-/** A knowledge base's page, at a tab, with what the tab is asked for. */
-export function kbRoute(name: string, params: Record<string, string | number | boolean | undefined> = {}): string {
-  const q = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') q.set(key, String(value))
-  const tail = q.toString()
-  return `/knowledge-bases/${encodeURIComponent(name)}${tail ? `?${tail}` : ''}`
-}
+/** A knowledge base's page, at a tab, with what the tab is asked for (the kit's, so a study's pages can link here too). */
+export { knowledgeBaseRoute as kbRoute } from '../../kit/modules'

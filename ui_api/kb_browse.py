@@ -201,3 +201,79 @@ def compare_view(a: str, b: str) -> dict:
         e["say"] = f"{was} → {now}"
     out["default"] = registry.default_name()
     return out
+
+
+# ---------------------------------------------------------------------------
+# The counts beside the filters, the claims, one value
+# ---------------------------------------------------------------------------
+
+BROWSE_REFUSALS_MORE: dict[str, Refusal] = {
+    "kb_value_not_found": Refusal(404, (
+        "No paper of the knowledge base {name} has the value “{value}” of “{field}”. "
+        "It may be spelled another way there: look for it among the values on the "
+        "page of what the knowledge base holds."), None),
+}
+register(BROWSE_REFUSALS_MORE)
+
+
+def facets_view(name: str, **filters) -> dict:
+    """The counts beside the paper list's filters (knowledge_base.browse.facets)."""
+    _require(name)
+    not_in = filters.get("not_in")
+    if not_in is not None:
+        if not_in == name:
+            raise Refused("kb_compare_same", "the same knowledge base", 422, {"name": name})
+        _require(not_in)
+    try:
+        return browse.facets(name, **filters)
+    except ValueError as e:
+        raise Refused("kb_papers_request_invalid", str(e), 422, {"why": str(e)}) from None
+
+
+def claims_view(name: str, **params) -> dict:
+    """A page of the claims read out of the knowledge base's papers."""
+    _require(name)
+    try:
+        page = browse.claims(name, **params)
+    except ValueError as e:
+        raise Refused("kb_papers_request_invalid", str(e), 422, {"why": str(e)}) from None
+    total = page["total"]
+    page["say"] = ("No claim fits." if total == 0 else
+                   f"{_n(total, 'claim')} {'fits' if total == 1 else 'fit'}, read out of "
+                   f"{_n(page['papers'], 'paper')}. The claims of the most relevant papers "
+                   "come first.")
+    page["search_say"] = ("The words are looked for in the claims as they are written. A paper "
+                          "may name a thing another way than the knowledge base does: a gene "
+                          "by its common name, say.")
+    return page
+
+
+def value_view(name: str, field: str, value: str) -> dict:
+    """One value read out of the papers, as its page shows it."""
+    _require(name)
+    try:
+        v = browse.value(name, field, value)
+    except browse.NoSuchValue as e:
+        raise Refused("kb_value_not_found", str(e), 404,
+                      {"name": name, "field": field, "value": value}) from None
+    v["say"] = (f"“{value}” was read out of {_n(v['papers'], 'paper')} of {name} as one of the "
+                f"“{field}”. Those papers carry {_n(v['claims'], 'claim')}.")
+    for t in v["together"]:
+        t["say"] = (f"Other values of “{t['field']}” read out of the same papers"
+                    if t["field"] == field else
+                    f"Values of “{t['field']}” read out of the same papers")
+    c = v["consensus"]
+    if c:
+        label = EVIDENCE_WORDS.get(c["evidence"], c["evidence"]) if c["evidence"] else None
+        c["label"] = label
+        c["say"] = (f"{label}: counted {c['count']:,} times across the papers, with "
+                    f"{_n(len(c['by']), 'different value')} of what the consensus groups by."
+                    if label else
+                    "The knowledge base lists it among its genes, with no count from the papers.")
+    if v["go_terms"] is not None:
+        v["go_say"] = (f"{_n(len(v['go_terms']), 'GO term')} annotated to it." if v["go_terms"]
+                       else "No GO term is annotated to it in this knowledge base.")
+    if v["pathways"] is not None:
+        v["pathways_say"] = (f"It is in {_n(len(v['pathways']), 'pathway')}." if v["pathways"]
+                             else "It is in no pathway of this knowledge base.")
+    return v

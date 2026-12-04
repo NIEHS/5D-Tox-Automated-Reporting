@@ -6,7 +6,7 @@ import {
   BY_YEAR_TITLE,
   EVIDENCE_TITLE,
   EVIDENCE_WHY,
-  FIELD_WHY,
+  VALUE_WHY,
   NOTICE_TITLE,
   RELEVANCE_TITLE,
   THRESHOLD,
@@ -108,7 +108,7 @@ export function KbOverviewTab({ view }: { view: KbOverview }) {
         <Card key={f.field} size="small" title={fieldTitle(f.field)} data-testid={`field-${f.field}`}>
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
             <Typography.Text type="secondary">
-              {f.say} {FIELD_WHY}
+              {f.say} {VALUE_WHY}
             </Typography.Text>
             <BarList
               label={fieldTitle(f.field)}
@@ -117,7 +117,7 @@ export function KbOverviewTab({ view }: { view: KbOverview }) {
                 label: v.value,
                 value: v.papers,
                 tip: `${v.value}: read out of ${v.papers.toLocaleString('en-US')} ${v.papers === 1 ? 'paper' : 'papers'}`,
-                to: kbRoute(name, { tab: 'papers', field: f.field, value: v.value }),
+                to: kbRoute(name, { tab: 'value', field: f.field, value: v.value }),
               }))}
             />
           </Space>

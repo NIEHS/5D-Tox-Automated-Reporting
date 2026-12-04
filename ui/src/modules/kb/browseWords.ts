@@ -16,7 +16,6 @@ export const NUMBERS = 'The numbers'
 export const EVIDENCE_TITLE = 'Agreement between the papers'
 export const EVIDENCE_WHY = 'How many values the consensus counted at each level of agreement.'
 export const fieldTitle = (field: string) => `Values of “${field}” read out of the papers`
-export const FIELD_WHY = 'A value opens the papers it was read out of.'
 
 export const SEARCH = 'Words in the title, the venue, the DOI or a claim'
 export const CRAWL = 'Crawl'
@@ -63,3 +62,21 @@ export const COMPARE_EVIDENCE_WHY = 'Values whose level of agreement is not the 
 export const COMPARE_TABLES = 'Rows per table'
 export const COMPARE_QUERY = 'How the two query texts differ'
 export const NONE = 'None.'
+
+export const TAB_CLAIMS = 'Its claims'
+export const TAB_VALUE = 'A value'
+export const VALUE_WHY = 'A value opens its page.'
+export const CLAIM_SEARCH = 'Words in a claim'
+export const CLAIM = 'Claim'
+export const CLAIMS_OF = (field: string, value: string) => `Only the claims of the papers that “${value}” (${field}) was read out of are listed.`
+export const ALL_CLAIMS = 'List all the claims'
+export const LIST_PAPERS = 'List its papers'
+export const LIST_CLAIMS = 'List the claims of its papers'
+export const VALUE_SOURCES = 'Its papers by crawl of the query'
+export const VALUE_YEARS = 'Its papers by year'
+export const CONSENSUS = 'In the consensus'
+export const GROUPED_BY = 'Counted with:'
+export const GO_TERMS = 'GO terms'
+export const PATHWAYS = 'Pathways'
+export const MORE = (n: number) => `and ${n.toLocaleString('en-US')} more`
+export const OPEN_VALUE = 'Open the page of this value'
