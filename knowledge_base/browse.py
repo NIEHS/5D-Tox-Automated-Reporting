@@ -17,6 +17,8 @@ what a crawl produced, so a person can judge it before a report reads it:
   value(name, f, v)     one extracted value: its papers per crawl and year,
                         the values read out of the same papers, and for a
                         gene its consensus, GO terms and pathways
+  grid(name, …)         two fields side by side: how many papers each pair of
+                        their most frequent values was read out of together
   compare(a, b)         the papers the two share and the ones only one holds,
                         per crawl; the extracted values gained and lost; the
                         consensus that changed; the two query texts
@@ -182,11 +184,14 @@ def overview(name: str, top: int = 15) -> dict:
 def _condition(con, *, search: str = "", source: str | None = None,
                year_from: int | None = None, year_to: int | None = None,
                field: str | None = None, value: str | None = None,
+               also_field: str | None = None, also_value: str | None = None,
                with_claims: bool | None = None, seeds: bool | None = None,
                not_in: str | None = None) -> tuple[str, list]:
     """The WHERE condition over ``papers p`` of a set of filters, with its
-    parameters.  ``not_in`` reads the database attached as ``other``."""
-    if (field is None) != (value is None):
+    parameters.  ``also_field`` + ``also_value`` is a second value the paper
+    must have beside ``field`` + ``value`` (the papers of one cell of the
+    grid).  ``not_in`` reads the database attached as ``other``."""
+    if (field is None) != (value is None) or (also_field is None) != (also_value is None):
         raise ValueError("a field and its value are given together")
     has_claims = "paper_claims" in _tables(con)
     where, params = ["true"], []
@@ -217,6 +222,14 @@ def _condition(con, *, search: str = "", source: str | None = None,
             where.append(f"p.paper_id IN (SELECT paper_id FROM ({ents}) "
                          "WHERE field = ? AND value = ?)")
             params += [field, value]
+    if also_field is not None:
+        ents = _entities_sql(con)
+        if not ents:
+            where.append("false")
+        else:
+            where.append(f"p.paper_id IN (SELECT paper_id FROM ({ents}) "
+                         "WHERE field = ? AND value = ?)")
+            params += [also_field, also_value]
     if with_claims is not None:
         if has_claims:
             where.append(f"p.paper_id {'IN' if with_claims else 'NOT IN'} "
@@ -234,6 +247,7 @@ def _condition(con, *, search: str = "", source: str | None = None,
 def papers(name: str, *, search: str = "", source: str | None = None,
            year_from: int | None = None, year_to: int | None = None,
            field: str | None = None, value: str | None = None,
+           also_field: str | None = None, also_value: str | None = None,
            with_claims: bool | None = None, seeds: bool | None = None,
            not_in: str | None = None, sort: str = "relevance", descending: bool = True,
            offset: int = 0, limit: int = 50) -> dict:
@@ -249,6 +263,7 @@ def papers(name: str, *, search: str = "", source: str | None = None,
         has_claims = "paper_claims" in _tables(con)
         condition, params = _condition(con, search=search, source=source, year_from=year_from,
                                        year_to=year_to, field=field, value=value,
+                                       also_field=also_field, also_value=also_value,
                                        with_claims=with_claims, seeds=seeds, not_in=not_in)
 
         total = con.execute(f"SELECT count(*) FROM papers p WHERE {condition}", params).fetchone()[0]
@@ -470,6 +485,121 @@ def value(name: str, field: str, value: str, top: int = 12) -> dict:
                     WHERE gene_symbol = ? ORDER BY pathway_db, pathway_name, pathway_id""",
                                                                    [value]).fetchall()]
     return out
+
+
+# ---------------------------------------------------------------------------
+# Two fields, side by side
+# ---------------------------------------------------------------------------
+
+GRID_ROWS_MAX, GRID_COLS_MAX = 200, 40
+
+
+def grid_fields(name: str) -> dict:
+    """The fields a grid of ``name`` can be drawn between, and the pair it is
+    drawn between when none is asked for: the query's consensus (its field by
+    what it is grouped by) where the knowledge base has both, else its first
+    two fields.  ``{fields, rows_field, cols_field}``; the pair is None when
+    the knowledge base has fewer than two fields."""
+    import yaml
+    manifest = registry.manifest(name)
+    with _open(name) as con:
+        ents = _entities_sql(con)
+        fields = ([f for (f,) in con.execute(
+            f"SELECT DISTINCT field FROM ({ents}) ORDER BY field").fetchall()] if ents else [])
+    try:
+        query = yaml.safe_load((manifest.get("query") or {}).get("text") or "") or {}
+        consensus = query.get("consensus") or {}
+    except (yaml.YAMLError, AttributeError):
+        consensus = {}
+    pair = (consensus.get("field"), consensus.get("by"))
+    if not (pair[0] in fields and pair[1] in fields and pair[0] != pair[1]):
+        pair = (fields[0], fields[1]) if len(fields) >= 2 else (None, None)
+    return {"name": name, "fields": fields, "rows_field": pair[0], "cols_field": pair[1]}
+
+
+def grid(name: str, rows_field: str | None = None, cols_field: str | None = None, *,
+         rows: int = 30, cols: int = 12, sort: str | None = None,
+         evidence: list[str] | None = None) -> dict:
+    """Two fields of ``name`` side by side: for the most frequent values of
+    ``rows_field`` and of ``cols_field``, the number of papers both were read
+    out of.  The columns are the ``cols`` most frequent values of
+    ``cols_field``.  The rows are the ``rows`` values of ``rows_field`` read
+    out of the most papers — or, with ``sort`` (a column's value), out of the
+    most papers that also have that value.  ``evidence`` keeps the rows whose
+    level in the consensus is one of those given (a knowledge base of the
+    toxicogenomics contract, rows of ``genes``).  The fields default to
+    ``grid_fields``'s pair."""
+    default = grid_fields(name)
+    rows_field = rows_field or default["rows_field"]
+    cols_field = cols_field or default["cols_field"]
+    if rows_field is None or cols_field is None:
+        raise ValueError("a grid is drawn between two fields, and this knowledge base "
+                         "has fewer than two")
+    for f in (rows_field, cols_field):
+        if f not in default["fields"]:
+            raise ValueError(f"the knowledge base has no field {f!r}")
+    if rows_field == cols_field:
+        raise ValueError("a grid is drawn between two different fields")
+    rows = max(1, min(int(rows), GRID_ROWS_MAX))
+    cols = max(1, min(int(cols), GRID_COLS_MAX))
+
+    with _open(name) as con:
+        ents = _entities_sql(con)
+        con.execute(f"CREATE TEMP TABLE gr AS SELECT DISTINCT paper_id, value FROM ({ents}) "
+                    "WHERE field = ?", [rows_field])
+        con.execute(f"CREATE TEMP TABLE gc AS SELECT DISTINCT paper_id, value FROM ({ents}) "
+                    "WHERE field = ?", [cols_field])
+        columns = [{"value": v, "papers": n} for v, n in con.execute(
+            "SELECT value, count(*) AS n FROM gc GROUP BY value ORDER BY n DESC, value LIMIT ?",
+            [cols]).fetchall()]
+        if sort is not None and sort not in {c["value"] for c in columns}:
+            raise ValueError(f"the grid has no column {sort!r} to sort by")
+
+        levels: dict[str, str | None] = {}
+        has_levels = rows_field == "genes" and "genes" in _tables(con)
+        if has_levels:
+            levels = dict(con.execute(
+                "SELECT gene_symbol, evidence FROM genes WHERE evidence IS NOT NULL").fetchall())
+        keep, params = "true", []
+        if evidence:
+            if not has_levels:
+                raise ValueError("this grid's rows have no level in a consensus to keep by")
+            keep = (f"value IN (SELECT gene_symbol FROM genes WHERE evidence IN "
+                    f"({','.join('?' * len(evidence))}))")
+            params = list(evidence)
+
+        if sort is None:
+            ranked = con.execute(
+                f"SELECT value, count(*) AS n, count(*) AS total FROM gr WHERE {keep} "
+                "GROUP BY value ORDER BY n DESC, value LIMIT ?", params + [rows]).fetchall()
+        else:
+            ranked = con.execute(f"""
+                SELECT r.value, count(c.paper_id) AS n, count(*) AS total
+                FROM gr r LEFT JOIN (SELECT paper_id FROM gc WHERE value = ?) c USING (paper_id)
+                WHERE {keep.replace('value IN', 'r.value IN')}
+                GROUP BY r.value ORDER BY n DESC, total DESC, r.value LIMIT ?""",
+                                 [sort] + params + [rows]).fetchall()
+        available = con.execute(f"SELECT count(DISTINCT value) FROM gr WHERE {keep}",
+                                params).fetchone()[0]
+
+        names = [r[0] for r in ranked]
+        cells: dict[tuple[str, str], int] = {}
+        if names and columns:
+            marks_r, marks_c = ",".join("?" * len(names)), ",".join("?" * len(columns))
+            for rv, cv, n in con.execute(f"""
+                    SELECT r.value, c.value, count(*) FROM gr r JOIN gc c USING (paper_id)
+                    WHERE r.value IN ({marks_r}) AND c.value IN ({marks_c})
+                    GROUP BY r.value, c.value""",
+                                         names + [c["value"] for c in columns]).fetchall():
+                cells[(rv, cv)] = n
+    out_rows = [{"value": v, "papers": total, "evidence": levels.get(v),
+                 "cells": [cells.get((v, c["value"]), 0) for c in columns]}
+                for v, _n, total in ranked]
+    return {"name": name, "rows_field": rows_field, "cols_field": cols_field,
+            "fields": default["fields"], "cols": columns, "rows": out_rows,
+            "rows_available": available, "sort": sort, "evidence": list(evidence or []),
+            "levels": sorted({e for e in levels.values() if e}) if has_levels else [],
+            "max": max((n for r in out_rows for n in r["cells"]), default=0)}
 
 
 # ---------------------------------------------------------------------------
