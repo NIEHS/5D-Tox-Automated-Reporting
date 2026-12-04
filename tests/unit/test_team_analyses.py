@@ -189,3 +189,5 @@ def test_a_derived_endpoint_is_imputed_where_what_it_is_derived_from_is_missing(
     assert study["_meta"]["imputed_cells"]["Organ Weight"] == {"Female": {"100.0": 1}}
     # The ratio cannot be derived here (the study has no total protein): not compared.
     assert (by["A/G ratio"]["imputed"], by["A/G ratio"]["differing"]) == ({}, 0)
+    assert by["A/G ratio"]["compared"] is False            # and it says so
+    assert by["Liver Weight Relative"]["compared"] is True

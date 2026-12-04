@@ -285,7 +285,8 @@ def attach(integrated: dict, project: dict | None, *, filename: str,
         {file, study_number, basis,
          analyses: [{name, notes, assays: [[platform, sex], …]}],
          results:  [{analysis, experiment, platform, sex, endpoint,
-                     team_endpoint, bmd, bmdl, bmdu, best, imputed, differing}],
+                     team_endpoint, bmd, bmdl, bmdu, best, imputed, differing,
+                     compared}],
          unmatched: [{analysis, endpoint, why}]}
     """
     meta = integrated.setdefault("_meta", {})
@@ -315,7 +316,11 @@ def attach(integrated: dict, project: dict | None, *, filename: str,
                 "platform": where["platform"], "sex": where["sex"],
                 "endpoint": where["endpoint"], "team_endpoint": endpoint["name"],
                 "bmd": endpoint["bmd"], "bmdl": endpoint["bmdl"], "bmdu": endpoint["bmdu"],
-                "best": endpoint["best"], "imputed": imputed, "differing": differing})
+                "best": endpoint["best"], "imputed": imputed, "differing": differing,
+                # False: an endpoint the application calculates, where the
+                # study's data does not hold what it is calculated from, so
+                # there was nothing to hold the project's values against.
+                "compared": bool(where["source"])})
             # The per-assay map the tables' imputation footnote is written from
             # (the customer's rule: the footnote names the dose groups).
             # It counts each filled-in measured value once, however many
