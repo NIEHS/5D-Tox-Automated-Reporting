@@ -9,6 +9,7 @@ import {
   type PaperOffered,
   type PartCitationCheck,
   type PartDetail,
+  type ReferenceEntry,
   type SummaryRun,
   type TableAsPrinted,
   type TextBlock,
@@ -21,6 +22,8 @@ import { moduleRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useStudyMutation } from '../../kit/useStudyState'
 import { AddSource } from './AddSource'
+import { Highlighted } from './Highlighted'
+import { sourcesBySlug } from './sourcesBySlug'
 import { PlaceCitation } from './PlaceCitation'
 import { ReferenceList } from './Citations'
 import { Outside, RecordTag, RecordedText, WrittenByTags } from './marks'
@@ -62,7 +65,18 @@ function TableAsPrintedWindow({ studyId, block, onClose }: { studyId: string; bl
   )
 }
 
-function TextBlocks({ blocks, studyId, tables }: { blocks: TextBlock[]; studyId?: string; tables?: boolean }) {
+function TextBlocks({
+  blocks,
+  studyId,
+  tables,
+  highlight,
+}: {
+  blocks: TextBlock[]
+  studyId?: string
+  tables?: boolean
+  /** the part's sources by name, when the citations are to be marked in the text */
+  highlight?: Map<string, ReferenceEntry>
+}) {
   const [shown, setShown] = useState<Pick<TextBlock, 'key' | 'heading'> | null>(null)
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
@@ -94,7 +108,7 @@ function TextBlocks({ blocks, studyId, tables }: { blocks: TextBlock[]; studyId?
           ) : (
             b.paragraphs.map((p, j) => (
               <Typography.Paragraph key={j} style={{ marginBottom: 8 }}>
-                {p}
+                {highlight ? <Highlighted text={p} sources={highlight} /> : p}
               </Typography.Paragraph>
             ))
           )}
@@ -488,6 +502,7 @@ export function PartView({
   onBack: () => void
 }) {
   const { data, error, isPending, refetch, isFetching } = useWritingPart(studyId, part)
+  const [highlighting, setHighlighting] = useState(false)
   const back = (
     <Button type="link" style={{ padding: 0 }} onClick={onBack}>
       ← All written parts
@@ -535,7 +550,29 @@ export function PartView({
             <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
               {!data.exists && <Alert type="info" showIcon title={NOT_WRITTEN_YET} description={data.say ?? undefined} />}
               {data.text_say && <Typography.Text type="secondary">{data.text_say}</Typography.Text>}
-              <TextBlocks blocks={data.text} studyId={studyId} tables={data.key === 'results'} />
+              <Space wrap align="center">
+                <Button
+                  data-testid="highlight-sources"
+                  type={highlighting ? 'primary' : 'default'}
+                  aria-pressed={highlighting}
+                  onClick={() => setHighlighting((on) => !on)}
+                >
+                  {highlighting ? 'Stop highlighting sources' : 'Highlight sources in text'}
+                </Button>
+                {highlighting && (
+                  <Typography.Text type="secondary" data-testid="highlight-say">
+                    {data.sources?.cited
+                      ? 'Each citation is marked. Rest the pointer on one to see the source it names.'
+                      : 'This text cites no source, so nothing is marked.'}
+                  </Typography.Text>
+                )}
+              </Space>
+              <TextBlocks
+                blocks={data.text}
+                studyId={studyId}
+                tables={data.key === 'results'}
+                highlight={highlighting ? sourcesBySlug(data.sources?.entries) : undefined}
+              />
               {data.key === 'results' && datasetRoute && (
                 <Link to={datasetRoute}>Follow a table back to the files it was built from (Combined data)</Link>
               )}
