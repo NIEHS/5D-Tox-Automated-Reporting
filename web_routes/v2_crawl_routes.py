@@ -1,0 +1,130 @@
+"""
+web_routes/v2_crawl_routes.py — the new interface's "Crawl queries" pages: the
+named crawl queries and the knowledge bases made from them (ADR-0034).
+
+  GET  /api/v2/crawl-queries                         every query and every
+                                                     knowledge base, and where
+                                                     each stands
+  GET  /api/v2/crawl-queries/{name}                  one query: its saved text,
+                                                     what a run of it does, its
+                                                     earlier texts, its
+                                                     knowledge bases
+  POST /api/v2/crawl-queries/{name}/check            whether a text can be saved
+  PUT  /api/v2/crawl-queries/{name}                  save a text
+  GET  /api/v2/crawl-queries/{name}/archived/{entry} one earlier text
+  POST /api/v2/crawl-queries/{name}/proposal         the query agent's proposal
+  POST /api/v2/crawl-queries/{name}/crawls           run the saved text into a
+                                                     named knowledge base
+  GET  /api/v2/knowledge-bases/{name}/default        what making it the default
+                                                     changes
+  PUT  /api/v2/knowledge-bases/default               make it the default
+
+A thin driver over ui_api.crawl.  The crawls running in this process are the
+same set the older routes keep (web_routes.knowledge_graph_routes), so a crawl
+cannot be started twice through two front ends.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from ui_api import crawl
+from web_routes import knowledge_graph_routes as _older
+from web_routes.v2_routes import V2Route
+
+router = APIRouter(prefix="/api/v2", route_class=V2Route, tags=["v2"])
+
+crawl.share_running(_older._running, _older._running_lock)
+
+
+class QueryText(BaseModel):
+    text: str
+
+
+class QueryToSave(BaseModel):
+    """A text to save: ``new`` for a query that does not exist yet, else
+    ``read_hash``, the hash of the saved text the page read."""
+    text: str
+    read_hash: str | None = None
+    new: bool = False
+
+
+class EditRequest(BaseModel):
+    """What a person asks the query agent: the request, the text in the
+    editor, and the earlier turns ({request, explanation})."""
+    request: str
+    text: str
+    earlier: list[dict] = []
+
+
+class CrawlToStart(BaseModel):
+    """A crawl to start: the knowledge base's name, whether it resumes an
+    unfinished one, and the hash of the saved text the page shows."""
+    name: str
+    resume: bool = False
+    read_hash: str | None = None
+
+
+class DefaultToSet(BaseModel):
+    name: str
+
+
+@router.get("/crawl-queries")
+def api_v2_crawl_queries():
+    """Every crawl query and every knowledge base (ui_api.crawl.page_view)."""
+    return JSONResponse(crawl.page_view())
+
+
+@router.get("/crawl-queries/{name}")
+def api_v2_crawl_query(name: str):
+    """One crawl query, as its page reads it (ui_api.crawl.query_view)."""
+    return JSONResponse(crawl.query_view(name))
+
+
+@router.post("/crawl-queries/{name}/check")
+def api_v2_check_crawl_query(name: str, body: QueryText):
+    """Whether a text can be saved as this query, and what a run of it would
+    do.  Nothing is saved."""
+    return JSONResponse(crawl.check_text(name, body.text))
+
+
+@router.put("/crawl-queries/{name}")
+def api_v2_save_crawl_query(name: str, body: QueryToSave):
+    """Save a text as this query; the text it replaces is archived."""
+    return JSONResponse(crawl.save_text(name, body.text, read_hash=body.read_hash, new=body.new))
+
+
+@router.get("/crawl-queries/{name}/archived/{entry}")
+def api_v2_archived_crawl_query(name: str, entry: str):
+    """One earlier text of a query, and how the saved text differs from it."""
+    return JSONResponse(crawl.archived_text(name, entry))
+
+
+@router.post("/crawl-queries/{name}/proposal")
+def api_v2_propose_crawl_query_edit(name: str, body: EditRequest):
+    """The query agent's proposed edit of the text in the editor.  Nothing is
+    saved."""
+    return JSONResponse(crawl.propose_edit(name, body.text, body.request, body.earlier))
+
+
+@router.post("/crawl-queries/{name}/crawls")
+def api_v2_start_crawl(name: str, body: CrawlToStart):
+    """Run the saved text of this query into a named knowledge base, in the
+    background."""
+    return JSONResponse(crawl.start_crawl(name, body.name, resume=body.resume,
+                                          read_hash=body.read_hash), status_code=202)
+
+
+@router.get("/knowledge-bases/{name}/default")
+def api_v2_default_preview(name: str):
+    """What making this knowledge base the default changes."""
+    return JSONResponse(crawl.default_preview(name))
+
+
+@router.put("/knowledge-bases/default")
+def api_v2_make_default(body: DefaultToSet):
+    """Make a knowledge base the one a report reads when its definition names
+    none."""
+    return JSONResponse(crawl.make_default(body.name))

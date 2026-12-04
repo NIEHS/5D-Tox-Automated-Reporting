@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { AppFrame } from './AppFrame'
 import { ModulePage } from './ModulePage'
 import { Landing } from '../modules/home'
+import { CrawlPage, QueryPage } from '../modules/kb'
 import { NewStudy, StudiesList, StudyPage } from '../modules/m1'
 import { NotFound } from './NotFound'
 import { StudyFrame } from './StudyFrame'
@@ -13,6 +14,8 @@ import { StudyFrame } from './StudyFrame'
  *   /studies/new             a new study (M1, S2)
  *   /studies/:id             a study's page (M1, S3; its workflow panels are the shell's)
  *   /studies/:id/:module     a module's page (placeholders until each is built)
+ *   /crawl-queries           the crawl queries and the knowledge bases made from them
+ *   /crawl-queries/:name     one crawl query: its text, a crawl of it, its knowledge bases
  * A module replaces its placeholder by adding its page to modulePages.ts,
  * through the orchestrator.
  */
@@ -31,6 +34,8 @@ export const routes: RouteObject[] = [
           { path: ':module', element: <ModulePage /> },
         ],
       },
+      { path: 'crawl-queries', element: <CrawlPage /> },
+      { path: 'crawl-queries/:name', element: <QueryPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },

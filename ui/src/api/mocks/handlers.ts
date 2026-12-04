@@ -24,6 +24,7 @@ import { createP2Handlers } from './p2'
 import { createD3Handlers, resetD3Db } from './d3'
 import { createD4Handlers, resetD4Db } from './d4'
 import { createD6Handlers } from './d6'
+import { createCrawlHandlers, resetCrawlDb } from './crawl'
 import { running } from './runs'
 
 /** The backend's session-id gate (common.dtxsid.DTXSID_RE). */
@@ -54,6 +55,7 @@ export function resetMockDb(): void {
   resetD4Db()
   resetDemoDataDb()
   resetDemoReviewDb()
+  resetCrawlDb()
 }
 
 export function envelope(body: ErrorEnvelope): Response {
@@ -104,6 +106,7 @@ export function createHandlers({ stepDelayMs = 0, lookupDelayMs = 0 }: MockOptio
     ...createD3Handlers(),
     ...createD4Handlers(),
     ...createD6Handlers(),
+    ...createCrawlHandlers(),
     ...createDemoDataHandlers({ stepDelayMs }),
     // The Written sections page and its citations (the demo path): the finished
     // NIEHS-12 report and its live copy, with their own state.

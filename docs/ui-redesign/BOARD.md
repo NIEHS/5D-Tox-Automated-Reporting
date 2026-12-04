@@ -80,6 +80,14 @@ What the content branch added that the plan below does not yet cover:
   - Knowledge base: which named knowledge base a study's interpretation reads
     (ADR-0034).
   - **Open for the maintainer:** a module each, or folded into D1 and M5.
+  - **2026-12-04, the crawl queries have pages** (branch `ui-kb-build`, at the
+    maintainer's request): `/crawl-queries` and `/crawl-queries/<name>`, outside
+    any study (`ui_api/crawl.py`, `web_routes/v2_crawl_routes.py`,
+    `ui/src/modules/kb/`). A query's text is edited by hand or from the query
+    agent's proposal, checked and saved; a crawl of the saved text is started
+    into a named knowledge base and watched; a finished knowledge base is made
+    the default. Which knowledge base ONE study's report reads is still not
+    in the interface: the question above stays open for that part.
 - **Study parameters are recorded or stated, never assumed** (ADR-0035). Process
   is refused (`study_parameters_incomplete`, fix: the facts place, so M4) until
   species, strain, route, vehicle, duration, dosing days, dosing schedule and dose
