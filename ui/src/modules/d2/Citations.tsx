@@ -14,6 +14,7 @@ import { ItemList } from '../../kit/ItemList'
 import { studyRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { Wait, type WaitOutcome } from '../../kit/Wait'
+import { AddSource } from './AddSource'
 import { Outside } from './marks'
 import { useReferences } from './queries'
 import {
@@ -224,6 +225,8 @@ function fromOf(e: ReferenceEntry): string {
       return "The report definitions' source library"
     case 'person_source':
       return 'Added by a person'
+    case 'unknown':
+      return 'No source recorded'
     default:
       return 'As given with the report'
   }
@@ -251,6 +254,14 @@ function Entry({ e, recorded }: { e: ReferenceEntry; recorded?: boolean }) {
           {e.entry ?? e.title ?? e.text}
         </Typography.Paragraph>
         {e.url && <Outside href={e.url}>{e.doi ? `https://doi.org/${e.doi}` : e.url}</Outside>}
+        {(e.kind === 'boilerplate' || e.kind === 'person_source') && e.slug && (
+          <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+            Text cites it as{' '}
+            <Typography.Text code copyable>
+              {`[[cite:${e.slug}]]`}
+            </Typography.Text>
+          </Typography.Paragraph>
+        )}
         {e.why_not_listed && (
           <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
             Not listed: {e.why_not_listed}
@@ -470,7 +481,9 @@ export function Citations({ studyId }: { studyId: string }) {
                 key: g.key,
                 label: (
                   <span data-testid={`recorded-${g.key}`}>
-                    {g.title}: {plural(g.entries.length, 'source', 'sources')}, {g.cited} cited. Show them
+                    {g.entries.length === 0
+                      ? `${g.title}: no source is cited in this section`
+                      : `${g.title}: ${plural(g.entries.length, 'source', 'sources')}, ${g.cited} cited. Show them`}
                   </span>
                 ),
                 children: (
@@ -483,6 +496,7 @@ export function Citations({ studyId }: { studyId: string }) {
                 ),
               }))}
             />
+            <AddSource studyId={studyId} />
           </Space>
         </Card>
       )}

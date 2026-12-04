@@ -395,3 +395,66 @@ def check_citations(dtxsid: str) -> Iterator[dict]:
     return _run_events(dtxsid, "the check of the citations",
                        lambda steps: _check_citations(dtxsid, steps))
 
+
+
+# ---------------------------------------------------------------------------
+# A source a person adds
+# ---------------------------------------------------------------------------
+
+_SOURCE_FIELDS = ("title", "container", "year", "volume", "issue", "pages", "doi", "url", "text")
+
+
+def add_source(dtxsid: str, fields: dict) -> dict:
+    """Record a source a person adds to a study or a report (``sources.json``
+    in its session, narrative.sources.add_session_source): it can then be
+    cited by its token in the text of the report, and is listed in the
+    references once printed text cites it.
+
+    Refused on the finished side of a demonstration pair, on a published
+    book's content, for a kind the application does not have and for an entry
+    that lacks a part its kind needs (``source_incomplete``).  A source the
+    session already has (the same DOI, address or entry) is not added twice:
+    the answer then names the one there is."""
+    from common.clock import now_iso
+    from narrative.sources import (KINDS, add_session_source, format_entry,
+                                   load_session_sources, missing_fields, token)
+    from ui_api.demo import require_not_reference
+
+    session = session_of(dtxsid)
+    require_not_reference(dtxsid)
+    if _kind(dtxsid)["kind"] == "companion":
+        raise StudyRefusal("read_only_session", f"{dtxsid} is a published book's content",
+                           409, {"id": dtxsid})
+    kind = str(fields.get("kind") or "").strip()
+    if kind not in KINDS:
+        raise StudyRefusal("source_incomplete", f"{kind!r} is not a kind of source", 422,
+                           {"id": dtxsid, "missing": "the kind of source"})
+    record: dict = {"kind": kind}
+    authors = fields.get("authors")
+    if isinstance(authors, str):
+        authors = [a.strip() for a in authors.replace(";", "\n").splitlines()]
+    authors = [str(a).strip() for a in authors or [] if str(a).strip()]
+    if authors:
+        record["authors"] = authors
+    for name in _SOURCE_FIELDS:
+        value = fields.get(name)
+        if value not in (None, "") and str(value).strip():
+            record[name] = str(value).strip()
+    missing = missing_fields(record)
+    if missing:
+        raise StudyRefusal("source_incomplete",
+                           f"the entry lacks {', '.join(missing)}", 422,
+                           {"id": dtxsid, "missing": ", ".join(missing)})
+    before = set(load_session_sources(session))
+    slug = add_session_source(session, record, added_by="person", added_at=now_iso())
+    added = slug not in before
+    kept = load_session_sources(session)[slug]
+    logger.info("%s: source %s %s", dtxsid, slug, "added" if added else "already recorded")
+    out = {"ok": True, "slug": slug, "token": token(slug), "entry": format_entry(kept),
+           "added": added,
+           "say": ("The source is recorded. It is listed in the references once printed "
+                   "text cites it." if added else
+                   "This source was already recorded for this study. Nothing was added.")}
+    if not added:
+        out["noop"] = {"code": "unchanged", "say": out["say"]}
+    return out

@@ -93,6 +93,8 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "It is written on the study's page."), None),
     "summary_not_ready": Refusal(409, (
         "The Summary can't be worded now: {why}"), None),
+    "source_incomplete": Refusal(422, (
+        "The source was not recorded: its entry lacks {missing}."), None),
     "summary_run_not_found": Refusal(404, (
         "This study has no such Summary run. It may belong to another study."), None),
     "model_not_allowed": Refusal(403, (

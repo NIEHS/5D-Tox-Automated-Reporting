@@ -195,8 +195,10 @@ def _entry(dtxsid: str, source: dict, statements: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 RECORDED_SAY = ("The sources recorded with the written parts, whether or not the report's "
-                "citations were checked: the sources gathered for the Background, and the "
-                "papers of the knowledge base offered to each gene-level interpretation. "
+                "citations were checked: the sources gathered for the Background, the "
+                "papers of the knowledge base offered to each gene-level interpretation, "
+                "and, for every other section, the sources its text cites (a section that "
+                "cites none is listed with none). "
                 "Each shows the sentences that cite it, as the writer wrote them, and for a "
                 "paper the statements the knowledge base extracted from it. They carry no "
                 "numbers: the report's numbers follow from what it prints, at the check.")
@@ -293,11 +295,90 @@ def _papers_recorded(dtxsid: str, session: Path, study: str | None,
     return list(papers.values())
 
 
-def part_sources(dtxsid: str, session: Path, part: str) -> dict | None:
-    """The sources recorded with one written part (the Background, or one
-    gene-level interpretation), each with the sentences of that part that
-    cite it and, for a paper, the knowledge base's statements. None for a
-    part that has no sources of its own."""
+def _citable(session: Path) -> dict[str, dict]:
+    """The sources any text of the study may cite by a token: the definitions'
+    source library (what a document of this kind cites whatever the study),
+    and the sources people added, the study's own and its report's."""
+    from narrative.sources import load_library, load_session_sources
+    from ui_api.studies import session_folder
+
+    out = dict(load_library())
+    kind = _kind(session.name)
+    parent = (kind.get("relations") or {}).get("parent") if kind["kind"] == "member" else None
+    if parent:
+        out.update(load_session_sources(session_folder(parent)))
+    out.update(load_session_sources(session))
+    return out
+
+
+def _texts(value) -> list[str]:
+    """Every paragraph of a part's text, as the part's answer holds it."""
+    out: list[str] = []
+    if isinstance(value, str):
+        out.append(value)
+    elif isinstance(value, dict):
+        for key in ("paragraphs", "caption", "text", "also", "sentences"):
+            out.extend(_texts(value.get(key)))
+    elif isinstance(value, list):
+        for item in value:
+            out.extend(_texts(item))
+    return out
+
+
+def _token_entries(dtxsid: str, session: Path, part: str, part_title: str | None,
+                   text) -> tuple[list[dict], list[dict]]:
+    """(the sources the part's text cites by a token, the citable sources it
+    does not cite).  A token that names no source record is listed too, as
+    what it is: a citation of nothing."""
+    from narrative.sources import TOKEN_RE, format_entry
+
+    citable = _citable(session)
+    citing: dict[str, list[str]] = {}
+    for sentence in _sentences(_texts(text)):
+        for slug in TOKEN_RE.findall(sentence):
+            if sentence not in citing.setdefault(slug, []):
+                citing[slug].append(sentence)
+
+    def entry(slug: str, said: list[str]) -> dict:
+        record = citable.get(slug)
+        if record is None:
+            return {**_blank(dtxsid, None), "kind": "unknown", "slug": slug,
+                    "entry": f"No source is recorded under “{slug}”. The citation names "
+                             "nothing the report can list.",
+                    "cited": len(said),
+                    "cited_in": [{"part": part, "part_title": part_title or part, "study": None,
+                                  "study_id": dtxsid, "sentences": said}]}
+        origin = (record.get("origin") or {}).get("from")
+        doi = record.get("doi") or None
+        return {**_blank(dtxsid, None), "kind": _KIND_OF_ORIGIN.get(origin, "as_given"),
+                "slug": slug, "entry": format_entry(record),
+                "title": record.get("title"), "year": record.get("year"),
+                "venue": record.get("container"), "doi": doi,
+                "url": record.get("url") or (f"https://doi.org/{doi}" if doi else None),
+                "added_by": (record.get("origin") or {}).get("added_by"),
+                "cited": len(said),
+                "cited_in": ([{"part": part, "part_title": part_title or part, "study": None,
+                               "study_id": dtxsid, "sentences": said}] if said else [])}
+
+    cited = [entry(slug, said) for slug, said in citing.items()]
+    idle = [entry(slug, []) for slug in citable if slug not in citing]
+    return cited, idle
+
+
+def part_sources(dtxsid: str, session: Path, part: str, text=None,
+                 part_title: str | None = None) -> dict:
+    """The sources of one written part, for every part: first the ones its
+    text cites, each with the sentences that cite it (and, for a paper of the
+    knowledge base, the knowledge base's statements); then the ones it could
+    cite and does not.
+
+    Cited: the sources recorded with the part (the Background's own list, the
+    papers offered to a gene-level interpretation) by their number, and any
+    source cited by a token (``[[cite:jonckheere1954]]``): the definitions'
+    library and the sources people added.  ``text``: the part's text, as its
+    answer holds it."""
+    entries: list[dict] = []
+    title = "The sources of this section"
     if part == "background":
         entries = _background_recorded(dtxsid, session)
         title = "The sources gathered for the Background"
@@ -307,12 +388,24 @@ def part_sources(dtxsid: str, session: Path, part: str) -> dict | None:
         for paper in entries:
             paper["statements"] = statements.get((paper["knowledge_base"], paper.pop("paper_id")))
         title = "The papers offered to the model"
+    by_token, idle = _token_entries(dtxsid, session, part, part_title, text)
+    recorded = len(entries)
+    entries = entries + by_token + idle
+    entries.sort(key=lambda e: e["cited"] == 0)                  # stable: cited first
+    cited = sum(1 for e in entries if e["cited"])
+    unknown = sum(1 for e in entries if e["kind"] == "unknown")
+    if cited:
+        say = f"{_plural(cited, 'source is', 'sources are')} cited in this section."
+        if cited < len(entries):
+            say += " The others are listed after them: they are not cited here."
+    elif entries:
+        say = "This section cites no source. The sources listed can be cited in it."
     else:
-        return None
-    if not entries:
-        return None
-    entries.sort(key=lambda e: e["cited"] == 0)
-    return {"title": title, "cited": sum(1 for e in entries if e["cited"]), "entries": entries}
+        say = "This section cites no source, and none is recorded that it could cite."
+    if unknown:
+        say += (f" {_plural(unknown, 'citation names', 'citations name')} no recorded source.")
+    return {"title": title if recorded else "The sources of this section",
+            "cited": cited, "unknown": unknown, "say": say, "entries": entries}
 
 
 def _recorded(dtxsid: str, session: Path, kind: dict) -> dict:
@@ -341,6 +434,34 @@ def _recorded(dtxsid: str, session: Path, kind: dict) -> dict:
                 "title": ("The papers offered to the gene-level interpretations"
                           + (f", {key} study" if key else "")),
                 "entries": papers})
+    # Every other written part of each study, whether or not it cites
+    # anything: what its text cites by a token (the definitions' source
+    # library, the sources people added).  Then, once, the sources of those
+    # two kinds that no part cites: they can be cited.
+    from ui_api.writing import RESULTS_KEY, writing_part
+    token_kinds = ("boilerplate", "person_source", "unknown")
+    cited_slugs: set[str] = set()
+    idle: dict[str, dict] = {}
+    for sid, key in members:
+        for part in ("methods", RESULTS_KEY, "bmd_summary", "summary"):
+            try:
+                answer = writing_part(sid, part)
+            except Exception:  # noqa: BLE001 — a part the study does not have is not listed
+                continue
+            own = [e for e in (answer.get("sources") or {}).get("entries") or []
+                   if e["kind"] in token_kinds]
+            for e in own:
+                e["study"], e["study_id"] = key, sid
+                (cited_slugs.add(e["slug"]) if e["cited"] else idle.setdefault(e["slug"], e))
+            groups.append({
+                "key": f"{part}-{sid}",
+                "title": (answer.get("title") or part) + (f", {key} study" if key else ""),
+                "entries": [e for e in own if e["cited"]]})
+    can_be_cited = [e for slug, e in idle.items() if slug not in cited_slugs]
+    if can_be_cited:
+        groups.append({"key": "can-be-cited",
+                       "title": "Sources that can be cited and that no section cites",
+                       "entries": can_be_cited})
     for group in groups:
         group["entries"].sort(key=lambda e: e["cited"] == 0)     # stable: cited first
         group["cited"] = sum(1 for e in group["entries"] if e["cited"])

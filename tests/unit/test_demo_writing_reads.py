@@ -584,8 +584,15 @@ def test_the_recorded_sources_are_served_before_any_check(store, kb):
     out = references(REPORT)
     assert out["printed"]["state"] == "not_checked" and out["entries"] == []
     recorded = out["recorded"]
-    background, papers = recorded["groups"]
-    assert recorded["count"] == 4 and background["key"] == "background"
+    background, papers = recorded["groups"][:2]
+    assert len(background["entries"]) + len(papers["entries"]) == 4
+    assert background["key"] == "background"
+    # Every other section of the study is listed too, with what its text
+    # cites by a token; then, once, the sources that can be cited and are not.
+    keys = [g["key"] for g in recorded["groups"]]
+    assert f"methods-{STUDY}" in keys and f"summary-{STUDY}" in keys
+    assert keys[-1] == "can-be-cited"
+    assert all(e["cited"] == 0 for e in recorded["groups"][-1]["entries"])
     one, two = background["entries"]
     assert one["entry"].startswith("PubChem Compound 1") and one["n"] is None
     assert one["cited_in"][0]["part"] == "background"
@@ -605,22 +612,29 @@ def test_the_recorded_sources_are_served_before_any_check(store, kb):
 
     # A study of the report has its own papers, and no Background of its own.
     own = references(STUDY)["recorded"]
-    assert [g["key"] for g in own["groups"]] == [f"papers-{STUDY}"]
+    assert own["groups"][0]["key"] == f"papers-{STUDY}"
+    assert "background" not in [g["key"] for g in own["groups"]]
 
 
 def test_a_part_shows_its_own_sources_with_where_it_cites_each(store, kb):
     from ui_api.writing import writing_part
 
     background = writing_part(REPORT, "background")["sources"]
-    assert background["cited"] == 2 and len(background["entries"]) == 2
+    own = [e for e in background["entries"] if e["kind"] == "background_source"]
+    assert background["cited"] == 2 and len(own) == 2
     assert background["entries"][0]["cited_in"][0]["sentences"][0] == "Testane is a solvent [1]."
+    # After its own sources, the ones it could cite and does not.
+    assert all(e["cited"] == 0 for e in background["entries"][2:])
 
     papers = writing_part(STUDY, "genomics_liver_male")["sources"]
-    assert [e["title"] for e in papers["entries"]] == ["Nrf2 in the liver", "Heme oxygenase"]
+    assert [e["title"] for e in papers["entries"][:2]] == ["Nrf2 in the liver", "Heme oxygenase"]
     assert papers["entries"][0]["statements"] == ["Nrf2 protects the liver.", "Nrf2 induces NQO1."]
     assert papers["entries"][1]["cited_in"][0]["sentences"] == [
         "Oxidative stress followed [P1, P2].", "HMOX1 rose [P2]."]
-    assert "sources" not in writing_part(STUDY, "methods")
+    # A part with no sources of its own has a list too: what it cites by a
+    # token, then what it could cite.
+    methods = writing_part(STUDY, "methods")["sources"]
+    assert methods["title"] == "The sources of this section" and methods["entries"]
 
 
 # -- a results table as the report prints it (2026-12-03) --------------------

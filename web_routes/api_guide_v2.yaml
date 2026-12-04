@@ -783,6 +783,21 @@ groups:
 
   - key: citations
     operations:
+      - op: POST /api/v2/studies/{dtxsid}/sources
+        title: Add a source by hand, so that text can cite it
+        does: >
+          Records a source a person supplies (a paper, a book, a report, a
+          website, a dataset, software) with the study or the report. The
+          entry must have the parts its kind needs (a paper: authors, title,
+          journal, year, and a DOI or an address). The answer gives the
+          token text cites it by. The source is listed in the references
+          once printed text cites it, numbered at its first citation like
+          every other source. A source already recorded (the same DOI,
+          address or entry) is not added twice.
+        writes: "`sources.json` in the session."
+        code:
+          - ui_api.writing_acts.add_source
+          - narrative.sources.add_session_source
       - op: POST /api/v2/studies/{dtxsid}/citations/check
         title: Check the report's citations and record the result
         does: >

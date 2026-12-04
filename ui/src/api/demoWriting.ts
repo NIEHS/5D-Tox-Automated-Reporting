@@ -20,6 +20,7 @@ export const writingPaths = {
   runSummary: (id: string) => `${API_V2}/studies/${enc(id)}/writing/summary`,
   takeSummaryRun: (id: string, runId: string) =>
     `${API_V2}/studies/${enc(id)}/writing/summary/runs/${enc(runId)}/use`,
+  addSource: (id: string) => `${API_V2}/studies/${enc(id)}/sources`,
 }
 
 /** Who wrote a part: the program from the data, a language model, both, or the record does not say. */
@@ -177,7 +178,15 @@ export interface PartDetail extends PartSummary {
    * that cite it and, for a paper, the knowledge base's statements; absent
    * from a backend that predates it, null for a part with none
    */
-  sources?: { title: string; cited: number; entries: ReferenceEntry[] } | null
+  sources?: {
+    title: string
+    cited: number
+    /** citations that name no recorded source */
+    unknown?: number
+    /** how many are cited here and what the others are, in words */
+    say?: string
+    entries: ReferenceEntry[]
+  } | null
   /** the Summary */
   template?: { version: number; in_use_version: number | null }
   unmatched_numbers?: string[] | null
@@ -198,7 +207,7 @@ export interface ReferenceEntry {
   n: number | null
   slug: string | null
   /** where the source came from */
-  kind: 'background_source' | 'paper' | 'boilerplate' | 'person_source' | 'as_given' | (string & {})
+  kind: 'background_source' | 'paper' | 'boilerplate' | 'person_source' | 'unknown' | 'as_given' | (string & {})
   listed: boolean
   /** why a recorded source is not listed; null for a listed one */
   why_not_listed: string | null
@@ -355,4 +364,34 @@ export function runSummary(id: string): AsyncGenerator<RunEvent> {
 /** Make a recorded Summary run's text the report's Summary. */
 export function takeSummaryRun(id: string, runId: string): Promise<WithNoop<TakeRunResult>> {
   return sendJson<TakeRunResult>('POST', writingPaths.takeSummaryRun(id, runId))
+}
+
+/** A source a person adds: its kind and the parts of its entry. */
+export interface SourceToAdd {
+  kind: string
+  authors?: string
+  title?: string
+  container?: string
+  year?: string
+  volume?: string
+  issue?: string
+  pages?: string
+  doi?: string
+  url?: string
+}
+
+export interface AddedSource {
+  ok: boolean
+  slug: string
+  /** what text cites it by */
+  token: string
+  entry: string
+  /** false: the study already had this source */
+  added: boolean
+  say: string
+}
+
+/** Record a source a person adds, so that text can cite it. */
+export function addSource(id: string, source: SourceToAdd): Promise<WithNoop<AddedSource>> {
+  return sendJson<AddedSource>('POST', writingPaths.addSource(id), source)
 }

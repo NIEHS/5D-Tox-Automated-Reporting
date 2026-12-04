@@ -27,6 +27,7 @@ import json
 from collections.abc import Iterator
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from web_routes.v2_routes import V2Route
@@ -79,6 +80,28 @@ def api_v2_check_citations(dtxsid: str):
     (ADR-0038); answers a run's events."""
     from ui_api.writing_acts import check_citations
     return _ndjson(check_citations(dtxsid))
+
+
+class SourceToAdd(BaseModel):
+    """A source a person adds: its kind and the parts of its entry."""
+    kind: str
+    authors: str | list[str] | None = None
+    title: str | None = None
+    container: str | None = None
+    year: str | None = None
+    volume: str | None = None
+    issue: str | None = None
+    pages: str | None = None
+    doi: str | None = None
+    url: str | None = None
+    text: str | None = None
+
+
+@router.post("/studies/{dtxsid}/sources")
+def api_v2_add_source(dtxsid: str, body: SourceToAdd):
+    """Record a source a person adds, so that text can cite it."""
+    from ui_api.writing_acts import add_source
+    return JSONResponse(add_source(dtxsid, body.model_dump()))
 
 
 @router.post("/studies/{dtxsid}/writing/background")

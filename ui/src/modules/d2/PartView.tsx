@@ -20,6 +20,7 @@ import { ItemList } from '../../kit/ItemList'
 import { moduleRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useStudyMutation } from '../../kit/useStudyState'
+import { AddSource } from './AddSource'
 import { ReferenceList } from './Citations'
 import { Outside, RecordTag, RecordedText, WrittenByTags } from './marks'
 import { useWritingPart } from './queries'
@@ -426,6 +427,19 @@ function HowItWasWritten({ part, checkSays, canTake }: { part: PartDetail; check
 
       {part.sources && (
         <Card size="small" title={`${part.sources.title} (${part.sources.entries.length})`} data-testid="part-sources">
+          {part.sources.say && (
+            <Typography.Paragraph data-testid="part-sources-say" style={{ marginBottom: 8 }}>
+              {part.sources.say}
+            </Typography.Paragraph>
+          )}
+          {(part.sources.unknown ?? 0) > 0 && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 8 }}
+              title="A citation in this text names no recorded source. It is listed below; add the source, or correct the citation."
+            />
+          )}
           <Collapse
             size="small"
             items={[
@@ -443,6 +457,9 @@ function HowItWasWritten({ part, checkSays, canTake }: { part: PartDetail; check
               },
             ]}
           />
+          <div style={{ marginTop: 8 }}>
+            <AddSource studyId={part.study} />
+          </div>
         </Card>
       )}
     </Space>

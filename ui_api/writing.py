@@ -800,23 +800,26 @@ def writing_part(dtxsid: str, part: str) -> dict:
     if is_report:
         raise missing("a report's other parts are its studies'")
     if part == "methods":
-        return _methods_part(dtxsid, session, titles.get("methods"), definition_of)
-    if part == RESULTS_KEY:
-        return _results_part(dtxsid)
-    if part == "bmd_summary":
-        return _bmd_part(dtxsid, session)
-    if part == "summary":
-        return _summary_part(dtxsid, session, titles.get("summary"))
-    for key, organ, sex in interpretation_keys(session):
-        if key == part:
-            return _with_sources(_interpretation_part(dtxsid, session, key, organ, sex),
-                                 dtxsid, session, part)
-    raise missing("no such part")
+        answer = _methods_part(dtxsid, session, titles.get("methods"), definition_of)
+    elif part == RESULTS_KEY:
+        answer = _results_part(dtxsid)
+    elif part == "bmd_summary":
+        answer = _bmd_part(dtxsid, session)
+    elif part == "summary":
+        answer = _summary_part(dtxsid, session, titles.get("summary"))
+    else:
+        answer = next((_interpretation_part(dtxsid, session, key, organ, sex)
+                       for key, organ, sex in interpretation_keys(session) if key == part), None)
+        if answer is None:
+            raise missing("no such part")
+    return _with_sources(answer, dtxsid, session, part)
 
 
 def _with_sources(answer: dict, dtxsid: str, session: Path, part: str) -> dict:
-    """A part's answer with the sources recorded with it: each with the
-    sentences of the part that cite it and, for a paper, what the knowledge
-    base extracted from it (ui_api.writing_references.part_sources)."""
+    """A part's answer with its sources, for every part: the ones its text
+    cites, each with the sentences that cite it and, for a paper, what the
+    knowledge base extracted from it; then the ones it could cite and does
+    not (ui_api.writing_references.part_sources)."""
     from ui_api.writing_references import part_sources
-    return {**answer, "sources": part_sources(dtxsid, session, part)}
+    return {**answer, "sources": part_sources(dtxsid, session, part, answer.get("text"),
+                                              answer.get("title"))}
