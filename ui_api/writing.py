@@ -820,6 +820,15 @@ def _with_sources(answer: dict, dtxsid: str, session: Path, part: str) -> dict:
     cites, each with the sentences that cite it and, for a paper, what the
     knowledge base extracted from it; then the ones it could cite and does
     not (ui_api.writing_references.part_sources)."""
-    from ui_api.writing_references import part_sources
-    return {**answer, "sources": part_sources(dtxsid, session, part, answer.get("text"),
-                                              answer.get("title"))}
+    from narrative import placed_citations
+    from ui_api.writing_references import part_sources, placing
+
+    # The citations a person placed in this part are shown in its text, as
+    # the report prints them (the stored text is not changed).
+    placed = [p for p in placed_citations.load(session) if p.get("part") == part]
+    applied: set[str] = set()
+    if placed and answer.get("text") is not None:
+        answer = {**answer, "text": placed_citations.apply_to(answer["text"], placed, applied)}
+    sources = part_sources(dtxsid, session, part, answer.get("text"), answer.get("title"))
+    sources["placing"] = placing(dtxsid, session, part, answer, placed, applied, sources)
+    return {**answer, "sources": sources}

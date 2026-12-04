@@ -408,6 +408,49 @@ def part_sources(dtxsid: str, session: Path, part: str, text=None,
             "cited": cited, "unknown": unknown, "say": say, "entries": entries}
 
 
+PLACING_SAY = ("A source can be cited at a sentence of this section: choose the source and "
+               "the sentence. The citation is kept as a statement and shown in the text; "
+               "the text itself is not edited, so it stays as long as the sentence stands.")
+
+
+def placing(dtxsid: str, session: Path, part: str, answer: dict, placed: list[dict],
+            applied: set[str], sources: dict) -> dict:
+    """What the page needs to place a citation in a part: whether it can be
+    done, the sources that can be placed (the definitions' library and the
+    ones people added), the part's sentences, and the placements made, each
+    with whether its sentence is still in the text."""
+    from ui_api.demo import pair_of
+
+    by_slug = {e["slug"]: e for e in sources["entries"]}
+    pair = pair_of(dtxsid)
+    if pair and pair["role"] == "finished":
+        allowed, why = False, ("This is the finished report of a demonstration pair: it "
+                               "is not changed.")
+    elif answer.get("approved"):
+        allowed, why = False, ("This section is approved. Release it for changes first; a "
+                               "citation changes what it prints.")
+    elif not answer.get("exists", True):
+        allowed, why = False, "This section has no text yet."
+    else:
+        allowed, why = True, None
+    return {
+        "say": PLACING_SAY,
+        "allowed": allowed, "why_not": why,
+        "sources": [{"slug": e["slug"], "label": (e["entry"] or e["title"] or e["slug"])[:200],
+                     "kind": e["kind"]}
+                    for e in sources["entries"] if e["kind"] in ("boilerplate", "person_source")],
+        "sentences": _sentences(_texts(answer.get("text"))),
+        "placed": [{"id": p["id"], "slug": p["slug"], "sentence": p.get("sentence"),
+                    "source": ((by_slug.get(p["slug"]) or {}).get("entry")
+                               or (by_slug.get(p["slug"]) or {}).get("title") or p["slug"]),
+                    "by": p.get("by"), "at": p.get("at"),
+                    # False: the sentence is no longer in the text, so the
+                    # citation is not printed.
+                    "applied": p["id"] in applied}
+                   for p in placed],
+    }
+
+
 def _recorded(dtxsid: str, session: Path, kind: dict) -> dict:
     """The sources recorded with the written parts, by where they come from;
     within each, the cited ones first."""

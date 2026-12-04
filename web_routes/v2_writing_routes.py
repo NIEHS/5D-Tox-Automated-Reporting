@@ -104,6 +104,27 @@ def api_v2_add_source(dtxsid: str, body: SourceToAdd):
     return JSONResponse(add_source(dtxsid, body.model_dump()))
 
 
+class CitationToPlace(BaseModel):
+    """A citation a person places: the part, one of its sentences, the source."""
+    part: str
+    sentence: str
+    slug: str
+
+
+@router.post("/studies/{dtxsid}/citations/placed")
+def api_v2_place_citation(dtxsid: str, body: CitationToPlace):
+    """Cite a source at a sentence of a written part."""
+    from ui_api.writing_acts import place_citation
+    return JSONResponse(place_citation(dtxsid, body.part, body.sentence, body.slug))
+
+
+@router.delete("/studies/{dtxsid}/citations/placed/{placement_id}")
+def api_v2_remove_placed_citation(dtxsid: str, placement_id: str):
+    """Take back a citation a person placed."""
+    from ui_api.writing_acts import remove_placed_citation
+    return JSONResponse(remove_placed_citation(dtxsid, placement_id))
+
+
 @router.post("/studies/{dtxsid}/writing/background")
 def api_v2_write_background(dtxsid: str):
     """Write the Background and save it as a draft; answers a run's events."""

@@ -458,3 +458,74 @@ def add_source(dtxsid: str, fields: dict) -> dict:
     if not added:
         out["noop"] = {"code": "unchanged", "say": out["say"]}
     return out
+
+
+# ---------------------------------------------------------------------------
+# A citation a person places at a sentence
+# ---------------------------------------------------------------------------
+
+def place_citation(dtxsid: str, part: str, sentence: str, slug: str) -> dict:
+    """Record that a sentence of a written part cites a source
+    (narrative.placed_citations): the citation is then printed at the end of
+    that sentence wherever the report is presented, and the source is listed
+    in the references. The part's stored text is not changed.
+
+    Refused: on the finished side of a demonstration pair and on a published
+    book's content; for a part the session does not have; for an approved
+    section (``citation_section_approved``: release it first); for a source
+    that is not one text can cite by a token (the definitions' library, the
+    sources people added); for a sentence that is not in the part's text."""
+    from common.clock import now_iso
+    from narrative import placed_citations
+    from ui_api.demo import require_not_reference
+    from ui_api.writing import writing_part
+
+    session = session_of(dtxsid)
+    require_not_reference(dtxsid)
+    if _kind(dtxsid)["kind"] == "companion":
+        raise StudyRefusal("read_only_session", f"{dtxsid} is a published book's content",
+                           409, {"id": dtxsid})
+    answer = writing_part(dtxsid, part)                 # refuses a part there is none of
+    placing = answer["sources"]["placing"]
+    if answer.get("approved"):
+        raise StudyRefusal("citation_section_approved",
+                           f"{part} of {dtxsid} is approved", 409, {"id": dtxsid, "part": part})
+    if slug not in {s["slug"] for s in placing["sources"]}:
+        raise StudyRefusal("citation_source_unknown", f"{slug!r} is not a source that can be "
+                           "placed", 422, {"id": dtxsid, "slug": slug})
+    words = placed_citations.plain(sentence)
+    if not words or words not in {placed_citations.plain(s) for s in placing["sentences"]}:
+        raise StudyRefusal("citation_sentence_not_found",
+                           f"the sentence is not in {part} of {dtxsid}", 422,
+                           {"id": dtxsid, "part": part})
+    made = placed_citations.place(session, part, sentence, slug, by="person", at=now_iso())
+    logger.info("%s: %s cited at a sentence of %s (%s)", dtxsid, slug, part, made["id"])
+    out = {"ok": True, "id": made["id"], "added": made["new"],
+           "say": ("The citation is placed. It is printed at the end of the sentence, and "
+                   "the source is listed in the references." if made["new"] else
+                   "This source is already cited at this sentence. Nothing was changed.")}
+    if not made["new"]:
+        out["noop"] = {"code": "unchanged", "say": out["say"]}
+    return out
+
+
+def remove_placed_citation(dtxsid: str, placement_id: str) -> dict:
+    """Take back a citation a person placed. The text is as it was before."""
+    from narrative import placed_citations
+    from ui_api.demo import require_not_reference
+
+    session = session_of(dtxsid)
+    require_not_reference(dtxsid)
+    part = next((p.get("part") for p in placed_citations.load(session)
+                 if p.get("id") == placement_id), None)
+    if part is None:
+        raise StudyRefusal("citation_placement_not_found",
+                           f"{dtxsid} has no placed citation {placement_id!r}", 404,
+                           {"id": dtxsid, "placement": placement_id})
+    from ui_api.writing import writing_part
+    if writing_part(dtxsid, part).get("approved"):
+        raise StudyRefusal("citation_section_approved",
+                           f"{part} of {dtxsid} is approved", 409, {"id": dtxsid, "part": part})
+    placed_citations.remove(session, placement_id)
+    logger.info("%s: placed citation %s taken back", dtxsid, placement_id)
+    return {"ok": True, "say": "The citation was taken back."}

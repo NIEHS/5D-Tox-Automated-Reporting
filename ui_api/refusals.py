@@ -93,6 +93,18 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "It is written on the study's page."), None),
     "summary_not_ready": Refusal(409, (
         "The Summary can't be worded now: {why}"), None),
+    "citation_section_approved": Refusal(409, (
+        "This section is approved, and a citation changes what it prints. Release the "
+        "section for changes first, then place or take back the citation."), None),
+    "citation_source_unknown": Refusal(422, (
+        "This is not a source that can be placed by hand. Add the source first, then "
+        "place it."), None),
+    "citation_sentence_not_found": Refusal(422, (
+        "That sentence is not in this section's text as it stands. Open the section "
+        "again and choose the sentence from its current text."), None),
+    "citation_placement_not_found": Refusal(404, (
+        "This study has no such placed citation. It may already have been taken back."),
+        None),
     "source_incomplete": Refusal(422, (
         "The source was not recorded: its entry lacks {missing}."), None),
     "summary_run_not_found": Refusal(404, (

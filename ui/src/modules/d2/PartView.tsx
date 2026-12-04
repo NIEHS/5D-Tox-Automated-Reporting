@@ -21,6 +21,7 @@ import { moduleRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useStudyMutation } from '../../kit/useStudyState'
 import { AddSource } from './AddSource'
+import { PlaceCitation } from './PlaceCitation'
 import { ReferenceList } from './Citations'
 import { Outside, RecordTag, RecordedText, WrittenByTags } from './marks'
 import { useWritingPart } from './queries'
@@ -460,6 +461,11 @@ function HowItWasWritten({ part, checkSays, canTake }: { part: PartDetail; check
           <div style={{ marginTop: 8 }}>
             <AddSource studyId={part.study} />
           </div>
+          {part.sources.placing && (
+            <div style={{ marginTop: 16 }}>
+              <PlaceCitation studyId={part.study} part={part.key} placing={part.sources.placing} />
+            </div>
+          )}
         </Card>
       )}
     </Space>

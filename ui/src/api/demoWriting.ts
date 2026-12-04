@@ -21,6 +21,9 @@ export const writingPaths = {
   takeSummaryRun: (id: string, runId: string) =>
     `${API_V2}/studies/${enc(id)}/writing/summary/runs/${enc(runId)}/use`,
   addSource: (id: string) => `${API_V2}/studies/${enc(id)}/sources`,
+  placeCitation: (id: string) => `${API_V2}/studies/${enc(id)}/citations/placed`,
+  placedCitation: (id: string, placementId: string) =>
+    `${API_V2}/studies/${enc(id)}/citations/placed/${enc(placementId)}`,
 }
 
 /** Who wrote a part: the program from the data, a language model, both, or the record does not say. */
@@ -186,6 +189,8 @@ export interface PartDetail extends PartSummary {
     /** how many are cited here and what the others are, in words */
     say?: string
     entries: ReferenceEntry[]
+    /** placing a citation at a sentence of this part */
+    placing?: Placing
   } | null
   /** the Summary */
   template?: { version: number; in_use_version: number | null }
@@ -394,4 +399,46 @@ export interface AddedSource {
 /** Record a source a person adds, so that text can cite it. */
 export function addSource(id: string, source: SourceToAdd): Promise<WithNoop<AddedSource>> {
   return sendJson<AddedSource>('POST', writingPaths.addSource(id), source)
+}
+
+/** What the page needs to place a citation at a sentence of a part. */
+export interface Placing {
+  say: string
+  allowed: boolean
+  /** why not, in words; null when it can be done */
+  why_not: string | null
+  /** the sources that can be placed by hand */
+  sources: { slug: string; label: string; kind: string }[]
+  /** the part's sentences, as its text stands */
+  sentences: string[]
+  placed: PlacedCitation[]
+}
+
+export interface PlacedCitation {
+  id: string
+  slug: string
+  sentence: string | null
+  /** the source, in words */
+  source: string
+  by: string | null
+  at: string | null
+  /** false: the sentence is no longer in the text, so the citation is not printed */
+  applied: boolean
+}
+
+export interface PlacedResult {
+  ok: boolean
+  id?: string
+  added?: boolean
+  say: string
+}
+
+/** Cite a source at a sentence of a written part. */
+export function placeCitation(id: string, part: string, sentence: string, slug: string): Promise<WithNoop<PlacedResult>> {
+  return sendJson<PlacedResult>('POST', writingPaths.placeCitation(id), { part, sentence, slug })
+}
+
+/** Take back a citation placed by hand. */
+export function removePlacedCitation(id: string, placementId: string): Promise<WithNoop<PlacedResult>> {
+  return sendJson<PlacedResult>('DELETE', writingPaths.placedCitation(id, placementId))
 }

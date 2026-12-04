@@ -8,11 +8,9 @@ import pytest
 
 
 @pytest.fixture
-def study(tmp_path, monkeypatch):
-    import common.paths
-    monkeypatch.setattr(common.paths, "SESSIONS_DIR", tmp_path, raising=False)
-    folder = tmp_path / "DTXSID9000001"
-    folder.mkdir()
+def study(sessions_dir):
+    folder = sessions_dir / "DTXSID9000001"
+    folder.mkdir(parents=True)
     (folder / "identity.json").write_text(json.dumps({"name": "X", "dtxsid": "DTXSID9000001"}))
     return folder
 
@@ -78,3 +76,76 @@ def test_a_person_adds_a_source_and_it_is_listed_and_can_be_cited(study):
     entry = next(e for e in out["entries"] if e["slug"] == added["slug"])
     assert (entry["kind"], entry["cited"]) == ("person_source", 1)
     assert out["entries"][0]["slug"] == added["slug"]              # cited first
+
+
+# --- placing a citation at a sentence (2026-12-04) ---------------------------
+
+def _with_summary(study, approved=False):
+    (study / "summary.json").write_text(json.dumps({
+        "paragraphs": ["The liver was the target. It was mild."],
+        "approved": approved, "source": "model"}))
+
+
+def test_a_person_places_a_citation_at_a_sentence_and_takes_it_back(study):
+    from ui_api.studies import StudyRefusal
+    from ui_api.writing import writing_part
+    from ui_api.writing_acts import place_citation, remove_placed_citation
+
+    _with_summary(study)
+    before = writing_part("DTXSID9000001", "summary")
+    placing = before["sources"]["placing"]
+    assert placing["allowed"] is True and placing["placed"] == []
+    assert placing["sentences"] == ["The liver was the target.", "It was mild."]
+    assert "jonckheere1954" in [s["slug"] for s in placing["sources"]]
+
+    with pytest.raises(StudyRefusal) as refused:
+        place_citation("DTXSID9000001", "summary", "A sentence that is not there.",
+                       "jonckheere1954")
+    assert refused.value.code == "citation_sentence_not_found"
+    with pytest.raises(StudyRefusal) as refused:
+        place_citation("DTXSID9000001", "summary", "It was mild.", "nosuchsource")
+    assert refused.value.code == "citation_source_unknown"
+
+    made = place_citation("DTXSID9000001", "summary", "The liver was the target.",
+                          "jonckheere1954")
+    assert made["added"] is True
+    again = place_citation("DTXSID9000001", "summary", "The liver was the target.",
+                           "jonckheere1954")
+    assert again["added"] is False and again["noop"]["code"] == "unchanged"
+
+    after = writing_part("DTXSID9000001", "summary")
+    assert after["text"][0]["paragraphs"][0].startswith(
+        "The liver was the target [[cite:jonckheere1954]].")
+    # The stored text is as it was.
+    assert json.loads((study / "summary.json").read_text())["paragraphs"] == [
+        "The liver was the target. It was mild."]
+    sources = after["sources"]
+    assert sources["cited"] == 1 and sources["entries"][0]["slug"] == "jonckheere1954"
+    (placed,) = sources["placing"]["placed"]
+    assert placed["applied"] is True and "Jonckheere" in placed["source"]
+
+    # The sentence is rewritten: the placement stands, and says it is not printed.
+    (study / "summary.json").write_text(json.dumps({
+        "paragraphs": ["The liver was the main target."], "approved": False}))
+    (stale,) = writing_part("DTXSID9000001", "summary")["sources"]["placing"]["placed"]
+    assert stale["applied"] is False
+
+    assert remove_placed_citation("DTXSID9000001", made["id"])["ok"] is True
+    assert writing_part("DTXSID9000001", "summary")["sources"]["placing"]["placed"] == []
+    with pytest.raises(StudyRefusal) as refused:
+        remove_placed_citation("DTXSID9000001", made["id"])
+    assert refused.value.code == "citation_placement_not_found"
+
+
+def test_an_approved_section_takes_no_citation_until_it_is_released(study):
+    from ui_api.studies import StudyRefusal
+    from ui_api.writing import writing_part
+    from ui_api.writing_acts import place_citation
+
+    _with_summary(study, approved=True)
+    placing = writing_part("DTXSID9000001", "summary")["sources"]["placing"]
+    assert placing["allowed"] is False and "approved" in placing["why_not"]
+    with pytest.raises(StudyRefusal) as refused:
+        place_citation("DTXSID9000001", "summary", "It was mild.", "jonckheere1954")
+    assert refused.value.code == "citation_section_approved"
+    assert not (study / "citations_placed.json").exists()

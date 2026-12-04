@@ -798,6 +798,32 @@ groups:
         code:
           - ui_api.writing_acts.add_source
           - narrative.sources.add_session_source
+      - op: POST /api/v2/studies/{dtxsid}/citations/placed
+        title: Cite a source at a sentence of a section
+        does: >
+          Records that one sentence of a written part cites a source: one of
+          the report definitions' source library, or one a person added. The
+          citation is printed at the end of that sentence, after any citation
+          already there, wherever the report is presented, and the source is
+          listed in the references. The section's text is not edited: the
+          statement is kept beside it and applied when the text is read, so
+          it stays when the program writes the text again, as long as the
+          sentence stands. Refused for an approved section (release it
+          first), for a sentence that is not in the section's text, and for a
+          source that cannot be placed by hand.
+        writes: "`citations_placed.json` in the session."
+        code:
+          - ui_api.writing_acts.place_citation
+          - narrative.placed_citations.place
+      - op: DELETE /api/v2/studies/{dtxsid}/citations/placed/{placement_id}
+        title: Take back a citation placed by hand
+        does: >
+          Removes the statement; the section prints as it did before. Refused
+          for an approved section.
+        writes: "`citations_placed.json` in the session."
+        code:
+          - ui_api.writing_acts.remove_placed_citation
+          - narrative.placed_citations.remove
       - op: POST /api/v2/studies/{dtxsid}/citations/check
         title: Check the report's citations and record the result
         does: >
