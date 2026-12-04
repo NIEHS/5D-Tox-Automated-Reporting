@@ -77,8 +77,14 @@ describe('placing a citation at a sentence', () => {
   })
 
   it('says why when the section cannot take a citation', () => {
-    show({ ...PLACING, allowed: false, why_not: 'This section is approved. Release it for changes first.' })
-    expect(screen.getByTestId('place-not-allowed')).toHaveTextContent('This section is approved.')
+    show({ ...PLACING, allowed: false, why_not: 'This section has no text yet.' })
+    expect(screen.getByTestId('place-not-allowed')).toHaveTextContent('This section has no text yet.')
     expect(screen.queryByTestId('place-citation-go')).not.toBeInTheDocument()
+  })
+
+  it('says that an approved section stays approved with the change', () => {
+    show({ ...PLACING, approved_say: 'This section is approved. The section stays approved with that change.' })
+    expect(screen.getByTestId('place-approved')).toHaveTextContent('stays approved')
+    expect(screen.getByTestId('place-citation-go')).toBeInTheDocument()
   })
 })

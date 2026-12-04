@@ -137,15 +137,18 @@ def test_a_person_places_a_citation_at_a_sentence_and_takes_it_back(study):
     assert refused.value.code == "citation_placement_not_found"
 
 
-def test_an_approved_section_takes_no_citation_until_it_is_released(study):
-    from ui_api.studies import StudyRefusal
+def test_a_citation_placed_in_an_approved_section_leaves_it_approved(study):
+    """A change a person makes to an approved section carries the approval."""
     from ui_api.writing import writing_part
-    from ui_api.writing_acts import place_citation
+    from ui_api.writing_acts import place_citation, remove_placed_citation
 
     _with_summary(study, approved=True)
     placing = writing_part("DTXSID9000001", "summary")["sources"]["placing"]
-    assert placing["allowed"] is False and "approved" in placing["why_not"]
-    with pytest.raises(StudyRefusal) as refused:
-        place_citation("DTXSID9000001", "summary", "It was mild.", "jonckheere1954")
-    assert refused.value.code == "citation_section_approved"
-    assert not (study / "citations_placed.json").exists()
+    assert placing["allowed"] is True and "stays approved" in placing["approved_say"]
+    made = place_citation("DTXSID9000001", "summary", "It was mild.", "jonckheere1954")
+    after = writing_part("DTXSID9000001", "summary")
+    assert after["approved"] is True
+    assert "It was mild [[cite:jonckheere1954]]." in after["text"][0]["paragraphs"][0]
+    assert json.loads((study / "summary.json").read_text())["approved"] is True
+    assert remove_placed_citation("DTXSID9000001", made["id"])["ok"] is True
+    assert writing_part("DTXSID9000001", "summary")["approved"] is True

@@ -426,9 +426,6 @@ def placing(dtxsid: str, session: Path, part: str, answer: dict, placed: list[di
     if pair and pair["role"] == "finished":
         allowed, why = False, ("This is the finished report of a demonstration pair: it "
                                "is not changed.")
-    elif answer.get("approved"):
-        allowed, why = False, ("This section is approved. Release it for changes first; a "
-                               "citation changes what it prints.")
     elif not answer.get("exists", True):
         allowed, why = False, "This section has no text yet."
     else:
@@ -436,6 +433,11 @@ def placing(dtxsid: str, session: Path, part: str, answer: dict, placed: list[di
     return {
         "say": PLACING_SAY,
         "allowed": allowed, "why_not": why,
+        # A change a person makes to an approved section carries the approval:
+        # the section stays approved, with the citation.
+        "approved_say": ("This section is approved. A citation placed or taken back here "
+                         "is a person's change to it, and the section stays approved with "
+                         "that change." if allowed and answer.get("approved") else None),
         "sources": [{"slug": e["slug"], "label": (e["entry"] or e["title"] or e["slug"])[:200],
                      "kind": e["kind"]}
                     for e in sources["entries"] if e["kind"] in ("boilerplate", "person_source")],

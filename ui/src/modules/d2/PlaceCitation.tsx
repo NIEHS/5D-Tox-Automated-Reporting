@@ -40,6 +40,7 @@ export function PlaceCitation({ studyId, part, placing }: { studyId: string; par
     <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid="place-citation">
       <Typography.Text strong>Cite a source at a sentence of this section</Typography.Text>
       <Typography.Text type="secondary">{placing.say}</Typography.Text>
+      {placing.approved_say && <Alert type="info" showIcon title={placing.approved_say} data-testid="place-approved" />}
       {!placing.allowed && placing.why_not && <Alert type="info" showIcon title={placing.why_not} data-testid="place-not-allowed" />}
       {error && <Refusal error={error} studyId={studyId} title="The citation was not changed" />}
       {noop && <Refusal noop={noop} />}

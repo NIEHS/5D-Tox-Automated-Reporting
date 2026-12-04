@@ -470,9 +470,12 @@ def place_citation(dtxsid: str, part: str, sentence: str, slug: str) -> dict:
     that sentence wherever the report is presented, and the source is listed
     in the references. The part's stored text is not changed.
 
+    An approved section takes it and stays approved: a change a person makes
+    to an approved section carries the approval (the maintainer's rule,
+    2026-12-04).
+
     Refused: on the finished side of a demonstration pair and on a published
-    book's content; for a part the session does not have; for an approved
-    section (``citation_section_approved``: release it first); for a source
+    book's content; for a part the session does not have; for a source
     that is not one text can cite by a token (the definitions' library, the
     sources people added); for a sentence that is not in the part's text."""
     from common.clock import now_iso
@@ -487,9 +490,6 @@ def place_citation(dtxsid: str, part: str, sentence: str, slug: str) -> dict:
                            409, {"id": dtxsid})
     answer = writing_part(dtxsid, part)                 # refuses a part there is none of
     placing = answer["sources"]["placing"]
-    if answer.get("approved"):
-        raise StudyRefusal("citation_section_approved",
-                           f"{part} of {dtxsid} is approved", 409, {"id": dtxsid, "part": part})
     if slug not in {s["slug"] for s in placing["sources"]}:
         raise StudyRefusal("citation_source_unknown", f"{slug!r} is not a source that can be "
                            "placed", 422, {"id": dtxsid, "slug": slug})
@@ -510,7 +510,8 @@ def place_citation(dtxsid: str, part: str, sentence: str, slug: str) -> dict:
 
 
 def remove_placed_citation(dtxsid: str, placement_id: str) -> dict:
-    """Take back a citation a person placed. The text is as it was before."""
+    """Take back a citation a person placed. The text is as it was before.
+    An approved section stays approved, as with placing one."""
     from narrative import placed_citations
     from ui_api.demo import require_not_reference
 
@@ -522,10 +523,6 @@ def remove_placed_citation(dtxsid: str, placement_id: str) -> dict:
         raise StudyRefusal("citation_placement_not_found",
                            f"{dtxsid} has no placed citation {placement_id!r}", 404,
                            {"id": dtxsid, "placement": placement_id})
-    from ui_api.writing import writing_part
-    if writing_part(dtxsid, part).get("approved"):
-        raise StudyRefusal("citation_section_approved",
-                           f"{part} of {dtxsid} is approved", 409, {"id": dtxsid, "part": part})
     placed_citations.remove(session, placement_id)
     logger.info("%s: placed citation %s taken back", dtxsid, placement_id)
     return {"ok": True, "say": "The citation was taken back."}

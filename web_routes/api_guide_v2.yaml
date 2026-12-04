@@ -808,9 +808,10 @@ groups:
           listed in the references. The section's text is not edited: the
           statement is kept beside it and applied when the text is read, so
           it stays when the program writes the text again, as long as the
-          sentence stands. Refused for an approved section (release it
-          first), for a sentence that is not in the section's text, and for a
-          source that cannot be placed by hand.
+          sentence stands. An approved section takes it and stays approved:
+          a change a person makes to an approved section carries the
+          approval. Refused for a sentence that is not in the section's text
+          and for a source that cannot be placed by hand.
         writes: "`citations_placed.json` in the session."
         code:
           - ui_api.writing_acts.place_citation
@@ -818,8 +819,8 @@ groups:
       - op: DELETE /api/v2/studies/{dtxsid}/citations/placed/{placement_id}
         title: Take back a citation placed by hand
         does: >
-          Removes the statement; the section prints as it did before. Refused
-          for an approved section.
+          Removes the statement; the section prints as it did before. An
+          approved section stays approved.
         writes: "`citations_placed.json` in the session."
         code:
           - ui_api.writing_acts.remove_placed_citation

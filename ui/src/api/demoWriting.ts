@@ -407,6 +407,8 @@ export interface Placing {
   allowed: boolean
   /** why not, in words; null when it can be done */
   why_not: string | null
+  /** set for an approved section: the change carries the approval */
+  approved_say?: string | null
   /** the sources that can be placed by hand */
   sources: { slug: string; label: string; kind: string }[]
   /** the part's sentences, as its text stands */
