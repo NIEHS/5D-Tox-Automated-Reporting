@@ -314,8 +314,10 @@ def compare(a: str, b: str, top: int = 10) -> dict:
                     GROUP BY m.source""").fetchall():
                 sources.setdefault(source, {"source": source, "a": None, "b": None})[side] = {
                     "papers": n, "shared": both}
-        order = {s: i for i, s in enumerate(list(ma.get("sources") or [])
-                                            + list(mb.get("sources") or []))}
+        # The crawls in the order of ``a``, then the ones only ``b`` has.
+        order: dict[str, int] = {}
+        for s in list(ma.get("sources") or []) + list(mb.get("sources") or []):
+            order.setdefault(s, len(order))
         by_source = sorted(sources.values(), key=lambda r: (order.get(r["source"], len(order)),
                                                             str(r["source"])))
 

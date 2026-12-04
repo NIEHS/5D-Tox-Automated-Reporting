@@ -196,6 +196,14 @@ def test_two_knowledge_bases_are_compared_paper_by_paper_and_value_by_value(kbs)
         browse.compare("old", "old")
 
 
+def test_a_comparison_lists_the_crawls_in_the_first_ones_order(kbs):
+    _make("first", sources=("main", "organ"))
+    _make("second", papers=PAPERS[:2] + [("p9", "Later", 2025, "extra", 0.5, False)],
+          sources=("main", "extra"))
+    assert [s["source"] for s in browse.compare("first", "second")["by_source"]] == \
+        ["main", "organ", "extra"]
+
+
 def test_the_baseline_knowledge_base_reads(monkeypatch):
     """The May 2026 knowledge base, where it is on disk: the overview agrees
     with its manifest."""
