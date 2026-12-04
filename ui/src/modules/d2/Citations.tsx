@@ -270,11 +270,15 @@ function Entry({ e, recorded }: { e: ReferenceEntry; recorded?: boolean }) {
           </Typography.Paragraph>
         )}
         {(e.kind === 'boilerplate' || e.kind === 'person_source') && e.slug && (
-          <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-            Text cites it as{' '}
+          <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }} data-testid={`kept-${keyOf(e)}`}>
+            {e.kind === 'boilerplate'
+              ? "Already kept as a record, in the report definitions' source library, for every report: nothing needs adding. It can be cited at a sentence of any section."
+              : 'Already kept as a record with this study, among the sources added by hand. It can be cited at a sentence of any section.'}{' '}
+            The name text cites it by is{' '}
             <Typography.Text code copyable>
               {`[[cite:${e.slug}]]`}
             </Typography.Text>
+            ; the report prints its number.
           </Typography.Paragraph>
         )}
         {e.why_not_listed && (
