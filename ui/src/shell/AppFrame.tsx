@@ -13,6 +13,7 @@ export function AppFrame() {
           </Typography.Title>
         </Link>
         <Link to="/studies">Studies</Link>
+        <Link to="/crawl-queries">Knowledge bases</Link>
         <a href="/Bookshelf">Bookshelf</a>
       </Layout.Header>
       <Layout.Content style={{ padding: pad }}>

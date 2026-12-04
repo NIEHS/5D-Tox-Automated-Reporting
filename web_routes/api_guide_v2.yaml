@@ -847,6 +847,95 @@ groups:
           - narrative.references_builder.build_session_references
           - knowledge_base.registry.db_path
 
+      - op: GET /api/v2/crawl-queries
+        title: List the crawl queries and the knowledge bases (new interface)
+        does: >
+          Every named crawl query with whether a crawl can read its text, and
+          every knowledge base with where it stands: finished, running (the
+          stages finished so far), or unfinished with the stage that stopped
+          and why. Says which knowledge base is the default, whether each can
+          ground a report's gene-level interpretation, and whether an
+          unfinished one can be resumed. Writes nothing.
+        reads: "`crawl_queries/*.yaml` and each knowledge base's `manifest.json`."
+        changes: false
+        code: ui_api.crawl.page_view
+      - op: GET /api/v2/crawl-queries/{name}
+        title: Show one crawl query as its page reads it (new interface)
+        does: >
+          The saved text, whether it can be run, what a run of it does stage
+          by stage (the sections of the format counted, never their content),
+          the earlier texts, and the knowledge bases made from it.
+        changes: false
+        code: ui_api.crawl.query_view
+      - op: POST /api/v2/crawl-queries/{name}/check
+        title: Check a crawl query's text before saving it (new interface)
+        does: >
+          The two checks a save makes: the text has the form a crawl reads,
+          and it does not name a test article beside genes. Answers what a
+          run of the text would do. Nothing is saved.
+        changes: false
+        code:
+          - ui_api.crawl.check_text
+          - safeguards.knowledge.require_query_may_be_saved
+      - op: PUT /api/v2/crawl-queries/{name}
+        title: Save a crawl query's text (new interface)
+        does: >
+          The text it replaces is archived. A new query is refused when its
+          name is in use. An edit is refused when the saved text changed after
+          the page read it, so one person's save never silently replaces
+          another's.
+        writes: "`crawl_queries/<name>.yaml`; the old text under `crawl_queries/.history/`."
+        code:
+          - ui_api.crawl.save_text
+          - safeguards.guarded.save_crawl_query
+      - op: GET /api/v2/crawl-queries/{name}/archived/{entry}
+        title: Show an earlier text of a crawl query (new interface)
+        does: The archived text, and how the saved text differs from it.
+        changes: false
+        code: ui_api.crawl.archived_text
+      - op: POST /api/v2/crawl-queries/{name}/proposal
+        title: Ask the query agent for a proposed edit (new interface)
+        does: >
+          A language model proposes a revision of the text in the editor and
+          explains it; the proposal is checked as a save would check it.
+          Nothing is saved: the person takes the proposal into the editor or
+          leaves it.
+        changes: false
+        code:
+          - ui_api.crawl.propose_edit
+          - knowledge_base.query_agent.propose
+      - op: POST /api/v2/crawl-queries/{name}/crawls
+        title: Run a crawl query into a named knowledge base (new interface)
+        does: >
+          Runs the saved text in the background, stage by stage; the progress
+          is the knowledge base's record. Refused before it starts when the
+          page did not show the saved text, the knowledge base's name is
+          taken (a finished one is never replaced; an unfinished one is
+          resumed only from the text it was started from), a crawl into that
+          name is running, or the query names a test article beside genes.
+        writes: "`knowledge_bases/<name>/` (the crawl, the database, `manifest.json`)."
+        code:
+          - ui_api.crawl.start_crawl
+          - safeguards.guarded.require_crawl_run
+          - knowledge_base.run_crawl.run
+      - op: GET /api/v2/knowledge-bases/{name}/default
+        title: Show what making a knowledge base the default would change (new interface)
+        does: >
+          The default now, and the studies whose report definition names no
+          knowledge base, so read the default. Writes nothing.
+        changes: false
+        code: ui_api.crawl.default_preview
+      - op: PUT /api/v2/knowledge-bases/default
+        title: Make a knowledge base the default (new interface)
+        does: >
+          Every report whose definition names no knowledge base reads it from
+          its next Process on. Refused for one that is unfinished or cannot
+          ground the gene-level interpretation.
+        writes: "`knowledge_bases/DEFAULT`."
+        code:
+          - ui_api.crawl.make_default
+          - safeguards.guarded.set_default_knowledge_base
+
   - key: review
     operations:
       - op: GET /api/v2/studies/{dtxsid}/state
