@@ -365,3 +365,63 @@ def test_the_papers_of_one_cell_are_those_with_both_values(kbs):
     assert browse.facets("tox", **cell)["total"] == 2
     with pytest.raises(ValueError, match="together"):
         browse.papers("tox", also_field="organs")
+
+
+# ---------------------------------------------------------------------------
+# The GO terms as a map
+# ---------------------------------------------------------------------------
+
+def _go_kb(name="tox"):
+    _grid_kb(name)
+    con = duckdb.connect(str(registry.kb_dir(name) / registry.DB_FILE))
+    con.execute("""INSERT INTO go_terms VALUES
+        ('GO:1', 'xenobiotic metabolic process', 0, 1.0, 1.0),
+        ('GO:2', 'response to toxic substance', 0, 1.2, 1.4),
+        ('GO:3', 'inflammatory response', 1, 5.0, 5.0),
+        ('GO:4', 'a term apart', -1, 9.0, 2.0),
+        ('GO:5', 'a term with no place', 0, NULL, NULL)""")
+    con.execute("""INSERT INTO gene_go_terms VALUES
+        ('CYP1A1', 'GO:1', 'rat', 'Cyp1a1'), ('CYP1A1', 'GO:1', 'human', NULL),
+        ('AHR', 'GO:1', 'human', NULL), ('ACTB', 'GO:1', 'human', NULL),
+        ('AHR', 'GO:2', 'human', NULL), ('TNF', 'GO:3', 'human', NULL)""")
+    con.close()
+
+
+def test_the_go_map_places_each_term_and_counts_the_genes_the_papers_name(kbs):
+    _go_kb()
+    m = browse.go_map("tox")
+    terms = {t["go_id"]: t for t in m["terms"]}
+    assert set(terms) == {"GO:1", "GO:2", "GO:3", "GO:4"}                 # one has no place
+    assert terms["GO:1"] == {"go_id": "GO:1", "term": "xenobiotic metabolic process", "cluster": 0,
+                             "x": 1.0, "y": 1.0, "genes": 3, "named": 2}   # a gene of two species once
+    assert terms["GO:4"]["cluster"] is None and terms["GO:4"]["genes"] == 0
+    assert m["unclustered"] == 1 and m["max_named"] == 2
+    assert m["extent"] == {"x": [1.0, 9.0], "y": [1.0, 5.0]}
+    first = m["clusters"][0]
+    assert first["cluster"] == 0 and first["terms"] == 2 and first["x"] == pytest.approx(1.1)
+    assert first["top"] == ["xenobiotic metabolic process", "response to toxic substance"]
+    assert [c["cluster"] for c in m["clusters"]] == [0, 1]
+
+
+def test_one_go_term_lists_the_genes_the_papers_name_and_its_cluster(kbs):
+    _go_kb()
+    t = browse.go_term("tox", "GO:1")
+    assert t["term"] == "xenobiotic metabolic process" and t["cluster"] == 0
+    assert t["genes_annotated"] == 3 and t["genes_named"] == 2
+    assert t["genes"] == [{"gene": "CYP1A1", "papers": 3, "evidence": "consensus"},
+                          {"gene": "AHR", "papers": 2, "evidence": "moderate"}]
+    assert t["nearby"] == [{"go_id": "GO:2", "term": "response to toxic substance", "named": 1}]
+    apart = browse.go_term("tox", "GO:4")
+    assert apart["cluster"] is None and apart["genes"] == [] and apart["nearby"] == []
+    with pytest.raises(browse.NoGoMap):
+        browse.go_term("tox", "GO:9")
+
+
+def test_a_knowledge_base_without_go_terms_has_no_map(kbs):
+    _make("generic", entities=ENTS)
+    for read in (lambda: browse.go_map("generic"), lambda: browse.go_term("generic", "GO:1")):
+        with pytest.raises(browse.NoGoMap):
+            read()
+    _grid_kb("empty")                                    # the tables, with nothing in them
+    with pytest.raises(browse.NoGoMap):
+        browse.go_map("empty")
