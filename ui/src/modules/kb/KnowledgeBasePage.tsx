@@ -1,11 +1,13 @@
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { Skeleton, Space, Tabs, Tag, Typography } from 'antd'
+import { useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Refusal } from '../../kit/Refusal'
 import { only, useAddress } from './address'
-import { KB_TITLE, TAB_CLAIMS, TAB_COMPARE, TAB_OVERVIEW, TAB_PAPERS, TAB_VALUE, gridTab } from './browseWords'
+import { KB_TITLE, TAB_CLAIMS, TAB_COMPARE, TAB_GO, TAB_OVERVIEW, TAB_PAPERS, TAB_VALUE, gridTab } from './browseWords'
 import { KbClaims } from './KbClaims'
 import { KbCompare } from './KbCompare'
+import { KbGoMapTab } from './KbGoMap'
 import { KbGridTab } from './KbGrid'
 import { KbOverviewTab } from './KbOverview'
 import { KbPapers } from './KbPapers'
@@ -26,7 +28,7 @@ import { BACK, DEFAULT_TAG, MADE_FROM } from './words'
  * step of looking.
  */
 
-const TABS = ['overview', 'papers', 'claims', 'grid', 'value', 'compare'] as const
+const TABS = ['overview', 'papers', 'claims', 'grid', 'go', 'value', 'compare'] as const
 type TabKey = (typeof TABS)[number]
 
 export function KnowledgeBasePage() {
@@ -36,6 +38,12 @@ export function KnowledgeBasePage() {
   const read = useKbOverview(name)
   const asked = params.get('tab')
   const tab: TabKey = TABS.includes(asked as TabKey) ? (asked as TabKey) : 'overview'
+
+  // A tab, or another value's page, is a new place: it is read from its top, wherever the last one was left.
+  const place = `${name}|${tab}|${tab === 'value' ? `${params.get('field')}=${params.get('value')}` : ''}`
+  useEffect(() => {
+    document.documentElement.scrollTop = 0
+  }, [place])
 
   const back = (
     <Link to="/crawl-queries">
@@ -81,6 +89,7 @@ export function KnowledgeBasePage() {
           { key: 'papers', label: TAB_PAPERS, children: <KbPapers view={view} active={tab === 'papers'} /> },
           { key: 'claims', label: TAB_CLAIMS, children: <KbClaims view={view} active={tab === 'claims'} /> },
           ...(view.grid ? [{ key: 'grid', label: gridTab(view.grid.rows_field, view.grid.cols_field), children: <KbGridTab view={view} active={tab === 'grid'} /> }] : []),
+          ...(view.holds.includes('go') ? [{ key: 'go', label: TAB_GO, children: <KbGoMapTab view={view} active={tab === 'go'} /> }] : []),
           // A value's page is reached from a value, never from an empty tab.
           ...(tab === 'value' && value ? [{ key: 'value', label: `${TAB_VALUE}: ${value}`, children: <KbValue view={view} /> }] : []),
           { key: 'compare', label: TAB_COMPARE, children: <KbCompare view={view} active={tab === 'compare'} /> },

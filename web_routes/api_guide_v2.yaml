@@ -1045,6 +1045,29 @@ groups:
         code:
           - ui_api.kb_browse.grid_view
           - knowledge_base.browse.grid
+      - op: GET /api/v2/knowledge-bases/{name}/go-map
+        title: Show a knowledge base's GO terms as a map (new interface)
+        does: >
+          Each GO term at the two map coordinates and in the cluster the
+          annotation gave it, with the number of genes annotated to it and
+          how many of those the papers name; and each cluster with where it
+          lies and its terms the papers name the most genes of. The map is
+          the annotation's; only the counts are the knowledge base's. Refused
+          for a knowledge base without GO terms. Writes nothing.
+        changes: false
+        code:
+          - ui_api.kb_browse.go_map_view
+          - knowledge_base.browse.go_map
+      - op: GET /api/v2/knowledge-bases/{name}/go-terms/{go_id}
+        title: Show one GO term of a knowledge base (new interface)
+        does: >
+          The genes annotated to the term that the papers name, most papers
+          first, each with its level in the consensus; how many are annotated
+          in all; and the other terms of its cluster.
+        changes: false
+        code:
+          - ui_api.kb_browse.go_term_view
+          - knowledge_base.browse.go_term
       - op: GET /api/v2/knowledge-bases/{name}/compare/{other}
         title: Compare two knowledge bases (new interface)
         does: >

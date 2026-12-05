@@ -213,3 +213,18 @@ def api_v2_kb_grid(name: str, rows_field: str | None = None, cols_field: str | N
     from ui_api.kb_browse import grid_view
     return JSONResponse(grid_view(name, rows_field, cols_field, rows=rows, cols=cols, sort=sort,
                                   evidence=evidence))
+
+
+@router.get("/knowledge-bases/{name}/go-map")
+def api_v2_kb_go_map(name: str):
+    """The GO terms of a knowledge base where it placed them, with how many
+    genes of each the papers name."""
+    from ui_api.kb_browse import go_map_view
+    return JSONResponse(go_map_view(name))
+
+
+@router.get("/knowledge-bases/{name}/go-terms/{go_id}")
+def api_v2_kb_go_term(name: str, go_id: str):
+    """One GO term of a knowledge base: its genes the papers name, its cluster."""
+    from ui_api.kb_browse import go_term_view
+    return JSONResponse(go_term_view(name, go_id))

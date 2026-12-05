@@ -325,3 +325,68 @@ def grid_view(name: str, rows_field: str | None = None, cols_field: str | None =
     g["spelling_say"] = ("Values are as the papers gave them and the query's rules spelled them, "
                          "so one thing may stand in two columns under two names.")
     return g
+
+
+# ---------------------------------------------------------------------------
+# The GO terms as a map
+# ---------------------------------------------------------------------------
+
+BROWSE_REFUSALS_GO: dict[str, Refusal] = {
+    "kb_go_unavailable": Refusal(409, (
+        "The knowledge base {name} keeps no GO terms with a place on a map: its query "
+        "asks for no GO annotation, or the annotation gave no terms."), None),
+    "kb_go_term_not_found": Refusal(404, (
+        "The knowledge base {name} keeps no GO term {go_id}."), None),
+}
+register(BROWSE_REFUSALS_GO)
+
+
+def go_map_view(name: str) -> dict:
+    """The GO terms of the knowledge base as its map (knowledge_base.browse.go_map)."""
+    _require(name)
+    try:
+        m = browse.go_map(name)
+    except browse.NoGoMap as e:
+        raise Refused("kb_go_unavailable", str(e), 409, {"name": name}) from None
+    for t in m["terms"]:
+        t["x"], t["y"] = round(t["x"], 3), round(t["y"], 3)
+    for c in m["clusters"]:
+        c["x"], c["y"] = round(c["x"], 3), round(c["y"], 3)
+        c["label"] = "; ".join(c["top"])
+        c["say"] = f"{_n(c['terms'], 'term')}, among them: {c['label']}."
+    terms = m["terms"]
+    with_named = sum(1 for t in terms if t["named"])
+    m["say"] = (f"{_n(len(terms), 'GO term')} in {_n(len(m['clusters']), 'cluster')}"
+                + (f", and {_n(m['unclustered'], 'term')} outside every cluster" if m["unclustered"] else "")
+                + f". The papers name a gene of {_n(with_named, 'term')}.")
+    m["read_say"] = ("Each dot is a GO term. Terms that lie close together are alike; the two "
+                     "directions of the map mean nothing by themselves. The map and its clusters "
+                     "were computed once, from the terms, and are the same for every knowledge "
+                     "base made with this annotation: only the shading is this knowledge base's.")
+    m["shade_say"] = ("The darker a dot, the more of the genes annotated to its term the papers "
+                      "name. A broad term has many genes, so it is dark in any literature: a dark "
+                      "dot says the papers touch the term, not that the term matters more.")
+    return m
+
+
+def go_term_view(name: str, go_id: str) -> dict:
+    """One GO term of the knowledge base (knowledge_base.browse.go_term)."""
+    _require(name)
+    try:
+        t = browse.go_term(name, go_id)
+    except browse.NoGoMap as e:
+        try:
+            browse.go_map(name)
+        except browse.NoGoMap:
+            raise Refused("kb_go_unavailable", str(e), 409, {"name": name}) from None
+        raise Refused("kb_go_term_not_found", str(e), 404, {"name": name, "go_id": go_id}) from None
+    for g in t["genes"]:
+        g["label"] = EVIDENCE_WORDS.get(g["evidence"], g["evidence"]) if g["evidence"] else None
+    shown = len(t["genes"])
+    t["say"] = (f"{_n(t['genes_annotated'], 'gene')} annotated to it; the papers name "
+                f"{t['genes_named']:,} of them."
+                + (f" The {shown:,} named in the most papers are listed."
+                   if shown < t["genes_named"] else ""))
+    t["cluster_say"] = (f"In cluster {t['cluster']}." if t["cluster"] is not None
+                        else "Outside every cluster.")
+    return t

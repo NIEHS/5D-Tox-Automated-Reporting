@@ -173,3 +173,30 @@ def test_the_grid_is_worded_and_refused(kbs, client):
     cell = {"field": "genes", "value": "CYP1A1", "also_field": "organs", "also_value": "kidney"}
     assert client.get("/api/v2/knowledge-bases/tox/papers", params=cell).json()["total"] == 2
     assert client.get("/api/v2/knowledge-bases/tox/facets", params=cell).json()["total"] == 2
+
+
+def test_the_go_map_is_worded_and_refused(kbs, client):
+    from tests.unit.test_kb_browse import ENTS, _go_kb
+    _go_kb()
+    m = kb_browse.go_map_view("tox")
+    assert m["say"] == ("4 GO terms in 2 clusters, and 1 term outside every cluster. The papers "
+                        "name a gene of 3 terms.")
+    assert m["clusters"][0]["say"] == ("2 terms, among them: xenobiotic metabolic process; "
+                                       "response to toxic substance.")
+    assert "only the shading is this knowledge base's" in m["read_say"]
+    t = kb_browse.go_term_view("tox", "GO:1")
+    assert t["say"] == "3 genes annotated to it; the papers name 2 of them."
+    assert t["cluster_say"] == "In cluster 0." and t["genes"][0]["label"] == "Strong agreement"
+    assert kb_browse.go_term_view("tox", "GO:4")["cluster_say"] == "Outside every cluster."
+    _make("generic", entities=ENTS)
+    for read, code in ((lambda: kb_browse.go_map_view("generic"), "kb_go_unavailable"),
+                       (lambda: kb_browse.go_term_view("generic", "GO:1"), "kb_go_unavailable"),
+                       (lambda: kb_browse.go_term_view("tox", "GO:9"), "kb_go_term_not_found"),
+                       (lambda: kb_browse.go_map_view("nothing"), "knowledge_base_unknown")):
+        with pytest.raises(Refused) as e:
+            read()
+        assert _code(e) == code
+    assert len(client.get("/api/v2/knowledge-bases/tox/go-map").json()["terms"]) == 4
+    assert client.get("/api/v2/knowledge-bases/tox/go-terms/GO:1").json()["genes_named"] == 2
+    r = client.get("/api/v2/knowledge-bases/generic/go-map")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "kb_go_unavailable"

@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { KbComparison, KbFacets, KbGrid, KbOverview, KbValue, PaperDetail, PaperRow } from '../kbBrowse'
+import type { GoPoint, KbComparison, KbFacets, KbGoMap, KbGoTerm, KbGrid, KbOverview, KbValue, PaperDetail, PaperRow } from '../kbBrowse'
 import type { ErrorEnvelope } from '../types'
 import { KB_DEFAULT, KB_OTHER, KB_STOPPED } from './crawl'
 
@@ -275,8 +275,8 @@ function valueOf(name: string, field: string, value: string): KbValue | null {
     consensus: gene
       ? { evidence: 'consensus', label: 'Strong agreement', count: 4, by: ['heart'], say: 'Strong agreement: counted 4 times across the papers, with 1 different value of what the consensus groups by.' }
       : null,
-    go_terms: gene ? [{ go_id: 'GO:0003085', go_term: 'negative regulation of systemic arterial blood pressure' }] : null,
-    go_say: gene ? '1 GO term annotated to it.' : undefined,
+    go_terms: gene ? GO_TERMS.filter((t) => t.geneNames.includes(value)).map((t) => ({ go_id: t.go_id, go_term: t.term })) : null,
+    go_say: gene ? `${n(GO_TERMS.filter((t) => t.geneNames.includes(value)).length, 'GO term')} annotated to it.` : undefined,
     pathways: gene ? [] : null,
     pathways_say: gene ? 'It is in no pathway of this knowledge base.' : undefined,
   }
@@ -325,6 +325,70 @@ function gridOf(name: string, q: URLSearchParams): KbGrid {
     say: `Each cell is the number of papers a value of “genes” and a value of “organs” were both read out of. The rows are ${which}${all.length > rows.length ? `, of ${all.length}` : ''}; the columns are the ${cols.length} most frequent values of “organs”.`,
     cell_say: 'A number is a count of papers, not a finding: the papers name both values, and may say nothing of one about the other. A cell opens its papers.',
     spelling_say: "Values are as the papers gave them and the query's rules spelled them, so one thing may stand in two columns under two names.",
+  }
+}
+
+/** The mock's GO terms: two clusters and a term apart. NPPA is annotated to the two of cluster 1. */
+const GO_TERMS: (GoPoint & { geneNames: string[] })[] = [
+  { go_id: 'GO:0003085', term: 'negative regulation of systemic arterial blood pressure', cluster: 1, x: 2, y: 2, genes: 12, named: 2, geneNames: ['NPPA', 'NPPB'] },
+  { go_id: 'GO:0007507', term: 'heart development', cluster: 1, x: 2.4, y: 2.3, genes: 40, named: 1, geneNames: ['NPPA'] },
+  { go_id: 'GO:0006805', term: 'xenobiotic metabolic process', cluster: 0, x: 6, y: 5, genes: 30, named: 1, geneNames: ['CYP1A1'] },
+  { go_id: 'GO:0009410', term: 'response to xenobiotic stimulus', cluster: 0, x: 6.3, y: 5.4, genes: 55, named: 2, geneNames: ['CYP1A1', 'SLC22A6'] },
+  { go_id: 'GO:0008150', term: 'a term apart', cluster: null, x: 8, y: 1, genes: 0, named: 0, geneNames: [] },
+]
+
+function goMap(name: string): KbGoMap {
+  const terms = GO_TERMS.map(({ geneNames: _g, ...t }) => {
+    void _g
+    return t
+  })
+  const cluster = (id: number, top: string[]) => {
+    const mine = terms.filter((t) => t.cluster === id)
+    return {
+      cluster: id,
+      terms: mine.length,
+      x: mine.reduce((s, t) => s + t.x, 0) / mine.length,
+      y: mine.reduce((s, t) => s + t.y, 0) / mine.length,
+      top,
+      label: top.join('; '),
+      say: `${n(mine.length, 'term')}, among them: ${top.join('; ')}.`,
+    }
+  }
+  return {
+    name,
+    terms,
+    clusters: [cluster(0, ['response to xenobiotic stimulus', 'xenobiotic metabolic process']), cluster(1, ['negative regulation of systemic arterial blood pressure', 'heart development'])],
+    unclustered: 1,
+    extent: { x: [2, 8], y: [1, 5.4] },
+    max_named: 2,
+    say: '5 GO terms in 2 clusters, and 1 term outside every cluster. The papers name a gene of 4 terms.',
+    read_say:
+      "Each dot is a GO term. Terms that lie close together are alike; the two directions of the map mean nothing by themselves. The map and its clusters were computed once, from the terms, and are the same for every knowledge base made with this annotation: only the shading is this knowledge base's.",
+    shade_say:
+      'The darker a dot, the more of the genes annotated to its term the papers name. A broad term has many genes, so it is dark in any literature: a dark dot says the papers touch the term, not that the term matters more.',
+  }
+}
+
+function goTerm(name: string, goId: string): KbGoTerm | null {
+  const t = GO_TERMS.find((x) => x.go_id === goId)
+  if (!t) return null
+  const papers = PAPERS[name]!
+  return {
+    name,
+    go_id: t.go_id,
+    term: t.term,
+    cluster: t.cluster,
+    genes_annotated: t.genes,
+    genes_named: t.named,
+    genes: t.geneNames.map((gene) => ({
+      gene,
+      papers: papers.filter((p) => (p.values.genes ?? []).includes(gene)).length,
+      evidence: LEVELS[gene]?.[0] ?? 'single',
+      label: LEVELS[gene]?.[1] ?? 'Named in one paper',
+    })),
+    nearby: GO_TERMS.filter((x) => x.cluster !== null && x.cluster === t.cluster && x.go_id !== t.go_id).map((x) => ({ go_id: x.go_id, term: x.term, named: x.named })),
+    say: `${n(t.genes, 'gene')} annotated to it; the papers name ${t.named} of them.`,
+    cluster_say: t.cluster === null ? 'Outside every cluster.' : `In cluster ${t.cluster}.`,
   }
 }
 
@@ -432,6 +496,19 @@ export function createKbBrowseHandlers() {
             404,
             `No paper of the knowledge base ${name} has the value “${value}” of “${field}”. It may be spelled another way there: look for it among the values on the page of what the knowledge base holds.`,
           )
+    }),
+
+    http.get(`${API_V2}/knowledge-bases/:name/go-map`, ({ params }) => {
+      const name = String(params.name)
+      return refusedKb(name) ?? HttpResponse.json(goMap(name))
+    }),
+
+    http.get(`${API_V2}/knowledge-bases/:name/go-terms/:id`, ({ params }) => {
+      const name = String(params.name)
+      const refused = refusedKb(name)
+      if (refused) return refused
+      const t = goTerm(name, String(params.id))
+      return t ? HttpResponse.json(t) : envelope('kb_go_term_not_found', 404, `The knowledge base ${name} keeps no GO term ${String(params.id)}.`)
     }),
 
     http.get(`${API_V2}/knowledge-bases/:name/grid`, ({ params, request }) => {

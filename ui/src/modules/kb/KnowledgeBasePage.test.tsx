@@ -287,6 +287,82 @@ describe('genes by organs', () => {
   })
 })
 
+describe('the GO term map', () => {
+  const dot = (id: string) => document.querySelector(`circle[data-go="${id}"]`) as SVGCircleElement
+  const faint = (id: string) => dot(id).getAttribute('opacity') === '0.12'
+
+  it('is a tab that draws one dot per term and says how to read it', async () => {
+    const { user } = await open()
+    await user.click(screen.getByRole('tab', { name: 'GO term map' }))
+    const go = await screen.findByTestId('kb-go')
+    expect(go).toHaveTextContent('5 GO terms in 2 clusters, and 1 term outside every cluster. The papers name a gene of 4 terms.')
+    expect(go).toHaveTextContent('the two directions of the map mean nothing by themselves')
+    expect(go).toHaveTextContent('a dark dot says the papers touch the term, not that the term matters more')
+    expect(document.querySelectorAll('circle[data-go]')).toHaveLength(5)
+    expect(screen.getByTestId('go-scale')).toHaveTextContent('Genes of a term that the papers name:012')
+    expect(dot('GO:0008150').getAttribute('fill')).toBe('#d4d3cf') // none of its genes named: gray, not a shade
+    expect(dot('GO:0009410').getAttribute('fill')).not.toBe(dot('GO:0007507').getAttribute('fill')) // 2 named against 1
+    expect(screen.getByTestId('go-clusters')).toHaveTextContent('1: negative regulation of systemic arterial blood pressure; heart development')
+    expect(screen.getByTestId('go-term')).toHaveTextContent('Choose a dot, or a term from a list')
+    expect(screen.queryByTestId('go-marked')).not.toBeInTheDocument()
+  })
+
+  it('a cluster or a word marks its terms by fading the rest, and lists them', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=go`)
+    await screen.findByTestId('kb-go')
+    await user.click(within(screen.getByTestId('go-clusters')).getByRole('button', { name: /^0: response to xenobiotic stimulus/ }))
+    await waitFor(() => expect(screen.getByTestId('go-marked')).toHaveTextContent('2 terms are marked: the terms of cluster 0. The rest are faint.'))
+    expect(faint('GO:0006805')).toBe(false)
+    expect(faint('GO:0003085')).toBe(true)
+    expect(within(screen.getByTestId('go-marked-list')).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'response to xenobiotic stimulus',
+      'xenobiotic metabolic process',
+    ])
+
+    await user.type(screen.getByRole('searchbox', { name: 'Words in a term' }), 'metabolic{Enter}')
+    await waitFor(() => expect(screen.getByTestId('go-marked')).toHaveTextContent('1 term is marked: the terms of cluster 0, and the terms with “metabolic” in their name.'))
+    await user.click(screen.getByRole('button', { name: 'Mark nothing' }))
+    await waitFor(() => expect(screen.queryByTestId('go-marked')).not.toBeInTheDocument())
+    expect(faint('GO:0003085')).toBe(false)
+  })
+
+  it('a term chosen from a list shows the genes of it the papers name, each leading to its page', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=go&cluster=1`)
+    await user.click(await within(await screen.findByTestId('go-marked-list')).findByRole('button', { name: 'negative regulation of systemic arterial blood pressure' }))
+    const term = await screen.findByTestId('go-term')
+    await waitFor(() => expect(term).toHaveTextContent('12 genes annotated to it; the papers name 2 of them.'))
+    expect(screen.getByTestId('go-term')).toHaveTextContent('GO:0003085. In cluster 1.')
+    expect(screen.getByTestId('go-chosen-ring')).toBeInTheDocument()
+    expect(within(screen.getByTestId('go-term')).getByRole('button', { name: 'heart development' })).toBeInTheDocument() // the other term of its cluster
+    await user.click(within(screen.getByTestId('go-term')).getByRole('link', { name: 'NPPA' }))
+    expect(await screen.findByTestId('kb-value')).toHaveTextContent('genes: NPPA')
+  })
+
+  it('a gene’s page leads to its terms marked on the map', async () => {
+    const { user } = await open(`/knowledge-bases/${KB_DEFAULT}?tab=value&field=genes&value=NPPA`)
+    await user.click(await screen.findByTestId('go-on-map'))
+    await waitFor(() => expect(screen.getByTestId('go-marked')).toHaveTextContent('2 terms are marked: the terms NPPA is annotated to.'))
+    expect(faint('GO:0007507')).toBe(false)
+    expect(faint('GO:0006805')).toBe(true)
+  })
+
+  it('a click on the map chooses the term nearest the pointer', async () => {
+    await open(`/knowledge-bases/${KB_DEFAULT}?tab=go`)
+    await screen.findByTestId('kb-go')
+    const svg = screen.getByRole('img', { name: /^GO term map/ })
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 900, height: 600, right: 900, bottom: 600, x: 0, y: 0, toJSON: () => ({}) })
+    const at = dot('GO:0006805')
+    const point = { clientX: Number(at.getAttribute('cx')) + 5, clientY: Number(at.getAttribute('cy')) - 4 }
+    fireEvent.mouseMove(svg, point)
+    expect(screen.getByTestId('go-near')).toHaveTextContent('xenobiotic metabolic process GO:0006805, cluster 0')
+    expect(screen.getByTestId('go-near')).toHaveTextContent('1 of its 30 genes named by the papers.')
+    fireEvent.click(svg, point)
+    await waitFor(() => expect(screen.getByTestId('go-term')).toHaveTextContent('30 genes annotated to it'))
+    fireEvent.mouseMove(svg, { clientX: 450, clientY: 30 }) // nothing near
+    expect(screen.getByTestId('go-near')).toHaveTextContent('Point at a dot to read its term.')
+  })
+})
+
 describe('a comparison', () => {
   it('waits for the other knowledge base to be chosen', async () => {
     const { user } = await open()

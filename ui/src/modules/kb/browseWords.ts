@@ -93,3 +93,24 @@ export const GRID_ALL = 'In all'
 export const GRID_NONE = 'No row fits.'
 export const alsoHas = (field: string, value: string) => `Only the papers that “${value}” (${field}) was also read out of are listed.`
 export const DROP_ALSO = 'Drop this second value'
+
+export const TAB_GO = 'GO term map'
+export const GO_FIND = 'Words in a term'
+export const GO_CLUSTER = 'Cluster'
+export const GO_ANY_CLUSTER = 'No cluster marked'
+export const GO_SCALE = 'Genes of a term that the papers name'
+export const GO_MARKED = (n: number, why: string) => `${n.toLocaleString('en-US')} ${n === 1 ? 'term is' : 'terms are'} marked: ${why}. The rest are faint.`
+export const GO_MARKED_NONE = (why: string) => `No term is marked: ${why}.`
+export const GO_UNMARK = 'Mark nothing'
+export const GO_WHY_GENE = (gene: string) => `the terms ${gene} is annotated to`
+export const GO_WHY_CLUSTER = (c: number) => `the terms of cluster ${c}`
+export const GO_WHY_WORDS = (w: string) => `the terms with “${w}” in their name`
+export const GO_MARKED_LIST = 'The marked terms'
+export const GO_CLUSTERS = 'The clusters'
+export const GO_CLUSTERS_WHY = 'Each cluster by the terms of it the papers name the most genes of. A number on the map is a cluster’s.'
+export const GO_PICK = 'Choose a dot, or a term from a list, to see the genes of it the papers name.'
+export const GO_TERM_GENES = 'Its genes that the papers name'
+export const GO_TERM_NEARBY = 'Other terms of its cluster'
+export const GO_NO_GENES = 'The papers name none of its genes.'
+export const GO_ON_MAP = 'Mark its GO terms on the map'
+export const GO_HOVER_NONE = 'Point at a dot to read its term.'

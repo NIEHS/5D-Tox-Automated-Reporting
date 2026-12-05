@@ -4,6 +4,7 @@ import type { KbOverview } from '../../api/kbBrowse'
 import { Refusal } from '../../kit/Refusal'
 import {
   CONSENSUS,
+  GO_ON_MAP,
   GO_TERMS,
   GROUPED_BY,
   LIST_CLAIMS,
@@ -136,6 +137,11 @@ export function KbValue({ view }: { view: KbOverview }) {
         <Card size="small" title={GO_TERMS} data-testid="value-go">
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
             <Typography.Text type="secondary">{v.go_say}</Typography.Text>
+            {v.go_terms.length > 0 && view.holds.includes('go') && (
+              <Link to={kbRoute(name, { tab: 'go', gene: v.value })} data-testid="go-on-map">
+                {GO_ON_MAP}
+              </Link>
+            )}
             {v.go_terms.length > 0 && (
               <ul style={{ margin: 0, paddingInlineStart: 20, columns: v.go_terms.length > 8 ? 2 : 1 }}>
                 {v.go_terms.map((g) => (

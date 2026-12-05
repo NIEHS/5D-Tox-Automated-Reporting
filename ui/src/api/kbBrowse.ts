@@ -306,3 +306,62 @@ export function getKbGrid(kb: string, ask: GridAsk, signal?: AbortSignal): Promi
   const tail = q.toString()
   return getJson<KbGrid>(`${API_V2}/knowledge-bases/${enc(kb)}/grid${tail ? `?${tail}` : ''}`, signal)
 }
+
+// ---------------------------------------------------------------------------
+// The GO terms as a map
+// ---------------------------------------------------------------------------
+
+export interface GoPoint {
+  go_id: string
+  term: string | null
+  /** null: outside every cluster */
+  cluster: number | null
+  x: number
+  y: number
+  /** the genes annotated to the term, and how many of them the papers name */
+  genes: number
+  named: number
+}
+
+export interface GoCluster {
+  cluster: number
+  terms: number
+  x: number
+  y: number
+  top: string[]
+  label: string
+  say: string
+}
+
+export interface KbGoMap {
+  name: string
+  terms: GoPoint[]
+  clusters: GoCluster[]
+  unclustered: number
+  extent: { x: [number, number]; y: [number, number] }
+  max_named: number
+  say: string
+  read_say: string
+  shade_say: string
+}
+
+export interface KbGoTerm {
+  name: string
+  go_id: string
+  term: string | null
+  cluster: number | null
+  genes_annotated: number
+  genes_named: number
+  genes: { gene: string; papers: number; evidence: string | null; label: string | null }[]
+  nearby: { go_id: string; term: string | null; named: number }[]
+  say: string
+  cluster_say: string
+}
+
+export function getKbGoMap(kb: string, signal?: AbortSignal): Promise<KbGoMap> {
+  return getJson<KbGoMap>(`${API_V2}/knowledge-bases/${enc(kb)}/go-map`, signal)
+}
+
+export function getKbGoTerm(kb: string, goId: string, signal?: AbortSignal): Promise<KbGoTerm> {
+  return getJson<KbGoTerm>(`${API_V2}/knowledge-bases/${enc(kb)}/go-terms/${enc(goId)}`, signal)
+}

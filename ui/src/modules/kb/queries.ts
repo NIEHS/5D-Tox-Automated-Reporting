@@ -5,6 +5,8 @@ import {
   getKbClaims,
   getKbComparison,
   getKbFacets,
+  getKbGoMap,
+  getKbGoTerm,
   getKbGrid,
   getKbOverview,
   getKbPaper,
@@ -15,6 +17,8 @@ import {
   type GridAsk,
   type KbComparison,
   type KbFacets,
+  type KbGoMap,
+  type KbGoTerm,
   type KbGrid,
   type KbOverview,
   type KbValue,
@@ -132,6 +136,24 @@ export function useKbGrid(kb: string, ask: GridAsk, enabled: boolean) {
     queryFn: ({ signal }) => getKbGrid(kb, ask, signal),
     enabled,
     placeholderData: keepPreviousData,
+    ...KEPT,
+  })
+}
+
+export function useKbGoMap(kb: string, enabled: boolean) {
+  return useQuery<KbGoMap, ApiError>({
+    queryKey: [...crawlKey, 'kb', kb, 'go-map'],
+    queryFn: ({ signal }) => getKbGoMap(kb, signal),
+    enabled,
+    ...KEPT,
+  })
+}
+
+export function useKbGoTerm(kb: string, goId: string | null) {
+  return useQuery<KbGoTerm, ApiError>({
+    queryKey: [...crawlKey, 'kb', kb, 'go-term', goId],
+    queryFn: ({ signal }) => getKbGoTerm(kb, goId as string, signal),
+    enabled: Boolean(goId),
     ...KEPT,
   })
 }
