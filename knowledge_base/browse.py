@@ -19,6 +19,9 @@ what a crawl produced, so a person can judge it before a report reads it:
                         gene its consensus, GO terms and pathways
   grid(name, …)         two fields side by side: how many papers each pair of
                         their most frequent values was read out of together
+  go_map(name)          the GO terms where the knowledge base placed them, with
+                        how many genes of each the papers name
+  go_term(name, id)     one GO term: its genes the papers name, its cluster
   compare(a, b)         the papers the two share and the ones only one holds,
                         per crawl; the extracted values gained and lost; the
                         consensus that changed; the two query texts
@@ -600,6 +603,102 @@ def grid(name: str, rows_field: str | None = None, cols_field: str | None = None
             "rows_available": available, "sort": sort, "evidence": list(evidence or []),
             "levels": sorted({e for e in levels.values() if e}) if has_levels else [],
             "max": max((n for r in out_rows for n in r["cells"]), default=0)}
+
+
+# ---------------------------------------------------------------------------
+# The GO terms, as the map the knowledge base keeps of them
+# ---------------------------------------------------------------------------
+
+class NoGoMap(LookupError):
+    """The knowledge base keeps no GO terms, or not the one asked for."""
+
+
+def _named_genes_sql(con) -> str | None:
+    """A SELECT of (gene, papers): each gene read out of the papers, with the
+    number of papers it was read out of; None when the database keeps none."""
+    ents = _entities_sql(con)
+    if not ents:
+        return None
+    return (f"SELECT upper(value) AS gene, count(DISTINCT paper_id) AS papers FROM ({ents}) "
+            "WHERE field = 'genes' GROUP BY upper(value)")
+
+
+def go_map(name: str) -> dict:
+    """The GO terms of ``name`` where the knowledge base placed them (two map
+    coordinates and a cluster each, from the query's annotation), each with
+    the number of genes annotated to it and how many of those the papers
+    name; and the clusters, each with where it lies and the terms the papers
+    name the most genes of.  A term outside every cluster has cluster None."""
+    with _open(name) as con:
+        if not {"go_terms", "gene_go_terms"} <= _tables(con):
+            raise NoGoMap(f"knowledge base {name!r} keeps no GO terms")
+        named = _named_genes_sql(con) or "SELECT NULL AS gene, 0 AS papers WHERE false"
+        rows = con.execute(f"""
+            WITH named AS ({named}),
+                 links AS (SELECT DISTINCT go_id, upper(gene_symbol) AS gene FROM gene_go_terms)
+            SELECT t.go_id, t.go_term, t.cluster_id, t.umap_1, t.umap_2,
+                   count(l.gene), count(n.gene)
+            FROM go_terms t LEFT JOIN links l USING (go_id) LEFT JOIN named n ON n.gene = l.gene
+            WHERE t.umap_1 IS NOT NULL AND t.umap_2 IS NOT NULL
+            GROUP BY ALL ORDER BY t.go_id""").fetchall()
+    terms = [{"go_id": i, "term": t, "cluster": c if c is not None and c >= 0 else None,
+              "x": x, "y": y, "genes": g, "named": n} for i, t, c, x, y, g, n in rows]
+    if not terms:
+        raise NoGoMap(f"knowledge base {name!r} keeps no GO terms with a place on the map")
+    groups: dict[int, list[dict]] = {}
+    for t in terms:
+        if t["cluster"] is not None:
+            groups.setdefault(t["cluster"], []).append(t)
+    clusters = []
+    for cluster, members in sorted(groups.items()):
+        best = sorted(members, key=lambda t: (-t["named"], -t["genes"], t["term"] or ""))[:3]
+        clusters.append({"cluster": cluster, "terms": len(members),
+                         "x": sum(t["x"] for t in members) / len(members),
+                         "y": sum(t["y"] for t in members) / len(members),
+                         "top": [t["term"] or t["go_id"] for t in best]})
+    xs, ys = [t["x"] for t in terms], [t["y"] for t in terms]
+    return {"name": name, "terms": terms, "clusters": clusters,
+            "unclustered": sum(1 for t in terms if t["cluster"] is None),
+            "extent": {"x": [min(xs), max(xs)], "y": [min(ys), max(ys)]},
+            "max_named": max(t["named"] for t in terms)}
+
+
+def go_term(name: str, go_id: str, top: int = 60) -> dict:
+    """One GO term of ``name``: the genes annotated to it that the papers
+    name (most papers first, each with its level in the consensus), how many
+    are annotated in all, and the other terms of its cluster the papers name
+    the most genes of."""
+    with _open(name) as con:
+        tables = _tables(con)
+        if not {"go_terms", "gene_go_terms"} <= tables:
+            raise NoGoMap(f"knowledge base {name!r} keeps no GO terms")
+        row = con.execute("SELECT go_term, cluster_id FROM go_terms WHERE go_id = ?",
+                          [go_id]).fetchone()
+        if row is None:
+            raise NoGoMap(f"knowledge base {name!r} keeps no GO term {go_id!r}")
+        term, cluster = row[0], (row[1] if row[1] is not None and row[1] >= 0 else None)
+        named = _named_genes_sql(con) or "SELECT NULL AS gene, 0 AS papers WHERE false"
+        level = ("(SELECT evidence FROM genes g WHERE upper(g.gene_symbol) = l.gene LIMIT 1)"
+                 if "genes" in tables else "NULL")
+        links = "(SELECT DISTINCT go_id, upper(gene_symbol) AS gene FROM gene_go_terms)"
+        total = con.execute(f"SELECT count(*) FROM {links} WHERE go_id = ?", [go_id]).fetchone()[0]
+        genes = con.execute(f"""
+            WITH named AS ({named})
+            SELECT l.gene, n.papers, {level} FROM {links} l JOIN named n ON n.gene = l.gene
+            WHERE l.go_id = ? ORDER BY n.papers DESC, l.gene""", [go_id]).fetchall()
+        nearby = []
+        if cluster is not None:
+            nearby = [{"go_id": i, "term": t, "named": n} for i, t, n in con.execute(f"""
+                WITH named AS ({named})
+                SELECT t.go_id, t.go_term, count(n.gene) AS c
+                FROM go_terms t LEFT JOIN {links} l USING (go_id) LEFT JOIN named n ON n.gene = l.gene
+                WHERE t.cluster_id = ? AND t.go_id <> ?
+                  AND t.umap_1 IS NOT NULL AND t.umap_2 IS NOT NULL
+                GROUP BY ALL ORDER BY c DESC, t.go_term LIMIT 8""", [cluster, go_id]).fetchall()]
+    return {"name": name, "go_id": go_id, "term": term, "cluster": cluster,
+            "genes_annotated": total, "genes_named": len(genes),
+            "genes": [{"gene": g, "papers": p, "evidence": e} for g, p, e in genes[:top]],
+            "nearby": nearby}
 
 
 # ---------------------------------------------------------------------------
