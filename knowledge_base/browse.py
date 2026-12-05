@@ -173,7 +173,7 @@ def overview(name: str, top: int = 15) -> dict:
         if "genes" in tables:
             evidence = [{"evidence": e, "values": n} for e, n in con.execute("""
                 SELECT evidence, count(*) FROM genes WHERE evidence IS NOT NULL
-                GROUP BY evidence ORDER BY count(*) DESC""").fetchall()]
+                GROUP BY evidence ORDER BY count(*) DESC, evidence""").fetchall()]
 
     return {"name": name, "counts": counts, "by_source": by_source, "by_year": by_year,
             "year_unknown": year_unknown, "relevance": relevance, "fields": fields,
@@ -772,7 +772,8 @@ def compare(a: str, b: str, top: int = 10) -> dict:
                     FULL JOIN (SELECT * FROM other.genes WHERE evidence IS NOT NULL) b
                       ON a.gene_symbol = b.gene_symbol
                     WHERE a.evidence IS DISTINCT FROM b.evidence
-                    GROUP BY a.evidence, b.evidence ORDER BY count(*) DESC""").fetchall():
+                    GROUP BY a.evidence, b.evidence
+                    ORDER BY count(*) DESC, a.evidence NULLS LAST, b.evidence NULLS LAST""").fetchall():
                 evidence.append({"from": was, "to": now, "values": n, "examples": examples[:top]})
 
     names = sorted(set(ma.get("tables") or {}) | set(mb.get("tables") or {}))
