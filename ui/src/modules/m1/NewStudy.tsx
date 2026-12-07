@@ -122,14 +122,16 @@ function StepId({
         htmlFor="m1-dtxsid"
         extra="Find it on the CompTox Chemicals Dashboard. The study's id is this DTXSID, and it can't be changed later."
       >
-        <IdField
-          kind="dtxsid"
-          id="m1-dtxsid"
-          label="The chemical's DTXSID"
-          value={value}
-          onChange={onChange}
-          onCheck={setOk}
-        />
+        <div data-tour="new-study-id">
+          <IdField
+            kind="dtxsid"
+            id="m1-dtxsid"
+            label="The chemical's DTXSID"
+            value={value}
+            onChange={onChange}
+            onCheck={setOk}
+          />
+        </div>
       </Form.Item>
       <Space orientation="vertical" size="small" style={{ width: '100%', marginBottom: 16 }}>
         {checkId && check.isFetching && !check.data && <Typography.Text type="secondary">Checking the id…</Typography.Text>}

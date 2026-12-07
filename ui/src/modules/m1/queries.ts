@@ -18,10 +18,11 @@ export function studyDetailKey(id: string) {
 }
 
 /** GET /api/v2/studies; re-read on window focus (the app's default) and after a create or a delete. */
-export function useStudies() {
+export function useStudies(enabled = true) {
   return useQuery<StudiesList, ApiError>({
     queryKey: STUDIES_KEY,
     queryFn: ({ signal }) => getStudies(signal),
+    enabled,
   })
 }
 

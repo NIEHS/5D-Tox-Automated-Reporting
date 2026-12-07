@@ -40,14 +40,18 @@ function StudyMenu({ studyId, kind, current, onPick }: { studyId: string; kind: 
     // a study of a report states nothing on Report setup (its report does): the page is not listed for it
     children: MODULES.filter((m) => m.group === g && m.id !== 'M1' && !(kind === 'member' && m.id === 'D5')).map((m) => ({
       key: m.slug,
-      label: <Link to={moduleRoute(m.id, studyId) ?? studyRoute(studyId)}>{m.title}</Link>,
+      label: (
+        <Link to={moduleRoute(m.id, studyId) ?? studyRoute(studyId)} data-tour={`menu-${m.slug}`}>
+          {m.title}
+        </Link>
+      ),
     })),
   }))
   return (
     <Menu
       mode="inline"
       selectedKeys={[current ?? 'overview']}
-      items={[{ key: 'overview', label: <Link to={studyRoute(studyId)}>Overview</Link> }, ...groups]}
+      items={[{ key: 'overview', label: <Link to={studyRoute(studyId)} data-tour="menu-overview">Overview</Link> }, ...groups]}
       style={{ height: '100%', borderInlineEnd: 0 }}
       onClick={onPick}
     />

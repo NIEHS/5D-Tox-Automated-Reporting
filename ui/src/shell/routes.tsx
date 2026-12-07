@@ -4,6 +4,7 @@ import { ModulePage } from './ModulePage'
 import { Landing } from '../modules/home'
 import { CrawlPage, KnowledgeBasePage, QueryPage } from '../modules/kb'
 import { NewStudy, StudiesList, StudyPage } from '../modules/m1'
+import { HowIndex, HowPage } from '../modules/tour'
 import { NotFound } from './NotFound'
 import { StudyFrame } from './StudyFrame'
 
@@ -17,6 +18,7 @@ import { StudyFrame } from './StudyFrame'
  *   /crawl-queries           the crawl queries and the knowledge bases made from them
  *   /crawl-queries/:name     one crawl query: its text, a crawl of it, its knowledge bases
  *   /knowledge-bases/:name   one finished knowledge base: what it holds, its papers, a comparison
+ *   /how, /how/:topic        how the software accomplishes each step, in plain words (the tour links here)
  * A module replaces its placeholder by adding its page to modulePages.ts,
  * through the orchestrator.
  */
@@ -38,6 +40,8 @@ export const routes: RouteObject[] = [
       { path: 'crawl-queries', element: <CrawlPage /> },
       { path: 'crawl-queries/:name', element: <QueryPage /> },
       { path: 'knowledge-bases/:name', element: <KnowledgeBasePage /> },
+      { path: 'how', element: <HowIndex /> },
+      { path: 'how/:topic', element: <HowPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },
