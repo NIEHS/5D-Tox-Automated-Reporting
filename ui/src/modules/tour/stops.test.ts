@@ -7,7 +7,7 @@ import { TOUR_STOPS, stopsFor } from './stops'
 describe("the tour's stops", () => {
   it("sends the report's pages to the report of a study that is part of one", () => {
     const ofReport = TOUR_STOPS.filter((s) => s.ofReport)
-    expect(ofReport.map((s) => s.id)).toEqual(['citation-check', 'setup', 'review', 'publishing', 'preview', 'handoff', 'bookshelf'])
+    expect(ofReport.filter((s) => !s.digression).map((s) => s.id)).toEqual(['citation-check', 'setup', 'review', 'publishing', 'preview', 'handoff', 'bookshelf'])
     for (const stop of ofReport) {
       expect(stop.route?.('X_rat', 'X')).toMatch(/^\/studies\/X\//)
       // a study that is its own report keeps its own pages
@@ -30,6 +30,16 @@ describe("the tour's stops", () => {
       }
     }
     expect([...slugs].filter((slug) => !used.has(slug))).toEqual([])
+  })
+
+  it('makes its digression on validating a reference right after the citation check, in one run', () => {
+    const ids = TOUR_STOPS.map((s) => s.id)
+    const side = TOUR_STOPS.filter((s) => s.digression)
+    expect(side.map((s) => s.id)).toEqual(['ref-start', 'ref-identity', 'ref-origin', 'ref-use', 'ref-support', 'ref-models', 'ref-repair'])
+    expect(new Set(side.map((s) => s.digression)).size).toBe(1)
+    expect(ids.indexOf('ref-start')).toBe(ids.indexOf('citation-check') + 1)
+    expect(ids.indexOf('setup')).toBe(ids.indexOf('ref-repair') + 1)
+    for (const stop of side) expect(stop.topics[0]).toBe('validating-a-reference')
   })
 
   it('leaves out the stops that need a study when none is chosen', () => {

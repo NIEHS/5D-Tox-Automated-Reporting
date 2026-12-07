@@ -478,6 +478,7 @@ export function Citations({ studyId }: { studyId: string }) {
           size="small"
           title={`The reference list as the report prints it (${data.entries.length})`}
           extra={data.entries.length > 0 ? <Typography.Text type="secondary">Choose an entry to see what cites it</Typography.Text> : null}
+          data-tour="reference-list"
         >
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
             <Typography.Text type="secondary">{data.numbering_say}</Typography.Text>

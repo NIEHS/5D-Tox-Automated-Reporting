@@ -1,4 +1,4 @@
-import { Alert, Modal, Select, Space, Tour, Typography } from 'antd'
+import { Alert, Button, Modal, Select, Space, Tag, Tour, Typography } from 'antd'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useHref, useLocation, useNavigate } from 'react-router'
 import type { StudyRow } from '../../api/types'
@@ -34,10 +34,61 @@ function candidates(rows: StudyRow[]): StudyRow[] {
   return rows.filter((r) => r.kind !== 'companion')
 }
 
-function StopBody({ stop, missing, report }: { stop: TourStop; missing: boolean; report?: string | null }) {
+/** A hands-on stop: the explanation at the right edge, scrolling in itself, so the page under it can be used. */
+const DOCKED = `
+.tour-docked.ant-tour { position: fixed !important; inset: 72px 16px auto auto !important; transform: none !important; width: 430px !important; max-width: 430px !important; }
+.tour-docked .ant-tour-arrow { display: none !important; }
+.tour-docked.ant-tour-mask { pointer-events: none !important; }
+[data-tour-marked] { outline: 3px solid #722ed1; outline-offset: 4px; }
+.tour-docked .ant-tour-description { max-height: calc(100vh - 240px); overflow-y: auto; }
+`
+
+/** Where a stop stands in its digression: its place, the digression's length, and the stop after it. */
+interface Side {
+  name: string
+  n: number
+  of: number
+  after: number | null
+}
+
+function sideOf(stops: readonly TourStop[], i: number): Side | null {
+  const name = stops[i]?.digression
+  if (!name) return null
+  let first = i
+  while (first > 0 && stops[first - 1]?.digression === name) first -= 1
+  let last = i
+  while (last + 1 < stops.length && stops[last + 1]?.digression === name) last += 1
+  return { name, n: i - first + 1, of: last - first + 1, after: last + 1 < stops.length ? last + 1 : null }
+}
+
+function StopBody({
+  stop,
+  missing,
+  report,
+  side,
+  onSkip,
+}: {
+  stop: TourStop
+  missing: boolean
+  report?: string | null
+  side?: Side | null
+  onSkip?: (to: number) => void
+}) {
   const base = useHref('/how')
   return (
     <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid={`tour-stop-${stop.id}`}>
+      {side && (
+        <Space wrap size="small" data-testid="tour-digression">
+          <Tag color="purple" style={{ margin: 0 }}>
+            A digression: {side.name}, {side.n} of {side.of}
+          </Tag>
+          {side.after !== null && onSkip && (
+            <Button type="link" size="small" style={{ padding: 0 }} onClick={() => onSkip(side.after as number)} data-testid="tour-skip-digression">
+              Skip the digression
+            </Button>
+          )}
+        </Space>
+      )}
       {stop.text.map((p) => (
         <Typography.Paragraph key={p} style={{ margin: 0 }}>
           {p}
@@ -103,6 +154,15 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const reportId = rows.find((r) => r.id === studyId)?.relations?.parent ?? null
   const stops = useMemo(() => stopsFor(studyId), [studyId])
   const stop = stops[index]
+
+  // a hands-on stop marks its control itself, since nothing is dimmed around it
+  const marked = stop?.handsOn && found?.index === index && !found.missing ? found.el : null
+  useEffect(() => {
+    if (!marked) return
+    marked.setAttribute('data-tour-marked', '')
+    marked.scrollIntoView?.({ block: 'center' })
+    return () => marked.removeAttribute('data-tour-marked')
+  }, [marked])
 
   const begin = () => {
     setOpenStudy(studyOfPath(location.pathname))
@@ -183,7 +243,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
           </Typography.Text>
         </Space>
       </Modal>
+      {stop?.handsOn && <style>{DOCKED}</style>}
       <Tour
+        rootClassName={stop?.handsOn ? 'tour-docked' : undefined}
         open={ready}
         current={index}
         onChange={(next) => {
@@ -196,9 +258,20 @@ export function TourProvider({ children }: { children: ReactNode }) {
         steps={stops.map((s, i) => ({
           title: s.title,
           description: (
-            <StopBody stop={s} missing={i === index && Boolean(found?.missing) && s.targets.length > 0} report={s.ofReport ? reportId : null} />
+            <StopBody
+              stop={s}
+              missing={i === index && Boolean(found?.missing) && s.targets.length > 0}
+              report={s.ofReport ? reportId : null}
+              side={sideOf(stops, i)}
+              onSkip={(to) => {
+                setFound(null)
+                setIndex(to)
+              }}
+            />
           ),
           target: i === index && found?.index === index ? found.el : null,
+          // a hands-on stop leaves the page free: the explanation is docked at the side and the control is outlined
+          ...(s.handsOn ? { mask: false, target: null } : {}),
           nextButtonProps: { children: 'Next' },
           prevButtonProps: { children: 'Back' },
         }))}

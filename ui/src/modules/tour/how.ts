@@ -450,6 +450,70 @@ export const HOW_TOPICS: readonly HowTopic[] = [
     seeAlso: ['how-text-is-written', 'review-and-publishing'],
   },
   {
+    slug: 'validating-a-reference',
+    title: 'How to validate a reference, and how each one is used',
+    summary: 'The citation check settles what a machine can settle. Whether the reference is the right work and whether it supports the sentence is read by a person, entry by entry, on the Citations tab.',
+    sections: [
+      {
+        heading: 'What the check has already settled',
+        paragraphs: ['Before a person looks, the citation check has read the report as a reader gets it and established, for every reference:'],
+        points: [
+          'the citation names a recorded source (a name with no record is an error);',
+          'the entry has the parts its kind needs (a paper needs authors, year, title, journal; a website needs its address);',
+          'its DOI is registered, or, without a DOI, its address answers;',
+          'its number is the order of its first citation in the printed text, and it is listed once.',
+        ],
+      },
+      {
+        heading: 'What it leaves to a person',
+        paragraphs: ['The page lists these under “What this check does not judge”:'],
+        points: [
+          'whether a source supports the sentence that cites it;',
+          'whether a sentence that cites nothing should cite a source;',
+          'whether a registered DOI belongs to the work its entry describes;',
+          'a Word file edited outside the application.',
+        ],
+      },
+      {
+        heading: 'The steps, for one reference',
+        paragraphs: ['On the report’s Written sections page, Citations tab, a row of “The reference list as the report prints it” is chosen. The entry opens with three parts.'],
+        points: [
+          'The entry as the report prints it. The link under it is opened and compared with the entry: authors, year, title, journal or publisher, volume and pages. This is the check of identity the software cannot make.',
+          'Sentences of the printed report that cite it. Every use of the reference, by section. “Open this part” goes to the section, where “Highlight sources in text” shows each citation in its paragraph.',
+          'Statements the knowledge base extracted from this paper. What the model was given from the paper. Each citing sentence is compared with them, and, where it matters, with the paper itself.',
+        ],
+      },
+      {
+        heading: 'How a reference is used',
+        paragraphs: [
+          'A source is in the reference list for one reason only: a sentence the report prints cites it. The software finds those sentences by reading the report’s text for the source’s name, so the list of sentences on the entry is complete by construction, and a source that no sentence cites is not listed at all. It appears instead under “Recorded sources the report does not list”, with the reason.',
+          'How a source reached the report differs by kind. A paper of a knowledge base was offered to a model for particular genes of the study, and the entry names them; the model may cite only the papers it was offered. A Background source was read when the Background was written. A library source is cited by the Methods of every report of the kind. A source added by a person is cited where a person placed it.',
+        ],
+      },
+      {
+        heading: 'The statements are a model’s reading',
+        paragraphs: [
+          'The statements shown for a paper were extracted from it by a model when the knowledge base was built. They explain why the writer said what it said. They do not establish what the paper says. A sentence the report depends on is compared with the paper.',
+        ],
+      },
+      {
+        heading: 'Citations a model made of something it was not given',
+        paragraphs: [
+          '“What the models cited, against the sources supplied to them” compares each citation in a model-written text with the sources that were supplied for that text. A citation with no supplied source behind it is listed with its sentence. Those sentences are read first.',
+        ],
+      },
+      {
+        heading: 'Recording the outcome, and correcting',
+        paragraphs: [
+          'The application keeps no per-reference mark of having been validated. The outcome is expressed on the section: it is approved, or it is not, and a section that is not approved holds publishing.',
+          'A citation a person placed can be taken back on the section’s page. A source can be added by hand and cited at a sentence. A citation a model wrote is part of the text, which is not edited in the application: the section is written again. After any change the citation check is out of date and is run again.',
+        ],
+      },
+    ],
+    apiGroup: 'Citations and the literature behind them',
+    seeAlso: ['citations', 'how-text-is-written', 'review-and-publishing'],
+  },
+  {
     slug: 'review-and-publishing',
     title: 'How review, approval and the publish checks work',
     summary: 'A person approves sections one by one; every change to a section is kept in its history; and a fixed list of checks decides whether the report may be published.',
