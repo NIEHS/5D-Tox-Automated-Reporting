@@ -38,6 +38,7 @@ import logging
 import re
 from dataclasses import dataclass
 
+from common.actor import current_name
 from pipeline.session_store import _VERSION_EVENT_KEY
 from workflow.errors import StepError
 from workflow.ownership import STATE_KEYS, content_hash, is_owned, section_content
@@ -211,7 +212,8 @@ def event(*, key: str, cause: str, status: str, act: str, actor: str, author: st
     stamped where the line is written (session_store)."""
     line = {
         "v": EVENT_FORMAT, "section": key, "cause": cause, "status": status, "act": act,
-        "actor": actor, "user": None, "author": author, "prior_version": prior_version,
+        # the person acting, where a front end said who (common.actor, ADR-0044)
+        "actor": actor, "user": current_name(), "author": author, "prior_version": prior_version,
         "changed": changed, "content_hash": chash, "applied": applied,
     }
     if reason:
