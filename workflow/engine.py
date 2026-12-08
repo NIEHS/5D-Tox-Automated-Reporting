@@ -253,7 +253,10 @@ class WorkflowEngine:
         And the report's citations block, as ``citations``, until a citation
         check made on the report as it stands has passed:
         ``citations_not_checked``, ``citations_out_of_date`` (the report
-        changed after the check) or ``citations_failed``.
+        changed after the check) or ``citations_failed``.  Once that check
+        holds, what it does not judge blocks, as ``references``, until a
+        person has validated each listed reference and each sentence citing
+        it: ``references_rejected``, ``references_not_validated``.
 
         And a table that differs from the laboratory's own summary of it among
         the study's files blocks, as ``comparison:<what>`` (a member study's:
@@ -310,6 +313,15 @@ class WorkflowEngine:
         if check["state"] != PASSED:
             blocking.append({"section_key": "citations",
                              "reason": f"citations_{check['state']}"})
+        elif publish_gate.role_of(self.store, self.dtxsid) != publish_gate.COMPANION:
+            # What the check does not judge is a person's: each listed
+            # reference and each sentence that cites it has a verdict that
+            # holds, and none is a rejection (rendering.reference_verdicts,
+            # ADR-0043).  Read from the check that holds, so only then.
+            from rendering.reference_verdicts import FILE as VERDICTS, unsettled as unvalidated
+
+            blocking += unvalidated(self.store.read_json(self.dtxsid, RECORD_FILE),
+                                    self.store.read_json(self.dtxsid, VERDICTS))
         # What the application computed is held against what a package's PDF
         # states of the same thing (pipeline.pdf_compare, ADR-0041): a real
         # difference blocks, in the study it is of.

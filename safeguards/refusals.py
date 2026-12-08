@@ -329,6 +329,15 @@ REFUSALS: dict[str, Refusal] = {
         "The report can't be published yet: the check of its citations found errors. "
         "Each is listed with the check's result. Correct them, check the citations "
         "again, then publish."), "citations"),
+    "references_rejected": Refusal(409, (
+        "The report can't be published yet: a person rejected {count} of its references "
+        "or of the sentences that cite them. Correct each (another source, or the section "
+        "written again), check the citations again, then validate what changed."),
+        "citations"),
+    "references_not_validated": Refusal(409, (
+        "The report can't be published yet: {count} verdicts on its references are still "
+        "to give. A person validates each reference (it is the work its entry describes) "
+        "and each sentence that cites it (the source supports the sentence)."), "citations"),
     # ── the review of apical BMDs (safeguards.inputs) ────────────────────────
     "bmd_review_invalid": Refusal(422, (
         "The BMD review was not saved: {errors}. Each decision names an endpoint the "

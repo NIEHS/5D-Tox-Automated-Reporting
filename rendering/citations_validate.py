@@ -60,7 +60,6 @@ NOT_JUDGED = (
 
 _MARKER = "ZZREFERENCELISTZZ"
 _SHOWN = 5                      # sentences, numbers or names shown per finding
-_SENTENCES_KEPT = 40            # sentences kept per source in the record
 # A citation typed as a number: "[3]", "[1, 4]", "[2-4]" standing free in the
 # text — not part of a chemical name ("dibenzo[b,e][1,4]dioxin").
 _TYPED = re.compile(r"(?<![\w\]\[])\[(\d{1,3}(?:\s*[,\-–]\s*\d{1,3})*)\](?![\w\[])")
@@ -234,7 +233,8 @@ def _examine_tracked(data, tree, body, list_printed, numbered, generate_html,
         origin = (source.get("origin") or {}).get("from") or "unknown"
         entry = {"number": numbers[slug], **_describe(slug, source),
                  "cited": len(where.get(slug, [])),
-                 "sentences": list(dict.fromkeys(where.get(slug, [])))[:_SENTENCES_KEPT]}
+                 # every sentence, once: each is a person's to read (reference_verdicts)
+                 "sentences": list(dict.fromkeys(where.get(slug, [])))}
         label = f"[{numbers[slug]}] {str(source.get('title') or source.get('text') or slug).rstrip('.')}"
         missing = missing_fields(source)
         if missing:
@@ -407,7 +407,7 @@ def _examine_as_printed(data, body, list_printed):
 
     references = [{"number": n, "slug": None, "kind": "other", "origin": "as given",
                    "entry": _LEADING.sub("", line).strip(), "cited": len(cited.get(n, [])),
-                   "sentences": list(dict.fromkeys(cited.get(n, [])))[:_SENTENCES_KEPT]}
+                   "sentences": list(dict.fromkeys(cited.get(n, [])))}
                   for n, line in sorted(listed.items())]
     shape = {"citations": len(runs), "listed": len(listed) if list_printed else 0,
              "recorded": 0, "runs": runs, "not_listed": []}

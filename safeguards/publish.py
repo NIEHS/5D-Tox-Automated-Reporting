@@ -32,7 +32,9 @@ data outward, because settling an earlier one redoes the later ones:
   6. sections out of date (``publish_blocked``), then sections not approved
      (``publish_sections_not_approved``): reading comes after the content is whole;
   7. apical BMDs awaiting review (``bmd_review_required``);
-  8. the citations (``citations_*``): checked on the report as it stands, so last.
+  8. the citations (``citations_*``): checked on the report as it stands;
+  9. the references (``references_*``): a person's validation of what that
+     check lists, so last.
 """
 
 from __future__ import annotations
@@ -48,6 +50,11 @@ _CITATIONS = {
     "citations_not_checked": "its citations have not been checked",
     "citations_out_of_date": "it changed after its citations were checked",
     "citations_failed": "the check of its citations found errors",
+}
+
+_REFERENCES = {
+    "references_rejected": "a person rejected a reference or a sentence that cites one",
+    "references_not_validated": "its references have not all been validated",
 }
 
 _STUDY_SAY = {
@@ -143,6 +150,14 @@ def require_publishable(dtxsid: str, store=None, *, draft: bool = False) -> dict
         reason = citations[0].get("reason", "citations_not_checked")
         raise Refused(reason, f"Report is not publishable: {_CITATIONS[reason]}",
                       status_code=409, details={"keys": "citations", "blocking": blocking})
+    references = _of_check(blocking, "references")
+    if references and len(references) == len(blocking):
+        # The check holds; what it does not judge is still a person's to say.
+        first = references[0]
+        raise Refused(first["reason"],
+                      f"Report is not publishable: {_REFERENCES[first['reason']]}",
+                      status_code=409, details={"keys": "references", "count": first["count"],
+                                                "blocking": blocking})
     sections = _of_check(blocking, "stale_llm_sections")
     unapproved = _of_check(blocking, "approvals")
     if unapproved and not sections:
