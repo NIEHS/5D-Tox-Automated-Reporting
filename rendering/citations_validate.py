@@ -88,9 +88,11 @@ def _plain(markup: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def _around(text: str, start: int, end: int, reach: int = 240) -> str:
+def _around(text: str, start: int, end: int, reach: int = 2000) -> str:
     """The sentence around a place in the text (cut at the block's ends and
-    at sentence ends, and at ``reach`` characters either side)."""
+    at sentence ends, and at ``reach`` characters either side: far enough
+    that a sentence is whole, since a person gives a verdict on each
+    (rendering.reference_verdicts))."""
     a, b = max(0, start - reach), min(len(text), end + reach)
     before, after = text[a:start], text[end:b]
     before = before[before.rfind("\n") + 1:]
