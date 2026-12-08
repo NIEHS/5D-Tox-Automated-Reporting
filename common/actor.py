@@ -17,6 +17,9 @@ import contextlib
 import contextvars
 
 _person: contextvars.ContextVar[dict | None] = contextvars.ContextVar("bmdx_person", default=None)
+# What the act under way is about (a file, a section, a reference): said by
+# whatever does the act, read by whatever records it.
+_about: contextvars.ContextVar[list | None] = contextvars.ContextVar("bmdx_about", default=None)
 
 
 def current_person() -> dict | None:
@@ -33,7 +36,25 @@ def current_name() -> str | None:
 def acting_as(person: dict | None):
     """Do what is inside as ``person`` (None: as nobody in particular)."""
     token = _person.set({"id": person["id"], "name": person["name"]} if person else None)
+    said = _about.set([])
     try:
         yield
     finally:
+        _about.reset(said)
         _person.reset(token)
+
+
+def about(kind: str, name) -> None:
+    """Say what the act under way is about: ``kind`` is "file", "section",
+    "reference" …, ``name`` the thing's own name.  Outside ``acting_as`` it is
+    said to nobody."""
+    said = _about.get()
+    if said is not None and name not in (None, ""):
+        item = {"kind": kind, "name": str(name)}
+        if item not in said:
+            said.append(item)
+
+
+def said_about() -> list[dict]:
+    """What the act under way was said to be about, in the order said."""
+    return list(_about.get() or [])

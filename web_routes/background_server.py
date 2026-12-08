@@ -276,8 +276,11 @@ async def people_middleware(request: Request, call_next):
                     endpoint = getattr(request.scope.get("route"), "endpoint", None)
                     said = ((getattr(endpoint, "__doc__", None) or "").strip().splitlines()
                             or [f"{request.method} {tail}"])[0]
+                    # what it was about: what its address names, then what the act said
+                    about = people.about_of(tail, request.scope.get("path_params"))
+                    about += [a for a in actor.said_about() if a not in about]
                     people.record_act(dtxsid, step=people.step_of(tail), act=said.rstrip("."),
-                                      method=request.method, path=path)
+                                      about=about, method=request.method, path=path)
             except Exception:  # noqa: BLE001 — the record must not break the act
                 logger.exception("people: the act on %s was not recorded", path)
         return response
