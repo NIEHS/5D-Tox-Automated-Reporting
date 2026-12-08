@@ -39,3 +39,9 @@ export const ASK_USE = 'Work under this name'
 export const ASK_ADD = 'Add this name and work under it'
 export const ASK_NOT_NOW = 'Not now'
 export const ASK_ON_LIST = 'This name is on the list.'
+
+/** What an act was about, in words: "file a.txt; section summary". */
+export function aboutWords(about: { kind: string; name: string }[] | undefined): string {
+  return (about ?? []).map((a) => `${a.kind} ${a.name}`).join('; ')
+}
+export const ABOUT_FILTER = 'Show only acts about (a file, a section, a reference)'

@@ -80,7 +80,7 @@ export function HistoryDrawer({ section, onClose }: { section: ReviewSection | n
                   <Space orientation="vertical" size={0} style={{ width: '100%' }}>
                     <Typography.Text strong>{actWords(e)}</Typography.Text>
                     <Typography.Text type="secondary">
-                      {whenWords(e.ts)} · by {actorWords(e.actor)}
+                      {whenWords(e.ts)} · by {e.user || actorWords(e.actor)}
                       {e.version !== null && e.version !== undefined ? ` · version ${e.version}` : ''}
                       {e.status ? ` · then: ${statusWords(e.status).toLowerCase()}` : ''}
                     </Typography.Text>

@@ -153,6 +153,16 @@ def bring_in(dtxsid: str, uploads: list[tuple[str, BinaryIO]], *,
                            400, {"count": len(out["rows"]), "rows": out["rows"],
                                  "counts": counts})
 
+    # For the record of who did what (ADR-0044): a plan is not an act; an act
+    # names the files it brought in or replaced.
+    from common import actor
+    if dry_run:
+        actor.nothing_done()
+    else:
+        for field in ("brought_in", "replaced"):
+            named = out.get(field)
+            for item in named if isinstance(named, (list, tuple)) else []:
+                actor.about("file", item.get("name") if isinstance(item, dict) else item)
     logger.info("%s: intake %s (%d rows)", dtxsid,
                 "planned" if dry_run else "applied", len(out["rows"]))
     return {"id": dtxsid, "applied": out["applied"], "dry_run": dry_run,

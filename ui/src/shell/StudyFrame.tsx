@@ -2,7 +2,7 @@ import { MenuOutlined } from '@ant-design/icons'
 import { Alert, Button, Drawer, Grid, Layout, Menu, Spin } from 'antd'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useParams } from 'react-router'
-import { WHO_MENU } from '../modules/people'
+import { StepWho, WHO_MENU } from '../modules/people'
 import { MODULES, moduleRoute, studyRoute } from '../kit/modules'
 import { Refusal } from '../kit/Refusal'
 import { useStudyState } from '../kit/useStudyState'
@@ -150,6 +150,8 @@ export function StudyFrame() {
         )}
         {/* the study's own page (M1's S3) has its own header */}
         {module && <StudyHeader state={data} />}
+        {/* who the page's step is assigned to, who worked on it, its history (ADR-0044) */}
+        {!pageHidden && <StepWho studyId={id} page={module} />}
         {pageHidden ? (
           <Alert
             type="info"

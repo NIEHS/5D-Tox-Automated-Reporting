@@ -121,6 +121,8 @@ export interface SectionEvent {
   ts: string
   /** "system" or "person" */
   actor: string | null
+  /** the name of the person who acted, where one was picked (ADR-0044) */
+  user?: string | null
   reason?: string | null
 }
 

@@ -38,6 +38,8 @@ export interface Act {
   person: { id: string; name: string } | null
   step: string | null
   act: string
+  /** what the act was about: the file, the section, the reference */
+  about?: { kind: string; name: string }[]
 }
 
 export interface Step {

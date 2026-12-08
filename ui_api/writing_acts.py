@@ -513,7 +513,11 @@ def place_citation(dtxsid: str, part: str, sentence: str, slug: str) -> dict:
         raise StudyRefusal("citation_sentence_not_found",
                            f"the sentence is not in {part} of {dtxsid}", 422,
                            {"id": dtxsid, "part": part})
-    made = placed_citations.place(session, part, sentence, slug, by="person", at=now_iso())
+    from common import actor
+    actor.about("section", part)
+    actor.about("reference", slug)
+    made = placed_citations.place(session, part, sentence, slug,
+                                  by=actor.current_name() or "person", at=now_iso())
     logger.info("%s: %s cited at a sentence of %s (%s)", dtxsid, slug, part, made["id"])
     out = {"ok": True, "id": made["id"], "added": made["new"],
            "say": ("The citation is placed. It is printed at the end of the sentence, and "

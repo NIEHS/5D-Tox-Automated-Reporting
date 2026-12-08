@@ -88,7 +88,7 @@ def responsibilities(dtxsid: str) -> dict:
                     f"{open_steps} of {len(steps)} steps are assigned to nobody."),
             "me": current_person(),
             "people": [p for p in people.people() if p.get("active", True)],
-            "steps": steps, "acts": found["acts"][:200], "acts_total": len(found["acts"])}
+            "steps": steps, "acts": found["acts"][:1000], "acts_total": len(found["acts"])}
 
 
 def assign(dtxsid: str, step: str, person_id: str | None) -> dict:

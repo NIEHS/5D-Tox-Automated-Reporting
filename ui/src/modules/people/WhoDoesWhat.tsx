@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
-import { Alert, Card, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Card, Input, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ApiError } from '../../api/errors'
 import { assignStep, type Act, type Responsibilities, type Step } from '../../api/people'
@@ -7,6 +8,7 @@ import { Refusal } from '../../kit/Refusal'
 import { useInvalidateStudy } from '../../kit/useStudyState'
 import { useResponsibilities } from './queries'
 import {
+  ABOUT_FILTER,
   ACTS_TITLE,
   ADD_PEOPLE_FIRST,
   APPROVING,
@@ -18,6 +20,7 @@ import {
   NO_ACTS,
   PICK_FIRST,
   WHO_TITLE,
+  aboutWords,
   whenWords,
 } from './words'
 
@@ -120,6 +123,9 @@ export function WhoDoesWhat() {
   const read = useResponsibilities(id)
   const view = read.data
   const titles = new Map(view?.steps.map((s) => [s.key, s.title]) ?? [])
+  const [about, setAbout] = useState('')
+  const wanted = about.trim().toLowerCase()
+  const shown = (view?.acts ?? []).filter((a) => !wanted || aboutWords(a.about).toLowerCase().includes(wanted))
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }} data-testid="who-does-what">
@@ -137,18 +143,24 @@ export function WhoDoesWhat() {
           {(view.people ?? []).length === 0 && <Alert type="info" showIcon title={ADD_PEOPLE_FIRST} action={<Link to="/people">People</Link>} />}
           <Steps studyId={id} view={view} kind="build" title={BUILDING} />
           <Steps studyId={id} view={view} kind="approve" title={APPROVING} />
-          <Card size="small" title={`${ACTS_TITLE} (${view.acts_total ?? view.acts.length})`} data-testid="acts">
+          <Card
+            size="small"
+            title={`${ACTS_TITLE} (${view.acts_total ?? view.acts.length})`}
+            extra={<Input allowClear size="small" style={{ width: 360 }} aria-label={ABOUT_FILTER} placeholder={ABOUT_FILTER} value={about} onChange={(e) => setAbout(e.target.value)} data-testid="acts-about" />}
+            data-testid="acts"
+          >
             <Table<Act>
               size="small"
               rowKey={(a) => `${a.at}-${a.act}`}
-              pagination={view.acts.length > 25 ? { pageSize: 25, showSizeChanger: false } : false}
+              pagination={shown.length > 25 ? { pageSize: 25, showSizeChanger: false } : false}
               locale={{ emptyText: NO_ACTS }}
-              dataSource={view.acts}
+              dataSource={shown}
               columns={[
                 { title: 'When', key: 'at', width: 190, render: (_, a) => whenWords(a.at) },
                 { title: 'Who', key: 'who', width: 200, render: (_, a) => a.person?.name ?? <Typography.Text type="secondary">{NOBODY_IN_PARTICULAR}</Typography.Text> },
                 { title: 'Step', key: 'step', width: 240, render: (_, a) => (a.step ? (titles.get(a.step) ?? a.step) : '') },
                 { title: 'What', dataIndex: 'act', key: 'act' },
+                { title: 'About', key: 'about', width: '24%', render: (_, a) => aboutWords(a.about) },
               ]}
             />
           </Card>

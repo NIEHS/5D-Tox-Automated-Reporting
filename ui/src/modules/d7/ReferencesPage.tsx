@@ -101,7 +101,12 @@ function VerdictControl({
         <Tag color={tag.color} style={{ margin: 0 }} data-testid={`${testid}-state`}>
           {tag.label}
         </Tag>
-        {decided && given.at && <Typography.Text type="secondary">{whenWords(given.at)}</Typography.Text>}
+        {decided && given.at && (
+          <Typography.Text type="secondary" data-testid={`${testid}-by`}>
+            {given.by && given.by !== 'person' ? `${given.by}, ` : ''}
+            {whenWords(given.at)}
+          </Typography.Text>
+        )}
         {given.state === 'out_of_date' && <Typography.Text type="warning">{OUT_OF_DATE}</Typography.Text>}
         {allowed && !decided && !rejecting && (
           <>

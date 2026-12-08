@@ -79,6 +79,31 @@ describe('people and who does what', () => {
     expect(within(screen.getByTestId('acts')).getByText('Approve a section')).toBeInTheDocument()
   }, 20000)
 
+  it("says on a step's page who it is assigned to and who worked on it, with its history", async () => {
+    peopleOn({
+      people: [ANA, BEN],
+      acts: [
+        { at: '2026-12-08T09:00:00Z', person: ANA, step: 'process', act: 'Run the analysis' },
+        { at: '2026-12-08T10:00:00Z', person: BEN, step: 'sections', act: 'Approve a section', about: [{ kind: 'section', name: 'summary' }] },
+      ],
+    })
+    whoIAm.set('p1')
+    const { user } = renderApp(`/studies/${ID}/process`)
+    const line = await screen.findByTestId('step-who-process')
+    expect(line).toHaveTextContent(/Assigned to\s*nobody/)
+    expect(line).toHaveTextContent('Last worked on by Ana Silva')
+    await user.click(within(line).getByTestId('step-history-open-process'))
+    expect(await screen.findByTestId('step-history')).toHaveTextContent('Ana Silva')
+    expect(screen.getByTestId('step-history')).toHaveTextContent('Run the analysis')
+    // the list of acts says what each was about, and can be narrowed to one thing
+    await user.click(within(line).getByRole('link', { name: 'Who does what' }))
+    const acts = await screen.findByTestId('acts')
+    expect(within(acts).getByText('section summary')).toBeInTheDocument()
+    await user.type(within(acts).getByTestId('acts-about'), 'summary')
+    await waitFor(() => expect(within(acts).queryByText('Run the analysis')).toBeNull())
+    expect(within(acts).getByText('Approve a section')).toBeInTheDocument()
+  }, 20000)
+
   it('adds a person and sets one aside on the People page', async () => {
     peopleOn({ people: [ANA] })
     whoIAm.set('p1')

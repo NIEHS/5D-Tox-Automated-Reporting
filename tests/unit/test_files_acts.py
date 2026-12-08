@@ -156,6 +156,16 @@ def test_a_dry_run_says_what_would_happen_and_writes_nothing(client, study):
     assert body["counts"]["add"] == 1
     assert row(body, "body_weight.txt")["verdict"] == "add"
     assert list((study / "files").iterdir()) == []
+    # a plan is not an act: nothing is recorded of it (ADR-0044)
+    assert not (study / "acts.jsonl").exists()
+
+
+def test_bringing_files_in_is_recorded_with_the_files_it_was_about(client, study):
+    r = send(client, ("body_weight.txt", WIDE))
+    assert r.status_code == 200 and r.json()["applied"] is True
+    lines = [json.loads(x) for x in (study / "acts.jsonl").read_text().splitlines()]
+    assert [(a["step"], a["about"]) for a in lines] == [
+        ("files", [{"kind": "file", "name": "body_weight.txt"}])]
 
 
 def test_a_batch_sent_against_files_that_changed_is_refused(client, study):
