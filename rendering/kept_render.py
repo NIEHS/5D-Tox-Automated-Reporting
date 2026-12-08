@@ -46,8 +46,10 @@ logger = logging.getLogger(__name__)
 # Folders of a session no render reads.
 _NOT_RENDERED_FROM = {"history", "preview", "narrative_runs", "_originals"}
 # Files of a session no render reads: the record of a citation check is about
-# the report, not part of it (rendering.citations_validate).
-_NOT_RENDERED_FROM_FILES = {"citations_check.json"}
+# the report, not part of it (rendering.citations_validate), and so are a
+# person's verdicts on its references (rendering.reference_verdicts): giving
+# one must not put the check they are read from out of date.
+_NOT_RENDERED_FROM_FILES = {"citations_check.json", "reference_verdicts.json"}
 # What the render runs, beside the sessions.
 _CODE_DIRS = ("common", "document_model", "genomics", "knowledge_base", "narrative", "pipeline",
               "rendering", "styling_export", "tables", "workflow", "templates", "profiles", "vocab")

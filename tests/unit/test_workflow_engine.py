@@ -340,6 +340,49 @@ def test_publish_readiness_waits_for_a_citation_check_that_holds_and_passed():
         "can_publish": True, "blocking": []}
 
 
+def test_publish_readiness_waits_for_a_persons_verdict_on_every_reference():
+    # rendering.reference_verdicts (ADR-0043): what the citation check does
+    # not judge is a person's, read from the check that holds.
+    from rendering.kept_render import content_fingerprint
+    import pytest
+
+    from rendering.reference_verdicts import sentence_id
+    from safeguards.publish import require_publishable
+    from safeguards.refusals import Refused
+
+    ref = {"number": 1, "slug": "smith2020", "entry": "Smith J. A paper. 2020.",
+           "cited": 1, "sentences": ["The liver was affected."]}
+    record = {"passed": True, "content_fingerprint": content_fingerprint(PUB),
+              "references": [ref]}
+
+    def blocking(verdicts=None, **more):
+        docs = {"citations_check.json": {**record, **more}}
+        if verdicts is not None:
+            docs["reference_verdicts.json"] = verdicts
+        store = _publishable(citations_checked=False, docs=docs)
+        return WorkflowEngine(PUB, store).publish_readiness()["blocking"], store
+
+    assert blocking()[0] == [{"section_key": "references", "reason": "references_not_validated",
+                              "count": 2, "of": 2}]
+    given = {"verdict": "validated", "at": "2026-12-08T00:00:00Z"}
+    whole = {"references": {"smith2020": {**given, "entry": ref["entry"]}},
+             "sentences": {"smith2020": {sentence_id(ref["sentences"][0]): given}}}
+    assert blocking(whole)[0] == []
+    # the entry reads otherwise now: the verdict on it no longer holds
+    stale = {**whole, "references": {"smith2020": {**given, "entry": "Smith J. 2019."}}}
+    assert blocking(stale)[0][0]["count"] == 1
+    rejected = {**whole, "references": {"smith2020": {
+        **given, "verdict": "rejected", "note": "Not this work.", "entry": ref["entry"]}}}
+    found, store = blocking(rejected)
+    assert found == [{"section_key": "references", "reason": "references_rejected", "count": 1}]
+    with pytest.raises(Refused) as refused:
+        require_publishable(PUB, store)
+    assert refused.value.code == "references_rejected"
+    # a check that does not hold says so itself; the references wait behind it
+    assert blocking(content_fingerprint="another state")[0] == [
+        {"section_key": "citations", "reason": "citations_out_of_date"}]
+
+
 # --- a study of a report: the report's Background stands for it -------------
 
 class _PerSessionStates(FakeStore):

@@ -81,7 +81,7 @@ def test_the_checks_are_named_in_the_core_and_said_complete():
     assert publish_checks.COMPLETE is True
     assert list(publish_checks.CHECKS) == [
         "studies", "method", "definition", "comparisons", "pending",
-        "stale_llm_sections", "approvals", "bmd_review", "citations"]
+        "stale_llm_sections", "approvals", "bmd_review", "citations", "references"]
     assert set(publish_checks.REASONS) == set(publish_checks.CHECKS)
     assert all(say.startswith("Whether ") for say in publish_checks.CHECKS.values())
     # A section out of date carries the recorded cause as its reason.

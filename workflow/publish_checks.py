@@ -36,6 +36,9 @@ CHECKS: dict[str, str] = {
                    "has a reviewer's decision, and Process has applied it."),
     "citations": ("Whether the report's citations were checked on the report as it stands, "
                   "and the check found no error."),
+    "references": ("Whether a person has validated every reference the report lists (it is "
+                   "the work its entry describes) and every sentence that cites it (the "
+                   "source supports the sentence), and rejected none."),
 }
 
 #: {check: the reasons its blockers carry}. A stale section's reason is the one
@@ -51,6 +54,7 @@ REASONS: dict[str, tuple[str, ...]] = {
     "approvals": ("not_approved",),
     "bmd_review": ("bmd_review_pending", "bmd_review_not_applied"),
     "citations": ("citations_not_checked", "citations_out_of_date", "citations_failed"),
+    "references": ("references_rejected", "references_not_validated"),
 }
 
 
