@@ -253,16 +253,14 @@ async def provenance_middleware(request: Request, call_next):
 async def people_middleware(request: Request, call_next):
     """Who is acting, and the record of what they did (workflow.people, ADR-0044).
 
-    Only when the user system is switched on (``BMDX_PEOPLE``); off, a request
-    passes straight through and nothing is recorded. On: the person the
-    request names (the ``X-Bmdx-Person`` header: an id of the list) is the
+    The person the request names (the ``X-Bmdx-Person`` header: an id of the list) is the
     person acting for the length of the request, and a changing request on a
     study that succeeded is appended to that study's list of acts. A name
     that is not on the list is nobody. Recording never changes the answer."""
     from common import actor
 
     path = request.url.path
-    if not actor.enabled() or not path.startswith("/api/"):
+    if not path.startswith("/api/"):
         return await call_next(request)
     from workflow import people
 

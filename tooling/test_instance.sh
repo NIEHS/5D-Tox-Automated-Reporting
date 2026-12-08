@@ -16,6 +16,8 @@
 # Usage:
 #   tooling/test_instance.sh promote [REF]   # put REF (default: ui-redesign) on test: check out, sync, build, restart
 #   tooling/test_instance.sh start | stop | status
+#       start reads $DATA/instance.env when there is one: the instance's own settings,
+#       one NAME=value per line.
 #   tooling/test_instance.sh copy-studies [--replace]
 #       copy dev's studies into test's store. Refuses when test already holds
 #       studies unless --replace, which first moves test's store aside (kept).
@@ -43,6 +45,9 @@ start() {
   [[ -x "$TEST/run-server.sh" ]] || { echo "test: nothing checked out; run 'promote' first" >&2; exit 1; }
   if up; then echo "test: port $PORT already answers; stop it first" >&2; exit 1; fi
   mkdir -p "$DATA/sessions" "$DATA/output"
+  # settings of this instance, one NAME=value per line: kept
+  # with its data, so a promote does not lose them
+  if [[ -f "$DATA/instance.env" ]]; then set -a; . "$DATA/instance.env"; set +a; fi
   ( cd "$TEST"
     SESSIONS_DIR="$DATA/sessions" OUTPUT_DIR="$DATA/output" \
       BMDX_LOCAL_URL="http://127.0.0.1:$PORT" SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \

@@ -87,15 +87,13 @@ def test_none_of_it_is_report_content(study):
     assert content_fingerprint(ID) == before
 
 
-def test_the_switch_is_off_unless_set_and_the_server_then_records_nothing(study, monkeypatch):
+def test_the_server_records_a_changing_request_and_names_nobody_when_no_one_is_named(study):
     from fastapi.testclient import TestClient
 
     from web_routes.background_server import app
 
-    monkeypatch.delenv("BMDX_PEOPLE", raising=False)
-    assert actor.enabled() is False
     client = TestClient(app)
-    client.post(f"/api/nothing/{ID}/here")
+    client.post(f"/api/nothing/{ID}/here")                # not a route: refused, so not an act
     assert not (study / people.ACTS_FILE).exists()
     assert actor.current_person() is None
 

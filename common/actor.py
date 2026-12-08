@@ -4,25 +4,19 @@ common/actor.py — the person an act is done as (ADR-0044).
 A leaf, like ``common.provenance``: a front end says who is acting for the
 length of one request (``acting_as``), and whatever records an act reads it
 (``current_person``).  The core never asks who MAY act; it only records who
-did.  Outside a request, and wherever the user system is switched off, there
-is no person and every record reads as it did before.
+did.  Outside a request there is no person and every record reads as it did
+before.
 
-``enabled()`` is the switch: the environment variable ``BMDX_PEOPLE`` set when
-the server starts.  Off unless set.
+People are always kept track of: there is no switch (the maintainer,
+2026-12-08: "let's not have it turned off at all").
 """
 
 from __future__ import annotations
 
 import contextlib
 import contextvars
-import os
 
 _person: contextvars.ContextVar[dict | None] = contextvars.ContextVar("bmdx_person", default=None)
-
-
-def enabled() -> bool:
-    """Whether this process keeps track of people."""
-    return os.environ.get("BMDX_PEOPLE", "").strip().lower() in ("1", "on", "true", "yes")
 
 
 def current_person() -> dict | None:

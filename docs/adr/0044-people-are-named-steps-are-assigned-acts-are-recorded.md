@@ -2,8 +2,8 @@
 
 Date: 2026-12-08. Status: Accepted (the maintainer: "a rudimentary user system that
 enables assigning identities to steps in building and approval"; chose: pick a name,
-no code; an act by someone else is allowed, recorded and shown; a server setting, off
-by default). Supersedes the position of 2026-10-28 (no people in the code) in part;
+no code; an act by someone else is allowed, recorded and shown; first a server
+setting, then always on). Supersedes the position of 2026-10-28 (no people in the code) in part;
 a first cut of `docs/plans/user-system-plan.md` stage 1, with assignments.
 
 ## Context
@@ -29,15 +29,16 @@ maintainer asked for a rudimentary version first.
 5. **Every changing act through a front end is recorded** (`acts.jsonl` in the
    session): when, who, which step, what, by one middleware. The records that had an
    empty place for a person get it: section history `user`, a reference verdict's `by`.
-6. **Off unless `BMDX_PEOPLE` is set when the server starts.** Off: no person, no
-   record of acts, the routes say the system is off, and every record reads as before.
+6. **Always on.** First decided as off unless `BMDX_PEOPLE` was set when the server
+   started; the maintainer removed the switch the same day ("let's not have it turned
+   off at all"): one behavior everywhere, and the tour can show it.
 7. **None of it is report content**: assigning or acting does not put a check out of
    date.
 
 ## Consequences
 
 - The notebook and the command line record nobody, as before.
-- Acts done before the switch was on, or with no name picked, are recorded with no
+- Acts done with no name picked are recorded with no
   person ("nobody in particular").
 - Not done, and still the plan's: one-time codes, grants and roles, refusal at the
   door, "what is waiting for whom" across reports, the two ports, in-app text editing.
