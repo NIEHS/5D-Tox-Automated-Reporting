@@ -107,3 +107,22 @@ def test_section_history_names_the_person_acting():
     with actor.acting_as(ana):
         assert event(**kwargs)["user"] == "Ana Silva"
     assert event(**kwargs)["user"] is None
+
+
+def test_an_act_says_what_it_was_about(study):
+    assert people.about_of("/files/a.txt/remove", {"dtxsid": ID, "name": "a.txt"}) == [
+        {"kind": "file", "name": "a.txt"}]
+    assert people.about_of("/sections/summary/accept", {"key": "summary"}) == [
+        {"kind": "section", "name": "summary"}]
+    assert people.about_of("/writing/background") == [{"kind": "section", "name": "background"}]
+    assert people.about_of("/process") == []
+    # what the act itself says is collected while it is done as someone
+    with actor.acting_as(None):
+        actor.about("reference", "smith2020")
+        actor.about("reference", "smith2020")
+        assert actor.said_about() == [{"kind": "reference", "name": "smith2020"}]
+    actor.about("file", "x")                               # outside an act: said to nobody
+    assert actor.said_about() == []
+    people.record_act(ID, step="files", act="Remove a file", method="POST", path="/p",
+                      about=[{"kind": "file", "name": "a.txt"}])
+    assert people.acts(ID)[0]["about"] == [{"kind": "file", "name": "a.txt"}]

@@ -186,7 +186,10 @@ def give(dtxsid: str, record: dict | None, slug: str, verdict: str, *,
     if verdict == REJECTED and not note:
         raise VerdictError("verdict_needs_reason", "A rejection says what is wrong.")
     ref, text = _target(record, slug, sentence)
-    from common.actor import current_name
+    from common.actor import about, current_name
+    about("reference", slug)
+    if text is not None:
+        about("sentence", text[:120])
     kept = {"verdict": verdict, "note": note, "at": now_iso(), "by": current_name() or by}
     verdicts = load(dtxsid)
     if sentence is None:

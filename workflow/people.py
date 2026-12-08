@@ -12,7 +12,8 @@ Three things, each a plain file:
     session, ``{step: person}``.  The steps are ``STEPS``: the building steps
     and the approval steps of the workflow.
   * the ACTS of a study or report: ``acts.jsonl`` in its session, one line per
-    changing act that went through a front end: when, who, which step, what.
+    changing act that went through a front end: when, who, which step, what,
+    and what it was about (the file, the section, the reference).
 
 What this is NOT: protection.  A person says who they are by picking their
 name; nothing checks it.  An assignment refuses nobody: an act by someone
@@ -198,8 +199,29 @@ def step_of(tail: str) -> str | None:
     return None
 
 
-def record_act(dtxsid: str, *, step: str | None, act: str, method: str, path: str) -> None:
-    """Append one act to the study's list, as the person acting (or nobody)."""
+# A path parameter of a changing route, to the kind of thing it names.
+_KIND_OF_PARAM = {"name": "file", "key": "section", "slug": "reference",
+                  "placement_id": "placed citation", "run_id": "run"}
+# A text the route itself names: /writing/background, /writing/summary.
+_SECTION_OF_PATH = re.compile(r"^writing/(background|summary)\b")
+
+
+def about_of(tail: str, path_params: dict | None = None) -> list[dict]:
+    """What a changing request is about, as far as its address says: the file,
+    section or reference it names.  What the act itself says
+    (``common.actor.about``) is added to this by whoever records it."""
+    out = [{"kind": _KIND_OF_PARAM[k], "name": str(v)}
+           for k, v in (path_params or {}).items() if k in _KIND_OF_PARAM and v]
+    named = _SECTION_OF_PATH.search(tail.strip("/"))
+    if named:
+        out.append({"kind": "section", "name": named.group(1)})
+    return out
+
+
+def record_act(dtxsid: str, *, step: str | None, act: str, method: str, path: str,
+               about: list[dict] | None = None) -> None:
+    """Append one act to the study's list, as the person acting (or nobody).
+    ``about``: the things the act was about (``{"kind", "name"}`` each)."""
     from common.actor import current_person
     from common.clock import now_iso
 
@@ -207,7 +229,7 @@ def record_act(dtxsid: str, *, step: str | None, act: str, method: str, path: st
     if not folder.is_dir():
         return                                    # the act removed the study, or made none
     line = {"at": now_iso(), "person": current_person(), "step": step, "act": act,
-            "method": method, "path": path}
+            "about": list(about or []), "method": method, "path": path}
     with open(folder / ACTS_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")
 
