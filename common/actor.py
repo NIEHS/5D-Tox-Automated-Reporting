@@ -55,6 +55,21 @@ def about(kind: str, name) -> None:
             said.append(item)
 
 
+_NOTHING = {"kind": "_nothing_done", "name": "1"}
+
+
+def nothing_done() -> None:
+    """Say that the request under way changed nothing (a dry run, a plan): it
+    is then not recorded as an act."""
+    said = _about.get()
+    if said is not None and _NOTHING not in said:
+        said.append(_NOTHING)
+
+
+def was_nothing_done() -> bool:
+    return _NOTHING in (_about.get() or [])
+
+
 def said_about() -> list[dict]:
     """What the act under way was said to be about, in the order said."""
-    return list(_about.get() or [])
+    return [a for a in (_about.get() or []) if a != _NOTHING]

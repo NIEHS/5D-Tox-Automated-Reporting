@@ -272,7 +272,8 @@ async def people_middleware(request: Request, call_next):
                 and response.status_code < 400):
             try:
                 tail = path.split(dtxsid, 1)[1]
-                if not tail.strip("/").startswith("responsibilities"):
+                if (not tail.strip("/").startswith("responsibilities")
+                        and not actor.was_nothing_done()):
                     endpoint = getattr(request.scope.get("route"), "endpoint", None)
                     said = ((getattr(endpoint, "__doc__", None) or "").strip().splitlines()
                             or [f"{request.method} {tail}"])[0]

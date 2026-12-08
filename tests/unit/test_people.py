@@ -126,3 +126,13 @@ def test_an_act_says_what_it_was_about(study):
     people.record_act(ID, step="files", act="Remove a file", method="POST", path="/p",
                       about=[{"kind": "file", "name": "a.txt"}])
     assert people.acts(ID)[0]["about"] == [{"kind": "file", "name": "a.txt"}]
+
+
+def test_a_request_that_changed_nothing_can_say_so():
+    with actor.acting_as(None):
+        assert actor.was_nothing_done() is False
+        actor.about("file", "a.txt")
+        actor.nothing_done()
+        assert actor.was_nothing_done() is True
+        assert actor.said_about() == [{"kind": "file", "name": "a.txt"}]
+    assert actor.was_nothing_done() is False
