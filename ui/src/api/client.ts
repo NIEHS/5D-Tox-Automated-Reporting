@@ -1,5 +1,6 @@
 import { ApiError, SAY_BROKEN_STREAM, SAY_UNREACHABLE, errorFromBody, errorFromResponse, unexpectedError } from './errors'
 import type { DryRun, Noop, RunEvent, StudyState, Vocabularies, WithNoop } from './types'
+import { PERSON_HEADER, whoIAm } from './whoIAm'
 
 /**
  * The typed API client (MODULES.md §4.6). Owned by the orchestrator: a module
@@ -13,12 +14,18 @@ export const API_V2 = '/api/v2'
 
 const enc = encodeURIComponent
 
+/** Who this browser is working as, when a name was picked (ADR-0044). */
+function who(): Record<string, string> {
+  const id = whoIAm.get()
+  return id ? { [PERSON_HEADER]: id } : {}
+}
+
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   let res: Response
   try {
     res = await fetch(path, {
       ...init,
-      headers: { Accept: 'application/json', ...(init.headers ?? {}) },
+      headers: { Accept: 'application/json', ...who(), ...(init.headers ?? {}) },
     })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err

@@ -410,6 +410,8 @@ app.include_router(v2_data_routes.router)
 
 import web_routes.v2_writing_routes as v2_writing_routes  # the written sections, the citations
 app.include_router(v2_writing_routes.router)
+import web_routes.v2_people_routes as v2_people_routes  # people, assignments, acts (ADR-0044)
+app.include_router(v2_people_routes.router)
 import web_routes.v2_review_routes as v2_review_routes  # the review page: the book and its sections
 app.include_router(v2_review_routes.router)
 import web_routes.v2_crawl_routes as v2_crawl_routes  # the crawl queries and the knowledge bases

@@ -1,5 +1,6 @@
 import { Grid, Layout, Typography } from "antd";
 import { Link, Outlet } from "react-router";
+import { WhoAmI } from "../modules/people";
 import { TourButton, TourProvider } from "../modules/tour";
 
 /** The app's frame: a header and the page. The app's real name is still to be chosen (HANDOFF §2). */
@@ -27,6 +28,7 @@ export function AppFrame() {
           <Link to="/crawl-queries">Knowledge bases</Link>
           <a href="/Bookshelf">Bookshelf</a>
           <span style={{ flex: 1 }} />
+          <WhoAmI />
           <Link to="/how">How it works</Link>
           <TourButton />
         </Layout.Header>

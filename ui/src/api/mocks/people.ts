@@ -1,0 +1,113 @@
+import { HttpResponse, http } from 'msw'
+import { API_V2 } from '../client'
+import type { Act, PeopleState, Person, Responsibilities, Step } from '../people'
+import type { ErrorEnvelope } from '../types'
+
+/**
+ * People, assignments and acts (ADR-0044). Off by default, as the backend
+ * is; a test switches it on. The mock keeps what a test adds and assigns and
+ * answers in the backend's words (ui_api.people).
+ */
+
+const STEPS: Pick<Step, 'key' | 'kind' | 'title' | 'say'>[] = [
+  { key: 'facts', kind: 'build', title: 'State the study facts', say: 'The species, the design, the dosing and the details the Methods print.' },
+  { key: 'process', kind: 'build', title: 'Run the analysis', say: 'Process: the statistics, the benchmark doses, the tables and the draft text.' },
+  { key: 'sections', kind: 'approve', title: 'Approve the sections', say: 'Reading each section and approving it, reopening it, or bringing back a version.' },
+]
+const OFF_SAY = 'Keeping track of people is not switched on for this server.'
+const IDENTITY_SAY = 'A person says who they are by picking their name at the top of the page. Nothing checks it: this keeps track, it does not protect.'
+
+let enabled = false
+let people: Person[] = []
+let assigned: Record<string, string> = {}
+let acts: Act[] = []
+
+export function resetPeopleDb() {
+  enabled = false
+  people = []
+  assigned = {}
+  acts = []
+}
+
+/** Switch people on for a test, with the people and the acts it starts from. */
+export function peopleOn(start: { people?: Person[]; acts?: Act[] } = {}) {
+  enabled = true
+  people = (start.people ?? []).map((p) => ({ active: true, ...p }))
+  acts = start.acts ?? []
+}
+
+function refusal(code: string, status: number, say: string): Response {
+  const body = { error: { code, status, message: say, say, fix: null, details: {} } } as ErrorEnvelope
+  return HttpResponse.json(body, { status })
+}
+
+function me(request: Request) {
+  const who = people.find((p) => p.id === request.headers.get('x-bmdx-person') && p.active !== false)
+  return who ? { id: who.id, name: who.name } : null
+}
+
+function view(id: string, request: Request): Responsibilities {
+  if (!enabled) return { id, enabled: false, say: OFF_SAY, steps: [], acts: [] }
+  const steps: Step[] = STEPS.map((s) => {
+    const mine = acts.filter((a) => a.step === s.key)
+    const who = people.find((p) => p.id === assigned[s.key])
+    const by = new Map<string | null, { id: string | null; name: string | null; acts: number }>()
+    for (const a of mine) {
+      const key = a.person?.id ?? null
+      const entry = by.get(key) ?? { id: key, name: a.person?.name ?? null, acts: 0 }
+      entry.acts += 1
+      by.set(key, entry)
+    }
+    const others = who ? [...by.values()].filter((d) => d.id !== who.id).reduce((n, d) => n + d.acts, 0) : 0
+    return {
+      ...s,
+      assigned: who ? { id: who.id, name: who.name, active: who.active !== false } : null,
+      acts: mine.length,
+      last: mine[mine.length - 1] ?? null,
+      done_by: [...by.values()],
+      by_others: others,
+      state_say: who ? `Assigned to ${who.name}.` : 'Assigned to nobody.',
+    }
+  })
+  const open = steps.filter((s) => !s.assigned).length
+  return {
+    id,
+    enabled: true,
+    what_say: 'Each step of building and approving the report can be assigned to a person. An assignment says who is expected to do the step; it stops nobody.',
+    identity_say: IDENTITY_SAY,
+    say: open ? `${open} of ${steps.length} steps are assigned to nobody.` : 'Every step is assigned.',
+    me: me(request),
+    people: people.filter((p) => p.active !== false),
+    steps,
+    acts: [...acts].reverse(),
+    acts_total: acts.length,
+  }
+}
+
+export function createPeopleHandlers() {
+  return [
+    http.get(`${API_V2}/people`, ({ request }) => {
+      const state: PeopleState = enabled ? { enabled: true, say: IDENTITY_SAY, people, me: me(request) } : { enabled: false, say: OFF_SAY, people: [], me: null }
+      return HttpResponse.json(state)
+    }),
+    http.post(`${API_V2}/people`, async ({ request }) => {
+      const { name } = (await request.json()) as { name: string }
+      if (people.some((p) => p.name.toLowerCase() === name.trim().toLowerCase())) return refusal('person_exists', 409, 'That name is already on the list.')
+      const person = { id: `p${people.length + 1}`, name: name.trim(), active: true }
+      people = [...people, person]
+      return HttpResponse.json({ ok: true, person, say: `${person.name} is on the list.` })
+    }),
+    http.put(`${API_V2}/people/:person`, async ({ params, request }) => {
+      const { active } = (await request.json()) as { active: boolean }
+      people = people.map((p) => (p.id === params.person ? { ...p, active } : p))
+      return HttpResponse.json({ ok: true, person: people.find((p) => p.id === params.person), say: 'Recorded.' })
+    }),
+    http.get(`${API_V2}/studies/:id/responsibilities`, ({ params, request }) => HttpResponse.json(view(String(params.id), request))),
+    http.put(`${API_V2}/studies/:id/responsibilities/:step`, async ({ params, request }) => {
+      const { person } = (await request.json()) as { person: string | null }
+      if (person) assigned[String(params.step)] = person
+      else delete assigned[String(params.step)]
+      return HttpResponse.json({ ok: true, say: 'Recorded.' })
+    }),
+  ]
+}

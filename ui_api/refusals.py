@@ -93,6 +93,14 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "It is written on the study's page."), None),
     "summary_not_ready": Refusal(409, (
         "The Summary can't be worded now: {why}"), None),
+    "people_off": Refusal(404, (
+        "Keeping track of people is not switched on for this server."), None),
+    "person_name_missing": Refusal(422, ("A person has a name. Type the name, then add."), None),
+    "person_exists": Refusal(409, ("That name is already on the list."), None),
+    "person_unknown": Refusal(404, (
+        "There is no such active person on the list. The list may have changed: open the "
+        "page again."), None),
+    "step_unknown": Refusal(422, ("There is no such step to assign."), None),
     "references_wait_for_check": Refusal(409, (
         "A verdict can't be given now. {why}"), None),
     "verdict_unknown": Refusal(422, (

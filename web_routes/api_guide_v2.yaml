@@ -1230,6 +1230,67 @@ groups:
           - ui_api.review.review
         notebook: 15. Render the deliverables
 
+  - key: people
+    order: 95
+    title: People, and who does what
+    about: >
+      A rudimentary record of who works on a report. A person is a name on a
+      list and says who they are by picking it; each step of building and
+      approving a report can be assigned to a person; and every changing act
+      is recorded under whoever did it. An assignment stops nobody, and
+      nothing checks that a person is who they say: this keeps track, it does
+      not protect. All of it is off unless the server was started with
+      `BMDX_PEOPLE` set.
+    operations:
+      - op: GET /api/v2/people
+        title: See whether people are kept track of, and who is on the list
+        does: >
+          Says whether the server was started with people switched on. On: the
+          list of people, each with an id that never changes and whether they
+          are active, and the person this request says it is from (the
+          `X-Bmdx-Person` header).
+        reads: "`_people.json` at the root of the study store."
+        code:
+          - ui_api.people.state
+          - workflow.people.people
+      - op: POST /api/v2/people
+        title: Add a person to the list
+        does: A name, once. The person gets an id that never changes.
+        writes: "`_people.json` at the root of the study store."
+        code:
+          - ui_api.people.add_person
+          - workflow.people.add_person
+      - op: PUT /api/v2/people/{person_id}
+        title: Say whether a person can still be picked and assigned
+        does: >
+          Nobody is deleted: what a person did stays recorded under their
+          name. A person who is not active can no longer be picked or
+          assigned.
+        writes: "`_people.json` at the root of the study store."
+        code:
+          - ui_api.people.set_active
+          - workflow.people.set_active
+      - op: GET /api/v2/studies/{dtxsid}/responsibilities
+        title: See who is assigned each step and who did what
+        does: >
+          The building steps and the approval steps of the study or report,
+          each with the person assigned, the last act, who acted, and how
+          many acts were by someone other than the assigned person; then the
+          list of acts, the latest first. All of it is worked out on reading.
+        reads: "`responsibilities.json` and `acts.jsonl` in the session."
+        code:
+          - ui_api.people.responsibilities
+          - workflow.people.standing
+      - op: PUT /api/v2/studies/{dtxsid}/responsibilities/{step}
+        title: Assign a step to a person, or to nobody
+        does: >
+          Records who is expected to do the step. It stops nobody: an act by
+          someone else goes through and is recorded under their name.
+        writes: "`responsibilities.json` in the session."
+        code:
+          - ui_api.people.assign
+          - workflow.people.assign
+
   - key: outside
     operations:
       - op: GET /api/v2/studies/{dtxsid}/handoff

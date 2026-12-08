@@ -2,6 +2,7 @@ import { MenuOutlined } from '@ant-design/icons'
 import { Alert, Button, Drawer, Grid, Layout, Menu, Spin } from 'antd'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useParams } from 'react-router'
+import { WHO_MENU, usePeople } from '../modules/people'
 import { MODULES, moduleRoute, studyRoute } from '../kit/modules'
 import { Refusal } from '../kit/Refusal'
 import { useStudyState } from '../kit/useStudyState'
@@ -33,6 +34,8 @@ function groupsFor(kind: SessionKind | (string & {})): readonly ('start' | 'data
 const REPORT_OFFERS_ITS_STUDIES = new Set(['files', 'dataset', 'data-review', 'process', 'impact'])
 
 function StudyMenu({ studyId, kind, current, onPick }: { studyId: string; kind: string; current?: string; onPick?: () => void }) {
+  // where the server keeps track of people, the study's menu leads to who does what (ADR-0044)
+  const tracked = usePeople().data?.enabled === true
   const groups = groupsFor(kind).map((g) => ({
     type: 'group' as const,
     key: g,
@@ -51,7 +54,11 @@ function StudyMenu({ studyId, kind, current, onPick }: { studyId: string; kind: 
     <Menu
       mode="inline"
       selectedKeys={[current ?? 'overview']}
-      items={[{ key: 'overview', label: <Link to={studyRoute(studyId)} data-tour="menu-overview">Overview</Link> }, ...groups]}
+      items={[
+        { key: 'overview', label: <Link to={studyRoute(studyId)} data-tour="menu-overview">Overview</Link> },
+        ...(tracked ? [{ key: 'people', label: <Link to={`${studyRoute(studyId)}/people`}>{WHO_MENU}</Link> }] : []),
+        ...groups,
+      ]}
       style={{ height: '100%', borderInlineEnd: 0 }}
       onClick={onPick}
     />

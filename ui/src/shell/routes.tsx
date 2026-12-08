@@ -4,6 +4,7 @@ import { ModulePage } from './ModulePage'
 import { Landing } from '../modules/home'
 import { CrawlPage, KnowledgeBasePage, QueryPage } from '../modules/kb'
 import { NewStudy, StudiesList, StudyPage } from '../modules/m1'
+import { PeoplePage, WhoDoesWhat } from '../modules/people'
 import { HowIndex, HowPage } from '../modules/tour'
 import { NotFound } from './NotFound'
 import { StudyFrame } from './StudyFrame'
@@ -34,12 +35,15 @@ export const routes: RouteObject[] = [
         element: <StudyFrame />,
         children: [
           { index: true, element: <StudyPage /> },
+          // who is assigned each step and who did what; offered where the server keeps track of people (ADR-0044)
+          { path: 'people', element: <WhoDoesWhat /> },
           { path: ':module', element: <ModulePage /> },
         ],
       },
       { path: 'crawl-queries', element: <CrawlPage /> },
       { path: 'crawl-queries/:name', element: <QueryPage /> },
       { path: 'knowledge-bases/:name', element: <KnowledgeBasePage /> },
+      { path: 'people', element: <PeoplePage /> },
       { path: 'how', element: <HowIndex /> },
       { path: 'how/:topic', element: <HowPage /> },
       { path: '*', element: <NotFound /> },
