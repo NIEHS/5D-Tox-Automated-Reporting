@@ -58,6 +58,18 @@ export const TOUR_STOPS: readonly TourStop[] = [
     topics: ['where-a-study-stands'],
   },
   {
+    id: 'who',
+    title: 'Who is working',
+    text: [
+      'The application keeps track of who does what. The first time it is opened in a browser it asks for a name: one already on the list is offered while typing, and a new one is added. The name is remembered in that browser and shown here, where it can be changed.',
+      'From then on every act that changes a study or a report is recorded under that name: bringing in files, running the analysis, approving a section, validating a reference.',
+      'This keeps track; it does not protect. Nothing checks that a person is who they say, and nobody is stopped from doing a step.',
+    ],
+    route: () => '/',
+    targets: [t('who-am-i')],
+    topics: ['people'],
+  },
+  {
     id: 'steps',
     title: 'The steps of a report',
     text: [
@@ -91,6 +103,20 @@ export const TOUR_STOPS: readonly TourStop[] = [
     targets: [t('where-it-stands'), t('stands')],
     menu: 'overview',
     topics: ['where-a-study-stands'],
+  },
+  {
+    id: 'who-does-what',
+    title: 'Who does what',
+    text: [
+      'Each step of building and approving the report can be assigned to a person here: eight building steps, from stating the study facts to filling in the report’s details, and four approval steps: checking the citations, validating the references, approving the sections, handing the report out.',
+      'An assignment says who is expected to do the step. It stops nobody: whoever does a step is recorded with it, and the page marks where someone other than the assigned person acted.',
+      'Under the steps is the list of everything that was done, the latest first: when, who, which step, what.',
+    ],
+    route: study('people'),
+    needsStudy: true,
+    targets: [t('steps-build'), t('who-say')],
+    menu: 'people',
+    topics: ['people'],
   },
   {
     id: 'facts',

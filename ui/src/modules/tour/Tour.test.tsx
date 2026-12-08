@@ -31,6 +31,8 @@ describe('the tour', () => {
     expect(more).toHaveAttribute('target', '_blank')
 
     await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByTestId('tour-stop-who')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findByTestId('tour-stop-steps')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findByTestId('tour-stop-new-study')).toBeInTheDocument()
@@ -41,8 +43,8 @@ describe('the tour', () => {
     expect(await screen.findByTestId('tour-stop-overview', undefined, { timeout: 8000 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/studies/DTXSID6020430_rat')
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(await screen.findByTestId('tour-stop-facts', undefined, { timeout: 8000 })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/studies/DTXSID6020430_rat/facts')
+    expect(await screen.findByTestId('tour-stop-who-does-what', undefined, { timeout: 8000 })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/studies/DTXSID6020430_rat/people')
 
     // going back returns to the page before
     await user.click(screen.getByRole('button', { name: 'Back' }))
@@ -57,7 +59,7 @@ describe('the tour', () => {
     expect(within(ask).getByText(/Without a study the tour covers the first pages only/)).toBeInTheDocument()
     await user.click(within(ask).getByRole('button', { name: 'Start the tour' }))
     expect(await screen.findByTestId('tour-stop-welcome')).toBeInTheDocument()
-    expect(screen.getByTestId('tour-count')).toHaveTextContent('Stop 1 of 4')
+    expect(screen.getByTestId('tour-count')).toHaveTextContent('Stop 1 of 5')
   }, 20000)
 })
 

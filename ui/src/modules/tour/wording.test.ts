@@ -49,7 +49,7 @@ describe('the tour’s stops and explanations hold together', () => {
 
   it('visits the study’s pages in the order of the workflow, and every page that is built', () => {
     const order = MODULES.filter((m) => m.slug).map((m) => m.slug)
-    const visited = TOUR_STOPS.filter((s) => s.menu && s.menu !== 'overview').map((s) => s.menu as string)
+    const visited = TOUR_STOPS.filter((s) => s.menu && s.menu !== 'overview' && s.menu !== 'people').map((s) => s.menu as string)
     const first = [...new Set(visited)]
     expect(first).toEqual(order)
   })
@@ -66,7 +66,7 @@ describe('the tour’s stops and explanations hold together', () => {
   })
 
   it('leaves the study’s pages out when there is no study to walk through', () => {
-    expect(stopsFor(null).map((s) => s.id)).toEqual(['welcome', 'steps', 'new-study', 'end'])
+    expect(stopsFor(null).map((s) => s.id)).toEqual(['welcome', 'who', 'steps', 'new-study', 'end'])
     expect(stopsFor('DTXSID1').length).toBe(TOUR_STOPS.length)
   })
 })

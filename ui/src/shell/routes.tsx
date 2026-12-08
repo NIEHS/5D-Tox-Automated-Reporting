@@ -35,7 +35,7 @@ export const routes: RouteObject[] = [
         element: <StudyFrame />,
         children: [
           { index: true, element: <StudyPage /> },
-          // who is assigned each step and who did what; offered where the server keeps track of people (ADR-0044)
+          // who is assigned each step and who did what (ADR-0044)
           { path: 'people', element: <WhoDoesWhat /> },
           { path: ':module', element: <ModulePage /> },
         ],

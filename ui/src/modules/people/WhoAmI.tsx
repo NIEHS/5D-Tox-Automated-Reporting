@@ -10,8 +10,7 @@ import { PEOPLE_KEY, usePeople } from './queries'
 import { ASK_ADD, ASK_LEDE, ASK_NAME, ASK_NOT_NOW, ASK_ON_LIST, ASK_TITLE, ASK_USE, NOBODY, PEOPLE_LINK, WORKING_AS } from './words'
 
 /**
- * The header's "Working as": the person this browser acts as. Shown only
- * where the server keeps track of people. Picking a name re-reads everything,
+ * The header's "Working as": the person this browser acts as. Picking a name re-reads everything,
  * since every answer may say who is acting.
  *
  * On first use (no name picked in this browser) the person is asked who they
@@ -84,7 +83,7 @@ export function WhoAmI() {
   const client = useQueryClient()
   const [picked, setPicked] = useState<string | null>(() => whoIAm.get())
   const [later, setLater] = useState(false)
-  if (!people.data?.enabled) return null
+  if (!people.data) return null
   const active = people.data.people.filter((p) => p.active !== false)
   // a name that is no longer on the list is nobody
   const value = active.some((p) => p.id === picked) ? picked : null
@@ -97,6 +96,7 @@ export function WhoAmI() {
     <Space size="small" data-testid="who-am-i">
       <Typography.Text type="secondary">{WORKING_AS}</Typography.Text>
       <Select<string>
+        id="working-as"
         aria-label={WORKING_AS}
         size="small"
         allowClear

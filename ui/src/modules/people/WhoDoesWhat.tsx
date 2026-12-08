@@ -128,8 +128,7 @@ export function WhoDoesWhat() {
       </Typography.Title>
       {read.isPending && <Skeleton active />}
       {read.error && <Refusal error={read.error} title="Who does what could not be read" />}
-      {view && !view.enabled && <Alert type="info" showIcon title={view.say} data-testid="people-off" />}
-      {view?.enabled && id && (
+      {view && id && (
         <>
           <Typography.Paragraph style={{ margin: 0 }}>{view.what_say}</Typography.Paragraph>
           <Typography.Text type="secondary">{view.identity_say}</Typography.Text>

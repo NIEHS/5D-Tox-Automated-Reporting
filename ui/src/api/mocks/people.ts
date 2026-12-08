@@ -4,9 +4,11 @@ import type { Act, PeopleState, Person, Responsibilities, Step } from '../people
 import type { ErrorEnvelope } from '../types'
 
 /**
- * People, assignments and acts (ADR-0044). Off by default, as the backend
- * is; a test switches it on. The mock keeps what a test adds and assigns and
- * answers in the backend's words (ui_api.people).
+ * People, assignments and acts (ADR-0044). Every test starts with one person
+ * on the list, whom the test setup has picked (`TEST_PERSON`), so no page asks
+ * who is working; a test of the people pages sets its own list. The mock keeps
+ * what a test adds and assigns and answers in the backend's words
+ * (ui_api.people).
  */
 
 const STEPS: Pick<Step, 'key' | 'kind' | 'title' | 'say'>[] = [
@@ -14,24 +16,22 @@ const STEPS: Pick<Step, 'key' | 'kind' | 'title' | 'say'>[] = [
   { key: 'process', kind: 'build', title: 'Run the analysis', say: 'Process: the statistics, the benchmark doses, the tables and the draft text.' },
   { key: 'sections', kind: 'approve', title: 'Approve the sections', say: 'Reading each section and approving it, reopening it, or bringing back a version.' },
 ]
-const OFF_SAY = 'Keeping track of people is not switched on for this server.'
+/** The person every test works as unless it says otherwise (src/test/setup.ts). */
+export const TEST_PERSON: Person = { id: 'p0', name: 'Test Person', active: true }
 const IDENTITY_SAY = 'A person says who they are by picking their name at the top of the page. Nothing checks it: this keeps track, it does not protect.'
 
-let enabled = false
-let people: Person[] = []
+let people: Person[] = [TEST_PERSON]
 let assigned: Record<string, string> = {}
 let acts: Act[] = []
 
 export function resetPeopleDb() {
-  enabled = false
-  people = []
+  people = [TEST_PERSON]
   assigned = {}
   acts = []
 }
 
-/** Switch people on for a test, with the people and the acts it starts from. */
+/** Set the list of people and the acts a test starts from. */
 export function peopleOn(start: { people?: Person[]; acts?: Act[] } = {}) {
-  enabled = true
   people = (start.people ?? []).map((p) => ({ active: true, ...p }))
   acts = start.acts ?? []
 }
@@ -47,7 +47,6 @@ function me(request: Request) {
 }
 
 function view(id: string, request: Request): Responsibilities {
-  if (!enabled) return { id, enabled: false, say: OFF_SAY, steps: [], acts: [] }
   const steps: Step[] = STEPS.map((s) => {
     const mine = acts.filter((a) => a.step === s.key)
     const who = people.find((p) => p.id === assigned[s.key])
@@ -87,7 +86,7 @@ function view(id: string, request: Request): Responsibilities {
 export function createPeopleHandlers() {
   return [
     http.get(`${API_V2}/people`, ({ request }) => {
-      const state: PeopleState = enabled ? { enabled: true, say: IDENTITY_SAY, people, me: me(request) } : { enabled: false, say: OFF_SAY, people: [], me: null }
+      const state: PeopleState = { enabled: true, say: IDENTITY_SAY, people, me: me(request) }
       return HttpResponse.json(state)
     }),
     http.post(`${API_V2}/people`, async ({ request }) => {

@@ -1,5 +1,4 @@
 export { PeoplePage } from './PeoplePage'
 export { WhoAmI } from './WhoAmI'
 export { WhoDoesWhat } from './WhoDoesWhat'
-export { usePeople } from './queries'
 export { WHO_MENU } from './words'

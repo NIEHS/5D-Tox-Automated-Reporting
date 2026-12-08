@@ -32,8 +32,7 @@ export function PeoplePage() {
       </Typography.Title>
       {read.isPending && <Skeleton active />}
       {read.error && <Refusal error={read.error} title="The people could not be read" />}
-      {state && !state.enabled && <Alert type="info" showIcon title={state.say} data-testid="people-off" />}
-      {state?.enabled && (
+      {state && (
         <>
           <Typography.Paragraph style={{ margin: 0 }}>{PEOPLE_LEDE}</Typography.Paragraph>
           <Alert type="info" showIcon title={state.say} />

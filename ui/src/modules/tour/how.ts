@@ -61,6 +61,51 @@ export const HOW_TOPICS: readonly HowTopic[] = [
     seeAlso: ['what-a-change-affects', 'review-and-publishing'],
   },
   {
+    slug: 'people',
+    title: 'How the application keeps track of who does what',
+    summary: 'A person is a name on a list. Steps are assigned to people, every changing act is recorded under whoever did it, and nobody is stopped: this keeps track, it does not protect.',
+    sections: [
+      {
+        heading: 'A person',
+        paragraphs: [
+          'A person is a name on the list of this installation, with an identifier that never changes. The first time the application is opened in a browser it asks for a name; one already on the list is taken as it is, whatever its capitals and spaces, and a new one is added. A person can be set aside on the People page, after which the name can no longer be picked or assigned. Nobody is ever deleted, because records name them.',
+          'The browser remembers the name and sends it with every request. The server takes the request to be that person’s for as long as it lasts. Nothing checks the claim.',
+        ],
+      },
+      {
+        heading: 'Steps and assignments',
+        paragraphs: [
+          'Each study and each report has the same list of steps: the building steps and the approval steps of the workflow. A step is assigned to one person or to nobody, and the assignment is kept with the study. A report over several studies and each of its studies hold their own assignments.',
+          'An assignment refuses nobody. The checks that decide whether an act may be done look at the state of the study, as before, and never at who is asking.',
+        ],
+      },
+      {
+        heading: 'The record of acts',
+        paragraphs: [
+          'Every request that changes a study or a report, and succeeds, is added to that study’s list of acts: when, who, what, and which step it belongs to. The step is read from the kind of act: a file brought in belongs to the files step, an approval to the approval step. A refused act is not recorded; an act with no name picked is recorded under nobody in particular.',
+          'The records that already existed name the person too: the history of each section says who approved or reopened it, and a verdict on a reference says who gave it.',
+        ],
+      },
+      {
+        heading: 'What the page shows is worked out, not stored',
+        paragraphs: [
+          'Who acted on a step, how often, who acted last, and how many acts were by someone other than the assigned person are all counted from the list of acts and the assignments each time the page is read.',
+          'None of this is part of the report. Assigning a step or recording an act does not change what the report prints and does not put a check of the report out of date.',
+        ],
+      },
+      {
+        heading: 'What it does not do',
+        points: [
+          'It does not sign anyone in: a name is picked, not proven.',
+          'It does not restrict any act to the person assigned.',
+          'It records nothing for work done in the notebook or on the command line.',
+        ],
+      },
+    ],
+    apiGroup: 'People, and who does what',
+    seeAlso: ['where-a-study-stands', 'review-and-publishing'],
+  },
+  {
     slug: 'creating-a-study',
     title: 'How a study is created',
     summary: 'A study is filed under its test article. Its identity is looked up and confirmed by a person, and the kind of report is chosen once, at creation.',

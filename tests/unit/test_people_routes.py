@@ -9,7 +9,7 @@ ID = "DTXSID9000001"
 
 
 @pytest.fixture
-def client(sessions_dir, monkeypatch):
+def client(sessions_dir):
     from fastapi.testclient import TestClient
 
     from web_routes.background_server import app
@@ -17,16 +17,7 @@ def client(sessions_dir, monkeypatch):
     folder = sessions_dir / ID
     folder.mkdir(parents=True)
     (folder / "identity.json").write_text(json.dumps({"name": "X", "dtxsid": ID}))
-    monkeypatch.setenv("BMDX_PEOPLE", "1")
     return TestClient(app)
-
-
-def test_off_unless_switched_on(client, monkeypatch):
-    monkeypatch.delenv("BMDX_PEOPLE")
-    assert client.get("/api/v2/people").json()["enabled"] is False
-    assert client.get(f"/api/v2/studies/{ID}/responsibilities").json()["enabled"] is False
-    refused = client.post("/api/v2/people", json={"name": "Ana Silva"})
-    assert refused.status_code == 404 and refused.json()["error"]["code"] == "people_off"
 
 
 def test_people_are_added_named_once_and_set_aside(client):

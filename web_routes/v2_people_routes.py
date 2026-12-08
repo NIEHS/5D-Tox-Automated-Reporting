@@ -2,8 +2,7 @@
 web_routes/v2_people_routes.py — people, assignments and the record of acts
 (ADR-0044): the routes of ``ui_api.people``.
 
-Off unless the server was started with ``BMDX_PEOPLE`` set; off, the reads
-say so and the acts are refused.
+Always on.
 """
 
 from __future__ import annotations

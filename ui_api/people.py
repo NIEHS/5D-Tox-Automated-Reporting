@@ -3,10 +3,9 @@ ui_api/people.py — the people of this installation, the steps of a study or
 report each is assigned, and who did what (ADR-0044; the core is
 ``workflow.people`` and ``common.actor``).
 
-Rudimentary on purpose: a person picks their name, an assignment refuses
-nobody, and the whole of it is off unless the server was started with
-``BMDX_PEOPLE`` set. Off, every read here answers ``{"enabled": false}`` and
-every act is refused as not switched on.
+Rudimentary on purpose: a person picks their name and an assignment refuses
+nobody. Always on: there is no switch (``enabled`` in the answers is kept for
+the front end and is always true).
 """
 
 from __future__ import annotations
@@ -14,19 +13,12 @@ from __future__ import annotations
 from ui_api.studies import StudyRefusal
 from ui_api.writing import session_of
 
-OFF_SAY = "Keeping track of people is not switched on for this server."
 WHAT_SAY = ("Each step of building and approving the report can be assigned to a person. An "
             "assignment says who is expected to do the step; it stops nobody. Whoever does a "
             "step is recorded with it, and the page shows where someone other than the "
             "assigned person acted.")
 IDENTITY_SAY = ("A person says who they are by picking their name at the top of the page. "
                 "Nothing checks it: this keeps track, it does not protect.")
-
-
-def _require_on() -> None:
-    from common.actor import enabled
-    if not enabled():
-        raise StudyRefusal("people_off", "the user system is off", 404, {})
 
 
 def _refuse(error) -> StudyRefusal:
@@ -37,11 +29,9 @@ def _refuse(error) -> StudyRefusal:
 def state() -> dict:
     """Whether people are kept track of here, who is on the list, and who the
     request says is acting."""
-    from common.actor import current_person, enabled
+    from common.actor import current_person
     from workflow import people
 
-    if not enabled():
-        return {"enabled": False, "say": OFF_SAY, "people": [], "me": None}
     return {"enabled": True, "say": IDENTITY_SAY, "people": people.people(),
             "me": current_person()}
 
@@ -49,7 +39,6 @@ def state() -> dict:
 def add_person(name: str) -> dict:
     from workflow import people
 
-    _require_on()
     try:
         made = people.add_person(name)
     except people.PeopleError as error:
@@ -60,7 +49,6 @@ def add_person(name: str) -> dict:
 def set_active(person_id: str, active: bool) -> dict:
     from workflow import people
 
-    _require_on()
     try:
         who = people.set_active(person_id, active)
     except people.PeopleError as error:
@@ -88,12 +76,10 @@ def _step_say(step: dict) -> str:
 def responsibilities(dtxsid: str) -> dict:
     """Each step of the study or report: who is assigned, who acted, and the
     list of acts, the latest first."""
-    from common.actor import current_person, enabled
+    from common.actor import current_person
     from workflow import people
 
     session_of(dtxsid)
-    if not enabled():
-        return {"id": dtxsid, "enabled": False, "say": OFF_SAY, "steps": [], "acts": []}
     found = people.standing(dtxsid)
     steps = [{**s, "state_say": _step_say(s)} for s in found["steps"]]
     open_steps = len(found["unassigned"])
@@ -110,7 +96,6 @@ def assign(dtxsid: str, step: str, person_id: str | None) -> dict:
     from workflow import people
 
     session_of(dtxsid)
-    _require_on()
     try:
         held = people.assign(dtxsid, step, person_id)
     except people.PeopleError as error:

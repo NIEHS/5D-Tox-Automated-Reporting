@@ -47,7 +47,8 @@ describe('the pre-flight', () => {
     expect(table.getByText('Vehicle').closest('tr')).toHaveTextContent('Does not apply to this study')
     // read-only: no field, no other button than the act
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    // (the header's "Working as" is not the page's)
+    expect(screen.queryAllByRole('combobox').filter((c) => !c.closest('[data-testid="who-am-i"]'))).toEqual([])
     expect(screen.queryByTestId('parameters-incomplete')).not.toBeInTheDocument()
   })
 

@@ -1239,14 +1239,12 @@ groups:
       approving a report can be assigned to a person; and every changing act
       is recorded under whoever did it. An assignment stops nobody, and
       nothing checks that a person is who they say: this keeps track, it does
-      not protect. All of it is off unless the server was started with
-      `BMDX_PEOPLE` set.
+      not protect.
     operations:
       - op: GET /api/v2/people
-        title: See whether people are kept track of, and who is on the list
+        title: See who is on the list of people
         does: >
-          Says whether the server was started with people switched on. On: the
-          list of people, each with an id that never changes and whether they
+          The list of people, each with an id that never changes and whether they
           are active, and the person this request says it is from (the
           `X-Bmdx-Person` header).
         reads: "`_people.json` at the root of the study store."

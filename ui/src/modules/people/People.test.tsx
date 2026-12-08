@@ -6,9 +6,8 @@ import { renderApp } from '../../test/render'
 import { ASK_NAME, PEOPLE_TITLE, WHO_TITLE, WORKING_AS } from './words'
 
 /**
- * People, assignments and who did what (ADR-0044): nothing of it shows while
- * the server does not keep track of people; on, a person picks a name, a step
- * is assigned, and an act by someone else is shown as such.
+ * People, assignments and who did what (ADR-0044): a person says who they
+ * are on first use, a step is assigned, and an act by someone else is shown as such.
  */
 
 const ID = 'DTXSID6020430'
@@ -20,16 +19,7 @@ beforeEach(() => {
   whoIAm.set(null)
 })
 
-describe('while people are not kept track of', () => {
-  it('shows no chooser and no menu entry, and the pages say it is off', async () => {
-    renderApp(`/studies/${ID}/people`)
-    expect(await screen.findByTestId('people-off')).toHaveTextContent('not switched on')
-    expect(screen.queryByTestId('who-am-i')).toBeNull()
-    expect(screen.queryByRole('link', { name: WHO_TITLE })).toBeNull()
-  })
-})
-
-describe('where people are kept track of', () => {
+describe('people and who does what', () => {
   it('adds a new name on first use and works under it; "Not now" leaves nobody picked', async () => {
     peopleOn({ people: [ANA] })
     const { user } = renderApp('/people')

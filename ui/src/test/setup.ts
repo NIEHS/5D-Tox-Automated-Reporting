@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { resetMockDb } from '../api/mocks/handlers'
+import { TEST_PERSON } from '../api/mocks/people'
+import { whoIAm } from '../api/whoIAm'
 import { server } from '../api/mocks/node'
 
 // A page's first render takes over a second when every test file runs at
@@ -36,10 +38,13 @@ const gcs = window.getComputedStyle.bind(window)
 window.getComputedStyle = (elt: Element) => gcs(elt)
 
 // A request no handler answers fails the test: every call must be in the contract.
+// Every test works as a person who is on the list, so no page asks who is working (ADR-0044).
+beforeAll(() => whoIAm.set(TEST_PERSON.id))
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   server.resetHandlers()
   resetMockDb()
+  whoIAm.set(TEST_PERSON.id)
 })
 afterAll(() => server.close())

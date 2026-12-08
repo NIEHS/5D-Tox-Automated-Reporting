@@ -93,8 +93,6 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "It is written on the study's page."), None),
     "summary_not_ready": Refusal(409, (
         "The Summary can't be worded now: {why}"), None),
-    "people_off": Refusal(404, (
-        "Keeping track of people is not switched on for this server."), None),
     "person_name_missing": Refusal(422, ("A person has a name. Type the name, then add."), None),
     "person_exists": Refusal(409, ("That name is already on the list."), None),
     "person_unknown": Refusal(404, (
