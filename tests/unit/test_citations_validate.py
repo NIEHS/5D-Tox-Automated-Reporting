@@ -216,3 +216,13 @@ def test_a_check_that_found_errors_stands_as_failed(store):
 def test_a_check_not_saved_leaves_no_record(store):
     cv.validate(ID, network=False, save=False, inputs=(_report([f"x {token('a')}."]), None))
     assert not (store / ID / cv.RECORD_FILE).exists()
+
+
+def test_a_long_citing_sentence_is_kept_whole():
+    # A person gives a verdict on each citing sentence (ADR-0043): it is not
+    # cut in the middle of a word.
+    long = "The former use " + "of this and that " * 30 + "ended in 1990 [[cite:a]]. Next."
+    text = "An opening sentence. " + long
+    at = text.index("[[cite:a]]")
+    got = cv._around(text, at, at + len("[[cite:a]]"))
+    assert got.startswith("The former use ") and got.endswith("[[cite:a]].")
