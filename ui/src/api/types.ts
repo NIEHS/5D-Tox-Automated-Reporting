@@ -33,7 +33,7 @@ export type Action = (typeof ACTIONS)[number]
 export const MODULE_IDS = [
   'M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7',
   'P1', 'P2',
-  'D1', 'D2', 'D3', 'D4', 'D5', 'D6',
+  'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7',
 ] as const
 export type ModuleId = (typeof MODULE_IDS)[number]
 

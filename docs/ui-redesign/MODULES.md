@@ -137,6 +137,7 @@ designer turns them into the module's `contract.md`.
 | D3 | **Preview and deliverables** | 13: a faithful preview per target (Word → PDF, LaTeX → PDF), the HTML content view, downloads labelled draft or final | is this what goes out | D1 (the gate) |
 | D4 | **Hand-off, return and changelog** | hand a draft to Word or Overleaf; ingest the edited version; show what changed, section by section, in the report changelog (Q1) | where authoring happens; which ingested changes stand | D3; C11 |
 | D5 | **Configurator** | §7: the document definition and its pin, views, layout styles; the report details (front matter, deposit) | how this report is structured and presented; who wrote it | kit vocabulary fields; C3, C8 |
+| D7 | **Validate the references** | a person's verdict on each reference the report lists (it is the work its entry describes) and on each sentence citing it (the source supports it); progress; holds publishing (ADR-0043, added 2026-12-08) | `PUT/DELETE …/references/verdicts` | D2's citation check |
 | D6 | **Bookshelf hook-up** | links to `/Bookshelf/<id>` and the companion; a draft/approval notice on the facsimile and its downloads; where the Compare link points | – | D1, D3; Q16, Q17 |
 
 **Placement calls, open to the maintainer (Q13):**

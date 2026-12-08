@@ -12,6 +12,7 @@ import { PreviewPage } from '../modules/d3'
 import { HandoffPage } from '../modules/d4'
 import { BookshelfPage } from '../modules/d6'
 import { ProcessPage } from '../modules/p1'
+import { ReferencesPage } from '../modules/d7'
 
 /**
  * The modules that are built, by their route segment (kit/modules.ts); any
@@ -28,6 +29,7 @@ export const MODULE_PAGES: Record<string, ComponentType> = {
   'data-review': DataReviewPage, // M6 Data review: the animals, the samples, each assay's coverage; informs, stops nothing
   process: ProcessPage, // P1 Process (the demo path's S2)
   writing: WritingPage, // D2 Written sections and its Citations tab (S3, S4)
+  references: ReferencesPage, // D7 Validate the references: a person's verdict on each reference and each sentence citing it (ADR-0043)
   review: ReviewPage, // D1 Review the report: the Bookshelf view, approvals, the Word document (S5)
   setup: SetupPage, // D5 Report setup, first version: who wrote the report and how it is published
   impact: ImpactPage, // P2

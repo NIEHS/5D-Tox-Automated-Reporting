@@ -35,7 +35,7 @@ def test_every_refusal_reaches_the_interface_with_a_module_or_none():
     from safeguards.refusals import REFUSALS, Refused
     from ui_api.refusals import STUDY_REFUSALS, explain
     modules = {"M1", "M2", "M3", "M4", "M5", "M6", "M7", "P1", "P2",
-               "D1", "D2", "D3", "D4", "D5", "D6"}
+               "D1", "D2", "D3", "D4", "D5", "D6", "D7"}
     assert set(STUDY_REFUSALS) <= set(REFUSALS)              # registered on import
     for code in REFUSALS:
         body = explain(Refused(code, "m", 409))["error"]

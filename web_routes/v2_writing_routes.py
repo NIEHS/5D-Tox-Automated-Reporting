@@ -127,6 +127,36 @@ def api_v2_remove_placed_citation(dtxsid: str, placement_id: str):
     return JSONResponse(remove_placed_citation(dtxsid, placement_id))
 
 
+@router.get("/studies/{dtxsid}/references/validation")
+def api_v2_reference_validation(dtxsid: str):
+    """Where a person's validation of the report's references stands."""
+    from ui_api.reference_validation import validation
+    return JSONResponse(validation(dtxsid))
+
+
+class ReferenceVerdict(BaseModel):
+    """A person's verdict on a reference, or on one sentence that cites it."""
+    slug: str
+    verdict: str
+    sentence: str | None = None
+    note: str | None = None
+
+
+@router.put("/studies/{dtxsid}/references/verdicts")
+def api_v2_give_reference_verdict(dtxsid: str, body: ReferenceVerdict):
+    """Record a verdict on a reference or on a sentence that cites it."""
+    from ui_api.reference_validation import give_verdict
+    return JSONResponse(give_verdict(dtxsid, body.slug, body.verdict,
+                                     sentence=body.sentence, note=body.note))
+
+
+@router.delete("/studies/{dtxsid}/references/verdicts/{slug}")
+def api_v2_take_back_reference_verdict(dtxsid: str, slug: str, sentence: str | None = None):
+    """Take back a verdict on a reference, or (``sentence``) on one sentence."""
+    from ui_api.reference_validation import take_back_verdict
+    return JSONResponse(take_back_verdict(dtxsid, slug, sentence=sentence))
+
+
 @router.post("/studies/{dtxsid}/writing/background")
 def api_v2_write_background(dtxsid: str):
     """Write the Background and save it as a draft; answers a run's events."""

@@ -499,6 +499,22 @@ _CITATIONS_SAY = {
                          "Citations tab; correct them and check again."),
 }
 
+def _references_item(b: dict) -> dict:
+    """What a person has still to say of the references (ADR-0043)."""
+    count = b.get("count") or 0
+    if b.get("reason") == "references_rejected":
+        say = (f"A person rejected {count} of the report's references or of the sentences "
+               "that cite them. Each is listed, with the reason, on the Validate the "
+               "references page; correct it, check the citations again, then validate "
+               "what changed.")
+    else:
+        say = (f"{count} of {b.get('of') or count} verdicts on the report's references are "
+               "still to give: that each reference is the work its entry describes, and that "
+               "it supports each sentence citing it. They are given on the Validate the "
+               "references page.")
+    return {"id": f"references.{b.get('reason')}", "count": count, "say": say, "fix": "D7"}
+
+
 _STUDIES_SAY = {
     "no_study": ("The report covers no study. A report is published over at least one "
                  "study; add a study to it on the Studies page.", "M1"),
@@ -645,6 +661,8 @@ def _publish_item(b: dict) -> dict:
         endpoint = key.rsplit(":", 1)[-1].replace("|", ", ")
         item = {"id": "bmd.review", "endpoint": endpoint, "say": f"{endpoint}: {say}",
                 "fix": fix}
+    elif check == "references":
+        item = _references_item(b)
     elif check == "citations":
         item = {"id": "citations.check", "fix": "D2",
                 "say": _CITATIONS_SAY.get(reason, _CITATIONS_SAY["citations_not_checked"])}

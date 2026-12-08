@@ -93,6 +93,21 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "It is written on the study's page."), None),
     "summary_not_ready": Refusal(409, (
         "The Summary can't be worded now: {why}"), None),
+    "references_wait_for_check": Refusal(409, (
+        "A verdict can't be given now. {why}"), None),
+    "verdict_unknown": Refusal(422, (
+        "A verdict is either validated or rejected."), None),
+    "verdict_needs_reason": Refusal(422, (
+        "A rejection says what is wrong, so that whoever corrects it knows. "
+        "State the reason, then reject."), None),
+    "verdict_reference_unknown": Refusal(422, (
+        "The report's reference list has no such source. The list may have changed: "
+        "open the page again."), None),
+    "verdict_sentence_unknown": Refusal(422, (
+        "No sentence the report prints cites this source in those words. The text may "
+        "have changed: open the page again."), None),
+    "verdict_not_given": Refusal(404, (
+        "There is no verdict to take back. It may already have been taken back."), None),
     "citation_source_unknown": Refusal(422, (
         "This is not a source that can be placed by hand. Add the source first, then "
         "place it."), None),

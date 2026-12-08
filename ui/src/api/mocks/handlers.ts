@@ -23,6 +23,7 @@ import { createM6Handlers } from './m6'
 import { createP2Handlers } from './p2'
 import { createD3Handlers, resetD3Db } from './d3'
 import { createD4Handlers, resetD4Db } from './d4'
+import { createD7Handlers, resetD7Db } from './d7'
 import { createD6Handlers } from './d6'
 import { createCrawlHandlers, resetCrawlDb } from './crawl'
 import { createKbBrowseHandlers } from './kbBrowse'
@@ -54,6 +55,7 @@ export function resetMockDb(): void {
   resetD5Db()
   resetD3Db()
   resetD4Db()
+  resetD7Db()
   resetDemoDataDb()
   resetDemoReviewDb()
   resetCrawlDb()
@@ -106,6 +108,7 @@ export function createHandlers({ stepDelayMs = 0, lookupDelayMs = 0 }: MockOptio
     ...createP2Handlers(),
     ...createD3Handlers(),
     ...createD4Handlers(),
+    ...createD7Handlers(),
     ...createD6Handlers(),
     // Before the crawl mock: /knowledge-bases/:name/overview and its neighbors are read-only.
     ...createKbBrowseHandlers(),

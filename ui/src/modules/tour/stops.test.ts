@@ -35,7 +35,7 @@ describe("the tour's stops", () => {
   it('makes its digression on validating a reference right after the citation check, in one run', () => {
     const ids = TOUR_STOPS.map((s) => s.id)
     const side = TOUR_STOPS.filter((s) => s.digression)
-    expect(side.map((s) => s.id)).toEqual(['ref-start', 'ref-identity', 'ref-origin', 'ref-use', 'ref-support', 'ref-models', 'ref-repair'])
+    expect(side.map((s) => s.id)).toEqual(['ref-start', 'ref-list', 'ref-identity', 'ref-use', 'ref-support', 'ref-verdicts', 'ref-models', 'ref-repair'])
     expect(new Set(side.map((s) => s.digression)).size).toBe(1)
     expect(ids.indexOf('ref-start')).toBe(ids.indexOf('citation-check') + 1)
     expect(ids.indexOf('setup')).toBe(ids.indexOf('ref-repair') + 1)

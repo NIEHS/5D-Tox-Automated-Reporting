@@ -825,6 +825,44 @@ groups:
         code:
           - ui_api.writing_acts.remove_placed_citation
           - narrative.placed_citations.remove
+      - op: GET /api/v2/studies/{dtxsid}/references/validation
+        title: See where the validation of the references stands
+        does: >
+          Lists every reference the report prints, as the citation check that
+          holds derived it, with a person's verdict on each (the entry
+          describes the work its DOI or address leads to) and on each
+          sentence that cites it (the source supports the sentence). Whether
+          a verdict still holds is worked out on reading: a reference's while
+          its entry reads the same, a sentence's while that sentence is still
+          printed citing that source. Without a citation check that holds
+          there is no list, and the answer says to check the citations first.
+        reads: "`citations_check.json` and `reference_verdicts.json` in the session."
+        code:
+          - ui_api.reference_validation.validation
+          - rendering.reference_verdicts.work
+      - op: PUT /api/v2/studies/{dtxsid}/references/verdicts
+        title: Give a verdict on a reference or on a sentence that cites it
+        does: >
+          Records that a person validated or rejected a reference, or one
+          sentence that cites it. A rejection states what is wrong. The
+          verdict changes no text and no approval. Publishing waits until
+          every reference and every citing sentence is validated and none is
+          rejected. Refused while no citation check holds, for a study of a
+          report (the references are the report's) and for a published book.
+        writes: "`reference_verdicts.json` in the session."
+        code:
+          - ui_api.reference_validation.give_verdict
+          - rendering.reference_verdicts.give
+      - op: DELETE /api/v2/studies/{dtxsid}/references/verdicts/{slug}
+        title: Take back a verdict
+        does: >
+          Withdraws the verdict on a reference, or with `sentence` the verdict
+          on one sentence that cites it. The reference or sentence then has
+          none, and publishing waits for it again.
+        writes: "`reference_verdicts.json` in the session."
+        code:
+          - ui_api.reference_validation.take_back_verdict
+          - rendering.reference_verdicts.take_back
       - op: POST /api/v2/studies/{dtxsid}/citations/check
         title: Check the report's citations and record the result
         does: >

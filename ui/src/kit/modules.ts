@@ -27,6 +27,7 @@ export const MODULES: readonly ModuleInfo[] = [
   { id: 'P1', slug: 'process', title: 'Process', purpose: 'Compute the statistics, the BMDs and the draft text.', group: 'computation' },
   { id: 'P2', slug: 'impact', title: 'What a change affects', purpose: 'See what a change would redo or undo before making it.', group: 'computation' },
   { id: 'D2', slug: 'writing', title: 'Written sections', purpose: 'Draft the Background, the Summary and the other written text.', group: 'document' },
+  { id: 'D7', slug: 'references', title: 'Validate the references', purpose: 'Say, for each reference the report lists, that it is the work its entry describes and that it supports each sentence citing it.', group: 'document' },
   { id: 'D5', slug: 'setup', title: 'Report setup', purpose: 'Who wrote the report and how it is published: its authors, contributors and publication details.', group: 'document' },
   { id: 'D1', slug: 'review', title: 'Review the report', purpose: 'Read and approve each section; see what stops publishing.', group: 'document' },
   { id: 'D3', slug: 'preview', title: 'Preview and downloads', purpose: 'See the report as it will be delivered, and download it.', group: 'document' },

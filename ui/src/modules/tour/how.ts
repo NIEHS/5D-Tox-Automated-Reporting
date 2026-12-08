@@ -452,7 +452,7 @@ export const HOW_TOPICS: readonly HowTopic[] = [
   {
     slug: 'validating-a-reference',
     title: 'How to validate a reference, and how each one is used',
-    summary: 'The citation check settles what a machine can settle. Whether the reference is the right work and whether it supports the sentence is read by a person, entry by entry, on the Citations tab.',
+    summary: 'The citation check settles what a machine can settle. Whether the reference is the right work and whether it supports the sentence is a person’s verdict, given and recorded reference by reference on the “Validate the references” page.',
     sections: [
       {
         heading: 'What the check has already settled',
@@ -476,11 +476,11 @@ export const HOW_TOPICS: readonly HowTopic[] = [
       },
       {
         heading: 'The steps, for one reference',
-        paragraphs: ['On the report’s Written sections page, Citations tab, a row of “The reference list as the report prints it” is chosen. The entry opens with three parts.'],
+        paragraphs: ['On the report’s “Validate the references” page a row of the work list is opened. The reference has two parts, each with its verdicts.'],
         points: [
-          'The entry as the report prints it. The link under it is opened and compared with the entry: authors, year, title, journal or publisher, volume and pages. This is the check of identity the software cannot make.',
-          'Sentences of the printed report that cite it. Every use of the reference, by section. “Open this part” goes to the section, where “Highlight sources in text” shows each citation in its paragraph.',
-          'Statements the knowledge base extracted from this paper. What the model was given from the paper. Each citing sentence is compared with them, and, where it matters, with the paper itself.',
+          'The reference. The link under the entry is opened and compared with the entry: authors, year, title, journal or publisher, volume and pages. “It is this work” records the verdict; “Reject” records what is wrong.',
+          'The sentences that cite it. Every use of the reference, in the words the report prints, each with its own verdict: “The source supports it”, or “Reject” with the reason.',
+          'What the knowledge base took from this paper. What the model was given from the paper. Each citing sentence is compared with these statements and, where it matters, with the paper itself.',
         ],
       },
       {
@@ -503,10 +503,23 @@ export const HOW_TOPICS: readonly HowTopic[] = [
         ],
       },
       {
-        heading: 'Recording the outcome, and correcting',
+        heading: 'How the verdicts are kept',
         paragraphs: [
-          'The application keeps no per-reference mark of having been validated. The outcome is expressed on the section: it is approved, or it is not, and a section that is not approved holds publishing.',
-          'A citation a person placed can be taken back on the section’s page. A source can be added by hand and cited at a sentence. A citation a model wrote is part of the text, which is not edited in the application: the section is written again. After any change the citation check is out of date and is run again.',
+          'The software derives the work from the record of the citation check that holds: the references the report lists and the sentences that cite each. Without a check that holds there is no work to show, which is why the page leads to the check first.',
+          'A verdict is kept as a statement in the report’s own folder, with the date and with what it was given on: the entry’s text for a reference, the sentence’s words for a sentence. It is not part of the report’s content, so giving a verdict does not put the citation check out of date.',
+          'Whether a verdict still holds is worked out each time the page is read, never stored. A reference’s verdict holds while the entry reads the same. A sentence’s verdict holds while a sentence with the same words is still printed citing that source. Nothing is deleted when the report changes: a verdict that no longer applies is simply not counted, and counts again if the same words return.',
+        ],
+      },
+      {
+        heading: 'Publishing waits',
+        paragraphs: [
+          'The publish checks include the references: every listed reference and every citing sentence has a verdict that holds, and none is a rejection. The check is read after the citation check, from the same record, so it says nothing while the citation check itself does not hold. A published book kept in the application is exempt.',
+        ],
+      },
+      {
+        heading: 'Correcting what was rejected',
+        paragraphs: [
+          'A citation a person placed can be taken back on the section’s page. A source can be added by hand and cited at a sentence. A citation a model wrote is part of the text, which is not edited in the application: the section is written again. After any change the citation check is out of date and is run again; the validation page then asks only for the verdicts on what changed.',
         ],
       },
     ],
