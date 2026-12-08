@@ -249,6 +249,42 @@ async def provenance_middleware(request: Request, call_next):
                 provenance.flush(dtxsid, path=path, total_ms=total_ms)
 
 
+@app.middleware("http")
+async def people_middleware(request: Request, call_next):
+    """Who is acting, and the record of what they did (workflow.people, ADR-0044).
+
+    Only when the user system is switched on (``BMDX_PEOPLE``); off, a request
+    passes straight through and nothing is recorded. On: the person the
+    request names (the ``X-Bmdx-Person`` header: an id of the list) is the
+    person acting for the length of the request, and a changing request on a
+    study that succeeded is appended to that study's list of acts. A name
+    that is not on the list is nobody. Recording never changes the answer."""
+    from common import actor
+
+    path = request.url.path
+    if not actor.enabled() or not path.startswith("/api/"):
+        return await call_next(request)
+    from workflow import people
+
+    who = people.person(request.headers.get("x-bmdx-person"), active_only=True)
+    with actor.acting_as(who):
+        response = await call_next(request)
+        dtxsid = _dtxsid_from_path(path)
+        if (dtxsid and request.method in ("POST", "PUT", "PATCH", "DELETE")
+                and response.status_code < 400):
+            try:
+                tail = path.split(dtxsid, 1)[1]
+                if not tail.strip("/").startswith("responsibilities"):
+                    endpoint = getattr(request.scope.get("route"), "endpoint", None)
+                    said = ((getattr(endpoint, "__doc__", None) or "").strip().splitlines()
+                            or [f"{request.method} {tail}"])[0]
+                    people.record_act(dtxsid, step=people.step_of(tail), act=said.rstrip("."),
+                                      method=request.method, path=path)
+            except Exception:  # noqa: BLE001 — the record must not break the act
+                logger.exception("people: the act on %s was not recorded", path)
+        return response
+
+
 # ---------------------------------------------------------------------------
 # Router mounts — each module defines an APIRouter with its endpoints
 # ---------------------------------------------------------------------------

@@ -49,7 +49,10 @@ _NOT_RENDERED_FROM = {"history", "preview", "narrative_runs", "_originals"}
 # the report, not part of it (rendering.citations_validate), and so are a
 # person's verdicts on its references (rendering.reference_verdicts): giving
 # one must not put the check they are read from out of date.
-_NOT_RENDERED_FROM_FILES = {"citations_check.json", "reference_verdicts.json"}
+# Who is assigned a step and who did what (workflow.people) is about the work,
+# not part of the report either.
+_NOT_RENDERED_FROM_FILES = {"citations_check.json", "reference_verdicts.json",
+                            "responsibilities.json", "acts.jsonl"}
 # What the render runs, beside the sessions.
 _CODE_DIRS = ("common", "document_model", "genomics", "knowledge_base", "narrative", "pipeline",
               "rendering", "styling_export", "tables", "workflow", "templates", "profiles", "vocab")
