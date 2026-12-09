@@ -38,6 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from common.session_files import read_dict_or, write_json_file
+from pipeline.file_kinds import fp_get
 
 logger = logging.getLogger(__name__)
 
@@ -94,28 +95,24 @@ def clear(session_dir, name: str) -> bool:
 # What is asked
 # ---------------------------------------------------------------------------
 
-def _get(fp, key: str, default=None):
-    return getattr(fp, key, default) if not isinstance(fp, dict) else fp.get(key, default)
-
-
 def describe(fp) -> dict:
     """What the model is shown of one file: names only, never a value."""
     from pipeline.classifications import kind_of
 
-    measured = [str(n) for n in (_get(fp, "endpoint_names") or [])]
-    experiments = [str(n) for n in (_get(fp, "experiment_names") or [])]
-    kind = kind_of(str(_get(fp, "file_type") or ""))
+    measured = [str(n) for n in (fp_get(fp, "endpoint_names") or [])]
+    experiments = [str(n) for n in (fp_get(fp, "experiment_names") or [])]
+    kind = kind_of(str(fp_get(fp, "file_type") or ""))
     return {
-        "name": _get(fp, "filename") or "",
+        "name": fp_get(fp, "filename") or "",
         "kind": {"workbook": "study workbook (.xlsx)",
                  "table": "study table (.txt/.csv)",
                  "bm2": "BMDExpress project (.bm2)"}[kind],
         "measures": measured[:_SAMPLE],
         "measures_in_all": len(measured),
         "experiments": experiments[:_SAMPLE],
-        "sexes": list(_get(fp, "sexes") or []),
-        "dose_groups": len(_get(fp, "dose_groups") or []),
-        "genes": _get(fp, "gene_count"),
+        "sexes": list(fp_get(fp, "sexes") or []),
+        "dose_groups": len(fp_get(fp, "dose_groups") or []),
+        "genes": fp_get(fp, "gene_count"),
     }
 
 
@@ -178,10 +175,10 @@ def guess(dtxsid: str, session_dir, fingerprints: dict) -> dict:
     session_dir = Path(session_dir)
     asked: dict[str, object] = {}
     for fp in fingerprints.values():
-        name = _get(fp, "filename")
-        if not name or _get(fp, "data_type") in READ_FOR_ITSELF:
+        name = fp_get(fp, "filename")
+        if not name or fp_get(fp, "data_type") in READ_FOR_ITSELF:
             continue
-        if _get(fp, "detected_data_type") in READ_FOR_ITSELF:
+        if fp_get(fp, "detected_data_type") in READ_FOR_ITSELF:
             continue
         asked[name] = fp
     if not asked:
@@ -210,7 +207,7 @@ def guess(dtxsid: str, session_dir, fingerprints: dict) -> dict:
                   "at": now, "seen": seen_of(session_dir, name), "refused": None}
         if data_type:
             wrong = problem(platform or None, data_type,
-                            kind_of(str(_get(fp, "file_type") or "")))
+                            kind_of(str(fp_get(fp, "file_type") or "")))
             if wrong:
                 # Not something this kind of file can be: kept as no guess,
                 # with the reason, never shown as a reading.

@@ -40,6 +40,7 @@ from common.session_files import read_json_or
 
 from bmdx_pipe import pdf_data as _pdf
 from bmdx_pipe.pdf_data import DOCUMENT, INHALED_DOSE, SAMPLE_SHEET, TISSUE_CONCENTRATION
+from pipeline.file_kinds import fp_get, named_files
 
 logger = logging.getLogger(__name__)
 
@@ -58,14 +59,9 @@ _KIND_SAY = {
 _MAX_NAMED = 5
 
 
-def _fp_get(fp, key):
-    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
-
-
 def pdf_files(fps: dict) -> dict[str, str]:
     """{file id: file name} of the study's PDFs."""
-    return {fid: _fp_get(fp, "filename") for fid, fp in fps.items()
-            if _fp_get(fp, "file_type") == "pdf"}
+    return named_files(fps, file_type="pdf")
 
 
 def _same(a: float, b: float) -> bool:
@@ -351,7 +347,7 @@ def apply(dtxsid: str, fps: dict, store) -> dict | None:
         if got.kind in KEPT and got.ok:
             kept[name] = {
                 "kind": got.kind,
-                "content_hash": _fp_get(fps[fid], "content_hash"),
+                "content_hash": fp_get(fps[fid], "content_hash"),
                 "header": got.header,
                 "data": _plain(got.data),
             }

@@ -33,20 +33,16 @@ import tempfile
 from pathlib import Path
 
 from bmdx_pipe.file_integrator import EFDR_NULL
+from pipeline.file_kinds import fp_get, named_files
 
 logger = logging.getLogger(__name__)
 
 PLATFORM = "eFDR"
 
 
-def _fp_get(fp, key):
-    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
-
-
 def null_files(fps: dict) -> dict[str, str]:
     """{file id: file name} of the pool's synthetic-null analyses."""
-    return {fid: _fp_get(fp, "filename") for fid, fp in fps.items()
-            if _fp_get(fp, "data_type") == EFDR_NULL}
+    return named_files(fps, data_type=EFDR_NULL)
 
 
 def named(filename: str) -> tuple[str, str] | None:
@@ -168,7 +164,7 @@ def apply(dtxsid: str, store) -> dict | None:
         return None
 
     go_display = dict(session_method(dtxsid, probe=False).get("genomics.go_display") or {})
-    hashes = {_fp_get(fps[fid], "filename"): _fp_get(fps[fid], "content_hash")
+    hashes = {fp_get(fps[fid], "filename"): fp_get(fps[fid], "content_hash")
               for fid in sorted(files)}
     source = {"files": hashes}
     if from_files and current.get("source") == source and current.get("go_display") == go_display:

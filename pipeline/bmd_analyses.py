@@ -39,6 +39,7 @@ from pathlib import Path
 from common.session_files import read_dict_or, write_json_file
 
 from bmdx_pipe import bm2_contents
+from pipeline.file_kinds import fp_get, named_files
 
 logger = logging.getLogger(__name__)
 
@@ -50,21 +51,16 @@ DATA_TYPE = bm2_contents.DATA_TYPE
 FILE = "bmd_analyses.json"
 
 
-def _fp_get(fp, key):
-    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
-
-
 def analysis_files(fps: dict) -> dict[str, str]:
     """{file id: file name} of the pool's projects of several kinds."""
-    return {fid: _fp_get(fp, "filename") for fid, fp in fps.items()
-            if _fp_get(fp, "data_type") == DATA_TYPE}
+    return named_files(fps, data_type=DATA_TYPE)
 
 
 def own_study_numbers(fps: dict) -> list[str]:
     """The study numbers the study's own workbooks record."""
     return list(dict.fromkeys(
-        str(_fp_get(fp, "study_number")) for fp in fps.values()
-        if _fp_get(fp, "study_number") and _fp_get(fp, "file_type") == "xlsx"))
+        str(fp_get(fp, "study_number")) for fp in fps.values()
+        if fp_get(fp, "study_number") and fp_get(fp, "file_type") == "xlsx"))
 
 
 def stated(session_dir) -> dict[str, str]:
@@ -81,9 +77,9 @@ def read(fp, fps: dict, session_dir) -> dict:
     ``basis``: ``workbooks`` (the study's own workbooks record the number),
     ``stated`` (a person said), or None (not settled; ``choices`` are the
     study numbers a person may choose among)."""
-    found = [dict(a) for a in _fp_get(fp, "bm2_analyses") or []]
+    found = [dict(a) for a in fp_get(fp, "bm2_analyses") or []]
     numbers = bm2_contents.study_numbers(found)
-    said = stated(session_dir).get(_fp_get(fp, "filename"))
+    said = stated(session_dir).get(fp_get(fp, "filename"))
     own = [n for n in own_study_numbers(fps) if n in numbers]
     if said in numbers:
         chosen, basis = said, "stated"
@@ -182,11 +178,11 @@ def state(session_dir, filename: str, study_number: str | None, fps: dict) -> di
     such project and for a study number the project has no analysis under."""
     from common.clock import now_iso
 
-    fp = next((f for f in fps.values() if _fp_get(f, "filename") == filename
-               and _fp_get(f, "data_type") == DATA_TYPE), None)
+    fp = next((f for f in fps.values() if fp_get(f, "filename") == filename
+               and fp_get(f, "data_type") == DATA_TYPE), None)
     if fp is None:
         raise ValueError(f"{filename} is not a project of benchmark dose analyses")
-    numbers = bm2_contents.study_numbers(_fp_get(fp, "bm2_analyses") or [])
+    numbers = bm2_contents.study_numbers(fp_get(fp, "bm2_analyses") or [])
     if study_number is not None and study_number not in numbers:
         raise ValueError(f"{filename} has no analysis under {study_number}; it has "
                          f"{', '.join(numbers) or 'none under any study number'}")

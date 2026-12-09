@@ -33,6 +33,7 @@ import logging
 from pathlib import Path
 
 from bmdx_pipe.study_facts import DATA_TYPE, read_study_facts, write_study_facts
+from pipeline.file_kinds import named_files
 
 logger = logging.getLogger(__name__)
 
@@ -176,14 +177,9 @@ def read_all(path) -> tuple[dict, dict, list[str]]:
     return fields, {k: v.strip() for k, v in details.items()}, problems
 
 
-def _fp_get(fp, key):
-    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
-
-
 def facts_files(fps: dict) -> dict[str, str]:
     """{file id: file name} of the pool's study facts workbooks."""
-    return {fid: _fp_get(fp, "filename") for fid, fp in fps.items()
-            if _fp_get(fp, "data_type") == DATA_TYPE}
+    return named_files(fps, data_type=DATA_TYPE)
 
 
 def check(fps: dict, session_dir) -> list[dict]:
