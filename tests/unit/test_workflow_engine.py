@@ -40,7 +40,7 @@ class FakeStore:
             k: {"approved": v} for k, v in self._section_states.items()
         }
 
-    # session_dir backs the engine's `processed` resource check (_is_processed
+    # session_dir backs the engine's `processed` resource check (is_processed
     # globs `_cache_ntp_*.json`). Return a real temp dir, seeding the NTP cache
     # marker when this store is flagged processed.
     def session_dir(self, dtxsid):

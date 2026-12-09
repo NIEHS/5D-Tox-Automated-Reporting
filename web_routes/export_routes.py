@@ -202,7 +202,7 @@ async def api_compile_pdf(request: Request):
     (ADR-0007).
 
     Pipeline:
-      body → marshal_export_data → _assemble_bundle_files → tmpdir
+      body → marshal_export_data → assemble_bundle_files → tmpdir
            → tect main.tex → main.pdf
 
     strict=False (unlike the bundle export): this is a working draft, so
@@ -217,7 +217,7 @@ async def api_compile_pdf(request: Request):
     import tempfile
 
     from rendering.report_data import marshal_export_data
-    from rendering.latex_export import _assemble_bundle_files, _write_files_to_dir
+    from rendering.latex_export import assemble_bundle_files, write_files_to_dir
 
     body = await request.json()
     _resolve_bm2_into_body(body)
@@ -236,10 +236,10 @@ async def api_compile_pdf(request: Request):
     def _compile() -> "tuple[bytes | None, str]":
         """Assemble + compile in a scratch dir; return (pdf_bytes|None, log)."""
         data = marshal_export_data(body, tree=session_tree)
-        files = _assemble_bundle_files(data, strict=False, tree=session_tree)
+        files = assemble_bundle_files(data, strict=False, tree=session_tree)
         with tempfile.TemporaryDirectory(prefix="5dtox_compile_") as tmp:
             tmp_path = Path(tmp)
-            _write_files_to_dir(files, tmp_path)
+            write_files_to_dir(files, tmp_path)
             out_dir = tmp_path / "out"
             out_dir.mkdir(exist_ok=True)
             proc = subprocess.run(

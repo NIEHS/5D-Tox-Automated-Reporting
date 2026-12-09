@@ -6,7 +6,7 @@ summaries: rat and mouse, BMR 1 SD, ToxicR Laplace model averaging.
 
 import pytest
 
-from bmdx_pipe.apical_report import _classify_bmd_result
+from bmdx_pipe.apical_report import classify_bmd_result
 from bmdx_pipe.bmd_acceptance import classify, classify_from_doses, r_squared
 
 RAT_DOSES = [0, 1, 10, 50, 150, 400, 800]
@@ -48,11 +48,11 @@ def test_r_squared_on_group_means():
 
 def test_bm2_result_uses_stored_r_squared():
     bsr = {"success": "true", "rSquared": 0.5596}
-    assert _classify_bmd_result(339.98, 77.03, 1.0, 800.0, bsr) == "NVM"
+    assert classify_bmd_result(339.98, 77.03, 1.0, 800.0, bsr) == "NVM"
     bsr["rSquared"] = 0.85
-    assert _classify_bmd_result(219.18, 89.38, 1.0, 800.0, bsr) == "viable"
-    assert _classify_bmd_result(219.18, 89.38, 1.0, 800.0, {"success": None}) == "NVM"
-    assert _classify_bmd_result(None, None, 1.0, 800.0, None) == "failure"
+    assert classify_bmd_result(219.18, 89.38, 1.0, 800.0, bsr) == "viable"
+    assert classify_bmd_result(219.18, 89.38, 1.0, 800.0, {"success": None}) == "NVM"
+    assert classify_bmd_result(None, None, 1.0, 800.0, None) == "failure"
 
 
 def test_format_bmd_precision():

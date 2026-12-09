@@ -56,7 +56,7 @@ def _has_knowledge_base(dtxsid: str) -> bool:
         return False
 
 
-def _is_processed(session_dir) -> bool:
+def is_processed(session_dir) -> bool:
     """Whether the session has been Processed — its section content exists. Gated on
     the NTP cache (the first Process stage), same signal the wizard `/processed`
     route uses. Cheap glob; no content load. Gates M&M generation (its study
@@ -196,7 +196,7 @@ class WorkflowEngine:
             section_states,
             resources={
                 "knowledge_base": _has_knowledge_base(self.dtxsid),
-                "processed": _is_processed(self.store.session_dir(self.dtxsid)),
+                "processed": is_processed(self.store.session_dir(self.dtxsid)),
             },
             catalog=catalog,
             approved_elsewhere=self._approved_in_report(section_states),
@@ -293,3 +293,7 @@ class WorkflowEngine:
         order = list(CHECKS)
         blocking.sort(key=lambda b: order.index(check_of(b)))
         return {"can_publish": not blocking, "blocking": blocking}
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_is_processed = is_processed

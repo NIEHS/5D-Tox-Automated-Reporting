@@ -37,7 +37,7 @@ def summary_inputs(session_dir: Path) -> dict:
     """The keyword arguments of report_summary.build_report_summary for a
     session, read from its Process caches — the same inputs as the Abstract."""
     from document_model.view_config import study_document_facts
-    from pipeline.session_db import _latest_cache
+    from pipeline.session_db import latest_cache
     from pipeline.study_design import study_design_facts
     from rendering.render_common import derive_study_sexes
 
@@ -47,10 +47,10 @@ def summary_inputs(session_dir: Path) -> dict:
         except (OSError, ValueError):
             return {}
 
-    bmd = _latest_cache(session_dir, "bmd_summary") or {}
-    genomics = _latest_cache(session_dir, "genomics") or {}
-    methods = (_latest_cache(session_dir, "methods") or {}).get("context") or {}
-    sections = (_latest_cache(session_dir, "sections") or {}).get("sections") or []
+    bmd = latest_cache(session_dir, "bmd_summary") or {}
+    genomics = latest_cache(session_dir, "genomics") or {}
+    methods = (latest_cache(session_dir, "methods") or {}).get("context") or {}
+    sections = (latest_cache(session_dir, "sections") or {}).get("sections") or []
     integrated = _read("integrated.json")
     identity = _read("identity.json")
     stat_order = next((v.get("stat_order") for v in genomics.values()

@@ -624,7 +624,7 @@ def _abstract_genes(dtxsid: str) -> bool:
     return study_document_facts(dtxsid)["abstract_genes"]
 
 
-def _methods_key_order(dtxsid: str, view: str | None) -> list[str]:
+def methods_key_order(dtxsid: str, view: str | None) -> list[str]:
     """The Materials and Methods subsection keys in the order the study's tree
     places them."""
     from document_model.document_tree import DOCUMENT_TREE, walk_tree
@@ -881,7 +881,7 @@ def load_session_data(
         from narrative.methods_design import refresh_data_built
         data["methods"] = {"sections": refresh_data_built(
             methods_cache["sections"], methods_cache.get("context"),
-            _methods_key_order(dtxsid, view))}
+            methods_key_order(dtxsid, view))}
         # The values left out of the study's analysis ({reason: count},
         # ADR-0037): a report over several studies states each study's.
         left_out = (methods_cache.get("context") or {}).get("excluded_values")
@@ -1472,7 +1472,7 @@ def build_overleaf_bundle(
     # it into the zip.  ZIP_DEFLATED is standard PKZIP — Overleaf handles it
     # without special flags; ZIP_LZMA is smaller but some importers reject it.
     # strict runs BEFORE the zip is opened, so a gated build writes nothing.
-    files = _assemble_bundle_files(data, include_readme=include_readme, strict=strict, tree=tree)
+    files = assemble_bundle_files(data, include_readme=include_readme, strict=strict, tree=tree)
     with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for relpath, raw in files.items():
             zf.writestr(relpath, raw)
@@ -1484,7 +1484,7 @@ def build_overleaf_bundle(
 # Shared payload assembly + the expanded-directory writer (ADR-0005)
 # ---------------------------------------------------------------------------
 
-def _assemble_bundle_files(
+def assemble_bundle_files(
     data: dict, *, include_readme: bool = True, strict: bool = False,
     tree: "list | None" = None,
 ) -> "dict[str, bytes]":
@@ -1544,7 +1544,7 @@ def _assemble_bundle_files(
     return files
 
 
-def _write_files_to_dir(files: "dict[str, bytes]", out_dir: Path) -> Path:
+def write_files_to_dir(files: "dict[str, bytes]", out_dir: Path) -> Path:
     """
     Materialize an assembled payload as real files under out_dir.
 
@@ -1588,8 +1588,8 @@ def write_overleaf_dir(
 
     Returns out_dir.
     """
-    return _write_files_to_dir(
-        _assemble_bundle_files(data, include_readme=include_readme, strict=strict),
+    return write_files_to_dir(
+        assemble_bundle_files(data, include_readme=include_readme, strict=strict),
         out_dir,
     )
 
@@ -1644,8 +1644,8 @@ def sync_document(
     # Assemble once; reuse the same payload for both the files we write and the
     # fingerprint we record, so generate_latex runs exactly once.  strict runs
     # inside the assembly (before any write), so a gated sync is a no-op on disk.
-    files = _assemble_bundle_files(data, strict=strict)
-    _write_files_to_dir(files, out_dir)
+    files = assemble_bundle_files(data, strict=strict)
+    write_files_to_dir(files, out_dir)
 
     sidecar = {
         "source_session": f"sessions/{dtxsid}",
@@ -1771,3 +1771,15 @@ def _main() -> None:
 
 if __name__ == "__main__":
     _main()
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_methods_key_order = methods_key_order
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_assemble_bundle_files = assemble_bundle_files
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_write_files_to_dir = write_files_to_dir

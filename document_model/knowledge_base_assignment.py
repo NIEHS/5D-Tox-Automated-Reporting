@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 
 from document_model.document_definition import (
-    _templates_dir,
+    templates_dir,
     current_definition_name,
     report_of_member,
     study_definition_name,
@@ -53,7 +53,7 @@ def assign(dtxsid: str, name: str | None) -> dict:
     report = report_id(dtxsid)
     own = study_definition_name(report)
     definition = own or f"studies/{report}/document"
-    path = _templates_dir() / f"{definition}.yaml"
+    path = templates_dir() / f"{definition}.yaml"
     previous = load_knowledge_base(own) if own else None
     if own:
         text = path.read_text(encoding="utf-8")

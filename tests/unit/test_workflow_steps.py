@@ -481,7 +481,7 @@ def test_materialize_result_sections_no_cache_is_noop(sessions_dir):
 def _seed_cache(d, cat_signature):
     import json
 
-    # Evict any prior sections cache (mimics _save_cache) so _latest_cache is
+    # Evict any prior sections cache (mimics _save_cache) so latest_cache is
     # unambiguous regardless of mtime granularity, then write the new superset.
     for old in d.glob("_cache_sections_*.json"):
         old.unlink()
@@ -731,7 +731,7 @@ def test_i1_materialize_with_the_fake_store_never_overwrites_owned_text(monkeypa
     from tests.unit.section_store_fake import FakeSectionStore
     from safeguards.guarded import materialize_result_sections
 
-    monkeypatch.setattr(session_db, "_latest_cache", lambda sdir, unit: {"sections": [
+    monkeypatch.setattr(session_db, "latest_cache", lambda sdir, unit: {"sections": [
         {"platform": "Body Weight", "title": "Body Weight", "tables_json": {"rows": [2]},
          "narrative": [], "cat_signature": {}}]})
     prior = {"platform": "Body Weight", "title": "Body Weight", "tables_json": {"rows": [1]},
@@ -745,7 +745,7 @@ def test_i1_materialize_with_the_fake_store_never_overwrites_owned_text(monkeypa
     assert now.get("facts", []) == ([] if owned.get("user_edited") else ["protected"])
 
     # A further change keeps the marker until a person re-accepts.
-    monkeypatch.setattr(session_db, "_latest_cache", lambda sdir, unit: {"sections": [
+    monkeypatch.setattr(session_db, "latest_cache", lambda sdir, unit: {"sections": [
         {"platform": "Body Weight", "title": "Body Weight", "tables_json": {"rows": [3]},
          "narrative": [], "cat_signature": {}}]})
     materialize_result_sections("DTXSID_FK", store)

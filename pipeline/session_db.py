@@ -76,7 +76,7 @@ def _iso_now_from(integrated: dict) -> str:
     return str((integrated.get("_meta") or {}).get("integrated_at") or "")
 
 
-def _latest_cache(session_dir: Path, prefix: str) -> dict | list | None:
+def latest_cache(session_dir: Path, prefix: str) -> dict | list | None:
     """Load the newest ``_cache_<prefix>_*.json`` payload, or None if absent.
 
     Each stage writes a hash-suffixed cache; the newest by mtime is the current
@@ -464,8 +464,8 @@ def build_session_db(dtxsid: str, session_dir: str | Path, integrated: dict) -> 
     db_path = session_dir / "session.duckdb"
 
     sidecars = _load_sidecars(session_dir)
-    bmd_summary = _latest_cache(session_dir, "bmd_summary")
-    genomics = _latest_cache(session_dir, "genomics")
+    bmd_summary = latest_cache(session_dir, "bmd_summary")
+    genomics = latest_cache(session_dir, "genomics")
 
     subjects, measurements, dose_groups = _rows_subject_and_measurement(dtxsid, sidecars)
     apical_rows, endpoint_rows = _rows_apical(dtxsid, bmd_summary)
@@ -565,3 +565,7 @@ def build_session_db_if_changed(
     except OSError:
         pass  # fingerprint is an optimization; a write failure just re-builds next time
     return db
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_latest_cache = latest_cache

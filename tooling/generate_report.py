@@ -559,7 +559,7 @@ def _render_latex(dtxsid: str, chemical_name: str, casrn: str, view: str | None,
                   out: Path, *, pdf: bool, strict: bool) -> None:
     from document_model.view_config import DEFAULT_VIEW, build_view_tree
     from rendering.latex_export import (
-        _assemble_bundle_files, _write_files_to_dir, build_overleaf_bundle, load_session_data,
+        assemble_bundle_files, write_files_to_dir, build_overleaf_bundle, load_session_data,
     )
 
     view = view or DEFAULT_VIEW
@@ -572,10 +572,10 @@ def _render_latex(dtxsid: str, chemical_name: str, casrn: str, view: str | None,
     tect = os.environ.get("TECT_CMD", "tect")
     if shutil.which(tect) is None:
         raise SystemExit(f"pdf surface needs the offline LaTeX engine {tect!r} on PATH")
-    files = _assemble_bundle_files(data, strict=strict, tree=tree)
+    files = assemble_bundle_files(data, strict=strict, tree=tree)
     with tempfile.TemporaryDirectory(prefix="5dtox_compile_") as tmp:
         tmp_path = Path(tmp)
-        _write_files_to_dir(files, tmp_path)
+        write_files_to_dir(files, tmp_path)
         (tmp_path / "out").mkdir()
         proc = subprocess.run([tect, "main.tex", "--outdir", str(tmp_path / "out")],
                               cwd=tmp_path, capture_output=True, text=True)

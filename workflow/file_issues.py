@@ -353,7 +353,7 @@ def _files_say(issue: dict, names: dict[str, str]) -> str:
     return _listed(involved)
 
 
-def _platform_say(platform: str | None) -> str:
+def platform_say(platform: str | None) -> str:
     """The assay, as a person names it.
 
     The check files its findings under the coverage key — "Body Weight|tox_study",
@@ -375,7 +375,7 @@ def _bare_message(issue: dict, names: dict[str, str]) -> str:
     again around that reads as a stutter.
     """
     message = issue.get("message") or ""
-    prefixes = [issue.get("platform") or "", _platform_say(issue.get("platform"))]
+    prefixes = [issue.get("platform") or "", platform_say(issue.get("platform"))]
     prefixes += [names.get(f, f) for f in (issue.get("files_involved") or [])]
     for prefix in prefixes:
         if prefix and message.startswith(f"{prefix}: "):
@@ -469,7 +469,7 @@ def say(issue: dict, names: dict[str, str]) -> dict:
         what_to_do = None
     else:
         fields = _Fields(
-            platform=_platform_say(issue.get("platform")),
+            platform=platform_say(issue.get("platform")),
             files=_files_say(issue, names),
             message=_bare_message(issue, names),
             example=_example_say(details),
@@ -501,3 +501,7 @@ def say(issue: dict, names: dict[str, str]) -> dict:
 def counts(said: list[dict]) -> dict[str, int]:
     """How many findings are in each group."""
     return {group: sum(1 for one in said if one["group"] == group) for group in GROUPS}
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_platform_say = platform_say

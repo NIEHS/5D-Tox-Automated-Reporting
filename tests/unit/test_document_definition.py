@@ -254,10 +254,10 @@ def _title(raw, node_id):
 
 def test_a_definition_is_parsed_once_while_its_files_are_unchanged(parses):
     parsed, _settle = parses
-    first = dt._load_raw("study")
+    first = dt.load_raw("study")
     assert _title(first, "m-a") == "A of the study" and len(parsed) == 2    # study + base
     # Every loader of the template reads the same definition: no file is parsed again.
-    assert dt._load_raw("study") == first == load_definition("study")
+    assert dt.load_raw("study") == first == load_definition("study")
     assert dt.load_book_meta("study")["series"]["title"] == "Old Series"
     assert len(parsed) == 2
 

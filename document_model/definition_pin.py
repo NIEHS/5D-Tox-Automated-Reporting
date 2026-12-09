@@ -22,7 +22,7 @@ Two modes, the method profile's:
           report; re-pin to take up a revised definition.
 
 A FIXED session's definition name is ``@pinned/<id>`` (definition_name), which
-document_template._load_raw reads from the snapshot, so every loader — the
+document_template.load_raw reads from the snapshot, so every loader — the
 tree, the series facts, the phrasing — reads the pinned definition.  A
 snapshot whose content no longer matches its pin's hash fails loudly:
 pinned definitions are immutable.  What the snapshot does not hold — content
@@ -66,12 +66,12 @@ def definition_hash(raw) -> str:
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
 
 
-def _current(dtxsid: str) -> tuple[str, object]:
+def current_definition(dtxsid: str) -> tuple[str, object]:
     """(the definition the files give this study, its composed mapping)."""
     from document_model.document_definition import current_definition_name
-    from document_model.document_template import _load_raw
+    from document_model.document_template import load_raw
     name = current_definition_name(dtxsid)
-    return name, _load_raw(name)
+    return name, load_raw(name)
 
 
 def read_pin(dtxsid: str) -> dict | None:
@@ -129,7 +129,7 @@ def pin_definition(dtxsid: str, mode: str = FIXED, *, by: str = "user") -> dict:
     if mode not in MODES:
         raise DefinitionPinError(f"mode must be one of {MODES}, got {mode!r}")
     session = _session(dtxsid)
-    name, raw = _current(dtxsid)
+    name, raw = current_definition(dtxsid)
     pin = {"name": name, "hash": definition_hash(raw), "mode": mode,
            "pinned_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "pinned_by": by}
@@ -161,7 +161,7 @@ def pin_like(dtxsid: str, source: str, *, by: str = "copy") -> dict:
     if old_source and old_source.get("mode") == FIXED:
         name, raw = old_source.get("name"), load_snapshot(source)
     else:
-        name, raw = _current(source)
+        name, raw = current_definition(source)
     session = _session(dtxsid)
     pin = {"name": name, "hash": definition_hash(raw), "mode": FIXED,
            "pinned_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -196,9 +196,13 @@ def drift(dtxsid: str) -> str | None:
     if not pin or pin.get("mode") != FIXED:
         return None
     # A copy pinned like another session (pin_like) follows that session's files.
-    name, raw = _current(pin.get("like") or dtxsid)
+    name, raw = current_definition(pin.get("like") or dtxsid)
     now = definition_hash(raw)
     if (name, now) == (pin.get("name"), pin.get("hash")):
         return None
     return (f"{dtxsid} renders from its pinned definition {pin.get('name')} {pin.get('hash')}; "
             f"the files now give {name} {now} (re-pin to take it up)")
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_current = current_definition

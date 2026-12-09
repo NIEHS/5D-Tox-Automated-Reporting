@@ -130,13 +130,13 @@ def materialize_result_sections(dtxsid: str, store: PoolStore, *, policy=None) -
     `{ok, materialized, unchanged, needs_review: [{key, why, prior_version,
     version, flips}], held}`; `materialized` = the files written.
     """
-    from pipeline.session_db import _latest_cache
+    from pipeline.session_db import latest_cache
     from pipeline.session_store import bm2_slug
     from workflow import section_writes
     from workflow.reprocess import cat_signature_flips
 
     sdir = store.session_dir(dtxsid)
-    cache = _latest_cache(sdir, "sections")
+    cache = latest_cache(sdir, "sections")
     sections = cache.get("sections") if isinstance(cache, dict) else None
     result: dict = {"ok": True, "materialized": [], "unchanged": [], "needs_review": [],
                     "held": []}

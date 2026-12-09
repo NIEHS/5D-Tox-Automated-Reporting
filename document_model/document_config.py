@@ -552,7 +552,7 @@ def _validate_filter_blocks(blocks: dict) -> None:
     )
 
     # A document block is required for a valid template file; use a minimal stub
-    # (the filter loaders ignore it, but load_template/_load_raw expect a mapping).
+    # (the filter loaders ignore it, but load_template/load_raw expect a mapping).
     candidate = {"document": [], **{k: v for k, v in blocks.items() if v is not None or k == "charts"}}
     tmp_name = "_configurator_validate_filters_tmp"
     tmp_path = TEMPLATES_DIR / f"{tmp_name}.yaml"
@@ -606,8 +606,8 @@ def load_default_report_filters_yaml() -> str:
     an absent block is simply not present.  ``{}`` (an empty mapping) when the
     template declares none.
     """
-    from document_model.document_template import _load_raw
-    raw = _load_raw(ACTIVE_TEMPLATE)
+    from document_model.document_template import load_raw
+    raw = load_raw(ACTIVE_TEMPLATE)
     blocks = (
         {k: raw[k] for k in _FILTER_BLOCK_KEYS if k in raw}
         if isinstance(raw, dict) else {}
