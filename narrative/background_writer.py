@@ -42,7 +42,7 @@ from narrative.test_article import naming_rule
 # Gemini, Llama, ollama-* — is served through it, so there is one code path.
 from narrative.interpret import AnthropicEndpoint
 from narrative.citation_check import sentence_containing, summarize_issues
-from narrative.sources import format_entry
+from narrative.sources import NUMBERED_RE, format_entry
 
 # Module logger. The abstract-distillation fallback below logged through a
 # `logger` name that was never defined (NameError on the failure path);
@@ -644,8 +644,6 @@ def _parse_response(text: str) -> tuple[list[str], list[str]]:
 # lines are only used to detect renumbering/mismatch — and record anything
 # that does not resolve so the author can decide.
 
-# An inline citation bracket: "[3]", "[1, 4]", "[2-5]" / "[2–5]".
-_INLINE_CITE_RE = re.compile(r"\[(\d+(?:\s*[,\-–]\s*\d+)*)\]")
 # A single number inside a bracket (ranges are expanded separately).
 _INLINE_NUM_RE = re.compile(r"\d+")
 # A model-written reference line: optional "[", the number, optional "]"/"."/")".
@@ -766,7 +764,7 @@ def verify_background_citations(
     for para in paragraphs:
         if not isinstance(para, str):
             continue
-        for m in _INLINE_CITE_RE.finditer(para):
+        for m in NUMBERED_RE.finditer(para):
             for n in _expand_bracket(m.group(1)):
                 if str(n) in valid:
                     if n not in cited:

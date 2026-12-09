@@ -32,7 +32,7 @@ from pathlib import Path
 
 from common.session_files import read_json_or, write_json_file
 
-from narrative.sources import TOKEN_RE, token
+from narrative.sources import NUMBERED_RE, POOLED_RE, TOKEN_RE, token
 
 FILE = "citations_placed.json"
 
@@ -49,7 +49,7 @@ ROOTS = {
                  "gene_set_intro", "gene_set_summary", "gene_intro"),
 }
 
-_MARKS = re.compile(r"\[\[cite:[A-Za-z0-9_.\-]+\]\]|\[\d+(?:\s*[,\-–]\s*\d+)*\]|\[P\d+(?:\s*,\s*P\d+)*\]")
+_MARKS = re.compile("|".join(mark.pattern for mark in (TOKEN_RE, NUMBERED_RE, POOLED_RE)))
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
 _CLOSING = re.compile(r"[.!?][\"'”’)\]]*$")
 

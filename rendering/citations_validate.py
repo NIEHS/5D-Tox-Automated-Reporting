@@ -41,7 +41,8 @@ import re
 from common.session_files import read_dict_or, session_file, write_json_file
 
 from narrative.sources import (
-    RUN_RE, TOKEN_RE, format_entry, is_unknown, missing_fields, normalize_doi,
+    RUN_RE, TOKEN_RE, expand_numbers, format_entry, is_unknown, missing_fields,
+    normalize_doi,
 )
 
 RECORD_FILE = "citations_check.json"
@@ -109,11 +110,6 @@ def _around(text: str, start: int, end: int, reach: int = 2000) -> str:
 def _sentence(text: str) -> str:
     """A sentence as shown in a finding: its citation tokens out."""
     return re.sub(r"\s+([.,;:])", r"\1", " ".join(TOKEN_RE.sub("", text).split()))
-
-
-def _numbers(inner: str) -> list[int]:
-    from narrative.sources import _numbers as numbers
-    return numbers(inner)
 
 
 def _plural(n: int, one: str, many: str | None = None) -> str:
@@ -360,7 +356,7 @@ def _examine_as_printed(data, body, list_printed):
     cited: dict[int, list[str]] = {}
     runs: list[list[str]] = []
     for m in _TYPED.finditer(body):
-        ns = _numbers(m.group(1))
+        ns = expand_numbers(m.group(1))
         runs.append([str(n) for n in ns])
         for n in ns:
             cited.setdefault(n, []).append(_around(body, m.start(), m.end()))
