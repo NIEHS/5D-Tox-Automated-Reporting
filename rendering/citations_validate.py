@@ -183,13 +183,50 @@ def examine(data: dict, tree=None, *, doi_state=None, url_state=None,
 
 def _examine_tracked(data, tree, body, list_printed, numbered, generate_html,
                      doi_state, url_state, known_doi_state):
-    findings: list[dict] = []
+    """The examination of a report whose citations are records: the findings,
+    the reference entries and the shape of the citing.  The findings come in
+    the order a person settles them: what names no source, what is typed as a
+    number, a list that is not printed, each entry, what was left unnumbered,
+    and what is recorded and not listed."""
     done = numbered(data, tree)
     cites = done.get("citations") or {"order": [], "numbers": {}, "unknown": [], "not_cited": []}
     sources = done.get("sources") or {}
-    numbers = cites["numbers"]
+    where, runs = _where_cited(body)
 
-    # Where each source is cited, as printed.
+    findings = _no_source_findings(cites["unknown"], where)
+    findings += _typed_number_findings(body)
+    if cites["order"] and not list_printed:
+        findings.append(_finding(
+            ERROR, "list_not_printed",
+            f"The text cites {_plural(len(cites['order']), 'source')}, and this report's "
+            "definition prints no reference list."))
+
+    states = {"doi": doi_state, "url": url_state, "known_doi": known_doi_state}
+    references = []
+    for slug in cites["order"]:
+        entry, found = _reference_entry(slug, sources[slug], cites["numbers"][slug],
+                                        where.get(slug, []), states)
+        references.append(entry)
+        findings += found
+
+    findings += _unnumbered_findings(_plain(generate_html(done, tree=tree)),
+                                     cites["unknown"], where)
+
+    idle = list(cites["not_cited"])
+    in_text = set(TOKEN_RE.findall(json.dumps(_strings(data), ensure_ascii=False)))
+    findings += _idle_findings(idle, in_text, sources)
+
+    shape = {"citations": len(runs), "listed": len(references) if list_printed else 0,
+             "recorded": len(sources), "runs": runs,
+             "not_listed": [{**_describe(s, sources[s]),
+                             "reason": "unprinted_text" if s in in_text else "not_cited"}
+                            for s in idle]}
+    return findings, references, shape
+
+
+def _where_cited(body: str) -> tuple[dict[str, list[str]], list[list[str]]]:
+    """Where each source is cited, as printed: {slug: its citing sentences},
+    and the runs of citations in the order of the text (the slugs of each)."""
     where: dict[str, list[str]] = {}
     runs: list[list[str]] = []
     for m in RUN_RE.finditer(body):
@@ -198,8 +235,13 @@ def _examine_tracked(data, tree, body, list_printed, numbered, generate_html,
         sentence = _sentence(_around(body, m.start(), m.end()))
         for slug in slugs:
             where.setdefault(slug, []).append(sentence)
+    return where, runs
 
-    for slug in cites["unknown"]:
+
+def _no_source_findings(unknown: list[str], where: dict[str, list[str]]) -> list[dict]:
+    """A citation that names no recorded source."""
+    findings = []
+    for slug in unknown:
         named = (f"number {slug.split('-', 1)[1]}, which its writer's list does not have"
                  if is_unknown(slug) else f"“{slug}”, which is not a recorded source")
         findings.append(_finding(
@@ -207,95 +249,116 @@ def _examine_tracked(data, tree, body, list_printed, numbered, generate_html,
             f"The text cites {named}. Nothing can be listed for it; the report prints "
             "“Citation pending” in its place.",
             slug=slug, sentences=where.get(slug, [])[:_SHOWN]))
+    return findings
 
+
+def _typed_number_findings(body: str) -> list[dict]:
+    """Citations typed as a number: no record ties one to a source."""
     typed = [(m.group(0), _sentence(_around(body, m.start(), m.end())))
              for m in _TYPED.finditer(body)]
-    if typed:
+    if not typed:
+        return []
+    return [_finding(
+        ERROR, "typed_number",
+        f"{_plural(len(typed), 'citation is', 'citations are')} typed as a number "
+        f"({', '.join(dict.fromkeys(t for t, _ in typed[:_SHOWN]))}"
+        f"{', …' if len(typed) > _SHOWN else ''}). No record ties a typed number to a "
+        "source, and the numbers of the list change with what the report prints. Cite the "
+        "source by its record instead.",
+        sentences=[s for _, s in typed[:_SHOWN]])]
+
+
+def _reference_entry(slug: str, source: dict, number: int, sentences: list[str],
+                     states: dict) -> tuple[dict, list[dict]]:
+    """One entry of the reference list, and what the check finds about it:
+    what its record lacks, and whether its DOI or its address holds."""
+    entry = {"number": number, **_describe(slug, source),
+             "cited": len(sentences),
+             # every sentence, once: each is a person's to read (reference_verdicts)
+             "sentences": list(dict.fromkeys(sentences))}
+    label = f"[{number}] {str(source.get('title') or source.get('text') or slug).rstrip('.')}"
+    findings = []
+    missing = missing_fields(source)
+    if missing:
+        entry["missing"] = missing
         findings.append(_finding(
-            ERROR, "typed_number",
-            f"{_plural(len(typed), 'citation is', 'citations are')} typed as a number "
-            f"({', '.join(dict.fromkeys(t for t, _ in typed[:_SHOWN]))}"
-            f"{', …' if len(typed) > _SHOWN else ''}). No record ties a typed number to a "
-            "source, and the numbers of the list change with what the report prints. Cite the "
-            "source by its record instead.",
-            sentences=[s for _, s in typed[:_SHOWN]]))
+            ERROR, "entry_incomplete",
+            f"The entry of {label} lacks: {', '.join(missing)}.", slug=slug))
+    doi = normalize_doi(source.get("doi"))
+    url = (source.get("url") or "").strip()
+    if doi:
+        entry["doi_state"], found = _doi_findings(slug, label, doi, source, states)
+        findings += found
+    elif url:
+        entry["address_state"], found = _address_findings(slug, label, url, states["url"])
+        findings += found
+    return entry, findings
 
-    if cites["order"] and not list_printed:
-        findings.append(_finding(
-            ERROR, "list_not_printed",
-            f"The text cites {_plural(len(cites['order']), 'source')}, and this report's "
-            "definition prints no reference list."))
 
-    references = []
-    for slug in cites["order"]:
-        source = sources[slug]
-        origin = (source.get("origin") or {}).get("from") or "unknown"
-        entry = {"number": numbers[slug], **_describe(slug, source),
-                 "cited": len(where.get(slug, [])),
-                 # every sentence, once: each is a person's to read (reference_verdicts)
-                 "sentences": list(dict.fromkeys(where.get(slug, [])))}
-        label = f"[{numbers[slug]}] {str(source.get('title') or source.get('text') or slug).rstrip('.')}"
-        missing = missing_fields(source)
-        if missing:
-            entry["missing"] = missing
-            findings.append(_finding(
-                ERROR, "entry_incomplete",
-                f"The entry of {label} lacks: {', '.join(missing)}.", slug=slug))
-        doi = normalize_doi(source.get("doi"))
-        url = (source.get("url") or "").strip()
-        if doi:
-            if origin == "knowledge_base":
-                state = known_doi_state(doi) if known_doi_state else "not_checked"
-                advice = ("The DOIs of a knowledge base are checked for the knowledge base as a "
-                          "whole (tooling/citations.py kb-dois), never for the papers one study "
-                          "cites.")
-            else:
-                state = doi_state(doi) if doi_state else "not_checked"
-                advice = "The DOI system was not asked, or did not answer."
-            entry["doi_state"] = state
-            if state == "not_registered":
-                findings.append(_finding(
-                    ERROR, "doi_not_registered",
-                    f"The DOI of {label} ({doi}) is not registered with the DOI system.",
-                    slug=slug))
-            elif state != "registered":
-                findings.append(_finding(
-                    WARNING, "doi_not_checked",
-                    f"The DOI of {label} ({doi}) was not checked against the DOI system. "
-                    f"{advice}", slug=slug))
-        elif url:
-            state = url_state(url) if url_state else "not_checked"
-            entry["address_state"] = state
-            if state == "not_found":
-                findings.append(_finding(
-                    ERROR, "address_not_found",
-                    f"The address of {label} answers “not found”: {url}", slug=slug))
-            elif state in ("not_reached", "not_checked"):
-                findings.append(_finding(
-                    WARNING, "address_not_checked",
-                    f"The address of {label} could not be reached from this machine, so it "
-                    f"was not checked: {url}", slug=slug))
-            elif state == "refuses":
-                findings.append(_finding(
-                    NOTE, "address_refuses",
-                    f"The address of {label} exists and turns a program away; a person can "
-                    f"open it: {url}", slug=slug))
-        references.append(entry)
+def _doi_findings(slug: str, label: str, doi: str, source: dict,
+                  states: dict) -> tuple[str, list[dict]]:
+    """Whether the DOI is registered.  A knowledge base's paper is answered
+    from the check of the knowledge base as a whole, never asked for here."""
+    origin = (source.get("origin") or {}).get("from") or "unknown"
+    if origin == "knowledge_base":
+        state = states["known_doi"](doi) if states["known_doi"] else "not_checked"
+        advice = ("The DOIs of a knowledge base are checked for the knowledge base as a "
+                  "whole (tooling/citations.py kb-dois), never for the papers one study "
+                  "cites.")
+    else:
+        state = states["doi"](doi) if states["doi"] else "not_checked"
+        advice = "The DOI system was not asked, or did not answer."
+    if state == "not_registered":
+        return state, [_finding(
+            ERROR, "doi_not_registered",
+            f"The DOI of {label} ({doi}) is not registered with the DOI system.",
+            slug=slug)]
+    if state != "registered":
+        return state, [_finding(
+            WARNING, "doi_not_checked",
+            f"The DOI of {label} ({doi}) was not checked against the DOI system. "
+            f"{advice}", slug=slug)]
+    return state, []
 
-    # The report as it will be read: no citation may be left unnumbered.
-    final = _plain(generate_html(done, tree=tree))
+
+def _address_findings(slug: str, label: str, url: str, url_state) -> tuple[str, list[dict]]:
+    """Whether the address of a source without a DOI answers."""
+    state = url_state(url) if url_state else "not_checked"
+    if state == "not_found":
+        return state, [_finding(
+            ERROR, "address_not_found",
+            f"The address of {label} answers “not found”: {url}", slug=slug)]
+    if state in ("not_reached", "not_checked"):
+        return state, [_finding(
+            WARNING, "address_not_checked",
+            f"The address of {label} could not be reached from this machine, so it "
+            f"was not checked: {url}", slug=slug)]
+    if state == "refuses":
+        return state, [_finding(
+            NOTE, "address_refuses",
+            f"The address of {label} exists and turns a program away; a person can "
+            f"open it: {url}", slug=slug)]
+    return state, []
+
+
+def _unnumbered_findings(final: str, unknown: list[str],
+                         where: dict[str, list[str]]) -> list[dict]:
+    """The report as it will be read (``final``: its text): no citation may be
+    left as a token, and none pending but those that name no source."""
     left = len(TOKEN_RE.findall(final))
-    pending = final.count(_PENDING) - sum(len(where.get(s, [])) for s in cites["unknown"])
-    if left or pending > 0:
-        findings.append(_finding(
-            ERROR, "citation_not_numbered",
-            f"{_plural(left + max(pending, 0), 'citation')} in the printed report did not get "
-            "a number."))
+    pending = final.count(_PENDING) - sum(len(where.get(s, [])) for s in unknown)
+    if not left and pending <= 0:
+        return []
+    return [_finding(
+        ERROR, "citation_not_numbered",
+        f"{_plural(left + max(pending, 0), 'citation')} in the printed report did not get "
+        "a number.")]
 
-    # Recorded and not listed: the text that cites it is not printed here, or
-    # no text cites it at all.
-    in_text = set(TOKEN_RE.findall(json.dumps(_strings(data), ensure_ascii=False)))
-    idle = [s for s in cites["not_cited"]]
+
+def _idle_findings(idle: list[str], in_text: set[str], sources: dict) -> list[dict]:
+    """Recorded and not listed: the text that cites it is not printed here, or
+    no text cites it at all."""
+    findings = []
     unprinted = [s for s in idle if s in in_text]
     uncited = [s for s in idle if s not in in_text]
     if unprinted:
@@ -313,13 +376,7 @@ def _examine_tracked(data, tree, body, list_printed, numbered, generate_html,
             f"text, so {'it is' if len(uncited) == 1 else 'they are'} not listed. "
             f"By origin: {_by_origin(sources, uncited)}.",
             slugs=uncited))
-
-    shape = {"citations": len(runs), "listed": len(references) if list_printed else 0,
-             "recorded": len(sources), "runs": runs,
-             "not_listed": [{**_describe(s, sources[s]),
-                             "reason": "unprinted_text" if s in in_text else "not_cited"}
-                            for s in idle]}
-    return findings, references, shape
+    return findings
 
 
 def _describe(slug: str, source: dict) -> dict:
