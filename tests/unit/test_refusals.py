@@ -207,3 +207,14 @@ def test_a_registered_code_is_explained_and_a_clash_refused(monkeypatch):
     with pytest.raises(ValueError, match="not a place"):
         register({"other_x": Refusal(400, "x", "M1")})
     assert "other_x" not in r.REFUSALS
+
+
+def test_no_refusal_addresses_its_reader():
+    """A refusal is read by the study team: its words address nobody (the
+    wording rule of every team-facing text)."""
+    import re
+
+    second_person = re.compile(r"\b(you|your|yours|yourself)\b", re.IGNORECASE)
+    addressed = {code: refusal.say for code, refusal in REFUSALS.items()
+                 if second_person.search(refusal.say)}
+    assert addressed == {}

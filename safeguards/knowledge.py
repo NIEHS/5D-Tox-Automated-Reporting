@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import re
 
+from safeguards.acts import require_not_companion
 from safeguards.refusals import Refused
 
 
@@ -58,15 +59,9 @@ def require_serves_genomics(name: str) -> dict:
 def require_assignable(dtxsid: str, name: str | None) -> None:
     """Before naming ``name`` in the report's definition (None: back to the
     default): the definition is not fixed, and the knowledge base serves."""
-    import common.paths
     from document_model.definition_pin import FIXED, read_pin
     from document_model.knowledge_base_assignment import report_id
-    from rendering.published_clone import CLONE_FILE
-    from safeguards.refusals import StudyRefusal
-    if (common.paths.SESSIONS_DIR / dtxsid / CLONE_FILE).is_file():
-        raise StudyRefusal("read_only_session",
-                           f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
-                           "its knowledge base is not assigned here", 409, {"id": dtxsid})
+    require_not_companion(dtxsid, "its knowledge base is not assigned here")
     report = report_id(dtxsid)
     for session in dict.fromkeys([dtxsid, report]):
         pin = read_pin(session)
