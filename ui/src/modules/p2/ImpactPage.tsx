@@ -2,7 +2,7 @@ import { Alert, Card, Skeleton, Space, Tag, Typography } from 'antd'
 import { Link, useParams } from 'react-router'
 import type { ImpactChange, ImpactPart, ImpactSection, ImpactView } from '../../api/impact'
 import { ItemList } from '../../kit/ItemList'
-import { moduleById, moduleRoute } from '../../kit/modules'
+import { fixTarget, moduleById } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useStudyState } from '../../kit/useStudyState'
 import { StudyChoice } from '../m3'
@@ -45,8 +45,7 @@ import {
  */
 
 function ModuleLink({ fix, studyId, children }: { fix: string | null | undefined; studyId: string; children?: React.ReactNode }) {
-  const m = moduleById(fix)
-  const to = m ? moduleRoute(m.id, studyId) : undefined
+  const { module: m, to } = fixTarget(fix, studyId)
   if (!m || !to) return <>{children}</>
   return <Link to={to}>{children ?? m.title}</Link>
 }

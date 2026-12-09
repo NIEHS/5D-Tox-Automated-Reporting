@@ -3,13 +3,12 @@ import { Link } from 'react-router'
 import { type ProcessSummary, type StudyParameters } from '../../api/demoData'
 import type { ExistingStudyState } from '../../api/types'
 import { ItemList } from '../../kit/ItemList'
-import { moduleById, moduleRoute } from '../../kit/modules'
+import { fixTarget, moduleRoute } from '../../kit/modules'
 import { RUN_LABEL, RUN_NOTE, reviewWhyWords } from './words'
 
 export function NextStep({ state }: { state: ExistingStudyState }) {
   const next = state.stands.next
-  const m = moduleById(next?.fix)
-  const to = m ? moduleRoute(m.id, state.id) : undefined
+  const { module: m, to } = fixTarget(next?.fix, state.id)
   if (!next) return null
   return (
     <Typography.Text data-testid="next-step">
@@ -135,8 +134,7 @@ export function RunAct({
             ? 'Not available now: no person has chosen the analysis method (above).'
             : null
   const next = state.stands.next
-  const m = moduleById(next?.fix)
-  const to = m ? moduleRoute(m.id, state.id) : undefined
+  const { module: m, to } = fixTarget(next?.fix, state.id)
   return (
     <Space orientation="vertical" size="small" data-testid="run-act">
       <Button type="primary" size="large" disabled={why !== null} onClick={onStart}>

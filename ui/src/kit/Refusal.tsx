@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../api/errors'
 import type { ErrorBody, Noop } from '../api/types'
-import { moduleById, moduleRoute } from './modules'
+import { fixTarget } from './modules'
 
 /**
  * The refusal explainer (MODULES.md §4.2). Renders the backend's plain words
@@ -38,8 +38,7 @@ export function Refusal(props: RefusalProps) {
   }
 
   const body = bodyOf(props.error)
-  const fixModule = moduleById(body.fix)
-  const fixPath = fixModule ? moduleRoute(fixModule.id, props.studyId) : undefined
+  const { module: fixModule, to: fixPath } = fixTarget(body.fix, props.studyId)
   const details = body.details && Object.keys(body.details).length > 0 ? body.details : null
 
   return (

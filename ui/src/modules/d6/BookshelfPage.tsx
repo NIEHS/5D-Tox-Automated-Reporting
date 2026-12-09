@@ -15,7 +15,7 @@ import { requestBook } from '../../api/demoReview'
 import type { ApiError } from '../../api/errors'
 import { formatElapsed, useElapsed } from '../../kit/elapsed'
 import { ItemList } from '../../kit/ItemList'
-import { moduleById, moduleRoute } from '../../kit/modules'
+import { fixTarget, moduleRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useStudyState } from '../../kit/useStudyState'
 import { useBookshelfPage } from './queries'
@@ -67,8 +67,7 @@ function StatusTag({ status }: { status: BookStatus }) {
 
 /** A step elsewhere in the app, as a link when the app has the page. */
 function StepLink({ step, prefix }: { step: BookshelfStep; prefix?: string }) {
-  const m = moduleById(step.fix)
-  const to = m ? moduleRoute(m.id, step.study ?? undefined) : undefined
+  const { to } = fixTarget(step.fix, step.study ?? undefined)
   return (
     <Typography.Text>
       {prefix}
@@ -78,8 +77,7 @@ function StepLink({ step, prefix }: { step: BookshelfStep; prefix?: string }) {
 }
 
 function Block({ block }: { block: BookshelfBlock }) {
-  const m = moduleById(block.fix)
-  const to = m ? moduleRoute(m.id, block.study) : undefined
+  const { module: m, to } = fixTarget(block.fix, block.study)
   const about = [block.what, block.where].filter(Boolean).join(', ')
   return (
     <Space orientation="vertical" size={0}>

@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import type { Action, ExistingStudyState, Readiness } from '../api/types'
 import { ItemList } from '../kit/ItemList'
 import { PublishReadiness } from '../kit/PublishReadiness'
-import { moduleById, moduleRoute } from '../kit/modules'
+import { fixTarget, moduleById, moduleRoute } from '../kit/modules'
 import { ACTION_ORDER, ACTION_WORDS, phaseWords } from '../kit/words'
 import { nextStepOf } from './nextStep'
 
@@ -95,8 +95,7 @@ function ReadinessCard({ title, readiness, studyId, emptySay }: { title: string;
           items={readiness.items}
           rowKey={(item, i) => `${item.id}-${item.section ?? i}`}
           render={(item) => {
-            const m = moduleById(item.fix)
-            const to = m ? moduleRoute(m.id, studyId) : undefined
+            const { module: m, to } = fixTarget(item.fix, studyId)
             return (
               <Space orientation="vertical" size={0}>
                 <Space>

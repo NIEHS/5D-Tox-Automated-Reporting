@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/errors'
 import { fetchDeliverable, type Deliverable, type DeliverablesLabel, type DeliverablesView } from '../../api/preview'
 import { formatElapsed, useElapsed } from '../../kit/elapsed'
-import { moduleById, moduleRoute, studyRoute } from '../../kit/modules'
+import { fixTarget, moduleRoute, studyRoute } from '../../kit/modules'
 import { PublishReadiness } from '../../kit/PublishReadiness'
 import { Refusal } from '../../kit/Refusal'
 import { useInvalidateStudy } from '../../kit/useStudyState'
@@ -203,8 +203,7 @@ function Whose({ view }: { view: DeliverablesView }) {
           <Typography.Text strong>{WAITS_TITLE}</Typography.Text>
           <ul style={{ margin: '4px 0 0', paddingInlineStart: 20 }}>
             {view.waits.map((w) => {
-              const m = moduleById(w.fix)
-              const to = m ? moduleRoute(m.id, w.id) : undefined
+              const { module: m, to } = fixTarget(w.fix, w.id)
               return (
                 <li key={w.id}>
                   {w.say} {m && to && <Link to={to}>Go to {m.title}</Link>}

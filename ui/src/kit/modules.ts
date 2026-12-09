@@ -55,6 +55,16 @@ export function moduleRoute(id: ModuleId, studyId?: string): string | undefined 
   return `/studies/${encodeURIComponent(studyId)}/${m.slug}`
 }
 
+/**
+ * Where a served `fix` leads: the module it names, and that module's page for
+ * the study. `to` is undefined when the fix names no module, or the module
+ * needs a study and none is given.
+ */
+export function fixTarget(fix: string | null | undefined, studyId?: string): { module: ModuleInfo | undefined; to: string | undefined } {
+  const module = moduleById(fix)
+  return { module, to: module ? moduleRoute(module.id, studyId) : undefined }
+}
+
 export function studyRoute(studyId: string): string {
   return `/studies/${encodeURIComponent(studyId)}`
 }

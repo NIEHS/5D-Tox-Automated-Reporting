@@ -1,7 +1,7 @@
 import { Button, Popover, Space, Typography } from 'antd'
 import { Link } from 'react-router'
 import type { ModuleId } from '../api/types'
-import { moduleById, moduleRoute } from './modules'
+import { fixTarget } from './modules'
 
 /**
  * The "[… pending]" mark (MODULES.md §4.5): what the report will print where
@@ -24,8 +24,7 @@ export interface PendingProps {
 }
 
 export function Pending({ label, cause, fix, studyId, to: direct, toLabel }: PendingProps) {
-  const m = moduleById(fix)
-  const to = m ? moduleRoute(m.id, studyId) : undefined
+  const { module: m, to } = fixTarget(fix, studyId)
   const content = (
     <Space orientation="vertical" size={4} style={{ maxWidth: 320 }}>
       <Typography.Text>{cause}</Typography.Text>

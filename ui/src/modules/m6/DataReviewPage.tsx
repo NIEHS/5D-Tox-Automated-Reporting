@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { DataReview, LeftOutValue, ReviewAnimal, ReviewAssay } from '../../api/dataReview'
 import { ItemList } from '../../kit/ItemList'
-import { moduleById, moduleRoute } from '../../kit/modules'
+import { fixTarget, moduleById, moduleRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useStudyState } from '../../kit/useStudyState'
 import { StudyChoice } from '../m3'
@@ -251,8 +251,7 @@ export function DataReviewPage() {
   const view = read.data
   const attention = view.checklist.some((c) => c.state !== 'ok')
   const next = view.next
-  const nextModule = moduleById(next?.fix)
-  const nextTo = nextModule ? moduleRoute(nextModule.id, id) : undefined
+  const { to: nextTo } = fixTarget(next?.fix, id)
   const s = view.summary
 
   return (

@@ -2,7 +2,7 @@ import { Alert, Button, Space, Typography } from 'antd'
 import { Link } from 'react-router'
 import { type IntegrateSummary } from '../../api/demoData'
 import type { ExistingStudyState } from '../../api/types'
-import { moduleById, moduleRoute } from '../../kit/modules'
+import { fixTarget } from '../../kit/modules'
 
 export const COMBINE_LABEL = 'Combine the files into one dataset'
 
@@ -10,8 +10,7 @@ export const COMBINE_LABEL = 'Combine the files into one dataset'
 export function CombineAct({ state, onStart }: { state: ExistingStudyState; onStart: () => void }) {
   const legal = state.legal_actions.includes('INTEGRATE')
   const next = state.stands.next
-  const nextModule = moduleById(next?.fix)
-  const nextPath = nextModule ? moduleRoute(nextModule.id, state.id) : undefined
+  const { module: nextModule, to: nextPath } = fixTarget(next?.fix, state.id)
   return (
     <Space orientation="vertical" size="small" data-testid="combine-act">
       <Button type="primary" size="large" disabled={!legal} onClick={onStart}>
@@ -38,8 +37,7 @@ export function CombineAct({ state, onStart }: { state: ExistingStudyState; onSt
 
 export function RunOutcome({ summary, state }: { summary: IntegrateSummary; state: ExistingStudyState }) {
   const next = state.stands.next
-  const nextModule = moduleById(next?.fix)
-  const nextPath = nextModule ? moduleRoute(nextModule.id, state.id) : undefined
+  const { module: nextModule, to: nextPath } = fixTarget(next?.fix, state.id)
   return (
     <Alert
       type="success"

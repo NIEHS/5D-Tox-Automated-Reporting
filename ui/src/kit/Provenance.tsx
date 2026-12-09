@@ -1,7 +1,7 @@
 import { Tag, Tooltip } from 'antd'
 import { Link } from 'react-router'
 import type { ModuleId } from '../api/types'
-import { moduleById, moduleRoute } from './modules'
+import { fixTarget } from './modules'
 
 /**
  * Where a fact comes from (MODULES.md §4.5), on every fact a screen shows.
@@ -42,8 +42,7 @@ export function Provenance({ kind, detail, fix, studyId }: ProvenanceProps) {
     color: 'red',
     explain: `The application gave an origin this screen does not know ("${kind}"). Treat this value as unchecked.`,
   }
-  const m = moduleById(fix)
-  const to = m ? moduleRoute(m.id, studyId) : undefined
+  const { module: m, to } = fixTarget(fix, studyId)
   const tip = (
     <span>
       {w.explain}
