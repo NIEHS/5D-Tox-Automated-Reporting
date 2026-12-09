@@ -15,6 +15,10 @@ Three things, each a plain file:
     changing act that went through a front end: when, who, which step, what,
     and what it was about (the file, the section, the reference).
 
+Which step a request is an act of, and what its address says it is about, is
+knowledge of the routes and lives with them (web_routes.act_recording); this
+module records what it is handed.
+
 What this is NOT: protection.  A person says who they are by picking their
 name; nothing checks it.  An assignment refuses nobody: an act by someone
 else goes through and is recorded under their name.  ``standing`` derives
@@ -28,7 +32,6 @@ a step or recording an act does not put a check of the report out of date.
 from __future__ import annotations
 
 import json
-import re
 import uuid
 from pathlib import Path
 
@@ -68,24 +71,6 @@ STEPS: tuple[dict, ...] = (
      "say": "Handing the report out as Word or LaTeX, and comparing what comes back."},
 )
 STEP_KEYS = tuple(s["key"] for s in STEPS)
-
-# A changing request's path under the study, to the step it is an act of. The
-# first that matches wins.
-_STEP_OF_PATH: tuple[tuple[str, str], ...] = (
-    (r"^facts\b", "facts"),
-    (r"^pins/definition\b", "definition"),
-    (r"^pins/method\b", "method"),
-    (r"^(files|check)\b", "files"),
-    (r"^integrate\b", "dataset"),
-    (r"^process\b", "process"),
-    (r"^citations/check\b", "citations"),
-    (r"^(writing|sources|citations/placed)\b", "writing"),
-    (r"^report-details\b", "setup"),
-    (r"^references/", "references"),
-    (r"^sections/", "sections"),
-    (r"^handoff/", "release"),
-)
-
 
 class PeopleError(ValueError):
     def __init__(self, code: str, message: str):
@@ -174,35 +159,6 @@ def assign(dtxsid: str, step: str, person_id: str | None) -> dict[str, dict]:
 # ---------------------------------------------------------------------------
 # The acts
 # ---------------------------------------------------------------------------
-
-def step_of(tail: str) -> str | None:
-    """The step a changing request is an act of; ``tail``: its path after the
-    study's id."""
-    tail = tail.strip("/")
-    for pattern, step in _STEP_OF_PATH:
-        if re.search(pattern, tail):
-            return step
-    return None
-
-
-# A path parameter of a changing route, to the kind of thing it names.
-_KIND_OF_PARAM = {"name": "file", "key": "section", "slug": "reference",
-                  "placement_id": "placed citation", "run_id": "run"}
-# A text the route itself names: /writing/background, /writing/summary.
-_SECTION_OF_PATH = re.compile(r"^writing/(background|summary)\b")
-
-
-def about_of(tail: str, path_params: dict | None = None) -> list[dict]:
-    """What a changing request is about, as far as its address says: the file,
-    section or reference it names.  What the act itself says
-    (``common.actor.about``) is added to this by whoever records it."""
-    out = [{"kind": _KIND_OF_PARAM[k], "name": str(v)}
-           for k, v in (path_params or {}).items() if k in _KIND_OF_PARAM and v]
-    named = _SECTION_OF_PATH.search(tail.strip("/"))
-    if named:
-        out.append({"kind": "section", "name": named.group(1)})
-    return out
-
 
 def record_act(dtxsid: str, *, step: str | None, act: str, method: str, path: str,
                about: list[dict] | None = None) -> None:

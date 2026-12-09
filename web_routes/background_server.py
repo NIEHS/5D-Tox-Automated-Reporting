@@ -258,32 +258,19 @@ async def people_middleware(request: Request, call_next):
     study that succeeded is appended to that study's list of acts. A name
     that is not on the list is nobody. Recording never changes the answer."""
     from common import actor
+    from web_routes import act_recording
+    from workflow import people
 
     path = request.url.path
     if not path.startswith("/api/"):
         return await call_next(request)
-    from workflow import people
 
     who = people.person(request.headers.get("x-bmdx-person"), active_only=True)
     with actor.acting_as(who):
         response = await call_next(request)
         dtxsid = _dtxsid_from_path(path)
-        if (dtxsid and request.method in ("POST", "PUT", "PATCH", "DELETE")
-                and response.status_code < 400):
-            try:
-                tail = path.split(dtxsid, 1)[1]
-                if (not tail.strip("/").startswith("responsibilities")
-                        and not actor.was_nothing_done()):
-                    endpoint = getattr(request.scope.get("route"), "endpoint", None)
-                    said = ((getattr(endpoint, "__doc__", None) or "").strip().splitlines()
-                            or [f"{request.method} {tail}"])[0]
-                    # what it was about: what its address names, then what the act said
-                    about = people.about_of(tail, request.scope.get("path_params"))
-                    about += [a for a in actor.said_about() if a not in about]
-                    people.record_act(dtxsid, step=people.step_of(tail), act=said.rstrip("."),
-                                      about=about, method=request.method, path=path)
-            except Exception:  # noqa: BLE001 — the record must not break the act
-                logger.exception("people: the act on %s was not recorded", path)
+        if dtxsid:
+            act_recording.record(request, response, dtxsid)
         return response
 
 

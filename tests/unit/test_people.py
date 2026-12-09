@@ -1,10 +1,9 @@
 """People, assignments and the record of acts (workflow.people, ADR-0044)."""
 
-import json
-
 import pytest
 
 from common import actor
+from web_routes import act_recording
 from workflow import people
 
 ID = "DTXSID9000001"
@@ -72,8 +71,8 @@ def test_each_changing_request_belongs_to_a_step():
                        ("/writing/summary", "writing"), ("/sources", "writing"),
                        ("/report-details", "setup"), ("/references/verdicts", "references"),
                        ("/sections/summary/accept", "sections"), ("/handoff/handouts", "release")):
-        assert people.step_of(tail) == step, tail
-    assert people.step_of("/something-else") is None
+        assert act_recording.step_of(tail) == step, tail
+    assert act_recording.step_of("/something-else") is None
 
 
 def test_none_of_it_is_report_content(study):
@@ -110,12 +109,12 @@ def test_section_history_names_the_person_acting():
 
 
 def test_an_act_says_what_it_was_about(study):
-    assert people.about_of("/files/a.txt/remove", {"dtxsid": ID, "name": "a.txt"}) == [
+    assert act_recording.about_of("/files/a.txt/remove", {"dtxsid": ID, "name": "a.txt"}) == [
         {"kind": "file", "name": "a.txt"}]
-    assert people.about_of("/sections/summary/accept", {"key": "summary"}) == [
+    assert act_recording.about_of("/sections/summary/accept", {"key": "summary"}) == [
         {"kind": "section", "name": "summary"}]
-    assert people.about_of("/writing/background") == [{"kind": "section", "name": "background"}]
-    assert people.about_of("/process") == []
+    assert act_recording.about_of("/writing/background") == [{"kind": "section", "name": "background"}]
+    assert act_recording.about_of("/process") == []
     # what the act itself says is collected while it is done as someone
     with actor.acting_as(None):
         actor.about("reference", "smith2020")
