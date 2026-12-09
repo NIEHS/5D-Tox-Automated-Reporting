@@ -33,9 +33,10 @@ verdict on each — what a page shows.
 from __future__ import annotations
 
 import dataclasses
-import json
 import logging
 from pathlib import Path
+
+from common.session_files import read_dict_or, write_json_file
 
 from bmdx_pipe import bm2_contents
 
@@ -68,12 +69,7 @@ def own_study_numbers(fps: dict) -> list[str]:
 
 def stated(session_dir) -> dict[str, str]:
     """A person's statements: {file name: study number}."""
-    path = Path(session_dir) / FILE
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    except (OSError, ValueError):
-        return {}
-    files = doc.get("files") if isinstance(doc, dict) else None
+    files = read_dict_or(Path(session_dir) / FILE, {}).get("files")
     return {str(k): str(v) for k, v in (files or {}).items() if v}
 
 
@@ -200,6 +196,5 @@ def state(session_dir, filename: str, study_number: str | None, fps: dict) -> di
         files.pop(filename, None)
     else:
         files[filename] = study_number
-    path.write_text(json.dumps({"files": files, "recorded_at": now_iso()}, indent=2) + "\n",
-                    encoding="utf-8")
+    write_json_file(path, {"files": files, "recorded_at": now_iso()})
     return read(fp, fps, session_dir)

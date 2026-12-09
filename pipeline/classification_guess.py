@@ -37,6 +37,8 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
+from common.session_files import read_dict_or, write_json_file
+
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "classification_guesses.json"
@@ -71,16 +73,11 @@ def path_of(session_dir) -> Path:
 
 def read(session_dir) -> dict[str, dict]:
     """Every guess of this study, by file name; {} when there is none."""
-    try:
-        data = json.loads(path_of(session_dir).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return read_dict_or(path_of(session_dir), {})
 
 
 def _write(session_dir, guesses: dict[str, dict]) -> None:
-    path_of(session_dir).write_text(
-        json.dumps(guesses, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_json_file(path_of(session_dir), guesses, sort_keys=True)
 
 
 def clear(session_dir, name: str) -> bool:

@@ -35,8 +35,8 @@ blocks, and so does anything without a verdict that holds.
 from __future__ import annotations
 
 import hashlib
-import json
-from pathlib import Path
+
+from common.session_files import read_json_or, session_file, write_json_file
 
 FILE = "reference_verdicts.json"
 
@@ -74,22 +74,13 @@ def _clean(blob) -> dict:
     return out
 
 
-def _session_dir(dtxsid: str) -> Path:
-    from common.dtxsid import validate_dtxsid
-    from common.paths import SESSIONS_DIR
-    return Path(SESSIONS_DIR) / validate_dtxsid(dtxsid)
-
-
 def load(dtxsid: str) -> dict:
-    try:
-        return _clean(json.loads((_session_dir(dtxsid) / FILE).read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        return _empty()
+    """The verdicts given on a report's references; none when there is no record."""
+    return _clean(read_json_or(session_file(dtxsid, FILE)))
 
 
 def _save(dtxsid: str, verdicts: dict) -> None:
-    path = _session_dir(dtxsid) / FILE
-    path.write_text(json.dumps(verdicts, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_json_file(session_file(dtxsid, FILE), verdicts)
 
 
 def _given(kept: dict | None, holds: bool) -> dict:

@@ -39,9 +39,10 @@ No I/O beyond reading the library and a session's own file; no LLM; no network.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from pathlib import Path
+
+from common.session_files import read_json_or, write_json_file
 
 TOKEN_RE = re.compile(r"\[\[cite:([A-Za-z0-9_.\-]+)\]\]")
 # A run of tokens that belong to one bracket: "[[cite:a]][[cite:b]]", with or
@@ -231,10 +232,7 @@ def load_library(path: Path | None = None) -> dict:
 
 def load_session_sources(session_dir) -> dict:
     """The sources people added to a study, {slug: record}."""
-    try:
-        blob = json.loads((Path(session_dir) / SESSION_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    blob = read_json_or(Path(session_dir) / SESSION_FILE, {})
     return {slug: record for slug, record in (blob.get("sources") or {}).items()
             if isinstance(record, dict)}
 
@@ -243,17 +241,14 @@ def add_session_source(session_dir, record: dict, *, added_by: str, added_at: st
     """Record a source a person adds to a study; returns its slug.  A source of
     an identity the study already has is not added twice."""
     path = Path(session_dir) / SESSION_FILE
-    try:
-        blob = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        blob = {}
+    blob = read_json_or(path, {})
     sources = blob.setdefault("sources", {})
     kind = record.get("kind") or "other"
     if kind not in KINDS:
         raise ValueError(f"kind {kind!r} is not one of: {', '.join(KINDS)}")
     slug = register(sources, {**record, "kind": kind, "origin": {
         "from": "person", "added_by": added_by, "added_at": added_at}})
-    path.write_text(json.dumps(blob, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_json_file(path, blob)
     return slug
 
 

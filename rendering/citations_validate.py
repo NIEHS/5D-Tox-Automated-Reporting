@@ -37,7 +37,8 @@ import hashlib
 import html as _html
 import json
 import re
-from pathlib import Path
+
+from common.session_files import read_dict_or, session_file, write_json_file
 
 from narrative.sources import (
     RUN_RE, TOKEN_RE, format_entry, is_unknown, missing_fields, normalize_doi,
@@ -471,12 +472,6 @@ def _ranges(numbers: list[int]) -> str:
 # The act and its record
 # ---------------------------------------------------------------------------
 
-def _session_dir(dtxsid: str) -> Path:
-    from common.dtxsid import validate_dtxsid
-    from common.paths import SESSIONS_DIR
-    return Path(SESSIONS_DIR) / validate_dtxsid(dtxsid)
-
-
 def validate(dtxsid: str, *, view: str | None = None, network: bool = True,
              checked_by: str | None = None, save: bool = True, inputs=None) -> dict:
     """Check the report's citations as it is presented and (``save``) record
@@ -504,17 +499,13 @@ def validate(dtxsid: str, *, view: str | None = None, network: bool = True,
               "checked_by": checked_by, "network": bool(network),
               "content_fingerprint": fingerprint, **found}
     if save:
-        path = _session_dir(dtxsid) / RECORD_FILE
-        path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        write_json_file(session_file(dtxsid, RECORD_FILE), record)
     return record
 
 
 def read_record(dtxsid: str) -> dict | None:
-    try:
-        blob = json.loads((_session_dir(dtxsid) / RECORD_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return blob if isinstance(blob, dict) else None
+    """The record of the last check made of the report's citations, or None."""
+    return read_dict_or(session_file(dtxsid, RECORD_FILE))
 
 
 def status(dtxsid: str, record: dict | None | bool = False) -> dict:

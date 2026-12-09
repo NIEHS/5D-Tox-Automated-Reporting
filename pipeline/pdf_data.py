@@ -36,6 +36,8 @@ import logging
 import re
 from pathlib import Path
 
+from common.session_files import read_json_or
+
 from bmdx_pipe import pdf_data as _pdf
 from bmdx_pipe.pdf_data import DOCUMENT, INHALED_DOSE, SAMPLE_SHEET, TISSUE_CONCENTRATION
 
@@ -378,9 +380,8 @@ def load(session_dir, kind: str) -> dict | None:
     """What the study's PDF of this kind states ({"header", "data", …}), or
     None.  Two files of one kind are an error of the file check, and give
     nothing here."""
-    try:
-        kept = json.loads((Path(session_dir) / DATA_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    kept = read_json_or(Path(session_dir) / DATA_FILE)
+    if kept is None:
         return None
     found = [f for f in (kept.get("files") or {}).values() if f.get("kind") == kind]
     return found[0] if len(found) == 1 else None

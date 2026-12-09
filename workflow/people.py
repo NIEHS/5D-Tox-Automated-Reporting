@@ -32,6 +32,8 @@ import re
 import uuid
 from pathlib import Path
 
+from common.session_files import read_json_or, session_folder, write_json_file
+
 PEOPLE_FILE = "_people.json"
 ASSIGNMENTS_FILE = "responsibilities.json"
 ACTS_FILE = "acts.jsonl"
@@ -96,29 +98,13 @@ def _root() -> Path:
     return Path(SESSIONS_DIR)
 
 
-def _session_dir(dtxsid: str) -> Path:
-    from common.dtxsid import validate_dtxsid
-    return _root() / validate_dtxsid(dtxsid)
-
-
-def _read(path: Path, default):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return default
-
-
-def _write(path: Path, blob) -> None:
-    path.write_text(json.dumps(blob, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-
 # ---------------------------------------------------------------------------
 # The people
 # ---------------------------------------------------------------------------
 
 def people() -> list[dict]:
     """Everyone on the list, in the order they were added."""
-    blob = _read(_root() / PEOPLE_FILE, {})
+    blob = read_json_or(_root() / PEOPLE_FILE, {})
     listed = blob.get("people") if isinstance(blob, dict) else None
     return [p for p in (listed or []) if isinstance(p, dict) and p.get("id") and p.get("name")]
 
@@ -141,7 +127,7 @@ def add_person(name: str) -> dict:
         raise PeopleError("person_exists", f"{name} is already on the list.")
     new = {"id": "p" + uuid.uuid4().hex[:8], "name": name, "active": True, "added_at": now_iso()}
     _root().mkdir(parents=True, exist_ok=True)
-    _write(_root() / PEOPLE_FILE, {"people": [*listed, new]})
+    write_json_file(_root() / PEOPLE_FILE, {"people": [*listed, new]})
     return new
 
 
@@ -150,7 +136,7 @@ def set_active(person_id: str, active: bool) -> dict:
     for p in listed:
         if p["id"] == person_id:
             p["active"] = bool(active)
-            _write(_root() / PEOPLE_FILE, {"people": listed})
+            write_json_file(_root() / PEOPLE_FILE, {"people": listed})
             return p
     raise PeopleError("person_unknown", "There is no such person on the list.")
 
@@ -160,7 +146,7 @@ def set_active(person_id: str, active: bool) -> dict:
 # ---------------------------------------------------------------------------
 
 def assignments(dtxsid: str) -> dict[str, dict]:
-    blob = _read(_session_dir(dtxsid) / ASSIGNMENTS_FILE, {})
+    blob = read_json_or(session_folder(dtxsid) / ASSIGNMENTS_FILE, {})
     steps = blob.get("steps") if isinstance(blob, dict) else None
     return {k: v for k, v in (steps or {}).items() if k in STEP_KEYS and isinstance(v, dict)}
 
@@ -181,7 +167,7 @@ def assign(dtxsid: str, step: str, person_id: str | None) -> dict[str, dict]:
             raise PeopleError("person_unknown", "There is no such active person on the list.")
         held[step] = {"person": who["id"], "name": who["name"], "at": now_iso(),
                       "by": current_person()}
-    _write(_session_dir(dtxsid) / ASSIGNMENTS_FILE, {"steps": held})
+    write_json_file(session_folder(dtxsid) / ASSIGNMENTS_FILE, {"steps": held})
     return held
 
 
@@ -225,7 +211,7 @@ def record_act(dtxsid: str, *, step: str | None, act: str, method: str, path: st
     from common.actor import current_person
     from common.clock import now_iso
 
-    folder = _session_dir(dtxsid)
+    folder = session_folder(dtxsid)
     if not folder.is_dir():
         return                                    # the act removed the study, or made none
     line = {"at": now_iso(), "person": current_person(), "step": step, "act": act,
@@ -237,7 +223,7 @@ def record_act(dtxsid: str, *, step: str | None, act: str, method: str, path: st
 def acts(dtxsid: str) -> list[dict]:
     out = []
     try:
-        lines = (_session_dir(dtxsid) / ACTS_FILE).read_text(encoding="utf-8").splitlines()
+        lines = (session_folder(dtxsid) / ACTS_FILE).read_text(encoding="utf-8").splitlines()
     except OSError:
         return out
     for raw in lines:

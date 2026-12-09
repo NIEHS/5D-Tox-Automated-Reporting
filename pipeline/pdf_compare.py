@@ -47,6 +47,8 @@ import logging
 import re
 from pathlib import Path
 
+from common.session_files import read_json_or
+
 logger = logging.getLogger(__name__)
 
 RECORD_FILE = "pdf_comparison.json"
@@ -208,10 +210,7 @@ def record_concentration_comparison(session_dir, table_data: dict | None) -> dic
 
 def load(session_dir) -> dict | None:
     """The comparisons Process kept for the study, or None."""
-    try:
-        return json.loads((Path(session_dir) / RECORD_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    return read_json_or(Path(session_dir) / RECORD_FILE)
 
 
 _BASIS_SAY = {"measured": "concentration",
@@ -245,10 +244,7 @@ def status(session_dir) -> dict | None:
     from pipeline import pdf_data
 
     def read(name):
-        try:
-            return json.loads((Path(session_dir) / name).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return None
+        return read_json_or(Path(session_dir) / name)
 
     return status_of(read(pdf_data.DATA_FILE), read(RECORD_FILE))
 
