@@ -48,7 +48,7 @@ export function ChemicalCard({ lookup }: { lookup: ChemicalLookup }) {
               )}
             </Descriptions.Item>
             <Descriptions.Item label="CASRN">
-              {id.casrn ?? <Pending label="CASRN" cause="The lookup gave no CAS number. You may type it below, from a source you trust, or leave it pending." />}
+              {id.casrn ?? <Pending label="CASRN" cause="The lookup gave no CAS number. It may be typed below, from a trusted source, or left pending." />}
             </Descriptions.Item>
             <Descriptions.Item label="DTXSID">
               <Space size={6} wrap>
@@ -82,7 +82,7 @@ export function ChemicalCard({ lookup }: { lookup: ChemicalLookup }) {
           <Alert
             type="warning"
             showIcon
-            title={`${lookup.service} found a compound, but does not list ${lookup.dtxsid} for it. Check the id on the CompTox dashboard before you go on.`}
+            title={`${lookup.service} found a compound, but does not list ${lookup.dtxsid} for it. The id is to be checked on the CompTox dashboard before going on.`}
           />
         )}
         <Typography.Text type="secondary" data-testid="lookup-source">
@@ -173,7 +173,7 @@ export function ConfirmChemical({
             <Typography.Text type="secondary" data-testid="casrn-optional">
               {casrn.trim() === ''
                 ? 'Left empty, the study shows "[CASRN pending]" until the CAS number is added.'
-                : 'It will be recorded as stated by you.'}
+                : 'It will be recorded as stated by a person.'}
             </Typography.Text>
           </Space>
         </Card>

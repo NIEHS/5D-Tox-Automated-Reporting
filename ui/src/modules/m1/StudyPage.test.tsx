@@ -161,7 +161,7 @@ describe('S3 the study page', () => {
     const dialog = await screen.findByRole('dialog')
     const ask = await within(dialog).findByTestId('casrn-ask')
     // no needs_say served here: the screen's own words
-    expect(ask).toHaveTextContent('PubChem gives no CAS number for Perfluorooctanoic acid. If you have it from a source you trust')
+    expect(ask).toHaveTextContent('PubChem gives no CAS number for Perfluorooctanoic acid. If it is known from a trusted source')
     expect(ask).toHaveTextContent('Without it, the study shows "[CASRN pending]".')
     const confirm = within(dialog).getByRole('checkbox', { name: /This is the chemical studied under/ })
     const save = within(dialog).getByRole('button', { name: 'Save this identity' })

@@ -236,7 +236,7 @@ function StepConfirm({
   // never a dead end (2026-10-16, revised): the study may be created with its chemical pending
   const pendingNote = (
     <Typography.Text type="secondary">
-      If you are sure of the DTXSID, the study can be created now with its chemical's name and CAS number pending, and the
+      If the DTXSID is certain, the study can be created now with its chemical's name and CAS number pending, and the
       chemical looked up later from the study's page.
     </Typography.Text>
   )
@@ -344,7 +344,7 @@ function StepConfirm({
         ) : (
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
             {formatChanged && (
-              <Alert type="warning" showIcon title="The format this id brings changed since you looked. It is shown again below; review it." />
+              <Alert type="warning" showIcon title="The format this id brings changed since it was last shown. It is shown again below; review it." />
             )}
             {creates ? (
               <SectionsChoice

@@ -31,7 +31,7 @@ export type PendingReason = 'not_found' | 'unreachable' | 'no_name'
 function reasonSay(reason: PendingReason, dtxsid: string, service: string): string {
   switch (reason) {
     case 'not_found':
-      return `${service} does not know ${dtxsid}. A single mistyped digit gives another chemical, or none: check the DTXSID before you go on.`
+      return `${service} does not know ${dtxsid}. A single mistyped digit gives another chemical, or none: the DTXSID is to be checked before going on.`
     case 'unreachable':
       return `The chemical lookup service could not be reached, so ${dtxsid} has not been checked against it.`
     case 'no_name':
@@ -146,7 +146,7 @@ function PendingDialog({
         ) : (
           <Space orientation="vertical" size="small" style={{ width: '100%' }}>
             {formatChanged && (
-              <Alert type="warning" showIcon title="The format this id brings changed since you looked. It is shown again below; review it." />
+              <Alert type="warning" showIcon title="The format this id brings changed since it was last shown. It is shown again below; review it." />
             )}
             {c.definition ? (
               <Typography.Text data-testid="pending-basic-layout">

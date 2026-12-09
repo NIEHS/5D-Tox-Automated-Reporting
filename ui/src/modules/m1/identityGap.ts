@@ -40,7 +40,7 @@ export function identityNeed(lookup: ChemicalLookup, casrnPattern?: IdPattern): 
       // the backend's words when it serves them
       say:
         lookup.needs_say ??
-        `${svc} gives no CAS number for ${name}. If you have it from a source you trust (the CompTox dashboard, the study's own records), type it; it will be recorded as stated by you. Without it, the study shows "[CASRN pending]".`,
+        `${svc} gives no CAS number for ${name}. If it is known from a trusted source (the CompTox dashboard, the study's own records), it can be typed; it will be recorded as stated by a person. Without it, the study shows "[CASRN pending]".`,
     }
   }
   // the pattern is the backend's; when it has not loaded, the backend decides
@@ -51,7 +51,7 @@ export function identityNeed(lookup: ChemicalLookup, casrnPattern?: IdPattern): 
       lookupCasrn: casrn,
       say:
         `The CAS number ${svc} gives for ${name} (${casrn}) fails its check digit, so it is not used. ` +
-        `If you have the right one from a source you trust, type it; it will be recorded as stated by you. Without it, the study shows "[CASRN pending]".`,
+        `If the right one is known from a trusted source, it can be typed; it will be recorded as stated by a person. Without it, the study shows "[CASRN pending]".`,
     }
   }
   return { kind: 'ok' }

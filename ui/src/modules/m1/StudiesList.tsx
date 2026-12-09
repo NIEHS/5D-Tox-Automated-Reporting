@@ -11,7 +11,7 @@ import { setOnlyPartition, useOnlyPartition } from './onlyPartition'
 import { Partitions } from './Partitions'
 import { useStudies } from './queries'
 import { UNASSIGNED_KEY, buildRows, searchRows, sessionMatches, type ListRow } from './rows'
-import { KIND_COLOURS, childCount, exactTime, formatUnreadSay, kindLabel, publishedLabel, relativeTime } from './words'
+import { KIND_COLORS, childCount, exactTime, formatUnreadSay, kindLabel, publishedLabel, relativeTime } from './words'
 
 /**
  * S1 Studies list (M1 spec §3). One top-level row per chemical, in the
@@ -69,7 +69,7 @@ function SessionCell({ r, expanded }: { r: ListRow; expanded: boolean }) {
   return (
     <Space orientation="vertical" size={2}>
       <Space size={4} wrap>
-        <Tag color={KIND_COLOURS[s.kind] ?? 'red'} data-testid="kind">
+        <Tag color={KIND_COLORS[s.kind] ?? 'red'} data-testid="kind">
           {kindLabel(s, r.memberKey)}
         </Tag>
         {s.notes.length > 0 && (

@@ -16,7 +16,7 @@ import { IdentityLookup } from './IdentityLookup'
 import { NoSuchStudy } from './NoSuchStudy'
 import { STUDIES_KEY, useStudyDetail } from './queries'
 import { BookshelfLink, NextLink } from './StudiesList'
-import { KIND_COLOURS, appPath, dayOf, formatSourceSay, formatUnreadSay, identitySourceSay, kindLabel } from './words'
+import { KIND_COLORS, appPath, dayOf, formatSourceSay, formatUnreadSay, identitySourceSay, kindLabel } from './words'
 
 /**
  * S3 Study page (M1 spec §3): the study's landing page. What it is, where it
@@ -49,7 +49,7 @@ function Header({ d, stands }: { d: StudyDetail; stands: StudyRow['stands'] }) {
         <Typography.Text code copyable aria-label="Study id">
           {d.id}
         </Typography.Text>
-        <Tag color={KIND_COLOURS[d.kind] ?? 'red'} data-testid="kind">
+        <Tag color={KIND_COLORS[d.kind] ?? 'red'} data-testid="kind">
           {kindLabel(d)}
         </Tag>
         <PhaseTag phase={stands.phase} say={stands.say} />

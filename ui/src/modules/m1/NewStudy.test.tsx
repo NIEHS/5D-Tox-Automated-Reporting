@@ -560,7 +560,7 @@ describe('S2 step 3: created', () => {
       ),
     )
     await user.click(screen.getByRole('button', { name: 'Create study' }))
-    expect(await screen.findByText(/The format this id brings changed since you looked/)).toBeInTheDocument()
+    expect(await screen.findByText(/The format this id brings changed since it was last shown/)).toBeInTheDocument()
     expect(confirm).not.toBeChecked()
     expect(screen.getByRole('button', { name: 'Create study' })).toBeDisabled()
   })

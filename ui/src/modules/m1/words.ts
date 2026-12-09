@@ -46,7 +46,7 @@ export const ROLE_WORDS: Record<string, { label: string; color: string; say: str
   },
 }
 
-export const KIND_COLOURS: Record<string, string> = {
+export const KIND_COLORS: Record<string, string> = {
   study: 'blue',
   report: 'purple',
   member: 'geekblue',
@@ -126,7 +126,7 @@ export function identitySourceSay(source: IdentitySource | null | undefined): st
   }
   if (source.kind === 'stated') return 'Stated by a person, not confirmed by a lookup.'
   if (source.kind === 'pending') return "Pending: the study was created before its chemical was looked up. Look it up below."
-  return `Origin not recognised ("${source.kind}"); treat it as unchecked.`
+  return `Origin not recognized ("${source.kind}"); treat it as unchecked.`
 }
 
 /** Where the format's definition comes from. */

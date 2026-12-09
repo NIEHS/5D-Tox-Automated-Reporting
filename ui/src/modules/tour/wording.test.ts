@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { describeWording } from '../../test/wording'
 import { MODULES } from '../../kit/modules'
 import { HOW_TOPICS, howTopic } from './how'
 import { TOUR_STOPS, stopsFor } from './stops'
@@ -10,31 +11,10 @@ import { TOUR_STOPS, stopsFor } from './stops'
  * somewhere, and the stops follow the workflow's order.
  */
 
-const sources = import.meta.glob<string>('./*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })
-const SECOND_PERSON = /\b(you|your|yours|yourself)\b/i
-const BRITISH = /\b(\w*colour\w*|\w*behaviour\w*|\w*favour\w*|\w*(?:organi|summari|recogni|normali|categori|standardi|finali|visuali|utili|characteri)s(?:e|ed|es|ing|ation)\w*|analysed?|labelled|modelled|cancelled|centre|defence|licence)\b/i
-const pages = Object.entries(sources).filter(([path]) => !/\.test\.tsx?$/.test(path))
+// The glob is written out here: the bundler resolves it against this file.
+const sources = import.meta.glob('./*.{ts,tsx}', { query: '?raw', import: 'default', eager: true })
 
-describe('the wording of the tour', () => {
-  it('covers the stops and the explanations', () => {
-    const names = pages.map(([path]) => path)
-    expect(names).toEqual(expect.arrayContaining(['./stops.ts', './how.ts', './TourProvider.tsx', './HowPages.tsx']))
-  })
-
-  it.each(pages)('%s addresses nobody and is American', (_path, text) => {
-    const problems: string[] = []
-    text.split('\n').forEach((line, i) => {
-      for (const [rule, what] of [
-        [SECOND_PERSON, 'addresses the reader'],
-        [BRITISH, 'British spelling'],
-      ] as const) {
-        const m = rule.exec(line)
-        if (m) problems.push(`line ${i + 1}: ${what} (${m[0]})`)
-      }
-    })
-    expect(problems).toEqual([])
-  })
-})
+describeWording('the tour', sources, ['./stops.ts', './how.ts', './TourProvider.tsx', './HowPages.tsx'])
 
 describe('the tour’s stops and explanations hold together', () => {
   it('names each stop once, and every stop but the last links to an explanation that exists', () => {
