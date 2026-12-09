@@ -1,11 +1,9 @@
 import { Alert, Skeleton, Space, Typography } from 'antd'
-import { useState } from 'react'
 import { useParams } from 'react-router'
-import { ApiError } from '../../api/errors'
 import { chooseMethod, pinDefinition, stateSections } from '../../api/pins'
 import { sectionsChosen } from '../../kit/sectionsChosen'
 import { Refusal } from '../../kit/Refusal'
-import { useInvalidateStudy } from '../../kit/useStudyState'
+import { useAct } from '../../kit/useAct'
 import { usePins } from './queries'
 import { DEFINITION_LEDE, DEFINITION_PAGE_TITLE, LEDE, TITLE } from './words'
 import { Definition, Sections } from './DefinitionChoice'
@@ -34,9 +32,7 @@ export function DefinitionPage() {
 export function PinsPage({ part }: { part: 'method' | 'definition' }) {
   const { id = '' } = useParams()
   const pins = usePins(id)
-  const invalidate = useInvalidateStudy()
-  const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<ApiError | null>(null)
+  const { busy, error, run: act } = useAct(id)
 
   if (pins.isPending) return <Skeleton active paragraph={{ rows: 8 }} />
   if (pins.error) {
@@ -51,20 +47,6 @@ export function PinsPage({ part }: { part: 'method' | 'definition' }) {
   const view = pins.data
 
   /** One act at a time; the study is read again whether it was done or refused. */
-  async function act(key: string, perform: () => Promise<unknown>) {
-    setBusy(key)
-    setError(null)
-    try {
-      await perform()
-    } catch (err) {
-      if (!(err instanceof ApiError)) throw err
-      setError(err)
-    } finally {
-      setBusy(null)
-      void invalidate(id)
-    }
-  }
-
   return (
     <Space orientation="vertical" size="middle" style={{ display: 'flex' }}>
       <div>

@@ -1,11 +1,8 @@
 import { Alert, Button, Select, Space, Table, Tag, Typography } from 'antd'
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { ApiError } from '../../api/errors'
 import { stateAnalysesStudy, type Bm2Analyses as Held, type Bm2Analysis, type FilesView } from '../../api/files'
 import { Refusal } from '../../kit/Refusal'
-import { useInvalidateStudy } from '../../kit/useStudyState'
-import { filesKey } from './queries'
+import { useAct } from '../../kit/useAct'
 
 /**
  * What a study team's non-genomic BMDExpress project holds (2026-12-03): its
@@ -28,26 +25,12 @@ function whose(a: Bm2Analysis) {
 }
 
 export function Bm2AnalysesPanel({ name, held, view }: { name: string; held: Held; view: FilesView }) {
-  const client = useQueryClient()
-  const invalidate = useInvalidateStudy()
+  // the files are read under the study's key, so the act's re-read of the study covers them
+  const { busy: running, error, run } = useAct(view.id)
+  const busy = running !== null
   const [picked, setPicked] = useState<string | undefined>(undefined)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<ApiError | null>(null)
 
-  async function state(number: string | null) {
-    setBusy(true)
-    setError(null)
-    try {
-      await stateAnalysesStudy(view.id, name, number, view.files_token)
-    } catch (err) {
-      if (!(err instanceof ApiError)) throw err
-      setError(err)
-    } finally {
-      setBusy(false)
-      void client.invalidateQueries({ queryKey: filesKey(view.id) })
-      void invalidate(view.id)
-    }
-  }
+  const state = (number: string | null) => run('state', () => stateAnalysesStudy(view.id, name, number, view.files_token))
 
   return (
     <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid={`analyses-${name}`}>
