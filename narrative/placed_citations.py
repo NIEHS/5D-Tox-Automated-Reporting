@@ -50,8 +50,16 @@ ROOTS = {
 }
 
 _MARKS = re.compile("|".join(mark.pattern for mark in (TOKEN_RE, NUMBERED_RE, POOLED_RE)))
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
+#: Where one sentence of a paragraph ends and the next begins.
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
 _CLOSING = re.compile(r"[.!?][\"'”’)\]]*$")
+
+
+def sentences(paragraphs) -> list[str]:
+    """The sentences of a section's paragraphs, in order, each without the
+    space around it; what is not text is passed over."""
+    return [s.strip() for p in paragraphs or [] if isinstance(p, str)
+            for s in SENTENCE_END.split(p) if s.strip()]
 
 
 def plain(sentence: str) -> str:
@@ -110,7 +118,7 @@ def remove(session_dir, ident: str) -> bool:
 def _cite_in(paragraph: str, wanted: dict[str, list[dict]], applied: set[str]) -> str:
     """``paragraph`` with the token of every placement whose sentence it
     holds put at the end of that sentence."""
-    pieces = _SENTENCE_END.split(paragraph)
+    pieces = SENTENCE_END.split(paragraph)
     if not any(plain(piece) in wanted for piece in pieces):
         return paragraph
     out = []
