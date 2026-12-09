@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from ui_api import studies
+from ui_api import chemical_lookup, studies
 from safeguards.acts import require_data_session  # R6: the safeguards' guard
 from ui_api.refusals import explain
 from ui_api.studies import (
@@ -370,7 +370,7 @@ def resolver(monkeypatch):
     dict (absent: nothing found); `synonyms` maps a CID to its synonyms."""
     from narrative import chem_resolver as cr
 
-    studies._LOOKUPS.clear()
+    chemical_lookup._LOOKUPS.clear()
     answers, synonyms = {}, {}
 
     def resolve(query, query_type="auto", ctx_api_key=""):
@@ -386,7 +386,7 @@ def resolver(monkeypatch):
     monkeypatch.setattr(cr, "pubchem_synonyms", lambda cid: synonyms.get(cid, []))
     monkeypatch.delenv("CTX_API_KEY", raising=False)
     yield answers, synonyms
-    studies._LOOKUPS.clear()
+    chemical_lookup._LOOKUPS.clear()
 
 
 BPA = {"name": "Bisphenol A", "casrn": "80-05-7", "pubchem_cid": 6623,
@@ -436,7 +436,7 @@ def test_an_unreachable_service_is_said_so(monkeypatch):
 
     from narrative import chem_resolver as cr
 
-    studies._LOOKUPS.clear()
+    chemical_lookup._LOOKUPS.clear()
     monkeypatch.setattr(cr, "RATE_LIMIT", 0)
     monkeypatch.delenv("CTX_API_KEY", raising=False)
 

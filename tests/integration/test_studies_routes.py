@@ -109,9 +109,9 @@ def resolver(monkeypatch):
     """The resolver replaced: DTXSID7020182 is Bisphenol A, listed under its
     DTXSID; anything else is not found. `calls` counts the lookups."""
     from narrative import chem_resolver as cr
-    from ui_api import studies
+    from ui_api import chemical_lookup
 
-    studies._LOOKUPS.clear()
+    chemical_lookup._LOOKUPS.clear()
     calls = []
 
     def resolve(query, query_type="auto", ctx_api_key=""):
@@ -129,7 +129,7 @@ def resolver(monkeypatch):
     monkeypatch.setattr(cr, "structure_png", lambda cid, size="300x300": b"\x89PNG\r\n\x1a\nfake")
     monkeypatch.delenv("CTX_API_KEY", raising=False)
     yield calls
-    studies._LOOKUPS.clear()
+    chemical_lookup._LOOKUPS.clear()
 
 
 def _create_body(api, dtxsid=NEW, **over):
@@ -268,8 +268,8 @@ class TestLookup:
         import requests
 
         from narrative import chem_resolver as cr
-        from ui_api import studies
-        studies._LOOKUPS.clear()
+        from ui_api import chemical_lookup
+        chemical_lookup._LOOKUPS.clear()
         monkeypatch.setattr(cr, "RATE_LIMIT", 0)
         monkeypatch.delenv("CTX_API_KEY", raising=False)
         monkeypatch.setattr(cr.requests, "get",
@@ -365,8 +365,8 @@ class TestCreate:
         import requests
 
         from narrative import chem_resolver as cr
-        from ui_api import studies
-        studies._LOOKUPS.clear()
+        from ui_api import chemical_lookup
+        chemical_lookup._LOOKUPS.clear()
         monkeypatch.setattr(cr, "RATE_LIMIT", 0)
         monkeypatch.delenv("CTX_API_KEY", raising=False)
         real_get = cr.requests.get
@@ -398,7 +398,7 @@ class TestCreate:
         row = resp.json()
         assert row["identity"]["name"] == "Bisphenol A" and row["identity"]["casrn"] == "80-05-7"
         assert row["identity"]["source"]["kind"] == "lookup" and row["notes"] == []
-        studies._LOOKUPS.clear()
+        chemical_lookup._LOOKUPS.clear()
 
     def test_pending_refusals(self, store, api, resolver):
         check = api.get(f"/api/v2/studies/{NEW}/creation-check").json()
@@ -435,12 +435,12 @@ class TestCreate:
         assert err["details"]["existing_id"] == NEW and err["fix"] == "M1"
 
     def test_create_an_existing_study(self, store, api, resolver, monkeypatch):
-        from ui_api import studies
-        monkeypatch.setitem(studies._LOOKUPS, "DTXSID2", (1e18, {
+        from ui_api import chemical_lookup
+        monkeypatch.setitem(chemical_lookup._LOOKUPS, "DTXSID2", (1e18, {
             "dtxsid": "DTXSID2", "dtxsid_matched": True, "service": "PubChem",
             "looked_up_at": "2026-10-15T12:00:00Z",
             "identity": {"name": "Perfluoro", "casrn": "41997-13-1", "pubchem_cid": 1}}))
-        monkeypatch.setattr(studies.time, "monotonic", lambda: 1e18)
+        monkeypatch.setattr(chemical_lookup.time, "monotonic", lambda: 1e18)
         body = _create_body(api)
         body.update(dtxsid="DTXSID2",
                     identity={"name": "Perfluoro", "casrn": "41997-13-1", "source": {"kind": "lookup"}})

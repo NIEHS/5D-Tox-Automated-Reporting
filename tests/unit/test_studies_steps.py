@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from ui_api import studies
+from ui_api import chemical_lookup, studies
 from ui_api.study_steps import (
     create_study_step,
     delete_study_dry_run,
@@ -319,7 +319,7 @@ def test_record_identity_with_a_typed_casrn_or_none(sessions_dir, lookup):
 @pytest.fixture
 def no_cached_lookup(monkeypatch):
     """The 10-minute lookup cache, empty (and emptied again after)."""
-    monkeypatch.setattr(studies, "_LOOKUPS", {})
+    monkeypatch.setattr(chemical_lookup, "_LOOKUPS", {})
 
 
 def test_create_with_the_identity_pending(sessions_dir, lookup, no_cached_lookup):
@@ -365,19 +365,19 @@ def test_a_pending_create_keeps_the_other_refusals(sessions_dir, lookup, no_cach
 def test_a_chemical_just_found_is_confirmed_not_left_pending(sessions_dir, no_cached_lookup,
                                                              monkeypatch):
     from ui_api.refusals import explain
-    monkeypatch.setattr(studies.time, "monotonic", lambda: 1000.0)
-    studies._LOOKUPS[NEW] = (990.0, {**json.loads(json.dumps(LOOKUP))})
+    monkeypatch.setattr(chemical_lookup.time, "monotonic", lambda: 1000.0)
+    chemical_lookup._LOOKUPS[NEW] = (990.0, {**json.loads(json.dumps(LOOKUP))})
     with pytest.raises(StudyRefusal) as e:
         create_study_step(NEW, None, _seen(), confirmed=False, identity_pending=True)
     assert e.value.code == "identity_unconfirmed"
     assert "Confirm it instead" in explain(e.value)["error"]["say"]
     assert not (sessions_dir / NEW).exists()
     # A compound the service found but does not list the DTXSID for may be left pending.
-    studies._LOOKUPS[NEW][1]["dtxsid_matched"] = False
+    chemical_lookup._LOOKUPS[NEW][1]["dtxsid_matched"] = False
     create_study_step(NEW, None, _seen(), confirmed=False, identity_pending=True)
     assert (sessions_dir / NEW / "identity.json").is_file()
     # So may one looked up more than 10 minutes ago.
-    monkeypatch.setattr(studies.time, "monotonic", lambda: 1000.0 + studies._LOOKUP_TTL_S)
+    monkeypatch.setattr(chemical_lookup.time, "monotonic", lambda: 1000.0 + chemical_lookup._LOOKUP_TTL_S)
     assert studies.cached_lookup(NEW) is None
 
 
