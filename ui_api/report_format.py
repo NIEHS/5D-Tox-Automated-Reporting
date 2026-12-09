@@ -180,9 +180,9 @@ def format_brings(dtxsid: str) -> list[dict]:
     format (Q-M1-2): the book's structure, its choice of organs and endpoints,
     its deposit wording, its authored text. Read from the files there."""
     import yaml
-    from document_model.document_definition import _templates_dir
+    from document_model.document_definition import templates_dir
 
-    folder = _templates_dir() / "studies" / dtxsid
+    folder = templates_dir() / "studies" / dtxsid
     if not folder.is_dir():
         return []
     rel = f"templates/studies/{dtxsid}"
@@ -218,5 +218,5 @@ def format_hash(dtxsid: str) -> str:
     a pin records; document_model.definition_pin.definition_hash)."""
     from document_model.definition_pin import definition_hash
     from document_model.document_definition import current_definition_name
-    from document_model.document_template import _load_raw
-    return definition_hash(_load_raw(current_definition_name(dtxsid)))
+    from document_model.document_template import load_raw
+    return definition_hash(load_raw(current_definition_name(dtxsid)))

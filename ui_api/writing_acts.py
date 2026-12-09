@@ -375,10 +375,10 @@ def use_summary_run(dtxsid: str, run_id: str) -> dict:
 def _check_citations(dtxsid: str, steps: _Steps) -> dict:
     from document_model.view_config import DEFAULT_VIEW
     from rendering.citations_validate import validate
-    from rendering.preview_surface import _preview_inputs
+    from rendering.preview_surface import preview_inputs
 
     steps.start("report", "Reading the report as it is presented")
-    inputs = _preview_inputs(dtxsid, DEFAULT_VIEW)
+    inputs = preview_inputs(dtxsid, DEFAULT_VIEW)
     steps.start("citations", "Checking every citation against the recorded sources, "
                              "and every source against the DOI system or its address")
     record = validate(dtxsid, view=DEFAULT_VIEW, inputs=inputs)

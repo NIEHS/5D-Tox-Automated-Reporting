@@ -245,10 +245,10 @@ def _methods_as_printed(dtxsid: str, session: Path, cache: dict, definition_of: 
     try:
         from narrative.methods_design import refresh_data_built
         from narrative.test_article import abbreviation_of
-        from rendering.latex_export import _methods_key_order
+        from rendering.latex_export import methods_key_order
         # The abbreviation is the study's as recorded now (rendering.latex_export).
         context = {**context, "abbreviation": abbreviation_of(_json(session / "identity.json") or {})}
-        return refresh_data_built(sections, context, _methods_key_order(definition_of, None)), True
+        return refresh_data_built(sections, context, methods_key_order(definition_of, None)), True
     except Exception as exc:  # noqa: BLE001 — the recorded text stands, and the page says so
         logger.warning("Methods of %s not rebuilt from the recorded facts: %s", dtxsid, exc)
         return sections, False

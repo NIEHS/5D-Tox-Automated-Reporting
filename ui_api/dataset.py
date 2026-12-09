@@ -319,7 +319,7 @@ def _as_printed(dtxsid: str, records: list[dict]) -> list[dict]:
     """The records with how each benchmark dose prints: its class under the
     study's acceptance rules (the method the study is pinned to), as the
     tables and the benchmark dose summary class it."""
-    from bmdx_pipe.apical_report import _classify_bmd_result
+    from bmdx_pipe.apical_report import classify_bmd_result
     from pipeline.method_profile import session_method
 
     try:
@@ -333,7 +333,7 @@ def _as_printed(dtxsid: str, records: list[dict]) -> list[dict]:
             r = dict(r)
             low, high = r.pop("_range", None) or (None, None)
             best = r.pop("_best", None)
-            status = (_classify_bmd_result(r["bmd"], r["bmdl"], low, high, best, criteria)
+            status = (classify_bmd_result(r["bmd"], r["bmdl"], low, high, best, criteria)
                       if criteria is not None and low is not None else None)
             r["prints"] = status
             r["prints_say"] = _PRINTS.get(status) if status else None
@@ -581,7 +581,7 @@ def table_sources(dtxsid: str, key: str) -> dict:
     None when no rule names one).  A table the dataset holds no experiment
     for, and records the files of instead (Clinical Observations), is
     ``counted_from_files``: its rows are counts of what those files record."""
-    from pipeline.session_db import _latest_cache
+    from pipeline.session_db import latest_cache
     from tables.row_sources import row_sources
 
     session = data_session(dtxsid)
@@ -596,7 +596,7 @@ def table_sources(dtxsid: str, key: str) -> dict:
 
     # The record of how the apical benchmark doses were computed, as the last
     # Process built it (in the Methods context).
-    methods = _latest_cache(session, "methods")
+    methods = latest_cache(session, "methods")
     context = methods.get("context") if isinstance(methods, dict) else None
     record = context.get("apical_bmd_method") if isinstance(context, dict) else None
     has_bmds = _has_bmd_columns(by_sex)

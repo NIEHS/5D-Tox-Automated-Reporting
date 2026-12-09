@@ -52,9 +52,9 @@ def _book_page(dtxsid: str) -> str:
 def _node_ids(dtxsid: str, platform: str) -> list[str]:
     """The ids of the tree's tables of a platform, in the report's order."""
     from document_model.document_tree import walk_tree
-    from rendering.preview_surface import DEFAULT_VIEW, _preview_inputs
+    from rendering.preview_surface import DEFAULT_VIEW, preview_inputs
 
-    _data, tree = _preview_inputs(dtxsid, DEFAULT_VIEW)
+    _data, tree = preview_inputs(dtxsid, DEFAULT_VIEW)
     found: list[str] = []
 
     def see(node) -> None:

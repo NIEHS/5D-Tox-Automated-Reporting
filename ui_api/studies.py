@@ -304,18 +304,18 @@ def delete_verdict(dtxsid: str) -> dict:
 def _phase_and_publish(dtxsid: str, kind: str, relations: dict) -> tuple[dict, bool, str | None]:
     """(stands, processed, phase) from the derived workflow state, read through
     the read-only store."""
-    from workflow.engine import WorkflowEngine, _is_processed
+    from workflow.engine import WorkflowEngine, is_processed
     from ui_api.read_model import ReadOnlyDiskPoolStore, publish_readiness_state
 
     store = ReadOnlyDiskPoolStore()
     session = store.session_dir(dtxsid)
-    processed = _is_processed(session)
+    processed = is_processed(session)
     engine = WorkflowEngine(dtxsid, store)
     phase = engine.state().phase.value
     member_states = None
     if kind == "report":
         member_states = [{"exists": (_root() / m["id"]).is_dir(),
-                          "processed": _is_processed(_root() / m["id"])}
+                          "processed": is_processed(_root() / m["id"])}
                          for m in relations.get("members", [])]
     publish = (publish_readiness_state(engine, citations=kind not in ("member", "companion"))
                if processed else None)

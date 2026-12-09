@@ -585,7 +585,7 @@ def _coverage(report: dict | None, names: dict[str, str]) -> list[dict]:
     if not isinstance(matrix, dict):
         return []
     from pipeline.classifications import DATA_TYPES
-    from workflow.file_issues import _platform_say
+    from workflow.file_issues import platform_say
 
     out = []
     for key, slots in sorted(matrix.items()):
@@ -603,7 +603,7 @@ def _coverage(report: dict | None, names: dict[str, str]) -> list[dict]:
                                    "from it, which the file check does.")
         else:
             level, say = "block", "Nothing of this assay would be combined."
-        out.append({"key": key, "assay": _platform_say(key),
+        out.append({"key": key, "assay": platform_say(key),
                     "data_type": data_type,
                     "data_type_say": DATA_TYPES.get(data_type, data_type),
                     "workbook": workbook, "tables": tables, "bm2": bm2,

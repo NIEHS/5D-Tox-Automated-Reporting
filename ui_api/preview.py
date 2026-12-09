@@ -393,8 +393,8 @@ def _latex_pdf(report: str) -> bytes:
 
     from document_model.document_tree import rendering_tree
     from document_model.view_config import DEFAULT_VIEW
-    from rendering.latex_export import _assemble_bundle_files, _write_files_to_dir
-    from rendering.preview_surface import _preview_inputs
+    from rendering.latex_export import assemble_bundle_files, write_files_to_dir
+    from rendering.preview_surface import preview_inputs
 
     def failed(why: str, log: str = "") -> StudyRefusal:
         return StudyRefusal("latex_failed", f"LaTeX failed for {report}: {why}", 503,
@@ -402,12 +402,12 @@ def _latex_pdf(report: str) -> bytes:
 
     if shutil.which(TECT_CMD) is None:
         raise failed(f"the engine {TECT_CMD} is not installed")
-    data, tree = _preview_inputs(report, DEFAULT_VIEW)
+    data, tree = preview_inputs(report, DEFAULT_VIEW)
     with rendering_tree(tree):          # cross-references number from the report's tree
-        files = _assemble_bundle_files(data, include_readme=False, strict=False, tree=tree)
+        files = assemble_bundle_files(data, include_readme=False, strict=False, tree=tree)
     with tempfile.TemporaryDirectory(prefix="d3_latex_") as tmp:
         folder = Path(tmp)
-        _write_files_to_dir(files, folder)
+        write_files_to_dir(files, folder)
         (folder / "out").mkdir()
         try:
             proc = subprocess.run([TECT_CMD, "main.tex", "--outdir", "out"], cwd=str(folder),

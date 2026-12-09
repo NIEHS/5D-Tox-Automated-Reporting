@@ -478,12 +478,12 @@ def _latex_project(dtxsid: str) -> bytes:
 
     def build() -> bytes:
         from document_model.document_tree import rendering_tree
-        from rendering.latex_export import _assemble_bundle_files
-        from rendering.preview_surface import DEFAULT_VIEW, _preview_inputs
+        from rendering.latex_export import assemble_bundle_files
+        from rendering.preview_surface import DEFAULT_VIEW, preview_inputs
 
-        data, tree = _preview_inputs(dtxsid, DEFAULT_VIEW)
+        data, tree = preview_inputs(dtxsid, DEFAULT_VIEW)
         with rendering_tree(tree):
-            files = _assemble_bundle_files(data, tree=tree)
+            files = assemble_bundle_files(data, tree=tree)
         out = io.BytesIO()
         with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for path, raw in files.items():

@@ -134,7 +134,7 @@ def _related(row: dict) -> list[dict]:
 def _next_for_no_book(row: dict) -> list[dict]:
     """Where the report comes from, for a session that has none yet: Process,
     on the study itself or on each study of a report that is not processed."""
-    from workflow.engine import _is_processed
+    from workflow.engine import is_processed
     from ui_api.studies import session_folder
 
     kind = row["kind"]
@@ -145,7 +145,7 @@ def _next_for_no_book(row: dict) -> list[dict]:
             if not folder.is_dir():
                 out.append({"say": f"The {m['key']} study, {m['id']}, does not exist.",
                             "fix": "M1", "study": None})
-            elif not _is_processed(folder):
+            elif not is_processed(folder):
                 out.append({"say": f"Process the {m['key']} study, {m['id']}",
                             "fix": "P1", "study": m["id"]})
         return out

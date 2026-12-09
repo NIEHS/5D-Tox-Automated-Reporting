@@ -53,8 +53,8 @@ def coverage_choices(dtxsid: str) -> dict:
     # the shared formats repeat their sections over however many studies there are.
     several = False
     try:
-        from document_model.definition_pin import _current
-        name, raw = _current(dtxsid)
+        from document_model.definition_pin import current_definition
+        name, raw = current_definition(dtxsid)
         several = str(name).startswith("studies/") and _repeats_per_study(raw)
     except Exception as exc:  # noqa: BLE001 — the format card reports an unreadable definition
         logger.warning("%s: the definition could not be read for its coverage: %s", dtxsid, exc)

@@ -189,8 +189,8 @@ def test_a_published_chemical_brings_its_book_format_and_files(sessions_dir):
 
 
 def test_every_era_has_a_declared_title():
-    from document_model.document_definition import ERA_TITLES, _templates_dir
-    eras = {f"eras/{p.stem}" for p in (_templates_dir() / "eras").glob("*.yaml")}
+    from document_model.document_definition import ERA_TITLES, templates_dir
+    eras = {f"eras/{p.stem}" for p in (templates_dir() / "eras").glob("*.yaml")}
     assert eras == set(ERA_TITLES)
 
 

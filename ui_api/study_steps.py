@@ -794,8 +794,8 @@ def _dry_run(dtxsid: str, folder: Path) -> dict:
         keeps.append({"what": "output",
                       "say": f"The deliverables already written to output/{dtxsid}/ "
                              f"({n_out} file" + ("" if n_out == 1 else "s") + ")"})
-    from document_model.document_definition import _templates_dir
-    if (_templates_dir() / "studies" / dtxsid).is_dir():
+    from document_model.document_definition import templates_dir
+    if (templates_dir() / "studies" / dtxsid).is_dir():
         pub = published_record(report_of(dtxsid)[0])
         whose = f"{pub['report']}'s study definition" if pub else "The study definition"
         keeps.append({"what": "study_definition",

@@ -395,7 +395,6 @@ def save_facts(dtxsid: str, given: dict | None) -> dict:
     finished side of a demonstration pair, while a study facts workbook among
     the files is the statement, and when anything filled in is wrong
     (``study_facts_invalid``, each problem in words)."""
-    from pipeline import study_details
     from pipeline.study_facts import LABELS, allowed_values
     from safeguards import guarded
     from safeguards.refusals import Refused

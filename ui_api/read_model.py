@@ -703,7 +703,7 @@ def members_state(dtxsid: str, store: PoolStore) -> list[dict] | None:
     None for a single-study session."""
     from common.dtxsid import is_valid_dtxsid
     from rendering.report_compose import member_sessions
-    from workflow.engine import WorkflowEngine, _is_processed
+    from workflow.engine import WorkflowEngine, is_processed
 
     members = member_sessions(dtxsid)
     if not members:
@@ -717,7 +717,7 @@ def members_state(dtxsid: str, store: PoolStore) -> list[dict] | None:
             engine = WorkflowEngine(member_id, store)
             entry["exists"] = True
             entry["phase"] = engine.state().phase.value
-            entry["processed"] = _is_processed(store.session_dir(member_id))
+            entry["processed"] = is_processed(store.session_dir(member_id))
             entry["readiness"] = {
                 "publish": publish_readiness_state(engine, citations=False)}
         out.append(entry)
@@ -749,7 +749,7 @@ def study_state(dtxsid: str, store: PoolStore | None = None) -> dict:
     answers for that store's side effects.
     """
     from common.dtxsid import validate_dtxsid
-    from workflow.engine import WorkflowEngine, _is_processed
+    from workflow.engine import WorkflowEngine, is_processed
     from ui_api.studies import process_waits_on, stands
 
     validate_dtxsid(dtxsid)
@@ -774,7 +774,7 @@ def study_state(dtxsid: str, store: PoolStore | None = None) -> dict:
         "legal_actions": sorted(a.value for a in wf.legal_actions),
         "identity": _identity(session),
         "pins": {"method": method_pin_state(dtxsid, session), "definition": definition},
-        "processed": _is_processed(session),
+        "processed": is_processed(session),
         "sections": sections_state(dtxsid, engine, store, session, catalog, tree),
         "readiness": {"publish": publish_readiness_state(
             engine, citations=kind["kind"] not in ("member", "companion"))},

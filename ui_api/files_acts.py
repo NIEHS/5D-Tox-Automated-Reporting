@@ -562,9 +562,9 @@ def reset_dry_run(dtxsid: str) -> dict:
         "deleted_say": ("The data files are DELETED, not kept: unlike removing one "
                         "file, starting over does not put them anywhere. A person "
                         "with no other copy of them cannot get them back."),
-        "kept_say": (f"Kept: what people stated about this study (its chemical, its "
-                     f"design, its pinned choices), the Background, the history of "
-                     f"every written section"
+        "kept_say": ("Kept: what people stated about this study (its chemical, its "
+                     "design, its pinned choices), the Background, the history of "
+                     "every written section"
                      + (f", and {_count(said['kept_removed'], 'file')} removed earlier."
                         if said["kept_removed"] else ".")),
         "sections_say": (f"{_count(len(sections), 'written section')} built from the "
