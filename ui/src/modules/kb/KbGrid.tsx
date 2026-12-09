@@ -7,6 +7,7 @@ import { GRID_ALL, GRID_LEVELS, GRID_NONE, GRID_ROWS, GRID_SCALE, GRID_SORTED, G
 import { here, kbRoute } from './helpers'
 import { Labeled } from './KbPapers'
 import { useKbGrid } from './queries'
+import { count as number } from '../../kit/format'
 
 /**
  * Two kinds of value read out of the papers, side by side (genes by organs,
@@ -32,7 +33,6 @@ function shade(n: number, max: number): { background: string; color: string } | 
   return { background: RAMP[i]!, color: i <= DARK_INK_UNTIL ? '#0b0b0b' : '#ffffff' }
 }
 
-const number = (n: number) => n.toLocaleString('en-US')
 const papers = (n: number) => `${number(n)} ${n === 1 ? 'paper' : 'papers'}`
 
 export function KbGridTab({ view, active }: { view: KbOverview; active: boolean }) {

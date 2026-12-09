@@ -1,4 +1,5 @@
 import type { PartRecorded, RecordKind, WrittenBy } from '../../api/demoWriting'
+import { plural } from '../../kit/format'
 
 /**
  * The words of the Written sections page. These translate what the backend
@@ -138,6 +139,3 @@ export function studyLabel(key: string | null | undefined): string {
   return key ? `${capital(key)} study` : 'This study'
 }
 
-export function plural(n: number, one: string, many: string): string {
-  return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
-}

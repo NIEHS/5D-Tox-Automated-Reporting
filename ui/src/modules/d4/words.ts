@@ -1,4 +1,5 @@
 import type { HandoutKind } from '../../api/handoff'
+import { formatWhen } from '../../kit/format'
 
 /** The Word and Overleaf page's own words; everything about a report is the backend's. */
 
@@ -43,8 +44,7 @@ export const OP_WORDS = { changed: 'Changed', removed: 'Removed', added: 'Added'
 
 /** When a hand-out was made, as a person reads it. */
 export function whenWords(at: string | null): string {
-  const t = at ? Date.parse(at) : Number.NaN
-  return Number.isNaN(t) ? 'at a time not recorded' : new Date(t).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  return formatWhen(at, { locale: 'en-US', absent: 'at a time not recorded', unreadable: 'at a time not recorded' })
 }
 
 export function sizeWords(bytes: number | null): string | null {

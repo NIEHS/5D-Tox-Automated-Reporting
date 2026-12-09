@@ -1,4 +1,5 @@
 import type { Given, ReferenceToValidate } from '../../api/references'
+import { formatWhen } from '../../kit/format'
 
 /** The page's own words. What the backend says of the report is shown as it comes. */
 
@@ -42,9 +43,7 @@ export function progressOf(r: ReferenceToValidate): { label: string; color: stri
 }
 
 export function whenWords(at: string | null | undefined): string {
-  if (!at) return ''
-  const d = new Date(at)
-  return Number.isNaN(d.getTime()) ? at : d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  return formatWhen(at, { locale: 'en-US' })
 }
 
 /** Where a source came from, which decides what stands behind it. */

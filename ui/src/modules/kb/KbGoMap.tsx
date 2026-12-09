@@ -29,6 +29,7 @@ import {
 import { here, kbRoute } from './helpers'
 import { Labeled } from './KbPapers'
 import { useKbGoMap, useKbGoTerm, useKbValue } from './queries'
+import { count as number } from '../../kit/format'
 
 /**
  * The GO terms of a knowledge base as a map: one dot per term, placed where
@@ -57,7 +58,6 @@ function shade(n: number, max: number): string {
   return RAMP[Math.min(RAMP.length - 1, Math.floor(Math.sqrt(n / max) * RAMP.length))]!
 }
 
-const number = (n: number) => n.toLocaleString('en-US')
 
 export function KbGoMapTab({ view, active }: { view: KbOverview; active: boolean }) {
   const read = useKbGoMap(view.name, active)

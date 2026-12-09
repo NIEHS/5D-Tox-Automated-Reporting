@@ -1,4 +1,5 @@
 import type { SectionEvent } from '../../api/demoReview'
+import { formatWhen } from '../../kit/format'
 
 /**
  * The words of the review page. They translate what the backend serves and
@@ -114,7 +115,5 @@ export function actorWords(actor: string | null | undefined): string {
 
 /** A recorded time in the reader's own date and time format; the text as recorded when it is not a time. */
 export function whenWords(ts: string | null | undefined): string {
-  if (!ts) return 'time not recorded'
-  const t = Date.parse(ts)
-  return Number.isNaN(t) ? ts : new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  return formatWhen(ts, { absent: 'time not recorded' })
 }

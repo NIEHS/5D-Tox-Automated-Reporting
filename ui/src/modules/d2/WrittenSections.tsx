@@ -19,10 +19,10 @@ import {
   WAIT_SUMMARY_TITLE,
   WRITE_BACKGROUND,
   WRITE_SUMMARY,
-  plural,
   recordedTags,
   studyLabel,
 } from './words'
+import { plural } from '../../kit/format'
 
 /**
  * The written parts of a report or a study, each marked built from the data

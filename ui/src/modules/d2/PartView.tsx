@@ -28,7 +28,8 @@ import { PlaceCitation } from './PlaceCitation'
 import { ReferenceList } from './Citations'
 import { Outside, RecordTag, RecordedText, WrittenByTags } from './marks'
 import { useWritingPart } from './queries'
-import { MODEL_NOT_RECORDED, NOT_WRITTEN_YET, NO_MODEL, SHOW_TEXT, TAKE_RUN, TAKE_RUN_ELSEWHERE, plural } from './words'
+import { MODEL_NOT_RECORDED, NOT_WRITTEN_YET, NO_MODEL, SHOW_TEXT, TAKE_RUN, TAKE_RUN_ELSEWHERE } from './words'
+import { plural } from '../../kit/format'
 
 /**
  * One written part: its text beside how it was written. Everything shown is

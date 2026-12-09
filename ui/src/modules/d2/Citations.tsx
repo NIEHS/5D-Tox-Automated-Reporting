@@ -39,9 +39,9 @@ import {
   WAIT_CITATIONS_TITLE,
   WRITERS_TITLE,
   checkOutcome,
-  plural,
   studyLabel,
 } from './words'
+import { count, plural } from '../../kit/format'
 
 /**
  * How citations work. The check of the report as it is presented (an act
@@ -115,7 +115,7 @@ function Printed({ printed, onCheck }: { printed: PrintedCheck; onCheck: () => v
         {counts && (
           <Typography.Text data-testid="printed-counts">
             The printed report cites {plural(counts.cited_sources, 'source', 'sources')} in {plural(counts.citations, 'place', 'places')} and
-            lists {counts.listed.toLocaleString('en-US')}. {plural(counts.recorded_sources, 'source is', 'sources are')} recorded for it.
+            lists {count(counts.listed)}. {plural(counts.recorded_sources, 'source is', 'sources are')} recorded for it.
           </Typography.Text>
         )}
         {printed.findings.length > 0 && (

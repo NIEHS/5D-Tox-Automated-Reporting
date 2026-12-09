@@ -2,6 +2,7 @@ import { Tooltip, Typography } from 'antd'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { NUMBERS } from './browseWords'
+import { count as number } from '../../kit/format'
 
 /**
  * The charts of the knowledge base pages: plain bars, drawn in the page.
@@ -16,7 +17,6 @@ const SERIES = ['#2a78d6', '#eb6834'] as const
 const AXIS = '#e3e3e0'
 const BAR = 14
 
-const number = (n: number) => n.toLocaleString('en-US')
 
 export interface BarRow {
   key: string

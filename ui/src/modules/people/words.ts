@@ -1,3 +1,5 @@
+import { formatWhen } from '../../kit/format'
+
 /** The pages' own words. What the backend says is shown as it comes. */
 
 export const WORKING_AS = 'Working as'
@@ -26,9 +28,7 @@ export const PICK_FIRST = 'No name is picked at the top of the page: what is don
 export const ADD_PEOPLE_FIRST = 'Nobody is on the list yet. People are added on the People page.'
 
 export function whenWords(at: string | null | undefined): string {
-  if (!at) return ''
-  const d = new Date(at)
-  return Number.isNaN(d.getTime()) ? at : d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  return formatWhen(at, { locale: 'en-US' })
 }
 
 export const ASK_TITLE = 'Who is working?'
