@@ -27,12 +27,12 @@ one whose synthetic-null files are gone loses the result that came from them.
 from __future__ import annotations
 
 import dataclasses
-import json
 import logging
 import tempfile
 from pathlib import Path
 
 from bmdx_pipe.file_integrator import EFDR_NULL
+from common.session_files import read_dict_or
 from pipeline.file_kinds import fp_get, named_files
 
 logger = logging.getLogger(__name__)
@@ -69,12 +69,10 @@ def study_species(dtxsid: str, session_dir) -> str | None:
                 return key
     except Exception as exc:  # noqa: BLE001 — the species is then read from the statement
         logger.warning("%s: its report could not be read: %s", dtxsid, exc)
-    try:
-        stated = json.loads((Path(session_dir) / "study_design.json").read_text(encoding="utf-8"))
-        species = (stated.get("fields") or {}).get("species")
-        return str(species).strip().lower() or None if species else None
-    except (OSError, ValueError, AttributeError):
-        return None
+    stated = read_dict_or(Path(session_dir) / "study_design.json", {})
+    fields = stated.get("fields")
+    species = fields.get("species") if isinstance(fields, dict) else None
+    return (str(species).strip().lower() or None) if species else None
 
 
 def check(fps: dict, dtxsid: str, session_dir) -> list[dict]:
