@@ -154,8 +154,8 @@ REFUSALS: dict[str, Refusal] = {
         "say what failed; if the cause isn't clear, tell the maintainer."), "process"),
     "server_setup_failed": Refusal(500, (
         "A program the server needs could not run (Java or the BMDExpress tools). "
-        "This is a problem with the server's setup, not with your study, and "
-        "nothing you change in the study will fix it. Tell the maintainer."), None),
+        "This is a problem with the server's setup, not with the study, and "
+        "no change to the study will fix it. It is for the maintainer."), None),
     # ── sections, approval and the guards ────────────────────────────────────
     "section_not_found": Refusal(404, (
         "There is no saved section “{key}”, so there is nothing to {act}. Methods, "
@@ -164,10 +164,10 @@ REFUSALS: dict[str, Refusal] = {
         "once Process has run."), "sections"),
     "section_key_missing": Refusal(400, (
         "The request didn't say which section it is about. This is a fault in the "
-        "interface, not in your study; tell the maintainer."), None),
+        "interface, not in the study; it is for the maintainer."), None),
     "release_reason_required": Refusal(409, (
-        "Reopening an approved section needs a reason. Say why you are reopening "
-        "it; the reason is kept in the section's history."), "sections"),
+        "Reopening an approved section needs a reason: why it is being reopened. "
+        "The reason is kept in the section's history."), "sections"),
     "stale_content": Refusal(409, (
         "This section was written before the study's data changed, so it can't be "
         "marked final or published. Have it brought up to date with the current "
@@ -177,7 +177,7 @@ REFUSALS: dict[str, Refusal] = {
         "The details say which rule refused it."), "sections"),
     # ── owned content (C2): the section write gate and the section steps ─────
     "section_owned": Refusal(409, (
-        "This section has been approved, or you chose to keep it, so it can't be "
+        "This section has been approved, or a person chose to keep it, so it can't be "
         "replaced automatically. To replace it, reopen it and say why."), "sections"),
     "section_key_invalid": Refusal(400, (
         "There is no section by that name in this report."), "sections"),
@@ -243,7 +243,7 @@ REFUSALS: dict[str, Refusal] = {
     "method_not_chosen": Refusal(409, (
         "Choose the analysis method (the method profile) this study is reported under "
         "before processing. Every statistic, benchmark dose and the Methods text depend "
-        "on it, so it is never chosen for you."), "method_and_document"),
+        "on it, so it is never chosen automatically."), "method_and_document"),
     # ── the data policy ──────────────────────────────────────────────────────
     "llm_egress_blocked": Refusal(503, (
         "The language model this needs is not one the study's data may be sent to "
@@ -385,8 +385,8 @@ REFUSALS: dict[str, Refusal] = {
         "Nothing was changed. Tell the maintainer: the file must be repaired or "
         "restored before work on this study can go on."), None),
     "bad_request": Refusal(422, (
-        "The request was malformed. This is a fault in the interface, not in your "
-        "study; tell the maintainer."), None),
+        "The request was malformed. This is a fault in the interface, not in the "
+        "study; it is for the maintainer."), None),
     "unexpected": Refusal(500, (
         "The application hit an error it has no explanation for. Tell the "
         "maintainer, with the details below."), None),
@@ -644,7 +644,7 @@ class MethodNotChosen(StepError):
                 f"under before processing. The one it has now ({pin.get('name')}) was set "
                 "automatically, not chosen by a person, so it must be confirmed or changed. "
                 "Every statistic, benchmark dose and the Methods text depend on it, so it "
-                "is never chosen for you.")
+                "is never chosen automatically.")
         super().__init__(
             f"PROCESS refused for {dtxsid}: no method profile has been chosen "
             f"(method_profile.json is {how}). Pin one, then process.", status_code=409)
