@@ -32,6 +32,8 @@ The acts (create, fill the identity, delete) are in ui_api.study_steps.
 
 from __future__ import annotations
 
+from common.clock import iso_z, now_z
+
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -240,7 +242,7 @@ def last_changed(session: Path) -> str | None:
             newest = max(newest, p.stat().st_mtime)
     if not newest:
         return None
-    return datetime.fromtimestamp(newest, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return iso_z(datetime.fromtimestamp(newest, timezone.utc))
 
 
 def running_since(dtxsid: str) -> str | None:
@@ -471,7 +473,7 @@ def list_studies() -> dict:
     published.sort(key=lambda r: ((r["identity"]["name"] or "").lower(), r["id"]))
     return {"chemicals": chemicals, "unassigned": unassigned,
             "orphaned": orphaned, "published": published, "partitions": set_apart,
-            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+            "generated_at": now_z()}
 
 
 # ---------------------------------------------------------------------------

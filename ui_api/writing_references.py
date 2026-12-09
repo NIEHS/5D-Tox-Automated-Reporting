@@ -36,6 +36,7 @@ import logging
 import re
 from pathlib import Path
 
+from narrative.placed_citations import sentences as sentences_of
 from ui_api.sessions import existing_session
 from ui_api.writing import (
     _json, _kind, _latest, citation_check_of_background, interpretation_title,
@@ -204,13 +205,7 @@ RECORDED_SAY = ("The sources recorded with the written parts, whether or not the
                 "paper the statements the knowledge base extracted from it. They carry no "
                 "numbers: the report's numbers follow from what it prints, at the check.")
 
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
 _POOLED = re.compile(r"\[(P\d+(?:\s*,\s*P\d+)*)\]")
-
-
-def _sentences(paragraphs) -> list[str]:
-    return [s.strip() for p in paragraphs or [] if isinstance(p, str)
-            for s in _SENTENCE_END.split(p) if s.strip()]
 
 
 def _blank(dtxsid: str, study: str | None) -> dict:
@@ -271,7 +266,7 @@ def _background_recorded(dtxsid: str, session: Path) -> list[dict]:
     lines = [l for l in section.get("references") or [] if isinstance(l, str)]
     records = section.get("sources") if isinstance(section.get("sources"), list) else []
     citing: dict[int, list[str]] = {}
-    for sentence in _sentences(section.get("paragraphs")):
+    for sentence in sentences_of(section.get("paragraphs")):
         for run in NUMBERED_RE.findall(sentence):
             for n in expand_numbers(run):
                 if sentence not in citing.setdefault(n, []):
@@ -307,7 +302,7 @@ def _papers_recorded(dtxsid: str, session: Path, study: str | None,
             continue
         cache = interpretation_of(session, organ, sex) or {}
         kb = cache.get("knowledge_base") if isinstance(cache.get("knowledge_base"), dict) else {}
-        sentences = _sentences(_paragraphs(cache.get("gene_set_narrative"))
+        sentences = sentences_of(_paragraphs(cache.get("gene_set_narrative"))
                                + _paragraphs(cache.get("gene_narrative")))
         citing: dict[str, list[str]] = {}
         for sentence in sentences:
@@ -382,7 +377,7 @@ def _token_entries(dtxsid: str, session: Path, part: str, part_title: str | None
 
     citable = _citable(session)
     citing: dict[str, list[str]] = {}
-    for sentence in _sentences(_texts(text)):
+    for sentence in sentences_of(_texts(text)):
         for slug in TOKEN_RE.findall(sentence):
             if sentence not in citing.setdefault(slug, []):
                 citing[slug].append(sentence)
@@ -491,7 +486,7 @@ def placing(dtxsid: str, session: Path, part: str, answer: dict, placed: list[di
         "sources": [{"slug": e["slug"], "label": (e["entry"] or e["title"] or e["slug"])[:200],
                      "kind": e["kind"]}
                     for e in sources["entries"] if e["kind"] in ("boilerplate", "person_source")],
-        "sentences": _sentences(_texts(answer.get("text"))),
+        "sentences": sentences_of(_texts(answer.get("text"))),
         "placed": [{"id": p["id"], "slug": p["slug"], "sentence": p.get("sentence"),
                     "source": ((by_slug.get(p["slug"]) or {}).get("entry")
                                or (by_slug.get(p["slug"]) or {}).get("title") or p["slug"]),

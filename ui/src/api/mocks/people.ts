@@ -11,10 +11,10 @@ import { refusal } from './respond'
  * (ui_api.people).
  */
 
-const STEPS: Pick<Step, 'key' | 'kind' | 'title' | 'say'>[] = [
-  { key: 'facts', kind: 'build', title: 'State the study facts', say: 'The species, the design, the dosing and the details the Methods print.' },
-  { key: 'process', kind: 'build', title: 'Run the analysis', say: 'Process: the statistics, the benchmark doses, the tables and the draft text.' },
-  { key: 'sections', kind: 'approve', title: 'Approve the sections', say: 'Reading each section and approving it, reopening it, or bringing back a version.' },
+const STEPS: Pick<Step, 'key' | 'kind' | 'title' | 'say' | 'page'>[] = [
+  { key: 'facts', kind: 'build', page: 'facts', title: 'State the study facts', say: 'The species, the design, the dosing and the details the Methods print.' },
+  { key: 'process', kind: 'build', page: 'process', title: 'Run the analysis', say: 'Process: the statistics, the benchmark doses, the tables and the draft text.' },
+  { key: 'sections', kind: 'approve', page: 'review', title: 'Approve the sections', say: 'Reading each section and approving it, reopening it, or bringing back a version.' },
 ]
 /** The person every test works as unless it says otherwise (src/test/setup.ts). */
 export const TEST_PERSON: Person = { id: 'p0', name: 'Test Person', active: true }

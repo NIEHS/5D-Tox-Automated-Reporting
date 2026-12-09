@@ -47,6 +47,8 @@ export interface Step {
   kind: 'build' | 'approve'
   title: string
   say: string
+  /** the study page the step is done on (its slug), null when it has none */
+  page: string | null
   assigned: { id: string; name: string; active: boolean; at?: string | null } | null
   acts: number
   last: Act | null

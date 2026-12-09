@@ -63,3 +63,12 @@ def test_a_step_is_assigned_and_an_act_is_recorded_under_whoever_did_it(client, 
 
     assert client.put(f"/api/v2/studies/{ID}/responsibilities/writing",
                       json={"person": None}).json()["say"] == "The step is assigned to nobody."
+
+
+def test_every_step_names_the_page_it_is_done_on():
+    """The line under a page's header shows the steps of that page: which page
+    a step is done on is served, not kept by the front end."""
+    from ui_api.people import PAGE_OF_STEP
+    from workflow.people import STEP_KEYS
+
+    assert set(PAGE_OF_STEP) == set(STEP_KEYS)

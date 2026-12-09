@@ -15,9 +15,10 @@ browser tab; it does not cover a command line run beside the server.
 
 from __future__ import annotations
 
+from common.clock import now_z
+
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
 
 _lock = threading.Lock()
 _runs: dict[str, dict] = {}
@@ -42,7 +43,7 @@ def running(dtxsid: str, what: str, *also: str):
     from ui_api.studies import StudyRefusal
 
     ids = (dtxsid, *also)
-    started = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    started = now_z()
     with _lock:
         for i in ids:
             busy = _runs.get(i)

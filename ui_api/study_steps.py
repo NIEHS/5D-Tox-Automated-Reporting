@@ -12,6 +12,8 @@ ui_api.refusals.
 
 from __future__ import annotations
 
+from common.clock import now_z
+
 import logging
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -92,13 +94,9 @@ def _confirmed_identity(dtxsid: str, identity: dict | None, confirmed: bool,
             "pubchem_cid": seen["pubchem_cid"],
             "identity_source": {"kind": "lookup", "service": found["service"],
                                 "looked_up_at": found["looked_up_at"],
-                                "confirmed_at": _now_z(),
+                                "confirmed_at": now_z(),
                                 "dtxsid_matched": found["dtxsid_matched"],
                                 "casrn_from": casrn_from}}
-
-
-def _now_z() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _pending_identity(dtxsid: str, identity: dict | None) -> dict:
@@ -130,7 +128,7 @@ def _pending_identity(dtxsid: str, identity: dict | None) -> dict:
                        "Confirm it instead of leaving its identity pending.")
         raise refusal
     return {"dtxsid": dtxsid,
-            "identity_source": {"kind": "pending", "pending_since": _now_z()}}
+            "identity_source": {"kind": "pending", "pending_since": now_z()}}
 
 
 def _member_studies(dtxsid: str, covers) -> dict[str, str]:

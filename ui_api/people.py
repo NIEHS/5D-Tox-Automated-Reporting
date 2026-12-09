@@ -59,6 +59,16 @@ def set_active(person_id: str, active: bool) -> dict:
                     "recorded under their name.")}
 
 
+#: The page of a study each step is done on (the page's address under the
+#: study).  The checking of the citations is done on the written sections'
+#: page, beside the text.
+PAGE_OF_STEP = {
+    "facts": "facts", "definition": "definition", "files": "files", "dataset": "dataset",
+    "method": "pins", "process": "process", "writing": "writing", "citations": "writing",
+    "references": "references", "setup": "setup", "sections": "review", "release": "handoff",
+}
+
+
 def _step_say(step: dict) -> str:
     who, last = step["assigned"], step["last"]
     if not who and not last:
@@ -81,7 +91,8 @@ def responsibilities(dtxsid: str) -> dict:
 
     existing_session(dtxsid)
     found = people.standing(dtxsid)
-    steps = [{**s, "state_say": _step_say(s)} for s in found["steps"]]
+    steps = [{**s, "page": PAGE_OF_STEP.get(s["key"]), "state_say": _step_say(s)}
+             for s in found["steps"]]
     open_steps = len(found["unassigned"])
     return {"id": dtxsid, "enabled": True, "what_say": WHAT_SAY, "identity_say": IDENTITY_SAY,
             "say": ("Every step is assigned." if not open_steps else

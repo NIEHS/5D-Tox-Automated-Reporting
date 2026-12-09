@@ -8,9 +8,10 @@ here. Re-exported by ``ui_api.studies``.
 
 from __future__ import annotations
 
+from common.clock import now_z
+
 import threading
 import time
-from datetime import datetime, timezone
 
 from safeguards.refusals import StudyRefusal
 from ui_api.session_relations import require_study_id
@@ -23,10 +24,6 @@ from ui_api.session_relations import require_study_id
 _LOOKUP_TTL_S = 600
 _LOOKUPS: dict[str, tuple[float, dict]] = {}
 _LOOKUP_LOCK = threading.Lock()
-
-
-def _now_z() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def lookup_chemical(dtxsid: str, *, fresh: bool = False) -> dict:
@@ -81,7 +78,7 @@ def lookup_chemical(dtxsid: str, *, fresh: bool = False) -> dict:
         "say_source": f"Looked up in {service} just now."
                       + ("" if ctx else " The CompTox (CTX) lookup is not set up on this server."),
         "structure_url": f"/api/v2/chemicals/{dtxsid}/structure.png",
-        "looked_up_at": _now_z(),
+        "looked_up_at": now_z(),
         # What the person is asked for: the CAS number, when the service gives
         # none. An ask, not a block (decided 2026-10-16, revised).
         "needs": [] if found.casrn else ["casrn"],

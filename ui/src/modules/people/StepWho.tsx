@@ -7,25 +7,10 @@ import { NOBODY_IN_PARTICULAR, aboutWords, whenWords } from './words'
 
 /**
  * On a step's page: who the step is assigned to, who worked on it last, and
- * its history (ADR-0044). The steps a page stands for are `PAGE_STEPS`;
- * everything shown is the backend's
+ * its history (ADR-0044). Which steps a page is the place of is the
+ * backend's (`Step.page`), as is everything shown
  * (GET /api/v2/studies/{id}/responsibilities, shared with "Who does what").
  */
-
-/** The workflow steps each page of a study is the place of. */
-const PAGE_STEPS: Record<string, string[]> = {
-  facts: ['facts'],
-  definition: ['definition'],
-  files: ['files'],
-  dataset: ['dataset'],
-  pins: ['method'],
-  process: ['process'],
-  writing: ['writing', 'citations'],
-  references: ['references'],
-  setup: ['setup'],
-  review: ['sections'],
-  handoff: ['release'],
-}
 
 function History({ acts }: { acts: Act[] }) {
   return (
@@ -69,10 +54,9 @@ function OneStep({ step, acts, several, to }: { step: Step; acts: Act[]; several
 }
 
 export function StepWho({ studyId, page }: { studyId: string; page: string | undefined }) {
-  const keys = page ? PAGE_STEPS[page] : undefined
-  const read = useResponsibilities(keys ? studyId : undefined)
-  if (!keys || !read.data) return null
-  const steps = read.data.steps.filter((s) => keys.includes(s.key))
+  const read = useResponsibilities(page ? studyId : undefined)
+  if (!page || !read.data) return null
+  const steps = read.data.steps.filter((s) => s.page === page)
   if (steps.length === 0) return null
   return (
     <Space orientation="vertical" size={2} style={{ width: '100%', marginBottom: 12 }} data-testid="step-who">
