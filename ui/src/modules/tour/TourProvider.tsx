@@ -1,11 +1,13 @@
-import { Alert, Button, Modal, Select, Space, Tag, Tour, Typography } from 'antd'
+import { Modal, Select, Space, Tour, Typography } from 'antd'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useHref, useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import type { StudyRow } from '../../api/types'
 import { useStudies } from '../m1/queries'
-import { howTopic } from './how'
-import { stopsFor, type TourStop } from './stops'
+import { stopsFor } from './stops'
 import { TourContext, WAIT_FOR_CONTROL, studyOfPath } from './tourContext'
+import { StopBody } from './StopBody'
+import { sideOf } from './digression'
+import { find } from './findControl'
 
 /**
  * The tour: in workflow order, one control at a time is highlighted and
@@ -14,20 +16,6 @@ import { TourContext, WAIT_FOR_CONTROL, studyOfPath } from './tourContext'
  * be absent, and the page's menu entry is pointed at instead. The tour only
  * looks: it presses nothing.
  */
-
-function visible(el: Element | null): el is HTMLElement {
-  if (!(el instanceof HTMLElement)) return false
-  // jsdom lays nothing out: every element is taken as visible there
-  return el.offsetParent !== null || navigator.userAgent.includes('jsdom')
-}
-
-function find(selectors: string[]): HTMLElement | null {
-  for (const selector of selectors) {
-    const el = document.querySelector(selector)
-    if (visible(el)) return el
-  }
-  return null
-}
 
 /** The studies a tour can walk through: not a published book's content. */
 function candidates(rows: StudyRow[]): StudyRow[] {
@@ -42,92 +30,6 @@ const DOCKED = `
 [data-tour-marked] { outline: 3px solid #722ed1; outline-offset: 4px; }
 .tour-docked .ant-tour-description { max-height: calc(100vh - 240px); overflow-y: auto; }
 `
-
-/** Where a stop stands in its digression: its place, the digression's length, and the stop after it. */
-interface Side {
-  name: string
-  n: number
-  of: number
-  after: number | null
-}
-
-function sideOf(stops: readonly TourStop[], i: number): Side | null {
-  const name = stops[i]?.digression
-  if (!name) return null
-  let first = i
-  while (first > 0 && stops[first - 1]?.digression === name) first -= 1
-  let last = i
-  while (last + 1 < stops.length && stops[last + 1]?.digression === name) last += 1
-  return { name, n: i - first + 1, of: last - first + 1, after: last + 1 < stops.length ? last + 1 : null }
-}
-
-function StopBody({
-  stop,
-  missing,
-  report,
-  side,
-  onSkip,
-}: {
-  stop: TourStop
-  missing: boolean
-  report?: string | null
-  side?: Side | null
-  onSkip?: (to: number) => void
-}) {
-  const base = useHref('/how')
-  return (
-    <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid={`tour-stop-${stop.id}`}>
-      {side && (
-        <Space wrap size="small" data-testid="tour-digression">
-          <Tag color="purple" style={{ margin: 0 }}>
-            A digression: {side.name}, {side.n} of {side.of}
-          </Tag>
-          {side.after !== null && onSkip && (
-            <Button type="link" size="small" style={{ padding: 0 }} onClick={() => onSkip(side.after as number)} data-testid="tour-skip-digression">
-              Skip the digression
-            </Button>
-          )}
-        </Space>
-      )}
-      {stop.text.map((p) => (
-        <Typography.Paragraph key={p} style={{ margin: 0 }}>
-          {p}
-        </Typography.Paragraph>
-      ))}
-      {report && (
-        <Typography.Text type="secondary" data-testid="tour-of-report">
-          This page is the report’s, {report}: a report over several studies is reviewed, checked and presented as one.
-        </Typography.Text>
-      )}
-      {missing && (
-        <Alert
-          type="info"
-          showIcon
-          data-testid="tour-control-absent"
-          title="The control this stop describes is not on the page for this study as it stands."
-          description={stop.whenMissing}
-        />
-      )}
-      {stop.topics.length > 0 && (
-        <div>
-          <Typography.Text strong>How the software does this</Typography.Text>
-          <ul style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>
-            {stop.topics.map((slug) => {
-              const topic = howTopic(slug)
-              return topic ? (
-                <li key={slug}>
-                  <a href={`${base}/${slug}`} target="_blank" rel="noopener noreferrer">
-                    {topic.title}
-                  </a>
-                </li>
-              ) : null
-            })}
-          </ul>
-        </div>
-      )}
-    </Space>
-  )
-}
 
 export function TourProvider({ children }: { children: ReactNode }) {
   const location = useLocation()
