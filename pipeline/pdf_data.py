@@ -500,7 +500,6 @@ def _day_0_weights(session_dir) -> tuple[dict | None, str | None]:
     """({exposure group: {selection: mean body weight, kg}}, None) from the
     study's body weights — each set's mean taken to ``_MEAN_DECIMALS`` of the
     recorded unit — or (None, why not)."""
-    import json as _json
 
     from tables.table_builder_common import find_sidecar_paths
 
@@ -511,7 +510,7 @@ def _day_0_weights(session_dir) -> tuple[dict | None, str | None]:
         return None, ("the study has animals of both sexes, and the document states one "
                       "dose for a group")
     try:
-        sidecar = _json.loads(Path(next(iter(paths.values()))).read_text(encoding="utf-8"))
+        sidecar = json.loads(Path(next(iter(paths.values()))).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None, "the study's body weights could not be read"
     to_kg = _TO_KG.get(str((sidecar.get("units") or {}).get("Body Weight") or "").strip().lower())
@@ -618,11 +617,12 @@ def inhaled_dose_for(dtxsid: str, session_dir) -> dict | None:
     unit = inhaled_dose_unit(session_dir)
     if not doses or not unit:
         return None
+    # The doses the check computed stand in for the document's only when they
+    # are of this species and of exactly the document's groups.
     computed = (load(session_dir, INHALED_DOSE) or {}).get("computed") or {}
-    if computed.get("species") == species and computed.get("doses"):
-        own = {float(g): v for g, v in computed["doses"].items()}
-        if set(own) == set(doses):
-            return {"unit": unit, "doses": own, "species": species, "computed": True,
-                    "printed": inhaled_dose(session_dir, species, printed=True) or {}}
-    return {"unit": unit, "doses": doses, "species": species, "computed": False,
+    own = ({float(g): v for g, v in computed["doses"].items()}
+           if computed.get("species") == species and computed.get("doses") else {})
+    use_own = bool(own) and set(own) == set(doses)
+    return {"unit": unit, "doses": own if use_own else doses, "species": species,
+            "computed": use_own,
             "printed": inhaled_dose(session_dir, species, printed=True) or {}}

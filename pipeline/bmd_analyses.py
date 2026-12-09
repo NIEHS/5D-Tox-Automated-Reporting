@@ -80,21 +80,22 @@ def read(fp, fps: dict, session_dir) -> dict:
     found = [dict(a) for a in fp_get(fp, "bm2_analyses") or []]
     numbers = bm2_contents.study_numbers(found)
     said = stated(session_dir).get(fp_get(fp, "filename"))
-    own = [n for n in own_study_numbers(fps) if n in numbers]
+    own_numbers = own_study_numbers(fps)
+    own = [n for n in own_numbers if n in numbers]
     if said in numbers:
         chosen, basis = said, "stated"
     elif len(own) == 1:
         chosen, basis = own[0], "workbooks"
-    elif len(numbers) == 1 and not own_study_numbers(fps):
-        chosen, basis = None, None           # one study's, and nothing says it is this one
     else:
+        # Not settled.  That includes a project of one study when no workbook
+        # records a study number: nothing says that study is this one.
         chosen, basis = None, None
     for a in found:
         a["belongs"] = (a.get("study_number") == chosen) if chosen else None
     mine = [a for a in found if a["belongs"]]
     return {"numbers": numbers, "kinds": bm2_contents.kinds(mine if chosen else found),
             "chosen": chosen, "basis": basis, "analyses": found, "choices": numbers,
-            "own_numbers": own_study_numbers(fps)}
+            "own_numbers": own_numbers}
 
 
 def _count(n: int, one: str, many: str) -> str:
