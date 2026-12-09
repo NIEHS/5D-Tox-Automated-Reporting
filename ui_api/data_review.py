@@ -34,6 +34,7 @@ import logging
 from pathlib import Path
 
 from safeguards.refusals import StudyRefusal
+from ui_api.sessions import data_session
 
 logger = logging.getLogger(__name__)
 
@@ -55,11 +56,6 @@ def _read(path: Path):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-
-
-def _session(dtxsid: str) -> Path:
-    from ui_api.dataset import _session as data_session
-    return data_session(dtxsid)   # refuses a malformed id, an absent study, a report
 
 
 def _dose_key(value) -> str:
@@ -290,7 +286,7 @@ def data_review(dtxsid: str) -> dict:
     from ui_api.dataset import _left_out
     from ui_api.read_model import study_state
 
-    session = _session(dtxsid)
+    session = data_session(dtxsid)
     state = study_state(dtxsid)
     report = _read(session / "animal_report.json")
     report = report if isinstance(report, dict) else None

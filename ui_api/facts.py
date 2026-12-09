@@ -27,6 +27,7 @@ from pathlib import Path
 
 from safeguards.refusals import Refusal, register
 from ui_api.dataset import _fingerprints, _read
+from ui_api.sessions import existing_folder
 from ui_api.studies import StudyRefusal
 
 #: The refusals of this page's own making; the rest are the shared catalog's.
@@ -64,11 +65,6 @@ _STATED_BY = {
     "duration_days": ("studyDuration",), "dosing_days": ("dosingDays",),
     "dosing_schedule": ("dosingSchedule",), "dose_unit": ("doseUnit",),
 }
-
-
-def _session(dtxsid: str) -> Path:
-    from ui_api.files import _session as files_session
-    return files_session(dtxsid)
 
 
 def _stated(session: Path) -> tuple[dict, str | None, bool]:
@@ -238,7 +234,7 @@ def facts_view(dtxsid: str) -> dict:
     from pipeline.study_parameters import PARAMETERS
     from ui_api.read_model import study_state
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     state = study_state(dtxsid)
     kind = state.get("kind")
     if kind in ("companion", "report"):
@@ -378,7 +374,7 @@ def facts_workbook(dtxsid: str) -> tuple[bytes, str]:
     from pipeline import study_facts
     from ui_api.read_model import study_state
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     if study_state(dtxsid).get("kind") in ("companion", "report"):
         raise StudyRefusal("report_has_no_data", f"{dtxsid} states no facts of its own",
                            409, {"id": dtxsid})
@@ -408,7 +404,7 @@ def save_facts(dtxsid: str, given: dict | None) -> dict:
     from workflow.steps import facts_workbook_among_files
     from workflow.store import DiskPoolStore
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     if study_state(dtxsid).get("kind") in ("companion", "report"):
         raise StudyRefusal("report_has_no_data", f"{dtxsid} states no facts of its own",
                            409, {"id": dtxsid})
@@ -425,7 +421,7 @@ def save_facts(dtxsid: str, given: dict | None) -> dict:
     given = given if isinstance(given, dict) else {}
     fields = given.get("fields") if isinstance(given.get("fields"), dict) else {}
     details = given.get("details") if isinstance(given.get("details"), dict) else {}
-    before = (_stated(_session(dtxsid))[0], _stated_details(_session(dtxsid)))
+    before = (_stated(existing_folder(dtxsid))[0], _stated_details(existing_folder(dtxsid)))
     # The strain's supplier designation, when the request says (absent: left
     # as it is): one the published reports print for the strain in force.
     designation, designated = None, "designation" in given
@@ -440,7 +436,7 @@ def save_facts(dtxsid: str, given: dict | None) -> dict:
                         f"reports print for {strain or 'no strain'}.")
             raise StudyRefusal("study_facts_invalid", problems, 422,
                                {"problems": problems, "items": [problems]})
-        was = _designation(_session(dtxsid)) or ""
+        was = _designation(existing_folder(dtxsid)) or ""
     try:
         out = guarded.state_study_facts(dtxsid, fields, details, store)
     except Refused as bad:

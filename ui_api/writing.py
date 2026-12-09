@@ -42,6 +42,7 @@ import json
 import logging
 from pathlib import Path
 
+from ui_api.sessions import existing_session
 from ui_api.studies import StudyRefusal
 
 logger = logging.getLogger(__name__)
@@ -77,14 +78,6 @@ def _latest(session: Path, unit: str) -> dict | None:
     from pipeline.session_store import latest_session_cache
     data = _json(latest_session_cache(session, f"_cache_{unit}_*.json"))
     return data if isinstance(data, dict) else None
-
-
-def session_of(dtxsid: str) -> Path:
-    """The session's folder; ``study_not_found`` when there is none."""
-    from ui_api.studies import session_exists, session_folder
-    if not session_exists(dtxsid):
-        raise StudyRefusal("study_not_found", f"no session {dtxsid}", 404, {"id": dtxsid})
-    return session_folder(dtxsid)
 
 
 def runs_of(session: Path, section: str, limit: int = 20) -> list[dict]:
@@ -386,7 +379,7 @@ def _result_groups(dtxsid: str) -> list[dict]:
     from document_model.view_config import build_view_tree
     from rendering.report_data_overlays import load_group_narratives
 
-    worded = load_group_narratives(session_of(dtxsid))
+    worded = load_group_narratives(existing_session(dtxsid))
     if not worded:
         return []
     try:
@@ -751,7 +744,7 @@ def writing_overview(dtxsid: str) -> dict:
     the report for the Background. A study on its own: all of them."""
     from ui_api.writing_acts import act_verdicts
 
-    session = session_of(dtxsid)
+    session = existing_session(dtxsid)
     kind = _kind(dtxsid)
     titles = _titles(dtxsid)
     from ui_api.writing_references import CHECK_SAYS
@@ -782,7 +775,7 @@ def writing_part(dtxsid: str, part: str) -> dict:
     """One written part in full, read from the session that holds it (a
     report for its Background, a study for the rest).
     ``writing_part_not_found`` when the session has no such part."""
-    session = session_of(dtxsid)
+    session = existing_session(dtxsid)
     kind = _kind(dtxsid)
     titles = _titles(dtxsid)
     is_report, is_member = kind["kind"] == "report", kind["kind"] == "member"

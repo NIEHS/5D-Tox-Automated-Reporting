@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 
 from safeguards.refusals import Refusal, StudyRefusal, register
+from ui_api.sessions import existing_folder
 
 logger = logging.getLogger(__name__)
 
@@ -31,11 +32,6 @@ PIN_REFUSALS: dict[str, Refusal] = {
         "methods listed on the page."), "method_and_document"),
 }
 register(PIN_REFUSALS)
-
-
-def _session(dtxsid: str):
-    from ui_api.files import _session as files_session
-    return files_session(dtxsid)
 
 
 def _differences(n: int | None) -> str | None:
@@ -211,7 +207,7 @@ def pins_view(dtxsid: str) -> dict:
     """Everything the Method and report definition page shows."""
     from ui_api.read_model import study_state
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     state = study_state(dtxsid)
     kind = state.get("kind")
     definition = _definition(dtxsid, state)
@@ -266,7 +262,7 @@ def choose_method(dtxsid: str, name: str | None) -> dict:
     from pipeline import method_profile as mp
     from safeguards import guarded
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     name = (name or "").strip()
     known = {p["name"] for p in mp.list_profiles()} | {NEWEST}
     if name not in known:
@@ -290,7 +286,7 @@ def definition_workbook(dtxsid: str) -> tuple[bytes, str]:
     from pipeline import report_definition_file as rdf
     from ui_api.read_model import study_state
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     state = study_state(dtxsid)
     if state.get("kind") == "companion":
         raise StudyRefusal("read_only_session", f"{dtxsid} is published content", 409,
@@ -311,7 +307,7 @@ def state_sections(dtxsid: str, sections) -> dict:
     (safeguards.guarded.state_report_definition)."""
     from safeguards import guarded
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     before = pins_view(dtxsid)["definition"]["sections"]
     was = [s["id"] for g in before["groups"] for s in g["sections"] if s["chosen"]]
     statement = guarded.state_report_definition(dtxsid, sections)
@@ -328,7 +324,7 @@ def pin_definition(dtxsid: str, mode: str | None) -> dict:
     """A person's choice of how the study follows its report definition."""
     from safeguards import guarded
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     guarded.pin_definition(dtxsid, (mode or "").strip())
     view = pins_view(dtxsid)
     return {"id": dtxsid, "mode": view["definition"]["mode"],

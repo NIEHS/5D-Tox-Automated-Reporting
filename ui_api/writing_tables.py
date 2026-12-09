@@ -22,6 +22,7 @@ import html as _html
 import logging
 
 from safeguards.refusals import Refusal, StudyRefusal, register
+from ui_api.sessions import existing_session
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +72,9 @@ def table_as_printed(dtxsid: str, key: str) -> dict:
     from lxml import html as lxml_html
 
     from rendering.jats_generator import table_wrap_id
-    from ui_api.writing import _sections, session_of
+    from ui_api.writing import _sections
 
-    session_of(dtxsid)
+    existing_session(dtxsid)
     section = _sections(dtxsid).get(key) if key.startswith("bm2_") else None
     if not isinstance(section, dict):
         raise StudyRefusal("results_table_not_found", f"{dtxsid} has no table {key}", 404,

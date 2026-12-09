@@ -10,8 +10,8 @@ the front end and is always true).
 
 from __future__ import annotations
 
+from ui_api.sessions import existing_session
 from ui_api.studies import StudyRefusal
-from ui_api.writing import session_of
 
 WHAT_SAY = ("Each step of building and approving the report can be assigned to a person. An "
             "assignment says who is expected to do the step; it stops nobody. Whoever does a "
@@ -79,7 +79,7 @@ def responsibilities(dtxsid: str) -> dict:
     from common.actor import current_person
     from workflow import people
 
-    session_of(dtxsid)
+    existing_session(dtxsid)
     found = people.standing(dtxsid)
     steps = [{**s, "state_say": _step_say(s)} for s in found["steps"]]
     open_steps = len(found["unassigned"])
@@ -95,7 +95,7 @@ def assign(dtxsid: str, step: str, person_id: str | None) -> dict:
     """Assign a step of the study or report to a person, or to nobody."""
     from workflow import people
 
-    session_of(dtxsid)
+    existing_session(dtxsid)
     try:
         held = people.assign(dtxsid, step, person_id)
     except people.PeopleError as error:

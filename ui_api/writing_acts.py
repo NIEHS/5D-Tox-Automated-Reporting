@@ -39,8 +39,9 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from ui_api.sessions import existing_session
 from ui_api.studies import StudyRefusal
-from ui_api.writing import _json, _kind, runs_of, session_of
+from ui_api.writing import _json, _kind, runs_of
 
 logger = logging.getLogger(__name__)
 
@@ -234,7 +235,7 @@ def _write_background(dtxsid: str, steps: _Steps) -> dict:
     from safeguards.sources import require_references, require_sources
     from workflow.store import DiskPoolStore
 
-    session = session_of(dtxsid)
+    session = existing_session(dtxsid)
     steps.start("chemical", "Looking up the chemical")
     identity = _chemical_identity(dtxsid, session)
 
@@ -285,7 +286,7 @@ def _write_background(dtxsid: str, steps: _Steps) -> dict:
 
 def write_background(dtxsid: str) -> Iterator[dict]:
     """Write the report's Background and save it as a draft; the run's events."""
-    session_of(dtxsid)
+    existing_session(dtxsid)
     _require_act(dtxsid, BACKGROUND)
     return _run_events(dtxsid, "the writing of the Background",
                        lambda steps: _write_background(dtxsid, steps))
@@ -328,7 +329,7 @@ def _run_summary(dtxsid: str, steps: _Steps) -> dict:
 def run_summary(dtxsid: str) -> Iterator[dict]:
     """Have the model word the study's Summary under the current template;
     the run's events. The report's Summary is not changed."""
-    session_of(dtxsid)
+    existing_session(dtxsid)
     _require_act(dtxsid, SUMMARY)
     return _run_events(dtxsid, "a Summary run", lambda steps: _run_summary(dtxsid, steps))
 
@@ -341,7 +342,7 @@ def use_summary_run(dtxsid: str, run_id: str) -> dict:
     from ui_api import runs
     from workflow.store import DiskPoolStore
 
-    session = session_of(dtxsid)
+    session = existing_session(dtxsid)
     _require_act(dtxsid, SUMMARY)
     run = next((r for r in runs_of(session, SUMMARY, limit=1000) if r.get("run_id") == run_id), None)
     if run is None:
@@ -390,7 +391,7 @@ def _check_citations(dtxsid: str, steps: _Steps) -> dict:
 def check_citations(dtxsid: str) -> Iterator[dict]:
     """Check the report's citations as it is presented and record the result
     (rendering.citations_validate, ADR-0038); the run's events."""
-    session_of(dtxsid)
+    existing_session(dtxsid)
     _require_act(dtxsid, CITATIONS)
     return _run_events(dtxsid, "the check of the citations",
                        lambda steps: _check_citations(dtxsid, steps))
@@ -420,7 +421,7 @@ def add_source(dtxsid: str, fields: dict) -> dict:
                                    load_session_sources, missing_fields, token)
     from ui_api.demo import require_not_reference
 
-    session = session_of(dtxsid)
+    session = existing_session(dtxsid)
     require_not_reference(dtxsid)
     if _kind(dtxsid)["kind"] == "companion":
         raise StudyRefusal("read_only_session", f"{dtxsid} is a published book's content",
@@ -498,7 +499,7 @@ def place_citation(dtxsid: str, part: str, sentence: str, slug: str) -> dict:
     from ui_api.demo import require_not_reference
     from ui_api.writing import writing_part
 
-    session = session_of(dtxsid)
+    session = existing_session(dtxsid)
     require_not_reference(dtxsid)
     if _kind(dtxsid)["kind"] == "companion":
         raise StudyRefusal("read_only_session", f"{dtxsid} is a published book's content",
@@ -534,7 +535,7 @@ def remove_placed_citation(dtxsid: str, placement_id: str) -> dict:
     from narrative import placed_citations
     from ui_api.demo import require_not_reference
 
-    session = session_of(dtxsid)
+    session = existing_session(dtxsid)
     require_not_reference(dtxsid)
     part = next((p.get("part") for p in placed_citations.load(session)
                  if p.get("id") == placement_id), None)

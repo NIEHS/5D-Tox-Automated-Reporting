@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import BinaryIO, Iterator
 
 from safeguards.refusals import Refusal, StudyRefusal, register
+from ui_api.sessions import existing_folder
 
 logger = logging.getLogger(__name__)
 
@@ -110,10 +111,10 @@ def bring_in(dtxsid: str, uploads: list[tuple[str, BinaryIO]], *,
     """
     from safeguards import guarded
     from ui_api.demo import require_not_reference
-    from ui_api.files import _listing, _session, _token
+    from ui_api.files import _listing, _token
     from workflow.store import DiskPoolStore
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     if not uploads:
         raise StudyRefusal("no_files_sent", "no files in the request", 400, {})
@@ -205,11 +206,11 @@ def start_check(dtxsid: str) -> Iterator[str]:
     from safeguards import guarded
     from ui_api import long_acts
     from ui_api.demo import require_not_reference
-    from ui_api.files import _listing, _session
+    from ui_api.files import _listing
     from workflow import file_issues
     from workflow.store import DiskPoolStore
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     if not _listing(session / "files"):
         # A check of nothing would write a report saying so, and the page
@@ -273,10 +274,10 @@ def guess_classifications(dtxsid: str) -> dict:
     words when the model cannot be asked (``classification_guess_failed``)."""
     from safeguards import guarded
     from ui_api.demo import require_not_reference
-    from ui_api.files import _listing, _session, _token
+    from ui_api.files import _listing, _token
     from workflow.store import DiskPoolStore
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     out = guarded.guess_classifications_step(dtxsid, DiskPoolStore())
     return {"id": dtxsid, "guessed": out["guessed"], "no_guess": out["no_guess"],
@@ -300,9 +301,8 @@ def removal_dry_run(dtxsid: str, name: str) -> dict:
     offer.
     """
     from safeguards import guarded
-    from ui_api.files import _session
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     said = guarded.would_remove(dtxsid, name)
     said["say"] = (
         f"{name} and {_count(len(said['companions']), 'file')} written beside it "
@@ -329,9 +329,9 @@ def remove_file(dtxsid: str, name: str, *, files_token: str | None = None) -> di
     """
     from safeguards import guarded
     from ui_api.demo import require_not_reference
-    from ui_api.files import _listing, _session, _token
+    from ui_api.files import _listing, _token
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     if files_token:
         now = _token(_listing(session / "files"), session)
@@ -404,10 +404,9 @@ def state_classification(dtxsid: str, name: str, platform: str | None,
     from pipeline.classifications import kind_of, problem
     from safeguards import guarded
     from ui_api.demo import require_not_reference
-    from ui_api.files import _session
     from workflow.store import DiskPoolStore
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     _guard_token(session, files_token)
     fp = _file_in(session, name)
@@ -439,10 +438,9 @@ def state_analyses_study(dtxsid: str, name: str, study_number: str | None, *,
     """
     from safeguards import guarded
     from ui_api.demo import require_not_reference
-    from ui_api.files import _session
     from workflow.store import DiskPoolStore
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     _guard_token(session, files_token)
     _file_in(session, name)
@@ -466,9 +464,8 @@ def clear_classification(dtxsid: str, name: str, *,
     from pipeline.classifications import clear
     from safeguards import guarded
     from ui_api.demo import require_not_reference
-    from ui_api.files import _session
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     _guard_token(session, files_token)
     _file_in(session, name)
@@ -494,10 +491,10 @@ def confirm_classifications(dtxsid: str, names: list[str] | None = None, *,
     """
     from safeguards import guarded
     from ui_api.demo import require_not_reference
-    from ui_api.files import _session, files_view
+    from ui_api.files import files_view
     from workflow.store import DiskPoolStore
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     _guard_token(session, files_token)
 
@@ -550,10 +547,9 @@ def reset_dry_run(dtxsid: str) -> dict:
     study's id, and says plainly what cannot be undone.
     """
     from safeguards import guarded
-    from ui_api.files import _session
     from workflow.store import DiskPoolStore
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     said = guarded.would_reset(dtxsid, DiskPoolStore())
     files, sections = said["data_files"], said["sections"]
     return {
@@ -588,10 +584,10 @@ def reset_files(dtxsid: str, *, confirm_id: str = "",
     """
     from safeguards import guarded
     from ui_api.demo import require_not_reference
-    from ui_api.files import _listing, _session, _token
+    from ui_api.files import _listing, _token
     from workflow.store import DiskPoolStore
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     require_not_reference(dtxsid)
     if (confirm_id or "").strip() != dtxsid:
         raise StudyRefusal("confirm_mismatch",

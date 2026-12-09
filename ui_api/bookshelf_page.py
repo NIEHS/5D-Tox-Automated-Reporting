@@ -47,6 +47,7 @@ from __future__ import annotations
 import logging
 
 from safeguards.refusals import StudyRefusal
+from ui_api.sessions import existing_session
 
 logger = logging.getLogger(__name__)
 
@@ -69,16 +70,6 @@ _DOWNLOADS = (
      "Made from the Word document when it is asked for; the first time can take a minute "
      "or more."),
 )
-
-
-def _session(dtxsid: str) -> None:
-    """Refused when the id is malformed or there is no such study."""
-    from common.dtxsid import validate_dtxsid
-    from ui_api.studies import session_exists
-
-    validate_dtxsid(dtxsid)
-    if not session_exists(dtxsid):
-        raise StudyRefusal("study_not_found", f"no session {dtxsid}", 404, {"id": dtxsid})
 
 
 def _count(n: int, one: str, many: str | None = None) -> str:
@@ -276,7 +267,7 @@ def bookshelf_page(dtxsid: str) -> dict:
     Renders nothing and writes nothing."""
     from ui_api.studies import study_row
 
-    _session(dtxsid)
+    existing_session(dtxsid)
     row = study_row(dtxsid)
     kind, rel, shelf = row["kind"], row["relations"], row["bookshelf"]
     out: dict = {

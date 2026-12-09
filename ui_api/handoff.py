@@ -47,6 +47,7 @@ import re
 import zipfile
 
 from safeguards.refusals import Refusal, StudyRefusal, register
+from ui_api.sessions import existing_folder
 
 logger = logging.getLogger(__name__)
 
@@ -140,11 +141,6 @@ _NOT_BUILT = [
 # ---------------------------------------------------------------------------
 # Whose report this is
 # ---------------------------------------------------------------------------
-
-def _session(dtxsid: str):
-    from ui_api.files import _session as files_session
-    return files_session(dtxsid)
-
 
 def _has_report(dtxsid: str) -> bool:
     """Whether the session holds a generated report: the Bookshelf's own rule,
@@ -398,7 +394,7 @@ def handoff_view(dtxsid: str) -> dict:
     from rendering.kept_render import content_fingerprint
     from ui_api.read_model import study_state
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     state = study_state(dtxsid)
     whose = _whose(dtxsid, state)
     act = _act(dtxsid, whose)
@@ -508,7 +504,7 @@ def _require_hand_out(dtxsid: str) -> dict:
     from ui_api.demo import pair_of
     from ui_api.read_model import study_state
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     state = study_state(dtxsid)
     whose = _whose(dtxsid, state)
     if whose["role"] == "companion":
@@ -573,7 +569,7 @@ def handout_file(dtxsid: str, n: int) -> tuple[bytes, str, str]:
     now is not the one the record names."""
     from rendering.kept_render import content_fingerprint
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     record = _record(dtxsid, n)
     kind = _KIND[record["kind"]]
     if content_fingerprint(dtxsid) != record.get("content_fingerprint"):
@@ -834,7 +830,7 @@ def compare_returned(dtxsid: str, name: str, raw: bytes, handout: int | None = N
     into the session, no section and no approval is touched."""
     from roundtrip import parse_regions, reconcile
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     edited = _returned_body(name, raw)
     records = [r for r in _records(dtxsid)
                if r["kind"] == LATEX and isinstance(r.get("report_tex"), str)]

@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Iterator
 
 from ui_api.read_model import ReadOnlyDiskPoolStore
+from ui_api.sessions import data_session
 from ui_api.studies import StudyRefusal
 
 logger = logging.getLogger(__name__)
@@ -45,26 +46,6 @@ RESULT_PREFIX = "bm2_"
 # ---------------------------------------------------------------------------
 # Small readers
 # ---------------------------------------------------------------------------
-
-def _session(dtxsid: str) -> Path:
-    """The study's folder; refused when the id is malformed, there is no such
-    study, or it is a report over several studies (its data is its studies')."""
-    from common.dtxsid import validate_dtxsid
-    from pipeline.session_store import session_path
-    from ui_api.studies import members
-
-    validate_dtxsid(dtxsid)
-    session = session_path(dtxsid)
-    if not session.is_dir():
-        raise StudyRefusal("study_not_found", f"no session {dtxsid}", 404, {"id": dtxsid})
-    listed = members(dtxsid)
-    if listed:
-        raise StudyRefusal(
-            "report_has_no_data", f"{dtxsid} is a report over several studies "
-            f"({', '.join(listed.values())}); its data is in those studies", 409,
-            {"id": dtxsid, "members": list(listed.values())})
-    return session
-
 
 def _read(path: Path):
     """A session JSON document: None when absent, UnreadableSessionFile when
@@ -478,7 +459,7 @@ def comparisons(dtxsid: str) -> dict:
     and the analysis run again."""
     from pipeline import pdf_compare
 
-    session = _session(dtxsid)
+    session = data_session(dtxsid)
     out = []
     got = pdf_compare.status(session)
     if got:
@@ -496,7 +477,7 @@ def study_dataset(dtxsid: str) -> dict:
     """The study's files and the dataset combined from them (see the module
     docstring).  ``integrated`` says which of the two the study has; the
     fields of the other are None."""
-    session = _session(dtxsid)
+    session = data_session(dtxsid)
     fps = _fingerprints(session)
     digest = _digest(dtxsid, session)
     out: dict = {
@@ -557,7 +538,7 @@ def _has_bmd_columns(tables: dict) -> bool:
 def result_tables(dtxsid: str) -> dict:
     """The results tables of the study's report, one per results section and
     sex, for choosing one to follow back.  Empty until Process has run."""
-    session = _session(dtxsid)
+    session = data_session(dtxsid)
     tables = []
     for key, data in _result_sections(dtxsid, session):
         by_sex = data.get("tables_json") if isinstance(data.get("tables_json"), dict) else {}
@@ -603,7 +584,7 @@ def table_sources(dtxsid: str, key: str) -> dict:
     from pipeline.session_db import _latest_cache
     from tables.row_sources import row_sources
 
-    session = _session(dtxsid)
+    session = data_session(dtxsid)
     data = _read(session / f"{key}.json") if key.startswith(RESULT_PREFIX) else None
     if not isinstance(data, dict):
         raise StudyRefusal("table_not_found", f"{dtxsid} has no results table {key}", 404,
@@ -742,7 +723,7 @@ def start_integrate(dtxsid: str) -> Iterator[str]:
     from workflow.phases import Action
     from workflow.store import DiskPoolStore
 
-    session = _session(dtxsid)
+    session = data_session(dtxsid)
     require_not_reference(dtxsid)
     store = DiskPoolStore()
     require(dtxsid, Action.INTEGRATE, store)

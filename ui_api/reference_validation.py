@@ -18,8 +18,9 @@ from __future__ import annotations
 
 import logging
 
+from ui_api.sessions import existing_session
 from ui_api.studies import StudyRefusal
-from ui_api.writing import _kind, session_of
+from ui_api.writing import _kind
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +84,7 @@ def validation(dtxsid: str) -> dict:
     from rendering.citations_validate import FAILED, PASSED, read_record, status
     from ui_api.writing_references import _entry, _statements
 
-    session_of(dtxsid)
+    existing_session(dtxsid)
     kind = _kind(dtxsid)
     out: dict = {"id": dtxsid, "kind": kind["kind"], "what_say": WHAT_SAY,
                  "identity_say": IDENTITY_SAY, "support_say": SUPPORT_SAY, "holds_say": HOLDS_SAY,
@@ -126,7 +127,7 @@ def _record_that_holds(dtxsid: str) -> dict:
     from rendering.citations_validate import FAILED, PASSED, read_record, status
     from ui_api.demo import require_not_reference
 
-    session_of(dtxsid)
+    existing_session(dtxsid)
     require_not_reference(dtxsid)
     kind = _kind(dtxsid)
     if kind["kind"] == "companion":
@@ -177,7 +178,7 @@ def take_back_verdict(dtxsid: str, slug: str, *, sentence: str | None = None) ->
     from rendering import reference_verdicts as rv
     from ui_api.demo import require_not_reference
 
-    session_of(dtxsid)
+    existing_session(dtxsid)
     require_not_reference(dtxsid)
     try:
         rv.take_back(dtxsid, slug, sentence=sentence)

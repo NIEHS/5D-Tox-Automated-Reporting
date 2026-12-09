@@ -36,8 +36,9 @@ import logging
 import re
 from pathlib import Path
 
+from ui_api.sessions import existing_session
 from ui_api.writing import (
-    _json, _kind, _latest, citation_check_of_background, interpretation_title, session_of,
+    _json, _kind, _latest, citation_check_of_background, interpretation_title,
 )
 
 logger = logging.getLogger(__name__)
@@ -204,7 +205,6 @@ RECORDED_SAY = ("The sources recorded with the written parts, whether or not the
                 "numbers: the report's numbers follow from what it prints, at the check.")
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
-_NUMBERED = re.compile(r"\[(\d+(?:\s*[,\-–]\s*\d+)*)\]")
 _POOLED = re.compile(r"\[(P\d+(?:\s*,\s*P\d+)*)\]")
 
 
@@ -263,7 +263,7 @@ def _prefill_background(line: str, record: dict) -> dict:
 def _background_recorded(dtxsid: str, session: Path) -> list[dict]:
     """The sources gathered for the Background, each with the sentences of
     the Background that cite it by its number."""
-    from narrative.sources import _numbers
+    from narrative.sources import NUMBERED_RE, expand_numbers
 
     section = _json(session / "background.json")
     if not isinstance(section, dict):
@@ -272,8 +272,8 @@ def _background_recorded(dtxsid: str, session: Path) -> list[dict]:
     records = section.get("sources") if isinstance(section.get("sources"), list) else []
     citing: dict[int, list[str]] = {}
     for sentence in _sentences(section.get("paragraphs")):
-        for run in _NUMBERED.findall(sentence):
-            for n in _numbers(run):
+        for run in NUMBERED_RE.findall(sentence):
+            for n in expand_numbers(run):
                 if sentence not in citing.setdefault(n, []):
                     citing[n].append(sentence)
     out = []
@@ -626,7 +626,7 @@ def references(dtxsid: str) -> dict:
     the recorded sources not listed, and the writers' check."""
     from ui_api.studies import session_exists, session_folder
 
-    session = session_of(dtxsid)
+    session = existing_session(dtxsid)
     kind = _kind(dtxsid)
     checks: list[dict] = []
     knowledge_bases: list[dict] = []

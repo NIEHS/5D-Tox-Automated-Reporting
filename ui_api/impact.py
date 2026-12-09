@@ -53,6 +53,7 @@ import logging
 from pathlib import Path
 
 from safeguards.refusals import StudyRefusal
+from ui_api.sessions import existing_folder
 
 logger = logging.getLogger(__name__)
 
@@ -543,19 +544,6 @@ def _delete(dtxsid: str, kind: str) -> dict:
 # The view
 # ---------------------------------------------------------------------------
 
-def _session(dtxsid: str) -> Path:
-    """The session's folder, never created; refused when the id is malformed
-    or there is no such study."""
-    from common.dtxsid import validate_dtxsid
-    from pipeline.session_store import session_path
-
-    validate_dtxsid(dtxsid)
-    session = session_path(dtxsid)
-    if not session.is_dir():
-        raise StudyRefusal("study_not_found", f"no session {dtxsid}", 404, {"id": dtxsid})
-    return session
-
-
 def _standing(session: Path, state: dict) -> list[dict]:
     """What the study holds now that a change could touch, as the page's
     opening lines."""
@@ -605,7 +593,7 @@ def impact_view(dtxsid: str) -> dict:
     from ui_api.pins import pins_view
     from ui_api.read_model import study_state
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     state = study_state(dtxsid)
     kind = state.get("kind")
     base = {"id": dtxsid, "kind": kind, "phase": state.get("phase"),

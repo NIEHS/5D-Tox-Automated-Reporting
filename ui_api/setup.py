@@ -30,6 +30,7 @@ from __future__ import annotations
 import logging
 
 from safeguards.refusals import Refusal, StudyRefusal, register
+from ui_api.sessions import existing_folder
 
 logger = logging.getLogger(__name__)
 
@@ -72,19 +73,6 @@ _PART_SAY = {
     "publication": "the publication details",
     "strain_designation": "the strain designation",
 }
-
-
-def _session(dtxsid: str):
-    """The session's folder; refused when the id is malformed or there is no
-    such study."""
-    from common.dtxsid import validate_dtxsid
-    from pipeline.session_store import session_path
-
-    validate_dtxsid(dtxsid)
-    session = session_path(dtxsid)
-    if not session.is_dir():
-        raise StudyRefusal("study_not_found", f"no session {dtxsid}", 404, {"id": dtxsid})
-    return session
 
 
 def _whose(dtxsid: str) -> dict:
@@ -158,7 +146,7 @@ def details_view(dtxsid: str) -> dict:
     """Everything the Report setup page shows."""
     from pipeline import report_details as rd
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     whose = _whose(dtxsid)
     details = rd.load(session)
     parts = list(whose["parts"])
@@ -204,7 +192,7 @@ def save_details(dtxsid: str, given: dict | None) -> dict:
     from ui_api.demo import pair_of
     from workflow.store import DiskPoolStore
 
-    _session(dtxsid)
+    existing_folder(dtxsid)
     whose = _whose(dtxsid)
     if not whose["parts"] and whose["role"] == "member":
         raise StudyRefusal("report_details_are_the_reports",

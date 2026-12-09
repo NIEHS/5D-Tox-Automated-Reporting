@@ -52,6 +52,7 @@ import time
 from datetime import datetime, timezone
 
 from safeguards.refusals import Refusal, StudyRefusal, register
+from ui_api.sessions import existing_session
 
 logger = logging.getLogger(__name__)
 
@@ -131,16 +132,6 @@ _TIME_UNKNOWN = ("How long that takes for this report has not been timed here ye
 # ---------------------------------------------------------------------------
 # Whose deliverables the page shows
 # ---------------------------------------------------------------------------
-
-def _session(dtxsid: str) -> None:
-    """Refused when the id is malformed or there is no such session."""
-    from common.dtxsid import validate_dtxsid
-    from ui_api.studies import session_exists
-
-    validate_dtxsid(dtxsid)
-    if not session_exists(dtxsid):
-        raise StudyRefusal("study_not_found", f"no session {dtxsid}", 404, {"id": dtxsid})
-
 
 def _waits(dtxsid: str, kind: str, relations: dict) -> list[dict]:
     """What has to happen before there is a report to render: each study
@@ -365,7 +356,7 @@ def deliverables_view(dtxsid: str) -> dict:
     docstring).  Renders nothing and writes nothing."""
     from rendering.kept_render import report_fingerprint
 
-    _session(dtxsid)
+    existing_session(dtxsid)
     whose = _whose(dtxsid)
     out: dict = {
         "id": dtxsid, "kind": whose["kind"], "role": whose["role"],
@@ -459,7 +450,7 @@ def deliverable_file(dtxsid: str, key: str) -> dict:
     at its own address."""
     from common import provenance
 
-    _session(dtxsid)
+    existing_session(dtxsid)
     spec = _BY_KEY.get(key)
     if spec is None or key == "bookshelf":
         raise StudyRefusal("deliverable_unknown", f"no deliverable {key!r}", 404, {"key": key})

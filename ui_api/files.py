@@ -31,6 +31,7 @@ import logging
 from pathlib import Path
 
 from ui_api.dataset import _converted_from, _fingerprints, _read
+from ui_api.sessions import existing_folder
 from ui_api.studies import StudyRefusal
 
 logger = logging.getLogger(__name__)
@@ -49,21 +50,6 @@ KIND_SAY = {"workbook": "Study workbook", "table": "Study table",
 # ---------------------------------------------------------------------------
 # The files on disk, and which of them a person brought in
 # ---------------------------------------------------------------------------
-
-def _session(dtxsid: str) -> Path:
-    """The study's folder; refused when the id is malformed or there is no such
-    study. A report over several studies and a published book's companion are
-    NOT refused here: the page shows each of them why it takes no files."""
-    from common.dtxsid import validate_dtxsid
-    from pipeline.session_store import session_path
-
-    validate_dtxsid(dtxsid)
-    session = session_path(dtxsid)
-    if not session.is_dir():
-        raise StudyRefusal("study_not_found", f"no session {dtxsid}", 404, {"id": dtxsid})
-    return session
-
-
 
 def _stem(name: str) -> str:
     for suffix in (_UNITS, _SIDECAR):
@@ -802,7 +788,7 @@ def files_view(dtxsid: str) -> dict:
     from ui_api.read_model import study_state
     from workflow import file_issues
 
-    session = _session(dtxsid)
+    session = existing_folder(dtxsid)
     state = study_state(dtxsid)
     kind = state.get("kind")
     if kind in ("companion", "report"):
