@@ -24,6 +24,7 @@ from pathlib import Path
 
 from common.provenance import step_provenance
 from pipeline.file_kinds import fp_get
+from pipeline.intake import BRINGS_IN
 from workflow.errors import StepError
 from workflow.store import PoolStore
 
@@ -33,10 +34,6 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # bring files in
 # ---------------------------------------------------------------------------
-
-#: The verdicts that put a file into the study (pipeline.intake).
-_BRINGS_IN = ("add", "units", "replace", "copy", "units_missing")
-
 
 @step_provenance
 def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
@@ -95,7 +92,7 @@ def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
     # done only on a person's answer — as removing a file says it.  Whether
     # anything is cleared is the rule the clearing below goes by
     # (pool_has_progressed), and what is cleared is its own list.
-    comes_in = any(r.verdict in _BRINGS_IN and r.path is not None for r in rows)
+    comes_in = any(r.verdict in BRINGS_IN and r.path is not None for r in rows)
     progressed = pool_has_progressed(dtxsid)
     if comes_in and progressed:
         out["clears"] = {
@@ -111,7 +108,7 @@ def bring_in_step(dtxsid: str, batch_dir, store: PoolStore, *,
     files_dir.mkdir(parents=True, exist_ok=True)
     brought_in, replaced = [], []
     for row in rows:
-        if row.verdict not in _BRINGS_IN or row.needs_answer or row.path is None:
+        if row.verdict not in BRINGS_IN or row.needs_answer or row.path is None:
             continue
         if row.verdict == "replace":
             remove_pool_file(dtxsid, row.name)

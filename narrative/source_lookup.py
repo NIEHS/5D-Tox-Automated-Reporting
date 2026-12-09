@@ -33,6 +33,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from common.clock import now_z
+
 REGISTERED = "registered"
 NOT_REGISTERED = "not_registered"
 NOT_CHECKED = "not_checked"          # the registry could not be asked
@@ -67,16 +69,12 @@ def _read() -> dict:
 def _keep(kind: str, key: str, state: str) -> None:
     with _lock:
         blob = _read()
-        blob[kind][key] = {"state": state, "asked_at": _now()}
+        blob[kind][key] = {"state": state, "asked_at": now_z()}
         path = _path()
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(blob, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         tmp.replace(path)
-
-
-def _now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _get(url: str, accept: str = "*/*"):

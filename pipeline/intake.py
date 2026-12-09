@@ -47,6 +47,9 @@ ACCEPTED = (".bm2", ".csv", ".pdf", ".txt", ".xlsx", ".zip", ".units.json")
 #: Files the application writes beside a table; never brought in.
 WRITTEN_BY_THE_APPLICATION = (".sidecar.json",)
 
+#: The verdicts that put a file into the study.
+BRINGS_IN = ("add", "units", "replace", "copy", "units_missing")
+
 _UNITS = ".units.json"
 _MAX_NAME = 200
 #: A zip that would unpack to more than this is refused rather than unpacked.
@@ -402,8 +405,7 @@ def _row_for(name: str, path: Path, from_zip: str | None, already: dict,
 
 def counts(rows: list[Row]) -> dict[str, int]:
     """How many rows would be added, and how many wait on an answer."""
-    adding = [r for r in rows if r.verdict in ("add", "units", "replace", "copy", "units_missing")
-              and not r.needs_answer]
+    adding = [r for r in rows if r.verdict in BRINGS_IN and not r.needs_answer]
     return {"add": len(adding),
             "unchanged": sum(1 for r in rows if r.verdict == "unchanged"),
             "refused": sum(1 for r in rows if r.verdict == "refused"),
