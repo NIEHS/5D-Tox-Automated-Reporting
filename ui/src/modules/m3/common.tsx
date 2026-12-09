@@ -107,3 +107,8 @@ export function ApiPageLink({ group }: { group: string }) {
     </Typography.Text>
   )
 }
+
+/** What stands where the dataset records nothing. */
+export function NotRecorded() {
+  return <Typography.Text type="secondary">not recorded</Typography.Text>
+}

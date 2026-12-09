@@ -10,6 +10,7 @@ import { studyRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { FormatNotice } from './FormatNotice'
 import { STUDIES_KEY, useCreationCheck } from './queries'
+import { existingIdOf } from './existingId'
 
 /**
  * "Create it with the chemical pending" (maintainer, 2026-10-16, revised):
@@ -37,11 +38,6 @@ function reasonSay(reason: PendingReason, dtxsid: string, service: string): stri
     case 'no_name':
       return `${service} gives no name for ${dtxsid}, so its identity can't be taken from this lookup.`
   }
-}
-
-function existingIdOf(err: ApiError): string | null {
-  const v = err.details.existing_id
-  return typeof v === 'string' ? v : null
 }
 
 export function PendingCreate({

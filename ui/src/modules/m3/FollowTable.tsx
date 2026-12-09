@@ -16,6 +16,7 @@ import {
   recordedInWords,
   stopWords,
 } from './words'
+import { NotRecorded } from './common'
 
 /**
  * "Follow a table back": choose one of the report's results tables and see,
@@ -32,8 +33,6 @@ function tableLabel(t: ResultTable): string {
 function Mono({ children }: { children: React.ReactNode }) {
   return <Typography.Text style={{ fontFamily: 'monospace', fontSize: 13 }}>{children}</Typography.Text>
 }
-
-const NOT_RECORDED = <Typography.Text type="secondary">not recorded</Typography.Text>
 
 function BenchmarkDoseNote({ sources, sex }: { sources: TableSources; sex: TableSexSources }) {
   if (!sources.has_benchmark_doses) {
@@ -88,7 +87,7 @@ function SexSources({ sources, sex }: { sources: TableSources; sex: TableSexSour
           {sex.counted_from_files ? (
             <Typography.Text data-testid="counted-from-files">{COUNTED_FROM_FILES}</Typography.Text>
           ) : sex.experiments.length === 0 ? (
-            NOT_RECORDED
+            <NotRecorded />
           ) : (
             sex.experiments.map((e) => (
                 <div key={e.name ?? ''}>
@@ -109,7 +108,7 @@ function SexSources({ sources, sex }: { sources: TableSources; sex: TableSexSour
         </Descriptions.Item>
         <Descriptions.Item label={sex.counted_from_files ? 'File the table is counted from' : 'File the data was taken from'}>
           {sex.files.length === 0
-            ? NOT_RECORDED
+            ? <NotRecorded />
             : sex.files.map((f) => (
                 <div key={f.filename}>
                   <Mono>{f.filename}</Mono> <Typography.Text type="secondary">(the {fileKindWords(f.kind)})</Typography.Text>
@@ -118,14 +117,14 @@ function SexSources({ sources, sex }: { sources: TableSources; sex: TableSexSour
         </Descriptions.Item>
         <Descriptions.Item label="Workbook it was converted from">
           {sex.files.length === 0
-            ? NOT_RECORDED
+            ? <NotRecorded />
             : sex.files.map((f) =>
                 f.converted_from ? (
                   <div key={f.filename}>
                     <Mono>{f.converted_from.filename}</Mono> <Typography.Text type="secondary">({recordedInWords(f.converted_from)})</Typography.Text>
                   </div>
                 ) : f.kind === 'txt_csv' ? (
-                  <div key={f.filename}>{NOT_RECORDED}</div>
+                  <div key={f.filename}><NotRecorded /></div>
                 ) : (
                   <div key={f.filename}>
                     <Typography.Text type="secondary">The file is a source file itself; it was not converted.</Typography.Text>
@@ -190,11 +189,11 @@ function SexSources({ sources, sex }: { sources: TableSources; sex: TableSexSour
               ) : experiments ? (
                 <Mono>{experiments}</Mono>
               ) : (
-                NOT_RECORDED
+                <NotRecorded />
               ),
           },
-          { title: 'File', key: 'file', render: (_, r) => (r.heading ? null : files ? <Mono>{files}</Mono> : NOT_RECORDED) },
-          { title: 'Workbook', key: 'workbook', render: (_, r) => (r.heading ? null : workbooks ? <Mono>{workbooks}</Mono> : NOT_RECORDED) },
+          { title: 'File', key: 'file', render: (_, r) => (r.heading ? null : files ? <Mono>{files}</Mono> : <NotRecorded />) },
+          { title: 'Workbook', key: 'workbook', render: (_, r) => (r.heading ? null : workbooks ? <Mono>{workbooks}</Mono> : <NotRecorded />) },
           ...(sources.has_benchmark_doses
             ? [
                 { title: 'Benchmark dose', key: 'bmd', align: 'right' as const, render: (_: unknown, r: SourceRow) => r.bmd ?? '' },

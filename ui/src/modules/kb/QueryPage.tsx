@@ -1,75 +1,42 @@
 import { ArrowLeftOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Collapse, Input, Modal, Skeleton, Space, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Collapse, Input, Modal, Skeleton, Space, Typography } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useBlocker, useParams } from 'react-router'
-import {
-  NAME,
-  checkQueryText,
-  getArchivedText,
-  proposeEdit,
-  saveQueryText,
-  startCrawl,
-  type ArchivedText,
-  type Proposal,
-  type QueryView,
-  type TextCheck,
-  type Turn,
-} from '../../api/crawl'
+import { checkQueryText, proposeEdit, saveQueryText, startCrawl, type QueryView, type TextCheck } from '../../api/crawl'
 import { ApiError } from '../../api/errors'
 import { Refusal } from '../../kit/Refusal'
-import { DiffView, KnowledgeBaseCard, Plan } from './common'
-import { here, when } from './helpers'
+import { KnowledgeBaseCard, Plan } from './common'
+import { here } from './helpers'
 import { crawlKey, crawlQueryKey, useCrawlQuery } from './queries'
 import {
-  AGENT_PLACEHOLDER,
-  AGENT_TITLE,
-  AGENT_WHY,
-  ARCHIVED_DIFF,
   ARCHIVED_TAKEN,
-  ARCHIVED_TITLE,
-  ASK,
   BACK,
   CHECK,
   CHECK_BAD,
   CHECK_OK,
   DISCARD,
-  EARLIER_TURNS,
-  EDITED_SINCE,
   EDITOR_TITLE,
   EDITOR_WHY,
   FORMAT_TITLE,
   KBS_TITLE,
   KEEP_MINE,
   LEAVE,
-  LEAVE_PROPOSAL,
   LEAVE_TITLE,
   LEAVE_WHY,
   MOVED_TITLE,
   MOVED_WHY,
-  NAME_TAKEN,
-  NO_ARCHIVED,
   NO_KBS_OF_QUERY,
   PLAN_TITLE,
-  PROPOSAL_DIFF,
-  RUN,
-  RUN_CONFIRM_TITLE,
-  RUN_DIRTY,
-  RUN_LONG,
-  RUN_NAME,
-  RUN_NAME_NEEDED,
-  RUN_TITLE,
   SAVE,
-  SHOW,
   STAY,
-  TAKE,
   TAKEN,
-  TAKE_ARCHIVED,
   TAKE_SAVED,
-  UNCHANGED,
   UNSAVED,
-  nameProblem,
 } from './words'
+import { Archived } from './ArchivedTexts'
+import { Agent } from './QueryAgent'
+import { RunCrawl } from './RunCrawl'
 
 /**
  * One crawl query: its text, edited by hand or with the query agent, checked
@@ -357,251 +324,5 @@ function QueryOf({ view }: { view: QueryView }) {
         <Typography.Paragraph>{LEAVE_WHY}</Typography.Paragraph>
       </Modal>
     </Space>
-  )
-}
-
-/** The query agent: a request, its proposal shown as a difference, taken into the editor or left. */
-function Agent({
-  name,
-  text,
-  busy,
-  disabled,
-  error,
-  ask,
-  onTake,
-}: {
-  name: string
-  text: string
-  busy: boolean
-  disabled: boolean
-  error: ApiError | null
-  ask: (request: string, earlier: Turn[]) => Promise<Proposal | undefined>
-  onTake: (p: Proposal) => void
-}) {
-  const [request, setRequest] = useState('')
-  const [turns, setTurns] = useState<Turn[]>([])
-  // The proposal, with the text it was made for.
-  const [proposal, setProposal] = useState<{ p: Proposal; from: string } | null>(null)
-
-  async function submit() {
-    const from = text
-    setProposal(null)
-    const p = await ask(request, turns)
-    if (!p) return
-    setProposal({ p, from })
-    if (p.explanation) setTurns((t) => [...t, { request: p.request, explanation: p.explanation }])
-    setRequest('')
-  }
-
-  const p = proposal?.p
-  const stale = proposal !== null && proposal.from !== text
-  return (
-    <Card title={AGENT_TITLE} data-testid="agent">
-      <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-        <Typography.Text type="secondary">{AGENT_WHY}</Typography.Text>
-        <Input.TextArea
-          aria-label={`${AGENT_TITLE} of ${name}`}
-          value={request}
-          disabled={busy}
-          placeholder={AGENT_PLACEHOLDER}
-          autoSize={{ minRows: 2, maxRows: 6 }}
-          onChange={(e) => setRequest(e.target.value)}
-        />
-        <div>
-          <Button loading={busy} disabled={disabled || request.trim() === ''} onClick={() => void submit()}>
-            {ASK}
-          </Button>
-        </div>
-        {error && <Refusal error={here(error)} title="No edit was proposed" />}
-
-        {p && (
-          <Card size="small" type="inner" title={`Asked: ${p.request}`} data-testid="proposal">
-            <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-              {p.explanation && <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{p.explanation}</Typography.Paragraph>}
-              {!p.check.valid && <Alert type="error" showIcon title="This proposal cannot be taken" description={p.check.problem} data-testid="proposal-bad" />}
-              {p.check.valid && !p.changed && <Typography.Text type="secondary">{UNCHANGED}</Typography.Text>}
-              {p.changed && <DiffView diff={p.diff} label={PROPOSAL_DIFF} />}
-              {stale && p.changed && <Typography.Text type="warning">{EDITED_SINCE}</Typography.Text>}
-              <Space wrap>
-                {p.changed && (
-                  <Button
-                    type="primary"
-                    disabled={!p.check.valid || stale}
-                    onClick={() => {
-                      onTake(p)
-                      setProposal(null)
-                    }}
-                  >
-                    {TAKE}
-                  </Button>
-                )}
-                <Button onClick={() => setProposal(null)}>{LEAVE_PROPOSAL}</Button>
-              </Space>
-            </Space>
-          </Card>
-        )}
-
-        {turns.length > 0 && (
-          <div data-testid="turns">
-            <Typography.Text strong>{EARLIER_TURNS}</Typography.Text>
-            <ul style={{ margin: '4px 0 0', paddingInlineStart: 20 }}>
-              {turns.map((t, i) => (
-                <li key={i}>
-                  <Typography.Text>{t.request}</Typography.Text>
-                  <div>
-                    <Typography.Text type="secondary">{t.explanation}</Typography.Text>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </Space>
-    </Card>
-  )
-}
-
-/** A crawl of the saved text into a knowledge base a person names, confirmed with what it does. */
-function RunCrawl({
-  view,
-  dirty,
-  busy,
-  error,
-  said,
-  start,
-}: {
-  view: QueryView
-  dirty: boolean
-  busy: boolean
-  error: ApiError | null
-  said: string | null
-  start: (kb: string) => Promise<boolean>
-}) {
-  const [kb, setKb] = useState('')
-  const [confirm, setConfirm] = useState(false)
-  const typed = kb.trim()
-  const problem = typed === '' ? null : !NAME.test(typed) ? nameProblem(typed, view.name_rule) : view.names_taken.includes(typed) ? NAME_TAKEN : null
-  const whyNot = !view.acts.run.allowed ? view.acts.run.say : dirty ? RUN_DIRTY : typed === '' ? RUN_NAME_NEEDED : null
-  const runs = view.check.plan.filter((s) => s.runs)
-
-  return (
-    <Card title={RUN_TITLE} data-testid="run">
-      <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-        {view.check.plan.length > 0 && <Plan plan={view.check.plan} />}
-        <label style={{ display: 'block', maxWidth: 420 }}>
-          <Typography.Text strong>{RUN_NAME}</Typography.Text>
-          <Input aria-label={RUN_NAME} value={kb} disabled={busy} status={problem ? 'error' : undefined} onChange={(e) => setKb(e.target.value)} />
-        </label>
-        {problem && (
-          <Typography.Text type="danger" data-testid="run-name-problem">
-            {problem}
-          </Typography.Text>
-        )}
-        <Space wrap>
-          <Button type="primary" loading={busy} disabled={whyNot !== null || problem !== null} onClick={() => setConfirm(true)}>
-            {RUN}
-          </Button>
-          {whyNot && (
-            <Typography.Text type="secondary" data-testid="run-why-not">
-              {whyNot}
-            </Typography.Text>
-          )}
-        </Space>
-        {said && (
-          <Typography.Text type="success" role="status" data-testid="run-started">
-            {said}
-          </Typography.Text>
-        )}
-        {error && <Refusal error={here(error)} title="No crawl was started" />}
-      </Space>
-
-      <Modal
-        open={confirm}
-        title={RUN_CONFIRM_TITLE}
-        okText={RUN}
-        confirmLoading={busy}
-        onCancel={() => setConfirm(false)}
-        onOk={() =>
-          void start(typed).then((ok) => {
-            setConfirm(false)
-            if (ok) setKb('')
-          })
-        }
-      >
-        <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid="run-confirm">
-          <Typography.Paragraph style={{ margin: 0 }}>
-            The saved text of <Typography.Text strong>{view.name}</Typography.Text> is run into a new knowledge base named{' '}
-            <Typography.Text strong>{typed}</Typography.Text>, in {runs.length} {runs.length === 1 ? 'stage' : 'stages'}:
-          </Typography.Paragraph>
-          <Space wrap size={4}>
-            {runs.map((s) => (
-              <Tag key={s.stage}>{s.label}</Tag>
-            ))}
-          </Space>
-          <Typography.Paragraph style={{ margin: 0 }}>{view.sent_say}</Typography.Paragraph>
-          <Typography.Paragraph style={{ margin: 0 }}>{RUN_LONG}</Typography.Paragraph>
-        </Space>
-      </Modal>
-    </Card>
-  )
-}
-
-/** The texts a save replaced: each can be read, compared with the saved text, and put back in the editor. */
-function Archived({ view, onTake }: { view: QueryView; onTake: (text: string) => void }) {
-  const [open, setOpen] = useState<{ entry: string; old: ArchivedText | null } | null>(null)
-  const [error, setError] = useState<ApiError | null>(null)
-
-  async function show(entry: string) {
-    setError(null)
-    setOpen({ entry, old: null })
-    try {
-      const old = await getArchivedText(view.name, entry)
-      setOpen((o) => (o?.entry === entry ? { entry, old } : o))
-    } catch (err) {
-      if (!(err instanceof ApiError)) throw err
-      setOpen(null)
-      setError(err)
-    }
-  }
-
-  const old = open?.old
-  return (
-    <Card title={ARCHIVED_TITLE} data-testid="archived">
-      <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-        {view.archived.length === 0 && <Typography.Text type="secondary">{NO_ARCHIVED}</Typography.Text>}
-        {view.archived.map((a) => (
-          <Space key={a.entry} wrap>
-            <Typography.Text>The text saved until {when(a.replaced_at)}</Typography.Text>
-            <Button size="small" onClick={() => void show(a.entry)}>
-              {SHOW}
-            </Button>
-          </Space>
-        ))}
-        {error && <Refusal error={here(error)} title="The earlier text could not be read" />}
-      </Space>
-      <Modal
-        open={open !== null}
-        width={760}
-        title={ARCHIVED_TITLE}
-        okText={TAKE_ARCHIVED}
-        okButtonProps={{ disabled: !old }}
-        cancelText="Close"
-        onCancel={() => setOpen(null)}
-        onOk={() => {
-          if (old) onTake(old.text)
-          setOpen(null)
-        }}
-      >
-        {!old && <Skeleton active paragraph={{ rows: 6 }} />}
-        {old && (
-          <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid="archived-text">
-            <Typography.Text strong>{ARCHIVED_DIFF}</Typography.Text>
-            <DiffView diff={old.diff} label={ARCHIVED_DIFF} />
-            <Typography.Text strong>The earlier text</Typography.Text>
-            <pre style={{ margin: 0, fontSize: 12, maxHeight: 280, overflow: 'auto', border: '1px solid #f0f0f0', padding: 8 }}>{old.text}</pre>
-          </Space>
-        )}
-      </Modal>
-    </Card>
   )
 }

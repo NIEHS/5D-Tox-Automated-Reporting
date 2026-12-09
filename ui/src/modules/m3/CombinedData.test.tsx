@@ -14,7 +14,7 @@ import {
 } from '../../api/mocks/fixtures/demoData'
 import { server } from '../../api/mocks/node'
 import { renderApp } from '../../test/render'
-import { COMBINE_LABEL } from './CombinedData'
+import { COMBINE_LABEL } from './CombineAct'
 
 /**
  * Combined data (the demo path, S1), against the backend's own answers for
