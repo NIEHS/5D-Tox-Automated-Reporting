@@ -27,11 +27,12 @@ No LLM; no network; I/O only on the session's own file.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from pathlib import Path
 
-from narrative.sources import TOKEN_RE, token
+from common.session_files import read_json_or, write_json_file
+
+from narrative.sources import NUMBERED_RE, POOLED_RE, TOKEN_RE, token
 
 FILE = "citations_placed.json"
 
@@ -48,7 +49,7 @@ ROOTS = {
                  "gene_set_intro", "gene_set_summary", "gene_intro"),
 }
 
-_MARKS = re.compile(r"\[\[cite:[A-Za-z0-9_.\-]+\]\]|\[\d+(?:\s*[,\-–]\s*\d+)*\]|\[P\d+(?:\s*,\s*P\d+)*\]")
+_MARKS = re.compile("|".join(mark.pattern for mark in (TOKEN_RE, NUMBERED_RE, POOLED_RE)))
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\[])")
 _CLOSING = re.compile(r"[.!?][\"'”’)\]]*$")
 
@@ -70,17 +71,12 @@ def roots_of(part: str) -> tuple[str, ...]:
 
 def load(session_dir) -> list[dict]:
     """The placements recorded in a session, in the order they were made."""
-    try:
-        blob = json.loads((Path(session_dir) / FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
+    blob = read_json_or(Path(session_dir) / FILE, {})
     return [p for p in blob.get("placements") or [] if isinstance(p, dict) and p.get("slug")]
 
 
 def _write(session_dir, placements: list[dict]) -> None:
-    (Path(session_dir) / FILE).write_text(
-        json.dumps({"placements": placements}, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8")
+    write_json_file(Path(session_dir) / FILE, {"placements": placements})
 
 
 def place(session_dir, part: str, sentence: str, slug: str, *, by: str, at: str) -> dict:

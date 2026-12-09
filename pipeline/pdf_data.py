@@ -36,8 +36,11 @@ import logging
 import re
 from pathlib import Path
 
+from common.session_files import read_json_or
+
 from bmdx_pipe import pdf_data as _pdf
 from bmdx_pipe.pdf_data import DOCUMENT, INHALED_DOSE, SAMPLE_SHEET, TISSUE_CONCENTRATION
+from pipeline.file_kinds import fp_get, named_files
 
 logger = logging.getLogger(__name__)
 
@@ -56,14 +59,9 @@ _KIND_SAY = {
 _MAX_NAMED = 5
 
 
-def _fp_get(fp, key):
-    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
-
-
 def pdf_files(fps: dict) -> dict[str, str]:
     """{file id: file name} of the study's PDFs."""
-    return {fid: _fp_get(fp, "filename") for fid, fp in fps.items()
-            if _fp_get(fp, "file_type") == "pdf"}
+    return named_files(fps, file_type="pdf")
 
 
 def _same(a: float, b: float) -> bool:
@@ -89,6 +87,52 @@ def _groups(values) -> str:
     return ", ".join(f"{v:g}" for v in sorted(values))
 
 
+@dataclasses.dataclass
+class _Study:
+    """What a PDF is held against: what the study is, as far as it is settled
+    when the files are checked."""
+    substance: str | None        # the DTXSID of its test article
+    name: str | None             # the test article's name
+    species: str | None
+    number: str | None           # the study number of its workbooks
+    groups: list                 # its exposure groups
+    animals: dict                # {animal: {"dose", "selection"}}
+
+
+def _study_of(dtxsid: str, session_dir: Path, structure) -> _Study:
+    from pipeline.efdr_files import study_species
+
+    substance = re.match(r"DTXSID\d+", dtxsid)
+    try:
+        name = json.loads((session_dir / "identity.json").read_text(encoding="utf-8")).get("name")
+    except (OSError, ValueError, AttributeError):
+        name = None
+    return _Study(
+        substance=substance.group(0) if substance else None,
+        name=name,
+        species=study_species(dtxsid, session_dir),
+        number=getattr(structure, "study_number", None),
+        groups=list(getattr(structure, "dose_groups", None) or []),
+        animals=dict(getattr(structure, "animals", None) or {}))
+
+
+class _Findings:
+    """The findings of the check, in the order they are made."""
+
+    def __init__(self):
+        from bmdx_pipe.file_integrator import ValidationIssue
+        self._issue = ValidationIssue
+        self.issues: list = []
+
+    def add(self, severity, kind, message, fids, **details) -> None:
+        self.issues.append(self._issue(
+            severity=severity, platform=PLATFORM, issue_type=kind, message=message,
+            files_involved=list(fids), details=details))
+
+    def as_dicts(self) -> list[dict]:
+        return [dataclasses.asdict(i) for i in self.issues]
+
+
 def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
     """The file check's findings about the study's PDFs, as ValidationIssue dicts.
 
@@ -110,217 +154,249 @@ def check(fps: dict, dtxsid: str, session_dir, structure=None) -> list[dict]:
     carries no identifier, is headed with another name than the study's.
     Information: what was read from each, and which PDFs were not read.
     """
-    from bmdx_pipe.file_integrator import ValidationIssue
-    from pipeline.efdr_files import study_species
-
     files = pdf_files(fps)
     if not files:
         return []
     session_dir = Path(session_dir)
-    issues: list[ValidationIssue] = []
+    study = _study_of(dtxsid, session_dir, structure)
+    found = _Findings()
 
-    def add(severity, kind, message, fids, **details):
-        issues.append(ValidationIssue(
-            severity=severity, platform=PLATFORM, issue_type=kind, message=message,
-            files_involved=list(fids), details=details))
+    read, documents = _read_pdfs(files, session_dir, study, found)
+    _check_twice(read, found)
+    for fid, name, got in read.get(SAMPLE_SHEET, []):
+        _check_sample_sheet(fid, name, got, study, found)
+    stated_dose: dict[float, float] | None = None
+    for fid, name, got in read.get(INHALED_DOSE, []):
+        stated_dose = _check_inhaled_dose(fid, name, got, study, session_dir, found) or stated_dose
+    for fid, name, got in read.get(TISSUE_CONCENTRATION, []):
+        _check_concentration(fid, name, got, stated_dose, found)
+    if documents:
+        found.add("info", "pdf_not_read",
+                  f"{len(documents)} PDF(s) are not read: each is a table, figure or text made "
+                  f"from the study's data, not data itself ({_named(n for _, n in documents)}).",
+                  [f for f, _ in documents], filenames=[n for _, n in documents])
+    return found.as_dicts()
 
-    substance = re.match(r"DTXSID\d+", dtxsid)
-    substance = substance.group(0) if substance else None
-    species = study_species(dtxsid, session_dir)
-    study_number = getattr(structure, "study_number", None)
-    study_groups = list(getattr(structure, "dose_groups", None) or [])
-    animals = dict(getattr(structure, "animals", None) or {})
-    try:
-        study_name = json.loads((session_dir / "identity.json").read_text(encoding="utf-8")).get("name")
-    except (OSError, ValueError, AttributeError):
-        study_name = None
 
+def _read_pdfs(files: dict, session_dir: Path, study: _Study, found: _Findings):
+    """Read every PDF.  ``({kind: [(file id, name, what was read)]},
+    [(file id, name)] of the documents that are not data)``: only the files
+    read whole that say nothing of being another study's."""
     read: dict[str, list[tuple[str, str, object]]] = {}
     documents = []
     for fid, name in sorted(files.items(), key=lambda kv: str(kv[1])):
         got = _pdf.read(str(session_dir / "files" / name))
         if got.kind == DOCUMENT:
             if got.problems:
-                add("error", "pdf_unreadable",
-                    f"{name} is named .pdf, but {got.problems[0]}.", [fid], filename=name)
+                found.add("error", "pdf_unreadable",
+                          f"{name} is named .pdf, but {got.problems[0]}.", [fid], filename=name)
             else:
                 documents.append((fid, name))
             continue
-        what = _KIND_SAY[got.kind]
         if not got.ok:
-            add("error", "pdf_unreadable",
-                f"{name} is {what}, but it could not be read whole: "
-                f"{'; '.join(got.problems[:3])}"
-                f"{' …' if len(got.problems) > 3 else ''}. Nothing was taken from it.",
-                [fid], filename=name, problems=got.problems)
+            found.add("error", "pdf_unreadable",
+                      f"{name} is {_KIND_SAY[got.kind]}, but it could not be read whole: "
+                      f"{'; '.join(got.problems[:3])}"
+                      f"{' …' if len(got.problems) > 3 else ''}. Nothing was taken from it.",
+                      [fid], filename=name, problems=got.problems)
             continue
-        # --- whose data the file says it is: another study's is one finding,
-        # and is held against nothing of this one ---
-        head = got.header
-        if substance and head.get("dtxsid") and head["dtxsid"] != substance:
-            add("error", "pdf_other_substance",
-                f"{name} says it is of {head.get('test_article') or 'another test article'} "
-                f"({head['dtxsid']}); this study is of {substance}.",
-                [fid], filename=name, stated=head["dtxsid"], study=substance)
-            continue
-        if study_number and head.get("study_number") and head["study_number"] != study_number:
-            add("error", "pdf_other_study",
-                f"{name} says it is of study {head['study_number']}; this study's "
-                f"workbooks are of study {study_number}.",
-                [fid], filename=name, stated=head["study_number"], study=study_number)
-            continue
-        if species and head.get("species") and head["species"] != species:
-            add("error", "pdf_other_species",
-                f"{name} is of {head['species']} animals; this study's animals are {species}.",
-                [fid], filename=name, stated=head["species"], study=species)
+        if _is_another_studys(fid, name, got.header, study, found):
             continue
         read.setdefault(got.kind, []).append((fid, name, got))
-        if got.kind != INHALED_DOSE and study_groups:
+        if got.kind != INHALED_DOSE and study.groups:
             extra = [g for g in got.data.get("dose_groups") or []
-                     if not any(_same(g, s) for s in study_groups)]
+                     if not any(_same(g, s) for s in study.groups)]
             if extra:
-                add("error", "pdf_other_groups",
-                    f"{name} has the exposure group(s) {_groups(extra)}, which this study "
-                    f"does not have (its groups are {_groups(study_groups)}).",
-                    [fid], filename=name, groups=extra)
+                found.add("error", "pdf_other_groups",
+                          f"{name} has the exposure group(s) {_groups(extra)}, which this study "
+                          f"does not have (its groups are {_groups(study.groups)}).",
+                          [fid], filename=name, groups=extra)
+    return read, documents
 
-    for kind, found in sorted(read.items()):
-        if len(found) > 1:
-            names = [n for _, n, _ in found]
-            add("error", "pdf_twice",
-                f"{' and '.join(names)} are each {_KIND_SAY[kind]}. Only one can be this study's.",
-                [f for f, _, _ in found], filenames=names, read_as=kind)
 
-    # --- the sample sheet against the study's animals ---
-    for fid, name, got in read.get(SAMPLE_SHEET, []):
-        rows = got.data["rows"]
-        by_animal = {r["animal"]: r for r in rows}
-        samples = [r for r in rows if r["fastq"]]
-        if animals:
-            unknown = sorted((a for a in by_animal if a not in animals), key=_animal_order)
-            if unknown:
-                add("error", "sample_sheet_animal_unknown",
-                    f"{name} lists {len(unknown)} animal(s) the study's workbooks do not "
-                    f"have: {_named(unknown)}.", [fid], filename=name, animals=unknown)
-            moved = []
-            for a, r in sorted(by_animal.items(), key=lambda kv: _animal_order(kv[0])):
-                known = animals.get(a)
-                if not known:
-                    continue
-                dose, selection = known.get("dose"), str(known.get("selection") or "")
-                if dose is not None and not _same(dose, r["dose"]):
-                    moved.append(f"animal {a} ({r['dose']:g} here, {dose:g} in the workbooks)")
-                elif selection and (selection.lower().startswith("core")
-                                    != r["selection"].lower().startswith("core")):
-                    moved.append(f"animal {a} ({r['selection']} here, {selection} in the workbooks)")
-            if moved:
-                add("error", "sample_sheet_group_mismatch",
-                    f"{name} puts {len(moved)} animal(s) in another group than the study's "
-                    f"workbooks do: {_named(moved)}.", [fid], filename=name, animals=moved)
-        tissues = sorted({r["tissue"] for r in samples if r["tissue"]})
-        add("info", "pdf_read",
-            f"{name} lists which animal each genomic sample came from: {len(samples)} "
-            f"sample(s) of {len({r['animal'] for r in samples})} animals "
-            f"({', '.join(t.lower() for t in tissues)}). The genomic samples are traced "
-            f"to their animals with it.",
-            [fid], filename=name, read_as=SAMPLE_SHEET, samples=len(samples),
-            read=f"{len(samples)} samples of {len({r['animal'] for r in samples})} animals")
+def _is_another_studys(fid: str, name: str, head: dict, study: _Study,
+                       found: _Findings) -> bool:
+    """Whose data the file says it is.  Another study's is one finding, and
+    the file is held against nothing of this one."""
+    if study.substance and head.get("dtxsid") and head["dtxsid"] != study.substance:
+        found.add("error", "pdf_other_substance",
+                  f"{name} says it is of {head.get('test_article') or 'another test article'} "
+                  f"({head['dtxsid']}); this study is of {study.substance}.",
+                  [fid], filename=name, stated=head["dtxsid"], study=study.substance)
+        return True
+    if study.number and head.get("study_number") and head["study_number"] != study.number:
+        found.add("error", "pdf_other_study",
+                  f"{name} says it is of study {head['study_number']}; this study's "
+                  f"workbooks are of study {study.number}.",
+                  [fid], filename=name, stated=head["study_number"], study=study.number)
+        return True
+    if study.species and head.get("species") and head["species"] != study.species:
+        found.add("error", "pdf_other_species",
+                  f"{name} is of {head['species']} animals; this study's animals are "
+                  f"{study.species}.",
+                  [fid], filename=name, stated=head["species"], study=study.species)
+        return True
+    return False
 
-    # --- the inhaled dose ---
-    stated_dose: dict[float, float] | None = None
-    for fid, name, got in read.get(INHALED_DOSE, []):
-        by_species = got.data["by_species"]
-        unit = got.data.get("unit") or "inhaled dose"
-        # The table carries no identifier, only the name it is headed with.
-        headed = got.header.get("test_article")
-        if headed and study_name and _letters(headed) != _letters(study_name):
-            add("warning", "inhaled_dose_named_otherwise",
-                f"{name} is headed {headed!r}; this study's test article is "
-                f"{study_name!r}. If that is another name for it, nothing is wrong.",
-                [fid], filename=name, stated=headed, study=study_name)
-        if species and species not in by_species:
-            add("error", "inhaled_dose_incomplete",
-                f"{name} states an inhaled dose for {' and '.join(sorted(by_species))}, "
-                f"not for {species}, the animals of this study.", [fid], filename=name)
+
+def _check_twice(read: dict, found: _Findings) -> None:
+    """Two files of one kind: only one can be the study's."""
+    for kind, files in sorted(read.items()):
+        if len(files) > 1:
+            names = [n for _, n, _ in files]
+            found.add("error", "pdf_twice",
+                      f"{' and '.join(names)} are each {_KIND_SAY[kind]}. Only one can be "
+                      f"this study's.",
+                      [f for f, _, _ in files], filenames=names, read_as=kind)
+
+
+def _check_sample_sheet(fid: str, name: str, got, study: _Study, found: _Findings) -> None:
+    """The sample sheet against the animals of the study's workbooks."""
+    rows = got.data["rows"]
+    by_animal = {r["animal"]: r for r in rows}
+    samples = [r for r in rows if r["fastq"]]
+    if study.animals:
+        unknown = sorted((a for a in by_animal if a not in study.animals), key=_animal_order)
+        if unknown:
+            found.add("error", "sample_sheet_animal_unknown",
+                      f"{name} lists {len(unknown)} animal(s) the study's workbooks do not "
+                      f"have: {_named(unknown)}.", [fid], filename=name, animals=unknown)
+        moved = _animals_in_another_group(by_animal, study.animals)
+        if moved:
+            found.add("error", "sample_sheet_group_mismatch",
+                      f"{name} puts {len(moved)} animal(s) in another group than the study's "
+                      f"workbooks do: {_named(moved)}.", [fid], filename=name, animals=moved)
+    tissues = sorted({r["tissue"] for r in samples if r["tissue"]})
+    of_animals = len({r["animal"] for r in samples})
+    found.add("info", "pdf_read",
+              f"{name} lists which animal each genomic sample came from: {len(samples)} "
+              f"sample(s) of {of_animals} animals "
+              f"({', '.join(t.lower() for t in tissues)}). The genomic samples are traced "
+              f"to their animals with it.",
+              [fid], filename=name, read_as=SAMPLE_SHEET, samples=len(samples),
+              read=f"{len(samples)} samples of {of_animals} animals")
+
+
+def _animals_in_another_group(by_animal: dict, animals: dict) -> list[str]:
+    """The animals the sheet puts at another dose, or in another selection
+    (core or not), than the workbooks do; each in words."""
+    moved = []
+    for a, r in sorted(by_animal.items(), key=lambda kv: _animal_order(kv[0])):
+        known = animals.get(a)
+        if not known:
             continue
-        if not species:
-            add("info", "pdf_read",
-                f"{name} states the theoretical inhaled dose ({unit}) for "
-                f"{' and '.join(sorted(by_species))}. It is used once the study's species "
-                f"is settled.", [fid], filename=name, read_as=INHALED_DOSE)
-            continue
-        row = {g: v for g, v in by_species[species].items() if v is not None}
-        missing = [g for g in study_groups if not any(_same(g, k) for k in row)]
-        if missing:
-            add("error", "inhaled_dose_incomplete",
-                f"{name} states no inhaled dose for this study's exposure group(s) "
-                f"{_groups(missing)}.", [fid], filename=name, groups=missing)
-            continue
-        stated_dose = row
-        # The same doses computed from the study's own body weights, by the
-        # document's calculation: the concentrations are normalized by these.
-        done = compute_inhaled_dose(session_dir, species, got.data)
-        says = (f"{name} states the theoretical inhaled dose ({unit}) of each of the "
-                f"{species} exposure groups ({_groups(row)}).")
-        # What a row of the files shows of it, in a few words.
-        short = {"computed": "Doses computed from the study-day-0 body weights; they agree "
-                             "with the document in every group.",
-                 "not_reproduced": "The document's doses could not be computed from the "
-                                   "body weights; the document's are used."}.get(
-            done["status"], f"Doses not computed from the body weights: {done.get('why')}.")
-        if done["status"] == "computed":
-            sets = " and ".join(f"{n} {sel.lower()}" for sel, n in done["sets"].items())
-            says += (f" The application computed the same doses from the study-day-0 body "
-                     f"weights ({sets} per exposed group) by the document's formula; they "
-                     f"agree in every group to the decimals the document prints, with a "
-                     f"molecular weight of {done['molecular_weight']:g}, which no file states. "
-                     f"The computed doses are the ones used.")
-        elif done["status"] == "not_reproduced":
-            add("warning", "inhaled_dose_not_reproduced",
-                f"The doses {name} states could not be computed from this study's "
-                f"study-day-0 body weights by the document's formula: {done['why']}. "
-                f"The stated doses are used.", [fid], filename=name)
-        else:
-            says += f" They were not computed from the body weights: {done['why']}."
-        add("info", "pdf_read", says, [fid], filename=name, read_as=INHALED_DOSE,
-            species=species, computed=done["status"], read=short, groups=sorted(row),
-            molecular_weight=done.get("molecular_weight"))
+        dose, selection = known.get("dose"), str(known.get("selection") or "")
+        if dose is not None and not _same(dose, r["dose"]):
+            moved.append(f"animal {a} ({r['dose']:g} here, {dose:g} in the workbooks)")
+        elif selection and (selection.lower().startswith("core")
+                            != r["selection"].lower().startswith("core")):
+            moved.append(f"animal {a} ({r['selection']} here, {selection} in the workbooks)")
+    return moved
 
-    # --- the concentration summary ---
-    for fid, name, got in read.get(TISSUE_CONCENTRATION, []):
-        wrong = _pdf.arithmetic(got.data)
-        if wrong:
-            add("error", "concentration_arithmetic",
-                f"{name}: {len(wrong)} normalized value(s) are not the measured value "
-                f"divided by the exposure concentration or the inhaled dose — "
-                f"{_named(wrong[:3])}. Either the file was misread or the document is in error.",
-                [fid], filename=name, values=wrong)
-        legend = got.data.get("inhaled_dose") or {}
-        if stated_dose and legend:
-            differ = [f"{g:g}: {v:g} here, {stated_dose[k]:g} in the inhaled dose table"
-                      for g, v in sorted(legend.items())
-                      for k in stated_dose if _same(g, k) and not _same(v, stated_dose[k])]
-            if differ:
-                add("error", "inhaled_dose_disagrees",
-                    f"{name} was normalized by another inhaled dose than the study's "
-                    f"inhaled dose table states ({_named(differ)}).",
-                    [fid], filename=name, groups=differ)
-        days = ", ".join(str(d) for d in got.data["study_days"])
-        add("info", "pdf_read",
-            f"{name} summarizes the concentrations in "
-            f"{', '.join(m.lower() for m in got.data['matrices'])} on study day(s) {days}, "
-            f"per exposure group. It is kept to be compared with what the application "
-            f"computes from the study's own measurements; it is not combined with them.",
-            [fid], filename=name, read_as=TISSUE_CONCENTRATION,
-            read=f"{', '.join(m.capitalize() for m in got.data['matrices'])}; "
-                 f"study day(s) {days}")
 
-    if documents:
-        add("info", "pdf_not_read",
-            f"{len(documents)} PDF(s) are not read: each is a table, figure or text made "
-            f"from the study's data, not data itself ({_named(n for _, n in documents)}).",
-            [f for f, _ in documents], filenames=[n for _, n in documents])
-    return [dataclasses.asdict(i) for i in issues]
+def _check_inhaled_dose(fid: str, name: str, got, study: _Study, session_dir: Path,
+                        found: _Findings) -> dict[float, float] | None:
+    """The inhaled dose table against the study.  Returns the doses it states
+    for this study's species, {exposure group: dose}, when it states one for
+    every group of the study; None otherwise."""
+    by_species = got.data["by_species"]
+    unit = got.data.get("unit") or "inhaled dose"
+    species = study.species
+    # The table carries no identifier, only the name it is headed with.
+    headed = got.header.get("test_article")
+    if headed and study.name and _letters(headed) != _letters(study.name):
+        found.add("warning", "inhaled_dose_named_otherwise",
+                  f"{name} is headed {headed!r}; this study's test article is "
+                  f"{study.name!r}. If that is another name for it, nothing is wrong.",
+                  [fid], filename=name, stated=headed, study=study.name)
+    if species and species not in by_species:
+        found.add("error", "inhaled_dose_incomplete",
+                  f"{name} states an inhaled dose for {' and '.join(sorted(by_species))}, "
+                  f"not for {species}, the animals of this study.", [fid], filename=name)
+        return None
+    if not species:
+        found.add("info", "pdf_read",
+                  f"{name} states the theoretical inhaled dose ({unit}) for "
+                  f"{' and '.join(sorted(by_species))}. It is used once the study's species "
+                  f"is settled.", [fid], filename=name, read_as=INHALED_DOSE)
+        return None
+    row = {g: v for g, v in by_species[species].items() if v is not None}
+    missing = [g for g in study.groups if not any(_same(g, k) for k in row)]
+    if missing:
+        found.add("error", "inhaled_dose_incomplete",
+                  f"{name} states no inhaled dose for this study's exposure group(s) "
+                  f"{_groups(missing)}.", [fid], filename=name, groups=missing)
+        return None
+    # The same doses computed from the study's own body weights, by the
+    # document's calculation: the concentrations are normalized by these.
+    done = compute_inhaled_dose(session_dir, species, got.data)
+    if done["status"] == "not_reproduced":
+        found.add("warning", "inhaled_dose_not_reproduced",
+                  f"The doses {name} states could not be computed from this study's "
+                  f"study-day-0 body weights by the document's formula: {done['why']}. "
+                  f"The stated doses are used.", [fid], filename=name)
+    says, short = _inhaled_dose_words(name, unit, species, row, done)
+    found.add("info", "pdf_read", says, [fid], filename=name, read_as=INHALED_DOSE,
+              species=species, computed=done["status"], read=short, groups=sorted(row),
+              molecular_weight=done.get("molecular_weight"))
+    return row
+
+
+def _inhaled_dose_words(name: str, unit: str, species: str, row: dict,
+                        done: dict) -> tuple[str, str]:
+    """What was read from the inhaled dose table, and how its doses compare
+    with the ones computed from the study's body weights: the sentence of the
+    finding, and the few words a row of the files shows."""
+    says = (f"{name} states the theoretical inhaled dose ({unit}) of each of the "
+            f"{species} exposure groups ({_groups(row)}).")
+    if done["status"] == "computed":
+        sets = " and ".join(f"{n} {sel.lower()}" for sel, n in done["sets"].items())
+        says += (f" The application computed the same doses from the study-day-0 body "
+                 f"weights ({sets} per exposed group) by the document's formula; they "
+                 f"agree in every group to the decimals the document prints, with a "
+                 f"molecular weight of {done['molecular_weight']:g}, which no file states. "
+                 f"The computed doses are the ones used.")
+        short = ("Doses computed from the study-day-0 body weights; they agree "
+                 "with the document in every group.")
+    elif done["status"] == "not_reproduced":
+        short = ("The document's doses could not be computed from the "
+                 "body weights; the document's are used.")
+    else:
+        says += f" They were not computed from the body weights: {done['why']}."
+        short = f"Doses not computed from the body weights: {done.get('why')}."
+    return says, short
+
+
+def _check_concentration(fid: str, name: str, got, stated_dose: dict | None,
+                         found: _Findings) -> None:
+    """The concentration summary: its own arithmetic, and the inhaled dose it
+    was normalized by against the one the inhaled dose table states."""
+    wrong = _pdf.arithmetic(got.data)
+    if wrong:
+        found.add("error", "concentration_arithmetic",
+                  f"{name}: {len(wrong)} normalized value(s) are not the measured value "
+                  f"divided by the exposure concentration or the inhaled dose — "
+                  f"{_named(wrong[:3])}. Either the file was misread or the document is in error.",
+                  [fid], filename=name, values=wrong)
+    legend = got.data.get("inhaled_dose") or {}
+    if stated_dose and legend:
+        differ = [f"{g:g}: {v:g} here, {stated_dose[k]:g} in the inhaled dose table"
+                  for g, v in sorted(legend.items())
+                  for k in stated_dose if _same(g, k) and not _same(v, stated_dose[k])]
+        if differ:
+            found.add("error", "inhaled_dose_disagrees",
+                      f"{name} was normalized by another inhaled dose than the study's "
+                      f"inhaled dose table states ({_named(differ)}).",
+                      [fid], filename=name, groups=differ)
+    days = ", ".join(str(d) for d in got.data["study_days"])
+    found.add("info", "pdf_read",
+              f"{name} summarizes the concentrations in "
+              f"{', '.join(m.lower() for m in got.data['matrices'])} on study day(s) {days}, "
+              f"per exposure group. It is kept to be compared with what the application "
+              f"computes from the study's own measurements; it is not combined with them.",
+              [fid], filename=name, read_as=TISSUE_CONCENTRATION,
+              read=f"{', '.join(m.capitalize() for m in got.data['matrices'])}; "
+                   f"study day(s) {days}")
 
 
 # ---------------------------------------------------------------------------
@@ -349,7 +425,7 @@ def apply(dtxsid: str, fps: dict, store) -> dict | None:
         if got.kind in KEPT and got.ok:
             kept[name] = {
                 "kind": got.kind,
-                "content_hash": _fp_get(fps[fid], "content_hash"),
+                "content_hash": fp_get(fps[fid], "content_hash"),
                 "header": got.header,
                 "data": _plain(got.data),
             }
@@ -378,9 +454,8 @@ def load(session_dir, kind: str) -> dict | None:
     """What the study's PDF of this kind states ({"header", "data", …}), or
     None.  Two files of one kind are an error of the file check, and give
     nothing here."""
-    try:
-        kept = json.loads((Path(session_dir) / DATA_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    kept = read_json_or(Path(session_dir) / DATA_FILE)
+    if kept is None:
         return None
     found = [f for f in (kept.get("files") or {}).values() if f.get("kind") == kind]
     return found[0] if len(found) == 1 else None

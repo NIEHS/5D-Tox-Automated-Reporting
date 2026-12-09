@@ -35,6 +35,7 @@ from pathlib import Path
 from bmdx_pipe.report_definition import (
     DATA_TYPE, read_report_definition, write_report_definition,
 )
+from pipeline.file_kinds import named_files
 
 logger = logging.getLogger(__name__)
 
@@ -100,14 +101,9 @@ def read(path) -> tuple[list[str], list[str]]:
         return [], list(bad.problems)
 
 
-def _fp_get(fp, key):
-    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
-
-
 def definition_files(fps: dict) -> dict[str, str]:
     """{file id: file name} of the pool's report definition workbooks."""
-    return {fid: _fp_get(fp, "filename") for fid, fp in fps.items()
-            if _fp_get(fp, "data_type") == DATA_TYPE}
+    return named_files(fps, data_type=DATA_TYPE)
 
 
 def _report_of(dtxsid: str) -> str:

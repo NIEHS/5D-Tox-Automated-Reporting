@@ -1,14 +1,14 @@
 """
-workflow.publish_gate — the rest of what publishing waits for, derived.
+workflow.publish_gate — what publishing waits for, derived.
 
-``WorkflowEngine.publish_readiness`` checked four things (sections a change of
-data left out of date, apical BMDs awaiting review, the citation check, a table
-that differs from the laboratory's summary), so a report it let through could
-still print "[… pending]", hold unapproved sections, or cover a study that was
-never processed: nothing could honestly be called final. This module derives
-the other checks (``workflow.publish_checks.CHECKS``), each from what is on
-disk, without rendering the report (a render takes a minute; the gate is read
-on every page):
+``WorkflowEngine.publish_readiness`` composes the checks of this module
+(``workflow.publish_checks.CHECKS`` names them and their order), each derived
+from what is on disk, without rendering the report (a render takes a minute;
+the gate is read on every page).  Four are of long standing: the sections a
+change of data left out of date, the apical BMDs awaiting review, the citation
+check with the validation of the references, and a table that differs from the
+laboratory's own summary.  The further ones are what makes the verdict
+complete, so that what it lets through may be called final:
 
   * the studies: a report over several studies covers at least one, each one
     listed exists and was processed; a study that is a report by itself was
@@ -379,6 +379,99 @@ def _data_blockers(store, dtxsid: str, catalog_titles, *, owns, stale: frozenset
                                 processed=processed, already=stale)
     return out
 
+
+# ---------------------------------------------------------------------------
+# The first four checks: out-of-date sections, BMD review, citations, and the
+# comparison with the laboratory's own summaries
+# ---------------------------------------------------------------------------
+
+def stale_blockers(sections: dict) -> list[dict]:
+    """The session's own sections a change of data left out of date
+    (workflow.reprocess): each blocks until a person accepts it again.  The
+    reason is the one the reprocess stamped, else "stale"."""
+    from workflow.reprocess import blocking_llm_sections
+
+    out = []
+    for key in blocking_llm_sections(sections):
+        regen = sections.get(key, {}).get("regenerated")
+        out.append({"section_key": key,
+                    "reason": regen.get("reason") if isinstance(regen, dict) else "stale"})
+    return out
+
+
+def existing_members(store, dtxsid: str) -> list[str]:
+    """The sessions of the studies a report covers that exist.  A listed study
+    that does not is a blocker of its own (``further_blockers``), and is not
+    read: the production store would create its folder."""
+    from rendering.report_compose import STUDIES_FILE
+
+    members = store.read_json(dtxsid, STUDIES_FILE)
+    return [session for session in (members if isinstance(members, dict) else {}).values()
+            if session_exists(store, session)]
+
+
+def _of_session(entry: dict, session: str, dtxsid: str) -> dict:
+    """A blocker with the study it is of, when that is not the report itself."""
+    return entry if session == dtxsid else {**entry, "session": session}
+
+
+def bmd_review_blockers(store, dtxsid: str, sessions: list[str]) -> list[dict]:
+    """An apical BMD far below its NOEL/LOEL needs a reviewer's decision, and
+    the decision a Process to take effect (pipeline.bmd_review): one blocker
+    per flag not settled, in the study it is of."""
+    from pipeline.bmd_review import FLAGS_FILE, REVIEWS_FILE, unsettled
+
+    out = []
+    for session in sessions:
+        flags = (store.read_json(session, FLAGS_FILE) or {}).get("flags") or []
+        reviews = store.read_json(session, REVIEWS_FILE) or {}
+        prefix = "" if session == dtxsid else f"{session}:"
+        for item in unsettled(flags, reviews):
+            out.append(_of_session({"section_key": f"bmd_review:{prefix}{item['key']}",
+                                    "reason": item["reason"]}, session, dtxsid))
+    return out
+
+
+def citation_blockers(store, dtxsid: str) -> list[dict]:
+    """The citations are checked on the report as it stands, and the check
+    found no error (rendering.citations_validate, ADR-0038).  Once that check
+    holds, what it does not judge is a person's: each listed reference and
+    each sentence that cites it has a verdict that holds, and none is a
+    rejection (rendering.reference_verdicts, ADR-0043).  The verdicts are read
+    from the check that holds, so only then; a published book's content has
+    none."""
+    from rendering.citations_validate import PASSED, RECORD_FILE, status
+    from rendering.reference_verdicts import FILE as VERDICTS, unsettled
+
+    record = store.read_json(dtxsid, RECORD_FILE)
+    check = status(dtxsid, record)
+    if check["state"] != PASSED:
+        return [{"section_key": "citations", "reason": f"citations_{check['state']}"}]
+    if role_of(store, dtxsid) == COMPANION:
+        return []
+    return unsettled(record, store.read_json(dtxsid, VERDICTS))
+
+
+def comparison_blockers(store, dtxsid: str, sessions: list[str]) -> list[dict]:
+    """What the application computed is held against what a package's PDF
+    states of the same thing (pipeline.pdf_compare, ADR-0041): a real
+    difference blocks, in the study it is of."""
+    from pipeline.pdf_compare import RECORD_FILE, blocking
+    from pipeline.pdf_data import DATA_FILE
+
+    out = []
+    for session in sessions:
+        prefix = "" if session == dtxsid else f"{session}:"
+        for item in blocking(store.read_json(session, DATA_FILE),
+                             store.read_json(session, RECORD_FILE)):
+            key = item["section_key"].replace("comparison:", f"comparison:{prefix}", 1)
+            out.append(_of_session({**item, "section_key": key}, session, dtxsid))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# The further checks, folded per study
+# ---------------------------------------------------------------------------
 
 def fold(blockers: list[dict], session: str) -> list[dict]:
     """A study's blockers as its report lists them: the key names the study's

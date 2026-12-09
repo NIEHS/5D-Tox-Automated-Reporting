@@ -35,6 +35,7 @@ import json
 import logging
 
 import common.paths
+from common.session_files import read_json_or
 
 logger = logging.getLogger(__name__)
 
@@ -58,12 +59,7 @@ def _legacy() -> dict | None:
 
 def recorded(dtxsid: str) -> dict | None:
     path = common.paths.SESSIONS_DIR / dtxsid / RECORD_FILE
-    if not path.exists():
-        return None
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    return read_json_or(path)
 
 
 def current(dtxsid: str) -> dict:

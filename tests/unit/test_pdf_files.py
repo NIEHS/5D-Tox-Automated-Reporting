@@ -211,7 +211,7 @@ def test_every_finding_has_its_words():
     from workflow.file_issues import ISSUES
     import inspect
     import re
-    kinds = set(re.findall(r'add\("\w+", "(\w+)"', inspect.getsource(pdf_data.check)))
+    kinds = set(re.findall(r'add\("\w+", "(\w+)"', inspect.getsource(pdf_data)))
     assert len(kinds) >= 13 and kinds <= set(ISSUES)
 
 

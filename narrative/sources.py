@@ -39,14 +39,33 @@ No I/O beyond reading the library and a session's own file; no LLM; no network.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from pathlib import Path
 
+from common.session_files import read_json_or, write_json_file
+
+# ---------------------------------------------------------------------------
+# The grammar of a citation mark, written once
+#
+# Three marks appear in a section's text.  The token is the one the
+# application keeps; the other two are what a model or a person writes, and
+# are turned into tokens (``tokens_for_numbers``, ``tokens_for_pool``).
+# ---------------------------------------------------------------------------
+
+#: The token: "[[cite:<slug>]]".  Group 1 is the slug.
 TOKEN_RE = re.compile(r"\[\[cite:([A-Za-z0-9_.\-]+)\]\]")
-# A run of tokens that belong to one bracket: "[[cite:a]][[cite:b]]", with or
-# without a comma or space between them.
+#: A run of tokens that belong to one bracket: "[[cite:a]][[cite:b]]", with or
+#: without a comma or space between them.
 RUN_RE = re.compile(r"\[\[cite:[A-Za-z0-9_.\-]+\]\](?:[ ,]{0,2}\[\[cite:[A-Za-z0-9_.\-]+\]\])*")
+#: A numbered citation as the Background's model writes it, or a person
+#: types it: "[3]", "[1, 4]", "[2-4]".  Group 1 is what the brackets hold
+#: (``expand_numbers`` reads it).
+NUMBERED_RE = re.compile(r"\[(\d+(?:\s*[,\-–]\s*\d+)*)\]")
+#: A citation of the knowledge base's papers as a model writes it: "[P3]",
+#: "[P1, P3]".  ``POOL_TOKEN_RE`` takes the tokens out of one, so that "P1"
+#: and "P10" never collide.
+POOLED_RE = re.compile(r"\[P\d+(?:\s*,\s*P\d+)*\]")
+POOL_TOKEN_RE = re.compile(r"P\d+")
 
 KINDS = ("paper", "website", "report", "book", "dataset", "software", "other")
 ORIGINS = ("knowledge_base", "background", "library", "person", "study_file")
@@ -58,11 +77,6 @@ _HASHED_SLUG = re.compile(r"^s[0-9a-f]{10}$")
 _LIBRARY_KEY = re.compile(r"^[a-z][a-z0-9_\-]*$")
 _UNKNOWN = "unknown-"
 
-# A numbered citation as the Background's model writes it: "[3]", "[1, 4]",
-# "[2-4]".  And a knowledge-base token: "[P3]", "[P1, P3]".
-_NUMERIC_BRACKET = re.compile(r"\[(\d+(?:\s*[,\-–]\s*\d+)*)\]")
-_POOL_BRACKET = re.compile(r"\[P\d+(?:\s*,\s*P\d+)*\]")
-_POOL_TOKEN = re.compile(r"P\d+")
 _URL = re.compile(r"https?://\S+")
 _LEADING_NUMBER = re.compile(r"^\s*\[\d+\]\s*")
 
@@ -231,10 +245,7 @@ def load_library(path: Path | None = None) -> dict:
 
 def load_session_sources(session_dir) -> dict:
     """The sources people added to a study, {slug: record}."""
-    try:
-        blob = json.loads((Path(session_dir) / SESSION_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    blob = read_json_or(Path(session_dir) / SESSION_FILE, {})
     return {slug: record for slug, record in (blob.get("sources") or {}).items()
             if isinstance(record, dict)}
 
@@ -243,17 +254,14 @@ def add_session_source(session_dir, record: dict, *, added_by: str, added_at: st
     """Record a source a person adds to a study; returns its slug.  A source of
     an identity the study already has is not added twice."""
     path = Path(session_dir) / SESSION_FILE
-    try:
-        blob = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        blob = {}
+    blob = read_json_or(path, {})
     sources = blob.setdefault("sources", {})
     kind = record.get("kind") or "other"
     if kind not in KINDS:
         raise ValueError(f"kind {kind!r} is not one of: {', '.join(KINDS)}")
     slug = register(sources, {**record, "kind": kind, "origin": {
         "from": "person", "added_by": added_by, "added_at": added_at}})
-    path.write_text(json.dumps(blob, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_json_file(path, blob)
     return slug
 
 
@@ -261,7 +269,9 @@ def add_session_source(session_dir, record: dict, *, added_by: str, added_at: st
 # From what a writer wrote to tokens
 # ---------------------------------------------------------------------------
 
-def _numbers(inner: str) -> list[int]:
+def expand_numbers(inner: str) -> list[int]:
+    """The numbers a numbered citation holds, a range written out: "1, 4-6"
+    is [1, 4, 5, 6]."""
     out: list[int] = []
     for part in re.split(r"\s*,\s*", inner):
         ends = re.split(r"\s*[\-–]\s*", part)
@@ -278,8 +288,8 @@ def tokens_for_numbers(text: str, slug_by_number: dict[int, str]) -> str:
     presented report prints as pending and the citation check reports."""
     def sub(m: re.Match) -> str:
         return "".join(token(slug_by_number.get(n) or f"{_UNKNOWN}{n}")
-                       for n in dict.fromkeys(_numbers(m.group(1))))
-    return _NUMERIC_BRACKET.sub(sub, text) if isinstance(text, str) else text
+                       for n in dict.fromkeys(expand_numbers(m.group(1))))
+    return NUMBERED_RE.sub(sub, text) if isinstance(text, str) else text
 
 
 def tokens_for_pool(text: str, slug_by_token: dict[str, str]) -> str:
@@ -287,11 +297,11 @@ def tokens_for_pool(text: str, slug_by_token: dict[str, str]) -> str:
     that names no offered paper is dropped, as it always was (the citation
     check reports it from the writer's own record)."""
     def sub(m: re.Match) -> str:
-        slugs = [slug_by_token[t] for t in _POOL_TOKEN.findall(m.group(0)) if t in slug_by_token]
+        slugs = [slug_by_token[t] for t in POOL_TOKEN_RE.findall(m.group(0)) if t in slug_by_token]
         return "".join(token(s) for s in dict.fromkeys(slugs))
     if not isinstance(text, str):
         return text
-    out = _POOL_BRACKET.sub(sub, text)
+    out = POOLED_RE.sub(sub, text)
     return re.sub(r" {2,}", " ", out).replace(" .", ".").strip() if out != text else text
 
 

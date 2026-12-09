@@ -26,17 +26,11 @@ from pathlib import Path
 from bmdx_pipe import extract_xlsx_value_map
 from bmdx_pipe.file_integrator import ValidationIssue, TIER_XLSX
 
+from pipeline.file_kinds import fp_get
 from tables.table_builder_common import load_sidecar
 
 # How many concrete example divergences to embed in an issue's details payload.
 _MAX_EXAMPLES = 5
-
-
-def _fp_get(fp, key, default=None):
-    """Read a field from a fingerprint that may be a dataclass or a dict."""
-    if isinstance(fp, dict):
-        return fp.get(key, default)
-    return getattr(fp, key, default)
 
 
 def _norm_value_equal(a, b) -> bool:
@@ -150,12 +144,12 @@ def study_workbooks(fps, session_dir) -> dict[str, tuple[str, str]]:
     identified by internal structure (fp.is_study_file), not extension."""
     out: dict[str, tuple[str, str]] = {}
     for fid, fp in fps.items():
-        if _fp_get(fp, "tier") != TIER_XLSX:
+        if fp_get(fp, "tier") != TIER_XLSX:
             continue
-        if not _fp_get(fp, "is_study_file"):
+        if not fp_get(fp, "is_study_file"):
             continue
-        platform = _fp_get(fp, "platform")
-        filename = _fp_get(fp, "filename", "")
+        platform = fp_get(fp, "platform")
+        filename = fp_get(fp, "filename", "")
         if platform and filename:
             out[platform] = (str(Path(session_dir) / "files" / filename), fid)
     return out

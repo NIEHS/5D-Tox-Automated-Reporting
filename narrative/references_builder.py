@@ -38,15 +38,11 @@ import logging
 import re
 from typing import Any
 
-# Matches a citation bracket carrying one or more Pn tokens: "[P3]" or the
-# combined form "[P1, P3]" some models emit.  The inner _TOKEN_RE then pulls the
-# individual tokens so "[P1]" and "[P10]" never collide.
-_BRACKET_RE = re.compile(r"\[P\d+(?:\s*,\s*P\d+)*\]")
-_TOKEN_RE = re.compile(r"P\d+")
-# A hand-typed bare numeric citation like "[12]" or "[3, 5]" — the shape a human
-# types when they add a citation directly (as opposed to the pipeline's [Pn]
-# tokens).  Used only for the detect-and-warn on human-edited narratives.
-_BARE_NUM_RE = re.compile(r"\[\d+(?:\s*[,\-–]\s*\d+)*\]")
+# The citation marks read here (their grammar is narrative.sources'): the
+# knowledge base's "[P3]" / "[P1, P3]", from which POOL_TOKEN_RE takes the tokens;
+# and the bare number a person types ("[12]", "[3, 5]"), which is only
+# detected and warned about on a narrative a person edited.
+from narrative.sources import NUMBERED_RE, POOL_TOKEN_RE, POOLED_RE
 
 logger = logging.getLogger(__name__)
 
@@ -177,8 +173,8 @@ def cited_tokens_in_order(*narratives: Any) -> list[str]:
     seen: list[str] = []
     for narr in narratives:
         for para in _iter_paragraphs(narr):
-            for bracket in _BRACKET_RE.findall(para):
-                for tok in _TOKEN_RE.findall(bracket):
+            for bracket in POOLED_RE.findall(para):
+                for tok in POOL_TOKEN_RE.findall(bracket):
                     if tok not in seen:
                         seen.append(tok)
     return seen
@@ -191,7 +187,7 @@ def _rewrite_paragraph(text: str, token_to_number: dict[str, int]) -> str:
 
     def _sub(match: "re.Match") -> str:
         nums: list[int] = []
-        for tok in _TOKEN_RE.findall(match.group(0)):
+        for tok in POOL_TOKEN_RE.findall(match.group(0)):
             n = token_to_number.get(tok)
             if n is not None and n not in nums:
                 nums.append(n)
@@ -199,7 +195,7 @@ def _rewrite_paragraph(text: str, token_to_number: dict[str, int]) -> str:
             return ""
         return "[" + ", ".join(str(n) for n in nums) + "]"
 
-    out = _BRACKET_RE.sub(_sub, text)
+    out = POOLED_RE.sub(_sub, text)
     # Collapse any double spaces a dropped citation may have left behind.
     return re.sub(r" {2,}", " ", out).replace(" .", ".").strip()
 
@@ -303,7 +299,7 @@ def find_unresolved_citations(strata: list[dict]) -> list[dict]:
         where = f"{s.get('organ', '?')}/{s.get('sex', '?')}"
         for kind, key in (("gene_set", "gene_set_narrative"), ("gene", "gene_narrative")):
             issues = find_unresolved_tokens(
-                _iter_paragraphs(s.get(key)), valid, _BRACKET_RE, _TOKEN_RE, where,
+                _iter_paragraphs(s.get(key)), valid, POOLED_RE, POOL_TOKEN_RE, where,
             )
             if issues:
                 warnings.append({
@@ -359,8 +355,8 @@ def detect_override_citation_hazards(
 
             out_of_pool = sorted({
                 tok
-                for bracket in _BRACKET_RE.findall(text)
-                for tok in _TOKEN_RE.findall(bracket)
+                for bracket in POOLED_RE.findall(text)
+                for tok in POOL_TOKEN_RE.findall(bracket)
                 if tok not in valid
             })
             if out_of_pool:
@@ -369,7 +365,7 @@ def detect_override_citation_hazards(
                     "issue": "out_of_pool_token", "tokens": out_of_pool,
                 })
 
-            hand_typed = sorted(set(_BARE_NUM_RE.findall(text)))
+            hand_typed = sorted({m.group(0) for m in NUMBERED_RE.finditer(text)})
             if hand_typed:
                 warnings.append({
                     "kind": kind, "organ": organ_l,

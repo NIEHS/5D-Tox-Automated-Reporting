@@ -21,9 +21,8 @@ from narrative.citation_check import (
 )
 from narrative.chem_resolver import ChemicalIdentity
 from narrative.data_gatherer import BackgroundData
+from narrative.sources import POOL_TOKEN_RE, POOLED_RE
 from narrative.references_builder import (
-    _BRACKET_RE,
-    _TOKEN_RE,
     build_session_references,
     find_unresolved_citations,
 )
@@ -42,7 +41,7 @@ def test_sentence_containing_picks_the_right_sentence():
 
 def test_find_unresolved_tokens_reports_only_unknown_tokens_with_sentences():
     paras = ["Ok [P1]. Bad [P9] here.", "Combined [P1, P8].", 42]
-    issues = find_unresolved_tokens(paras, {"P1"}, _BRACKET_RE, _TOKEN_RE, "liver/male")
+    issues = find_unresolved_tokens(paras, {"P1"}, POOLED_RE, POOL_TOKEN_RE, "liver/male")
     assert [(i["token"], i["sentence"]) for i in issues] == [
         ("[P9]", "Bad [P9] here."),
         ("[P8]", "Combined [P1, P8]."),

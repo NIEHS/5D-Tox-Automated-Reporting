@@ -25,9 +25,11 @@ Whose they are:
 
 from __future__ import annotations
 
-import json
 import logging
 import re
+from pathlib import Path
+
+from common.session_files import read_dict_or
 
 logger = logging.getLogger(__name__)
 
@@ -70,12 +72,7 @@ def empty() -> dict:
 
 def load(session_dir) -> dict:
     """The details on record, in full shape (an absent part is empty)."""
-    from pathlib import Path
-    try:
-        saved = json.loads((Path(session_dir) / FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        saved = {}
-    return _shape(saved if isinstance(saved, dict) else {})
+    return _shape(read_dict_or(Path(session_dir) / FILE, {}))
 
 
 def _shape(saved: dict) -> dict:

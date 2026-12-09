@@ -38,6 +38,7 @@ from bmdx_pipe import (
     validate_pool,
 )
 
+from pipeline.file_kinds import fp_get
 from pipeline.integrated_io import _enrich_source_experiment_counts
 from pipeline.session_store import _VERSION_EVENT_KEY
 from styling_export.llm_helpers import llm_generate_json as _llm_generate_json
@@ -198,17 +199,14 @@ def _study_structure(fps: dict, files_dir: Path):
     from bmdx_pipe import build_study_structure
     from bmdx_pipe.file_integrator import TIER_XLSX
 
-    def get(fp, key):
-        return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
-
     workbooks = {
-        str(files_dir / get(fp, "filename")): get(fp, "platform")
+        str(files_dir / fp_get(fp, "filename")): fp_get(fp, "platform")
         for fp in fps.values()
-        if get(fp, "tier") == TIER_XLSX and get(fp, "is_study_file")
-        and (get(fp, "platform") or get(fp, "data_type") == "removal_reasons")
+        if fp_get(fp, "tier") == TIER_XLSX and fp_get(fp, "is_study_file")
+        and (fp_get(fp, "platform") or fp_get(fp, "data_type") == "removal_reasons")
     }
-    sample_sheets = sorted(str(files_dir / get(fp, "filename")) for fp in fps.values()
-                           if get(fp, "data_type") == "sample_sheet")
+    sample_sheets = sorted(str(files_dir / fp_get(fp, "filename")) for fp in fps.values()
+                           if fp_get(fp, "data_type") == "sample_sheet")
     return build_study_structure(workbooks, sample_sheets) if workbooks else None
 
 
@@ -1122,11 +1120,6 @@ def _pin_and_check_method(dtxsid: str, integrated: dict, store: PoolStore) -> di
             "deviations": list(method.deviations), "mismatches": [m["message"] for m in mismatches]}
 
 
-def _fp_field(fp, key: str):
-    """A fingerprint field, whether a FileFingerprint or a plain dict."""
-    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
-
-
 def _check_validation_matches(dtxsid: str, fps: dict, report: dict) -> None:
     """Refuse (ValidationOutOfDate) when the fingerprints integration would use
     no longer match the validation report it pairs them with: a file id in the
@@ -1146,8 +1139,8 @@ def _check_validation_matches(dtxsid: str, fps: dict, report: dict) -> None:
     added: set = set()
     missing: set = set()
     if isinstance(report.get("fingerprints"), dict):
-        held = {n for n in (_fp_field(fp, "filename") for fp in fps.values()) if n}
-        checked = {n for n in (_fp_field(fp, "filename")
+        held = {n for n in (fp_get(fp, "filename") for fp in fps.values()) if n}
+        checked = {n for n in (fp_get(fp, "filename")
                                for fp in report["fingerprints"].values()) if n}
         added, missing = held - checked, checked - held
     if missing_ids or added or missing:

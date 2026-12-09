@@ -23,12 +23,9 @@ from bmdx_pipe.excluded_values import (
     session_excluded_marks,
 )
 from bmdx_pipe.file_integrator import ValidationIssue
+from pipeline.file_kinds import named_files
 
 PLATFORM = "excluded values"
-
-
-def _fp_get(fp, key):
-    return fp.get(key) if isinstance(fp, dict) else getattr(fp, key, None)
 
 
 def check_excluded_values(fps: dict, session_dir) -> list[dict]:
@@ -45,8 +42,7 @@ def check_excluded_values(fps: dict, session_dir) -> list[dict]:
     Information: one line per file, what it leaves out.
     """
     files_dir = Path(session_dir) / "files"
-    files = {fid: _fp_get(fp, "filename") for fid, fp in fps.items()
-             if _fp_get(fp, "data_type") == DATA_TYPE}
+    files = named_files(fps, data_type=DATA_TYPE)
     if not files:
         return []
     marks = session_excluded_marks(files_dir)
