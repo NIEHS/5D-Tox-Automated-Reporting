@@ -118,3 +118,12 @@ def test_no_test_reaches_a_real_model(session):
         cg.guess("DTXSID1", session, {"a": fp("a.txt")})
     assert not (session / cg.FILE_NAME).exists()
     assert json.dumps({})  # nothing written
+
+
+def test_a_pdf_is_never_guessed(tmp_path):
+    """A PDF the check could not place has no vocabulary to be guessed in: the
+    model is not asked about it (it used to fail on the kind's label)."""
+    from pipeline import classification_guess as guess
+
+    fps = {"f1": {"filename": "report.pdf", "file_type": "pdf", "data_type": None}}
+    assert guess.guess("DTXSID9000001", tmp_path, fps)["asked"] == 0

@@ -1614,9 +1614,10 @@ def fingerprint_bm2(
     # A non-genomic project holds the benchmark dose analyses of every
     # endpoint the team modeled, often for several studies at once.  It is no
     # one platform's file, and its own category analysis says which endpoint
-    # is which kind (bm2_contents).  Such a project is read for itself and
-    # kept for comparison: never combined, so nothing has to be said about it
-    # and no model is asked what it is.
+    # is which kind (bm2_contents).  Such a project is read for itself: its
+    # analyses of this study are combined with the study's data when it is
+    # brought in (ADR-0042, team_analyses), so nothing has to be said about
+    # it and no model is asked what it is.
     from . import bm2_contents
     fp.bm2_analyses = bm2_contents.analyses(bm2_json)
     if bm2_contents.is_several(fp.bm2_analyses):

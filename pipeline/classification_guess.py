@@ -170,7 +170,7 @@ def guess(dtxsid: str, session_dir, fingerprints: dict) -> dict:
     when the model could not be asked or its answer could not be read; the
     guesses already kept are left as they were.
     """
-    from pipeline.classifications import READ_FOR_ITSELF, kind_of, problem, seen_of
+    from pipeline.classifications import BY_KIND, READ_FOR_ITSELF, kind_of, problem, seen_of
 
     session_dir = Path(session_dir)
     asked: dict[str, object] = {}
@@ -180,6 +180,8 @@ def guess(dtxsid: str, session_dir, fingerprints: dict) -> dict:
             continue
         if fp_get(fp, "detected_data_type") in READ_FOR_ITSELF:
             continue
+        if kind_of(str(fp_get(fp, "file_type") or "")) not in BY_KIND:
+            continue  # a PDF: read for itself or not at all, never guessed
         asked[name] = fp
     if not asked:
         return {"asked": 0, "guessed": 0, "no_guess": 0, "model": MODEL}
