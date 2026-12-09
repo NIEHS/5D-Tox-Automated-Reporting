@@ -1,10 +1,10 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { Comparison, Handout, HandoffView, HandoutKind } from '../handoff'
-import type { ErrorEnvelope } from '../types'
 import COMPARISON from './fixtures/d4/comparison.json'
 import MEMBER from './fixtures/d4/member.json'
 import REPORT from './fixtures/d4/report.json'
+import { refusal } from './respond'
 
 /**
  * Word and Overleaf (D4, first version). The answers are real ones, taken
@@ -91,11 +91,6 @@ function viewOf(id: string): HandoffView {
   }
 }
 
-function refusal(code: string, status: number, say: string, fix: string | null = null, details: Record<string, unknown> = {}): Response {
-  const body = { error: { code, status, message: say, say, fix, details } } as ErrorEnvelope
-  return HttpResponse.json(body, { status })
-}
-
 export function createD4Handlers() {
   return [
     http.get(`${API_V2}/studies/:id/handoff`, ({ params }) => HttpResponse.json(viewOf(String(params.id)))),
@@ -105,7 +100,7 @@ export function createD4Handlers() {
       const view = viewOf(id)
       if (!view.acts.hand_out.allowed) {
         return view.role === 'study'
-          ? refusal('handoff_no_report', 409, NO_REPORT, 'P1')
+          ? refusal('handoff_no_report', 409, NO_REPORT, { fix: 'P1' })
           : refusal('handoff_from_report', 409, view.acts.hand_out.say ?? '')
       }
       const { kind } = (await request.json()) as { kind?: HandoutKind }

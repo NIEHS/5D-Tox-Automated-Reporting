@@ -1,7 +1,7 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { Given, ReferenceToValidate, ValidationView, VerdictToGive } from '../references'
-import type { ErrorEnvelope } from '../types'
+import { refusal } from './respond'
 
 /**
  * Validating the references (D7). A report with two references and three
@@ -123,11 +123,6 @@ function viewOf(id: string): ValidationView {
     counts,
     act: { allowed: true, say: null },
   }
-}
-
-function refusal(code: string, status: number, say: string): Response {
-  const body = { error: { code, status, message: say, say, fix: null, details: {} } } as ErrorEnvelope
-  return HttpResponse.json(body, { status })
 }
 
 function target(slug: string, sentence?: string | null): Given | null {

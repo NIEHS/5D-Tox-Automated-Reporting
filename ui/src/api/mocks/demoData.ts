@@ -2,6 +2,7 @@ import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { Dataset, KnowledgeBaseUse, ResultTables, StudyParameters, TableSources } from '../demoData'
 import type { ErrorEnvelope, ExistingStudyState, RunEvent } from '../types'
+import { envelope } from './respond'
 import {
   DATASET_FINISHED,
   DATASET_LIVE_COMBINED,
@@ -121,10 +122,6 @@ function answersFor(id: string): StudyAnswers | undefined {
   if (id === DEMO_LIVE_RAT) return LIVE[stage]
   if (id === DEMO_FINISHED_RAT) return FINISHED
   return undefined
-}
-
-function envelope(body: ErrorEnvelope): Response {
-  return HttpResponse.json(body, { status: body.error.status })
 }
 
 /** The refusal with this study's id in place of the one the fixture was saved for. */

@@ -1,7 +1,7 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import { NAME, type CrawlPageView, type KnowledgeBase, type PlannedStage, type QueryView, type TextCheck } from '../crawl'
-import type { ErrorEnvelope } from '../types'
+import { refusal } from './respond'
 
 /**
  * The Crawl queries pages. CONSTRUCTED in the backend's shape and words
@@ -46,10 +46,9 @@ export function hashOf(text: string): string {
   return `h${h}:${text.length}`
 }
 
-function envelope(code: string, status: number, say: string, details: Record<string, unknown> = {}): Response {
-  const body: ErrorEnvelope = { error: { code, status, message: code, say, fix: null, details } }
-  return HttpResponse.json(body, { status })
-}
+/** A refusal of the crawl routes: its details given in place, as most of them name the query. */
+const refused = (code: string, status: number, say: string, details: Record<string, unknown> = {}): Response =>
+  refusal(code, status, say, { details })
 
 function checkOf(text: string): TextCheck {
   if (!/^format: 1$/m.test(text) || /^crawls: \[\]$/m.test(text) || !/^crawls:/m.test(text)) {
@@ -220,11 +219,11 @@ function queryView(name: string): QueryView {
 }
 
 function notFound(name: string): Response {
-  return envelope('crawl_query_not_found', 404, `There is no crawl query named ${name}. Choose one from the list of crawl queries.`, { name })
+  return refused('crawl_query_not_found', 404, `There is no crawl query named ${name}. Choose one from the list of crawl queries.`, { name })
 }
 
 function badName(name: string, what: string): Response {
-  return envelope(
+  return refused(
     'crawl_name_invalid',
     422,
     `“${name}” can't be the name of a ${what}. A name has letters, digits, '.', '_' and '-', starts with a letter or a digit, and is at most 64 characters long.`,
@@ -262,12 +261,12 @@ export function createCrawlHandlers() {
       if (!NAME.test(name)) return badName(name, 'crawl query')
       const kept = db.queries[name]
       if (body.new && kept) {
-        return envelope('crawl_query_exists', 409, `A crawl query named ${name} exists already. Nothing was saved. Choose another name, or open that query and edit it.`, { name })
+        return refused('crawl_query_exists', 409, `A crawl query named ${name} exists already. Nothing was saved. Choose another name, or open that query and edit it.`, { name })
       }
       if (!body.new) {
         if (!kept) return notFound(name)
         if (body.read_hash !== hashOf(kept.text)) {
-          return envelope(
+          return refused(
             'crawl_query_changed',
             409,
             `The saved text of ${name} changed after this page read it: it was saved from another window, or by someone else. Nothing was saved, and the text in the editor is kept. Compare it with the saved text before saving again.`,
@@ -279,7 +278,7 @@ export function createCrawlHandlers() {
       const check = checkOf(body.text)
       if (!check.valid) {
         const tied = check.problem === TIED
-        return envelope(tied ? 'crawl_query_ties_article_to_genes' : 'crawl_query_invalid', 422, check.problem ?? '', {})
+        return refused(tied ? 'crawl_query_ties_article_to_genes' : 'crawl_query_invalid', 422, check.problem ?? '', {})
       }
       if (kept) {
         const n = kept.archived.length + 1
@@ -301,7 +300,7 @@ export function createCrawlHandlers() {
       const kept = db.queries[name]
       const old = kept?.archived.find((a) => a.entry === String(params.entry))
       if (!kept || !old) {
-        return envelope('crawl_archived_not_found', 404, `The query ${name} has no archived text ${String(params.entry)}.`, {})
+        return refused('crawl_archived_not_found', 404, `The query ${name} has no archived text ${String(params.entry)}.`, {})
       }
       return HttpResponse.json({ name, entry: old.entry, text: old.text, diff: lineDiff(old.text, kept.text) })
     }),
@@ -309,9 +308,9 @@ export function createCrawlHandlers() {
     http.post(`${API_V2}/crawl-queries/:name/proposal`, async ({ request }) => {
       const body = (await request.json()) as { request: string; text: string; earlier: unknown[] }
       const asked = body.request.trim()
-      if (!asked) return envelope('crawl_request_empty', 422, 'Nothing was asked. Say what the query should find, add or leave out.')
+      if (!asked) return refused('crawl_request_empty', 422, 'Nothing was asked. Say what the query should find, add or leave out.')
       if (/no answer/.test(asked)) {
-        return envelope(
+        return refused(
           'crawl_agent_unavailable',
           502,
           'The language model that proposes edits gave no answer (ConnectionError). Nothing was changed. The text can still be edited by hand; try the request again in a minute.',
@@ -353,7 +352,7 @@ export function createCrawlHandlers() {
       if (!NAME.test(body.name)) return badName(body.name, 'knowledge base')
       if (!kept) return notFound(query)
       if (body.read_hash && body.read_hash !== hashOf(kept.text)) {
-        return envelope(
+        return refused(
           'crawl_text_not_saved',
           409,
           `A crawl runs the saved text of a query, and the saved text of ${query} is not the one this page shows. Nothing was started. Read the saved text again, or save the text in the editor, then start the crawl.`,
@@ -362,7 +361,7 @@ export function createCrawlHandlers() {
       }
       const existing = db.kbs.find((k) => k.name === body.name)
       if (existing && !(body.resume && existing.state !== 'finished' && existing.state !== 'running')) {
-        return envelope(
+        return refused(
           existing.state === 'running' ? 'crawl_running' : 'knowledge_base_name_taken',
           409,
           existing.state === 'running'

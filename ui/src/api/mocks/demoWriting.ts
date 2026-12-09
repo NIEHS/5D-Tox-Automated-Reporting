@@ -1,7 +1,7 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { PartDetail } from '../demoWriting'
-import type { ErrorEnvelope, ExistingStudyState, RunEvent } from '../types'
+import type { ExistingStudyState, RunEvent } from '../types'
 import {
   DEMO_FINISHED_RAT,
   DEMO_PARTS,
@@ -17,6 +17,7 @@ import {
   STREAM_SUMMARY_OK,
 } from './fixtures/demo-writing'
 import { running } from './runs'
+import { envelope, ndjsonResponse } from './respond'
 
 /**
  * The Written sections page, mocked (web_routes/v2_writing_routes.py): the
@@ -30,28 +31,6 @@ import { running } from './runs'
  * (so after a mocked check of the citations the live copy still reads "not
  * checked").
  */
-
-function envelope(body: ErrorEnvelope): Response {
-  return HttpResponse.json(body, { status: body.error.status })
-}
-
-function ndjson(events: RunEvent[], stepDelayMs: number, onEnd: () => void): Response {
-  const encoder = new TextEncoder()
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      try {
-        for (const ev of events) {
-          if (stepDelayMs > 0) await new Promise((r) => setTimeout(r, stepDelayMs))
-          controller.enqueue(encoder.encode(JSON.stringify(ev) + '\n'))
-        }
-      } finally {
-        onEnd()
-        controller.close()
-      }
-    },
-  })
-  return new HttpResponse(stream, { headers: { 'Content-Type': 'application/x-ndjson' } })
-}
 
 function withRun(state: ExistingStudyState): ExistingStudyState {
   const since = running.get(state.id)
@@ -80,7 +59,7 @@ export function createDemoWritingHandlers({ stepDelayMs = 0 }: { stepDelayMs?: n
     if (act === 'background' && state.kind === 'member') return envelope(REFUSAL_BACKGROUND_IS_THE_REPORTS)
     if (act === 'citations' && state.kind === 'member') return envelope(REFUSAL_CITATIONS_ARE_THE_REPORTS)
     running.set(id, new Date().toISOString())
-    return ndjson(events, stepDelayMs, () => running.delete(id))
+    return ndjsonResponse(events, stepDelayMs, () => running.delete(id))
   }
 
   return [

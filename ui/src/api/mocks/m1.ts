@@ -7,7 +7,6 @@ import type {
   DeletePreview,
   DryRun,
   DryRunPart,
-  ErrorEnvelope,
   ExistingStudyState,
   RecordIdentityRequest,
   StudiesList,
@@ -37,6 +36,7 @@ import {
 } from './fixtures'
 import { casrnCheckDigitOk } from '../../kit/checkId'
 import { running } from './runs'
+import { envelope } from './respond'
 
 /**
  * M1 Studies, mocked (docs/ui-redesign/modules/m1/contract.md §2). A small
@@ -60,12 +60,8 @@ import { running } from './runs'
 const SESSION_ID = /^DTXSID[A-Za-z0-9_-]{1,64}$/
 const STUDY_ID = /^DTXSID\d+$/
 
-export function m1Envelope(body: ErrorEnvelope): Response {
-  return HttpResponse.json(body, { status: body.error.status })
-}
-
 function refusal(code: string, status: number, say: string, message: string, details: Record<string, unknown> = {}, fix: string | null = null) {
-  return m1Envelope({ error: { code, status, message, say, fix: fix as never, details } })
+  return envelope({ error: { code, status, message, say, fix: fix as never, details } })
 }
 
 const clone = <T,>(x: T): T => structuredClone(x)
@@ -211,7 +207,7 @@ function detailOf(id: string): StudyDetail {
 
 function idRefusal(id: string): Response | null {
   if (!SESSION_ID.test(id)) {
-    return m1Envelope({ error: { ...REFUSAL_INVALID_STUDY_ID.error, message: `invalid session id '${id}'`, say: `'${id}' is not a study id. A study's id is the chemical's DTXSID: 'DTXSID' followed by digits, for example DTXSID50469320.` } })
+    return envelope({ error: { ...REFUSAL_INVALID_STUDY_ID.error, message: `invalid session id '${id}'`, say: `'${id}' is not a study id. A study's id is the chemical's DTXSID: 'DTXSID' followed by digits, for example DTXSID50469320.` } })
   }
   return null
 }
@@ -220,7 +216,7 @@ function strictIdRefusal(id: string): Response | null {
   const bad = idRefusal(id)
   if (bad) return bad
   if (!STUDY_ID.test(id)) {
-    return m1Envelope({ error: { ...M1_REFUSAL_SUFFIX.error, message: `study id '${id}' must match ^DTXSID\\d+$` } })
+    return envelope({ error: { ...M1_REFUSAL_SUFFIX.error, message: `study id '${id}' must match ^DTXSID\\d+$` } })
   }
   return null
 }
@@ -420,7 +416,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
         if (bad) return bad
       }
       if (exists(id)) {
-        return m1Envelope({ error: { ...M1_REFUSAL_STUDY_EXISTS.error, message: `session ${id} already exists`, say: `A study of this chemical already exists (${id}). Open it instead.`, details: { existing_id: id } } })
+        return envelope({ error: { ...M1_REFUSAL_STUDY_EXISTS.error, message: `session ${id} already exists`, say: `A study of this chemical already exists (${id}). Open it instead.`, details: { existing_id: id } } })
       }
       const check = checkFor(id)
       if (id === 'DTXSID1111111111' || req.format_seen?.hash !== check.format.hash) {
@@ -497,7 +493,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
       if (req.confirm_id !== id) return refusal('confirm_mismatch', 400, "The id you typed doesn't match this study's id. Nothing was deleted.", `confirm_id ${String(req.confirm_id)} != ${id}`)
       const token = previewFor(id).preview_token
       if (req.preview_token !== token) {
-        return m1Envelope({ error: { ...M1_REFUSAL_CHANGED.error, message: `preview token ${String(req.preview_token)} does not match ${token}` } })
+        return envelope({ error: { ...M1_REFUSAL_CHANGED.error, message: `preview token ${String(req.preview_token)} does not match ${token}` } })
       }
       const kept = previewFor(id).confirm.keeps.filter((k) => k.what === 'output')
       const d = db.details.get(id)!
@@ -556,7 +552,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
       const bad = strictIdRefusal(id)
       if (bad) return bad
       if (lookupDelayMs > 0) await delay(lookupDelayMs)
-      if (id === 'DTXSID0000000002') return m1Envelope(M1_CHEM_UNREACHABLE)
+      if (id === 'DTXSID0000000002') return envelope(M1_CHEM_UNREACHABLE)
       const found =
         M1_CHEMICALS[id] ??
         (id === MOCK_NO_CASRN_ID
@@ -566,7 +562,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
       if (found) return HttpResponse.json({ ...found, looked_up_at: new Date().toISOString(), ...(found.identity.casrn
         ? { needs: [], needs_say: null }
         : { needs: ['casrn'], needs_say: `${found.service} gives no CAS number for ${found.identity.name}. If you have it from a source you trust, type it; it will be recorded as stated by you. You may also go on without it: it then shows as "[CASRN pending]".` }) })
-      return m1Envelope({
+      return envelope({
         error: { ...M1_CHEM_NOT_FOUND.error, message: `PubChem lookup failed for name '${id}'`, say: `PubChem has no chemical with the DTXSID ${id}. A single mistyped digit gives another chemical or none. Check the id on the CompTox dashboard.` },
       })
     }),

@@ -1,7 +1,7 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { DetailsProblem, Part, Person, ReportDetails, ReportDetailsView } from '../setup'
-import type { ErrorEnvelope } from '../types'
+import { refusal } from './respond'
 
 /**
  * Report setup (D5, first version). CONSTRUCTED in the backend's shape and
@@ -119,11 +119,6 @@ function viewOf(id: string, k: Kept): ReportDetailsView {
   }
 }
 
-function refusal(code: string, status: number, say: string, details: Record<string, unknown> = {}): Response {
-  const body: ErrorEnvelope = { error: { code, status, message: say, say, fix: null, details } }
-  return HttpResponse.json(body, { status })
-}
-
 function check(given: ReportDetails, parts: Part[]): { stated: ReportDetails; problems: DetailsProblem[] } {
   const stated: ReportDetails = {}
   const problems: DetailsProblem[] = []
@@ -170,7 +165,7 @@ export function createD5Handlers() {
       const { stated, problems } = check((await request.json()) as ReportDetails, k.parts)
       if (problems.length > 0) {
         const said = problems.map((p) => p.say).join(' ')
-        return refusal('report_details_invalid', 422, `The details were not saved: ${said}`, { problems: said, items: problems })
+        return refusal('report_details_invalid', 422, `The details were not saved: ${said}`, { details: { problems: said, items: problems } })
       }
       const before = JSON.stringify(k.saved)
       k.saved = { ...k.saved, ...stated }

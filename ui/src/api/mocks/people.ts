@@ -1,7 +1,7 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { Act, PeopleState, Person, Responsibilities, Step } from '../people'
-import type { ErrorEnvelope } from '../types'
+import { refusal } from './respond'
 
 /**
  * People, assignments and acts (ADR-0044). Every test starts with one person
@@ -34,11 +34,6 @@ export function resetPeopleDb() {
 export function peopleOn(start: { people?: Person[]; acts?: Act[] } = {}) {
   people = (start.people ?? []).map((p) => ({ active: true, ...p }))
   acts = start.acts ?? []
-}
-
-function refusal(code: string, status: number, say: string): Response {
-  const body = { error: { code, status, message: say, say, fix: null, details: {} } } as ErrorEnvelope
-  return HttpResponse.json(body, { status })
 }
 
 function me(request: Request) {

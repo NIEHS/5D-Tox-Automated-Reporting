@@ -1,10 +1,10 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { DefinitionSections, PinsView } from '../pins'
-import type { ErrorEnvelope } from '../types'
 import PINS_CHOSEN from './fixtures/m5/pins.chosen.json'
 import PINS_NOT_CHOSEN from './fixtures/m5/pins.not_chosen.json'
 import PINS_REPORT from './fixtures/m5/pins.report.json'
+import { refusalWith } from './respond'
 
 /**
  * The Method and report definition page (M5). The answers are real ones,
@@ -74,10 +74,7 @@ export function resetM5Db(): void {
   PINS_BY_ID = structuredClone(START)
 }
 
-function refusal(code: string, status: number, say: string): Response {
-  const body: ErrorEnvelope = { error: { code, status, message: say, say, fix: 'M5', details: {} } }
-  return HttpResponse.json(body, { status })
-}
+const refusal = refusalWith({ fix: 'M5' })
 
 function found(id: string): PinsView | Response {
   return PINS_BY_ID[id] ?? refusal('study_not_found', 404, `There is no study ${id}. It may have been deleted.`)

@@ -1,8 +1,8 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { GoPoint, KbComparison, KbFacets, KbGoMap, KbGoTerm, KbGrid, KbOverview, KbValue, PaperDetail, PaperRow } from '../kbBrowse'
-import type { ErrorEnvelope } from '../types'
 import { KB_DEFAULT, KB_OTHER, KB_STOPPED } from './crawl'
+import { refusal } from './respond'
 
 /**
  * Looking at a knowledge base. CONSTRUCTED in the backend's shape and words
@@ -57,21 +57,16 @@ const NEWER: Paper[] = [
 ]
 const PAPERS: Record<string, Paper[]> = { [KB_DEFAULT]: BASE, [KB_OTHER]: NEWER }
 
-function envelope(code: string, status: number, say: string): Response {
-  const body: ErrorEnvelope = { error: { code, status, message: code, say, fix: null, details: {} } }
-  return HttpResponse.json(body, { status })
-}
-
 function refusedKb(name: string): Response | null {
   if (PAPERS[name]) return null
   if (name === KB_STOPPED) {
-    return envelope(
+    return refusal(
       'knowledge_base_unfinished',
       409,
       `The knowledge base ${name} is not finished: its crawl did not run every stage (crawl, build), so it is not used for any report. Resume its crawl where its sources can be reached.`,
     )
   }
-  return envelope('knowledge_base_unknown', 404, `There is no knowledge base named ${name}. Choose one from the list of knowledge bases, or run a crawl to make it.`)
+  return refusal('knowledge_base_unknown', 404, `There is no knowledge base named ${name}. Choose one from the list of knowledge bases, or run a crawl to make it.`)
 }
 
 const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`
@@ -491,7 +486,7 @@ export function createKbBrowseHandlers() {
       const v = valueOf(name, field, value)
       return v
         ? HttpResponse.json(v)
-        : envelope(
+        : refusal(
             'kb_value_not_found',
             404,
             `No paper of the knowledge base ${name} has the value “${value}” of “${field}”. It may be spelled another way there: look for it among the values on the page of what the knowledge base holds.`,
@@ -508,7 +503,7 @@ export function createKbBrowseHandlers() {
       const refused = refusedKb(name)
       if (refused) return refused
       const t = goTerm(name, String(params.id))
-      return t ? HttpResponse.json(t) : envelope('kb_go_term_not_found', 404, `The knowledge base ${name} keeps no GO term ${String(params.id)}.`)
+      return t ? HttpResponse.json(t) : refusal('kb_go_term_not_found', 404, `The knowledge base ${name} keeps no GO term ${String(params.id)}.`)
     }),
 
     http.get(`${API_V2}/knowledge-bases/:name/grid`, ({ params, request }) => {
@@ -523,7 +518,7 @@ export function createKbBrowseHandlers() {
       const p = PAPERS[name]!.find((x) => x.paper_id === String(params.id))
       return p
         ? HttpResponse.json(detail(name, p))
-        : envelope('kb_paper_not_found', 404, `The knowledge base ${name} holds no paper with this id. It may have been opened from another knowledge base.`)
+        : refusal('kb_paper_not_found', 404, `The knowledge base ${name} holds no paper with this id. It may have been opened from another knowledge base.`)
     }),
 
     http.get(`${API_V2}/knowledge-bases/:name/compare/:other`, ({ params }) => {

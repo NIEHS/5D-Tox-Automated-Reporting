@@ -1,6 +1,6 @@
-import { HttpResponse, delay, http } from 'msw'
+import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { ErrorEnvelope, ExistingStudyState, RunEvent } from '../types'
+import type { ExistingStudyState } from '../types'
 import {
   DRY_RUNS_BY_ACT,
   REFUSAL_INVALID_STUDY_ID,
@@ -29,6 +29,7 @@ import { createD6Handlers } from './d6'
 import { createCrawlHandlers, resetCrawlDb } from './crawl'
 import { createKbBrowseHandlers } from './kbBrowse'
 import { running } from './runs'
+import { envelope, ndjsonResponse } from './respond'
 
 /** The backend's session-id gate (common.dtxsid.DTXSID_RE). */
 const SESSION_ID = /^DTXSID[A-Za-z0-9_-]{1,64}$/
@@ -63,34 +64,11 @@ export function resetMockDb(): void {
   resetCrawlDb()
 }
 
-export function envelope(body: ErrorEnvelope): Response {
-  return HttpResponse.json(body, { status: body.error.status })
-}
-
 /** While a mock run is going, the state says so (the PROPOSED `run` of C5). */
 function withRun(state: ExistingStudyState): ExistingStudyState {
   const since = running.get(state.id)
   if (!since) return state
   return { ...state, run: { in_flight: true, started_at: since, last: state.run?.last ?? null } }
-}
-
-/** An NDJSON response that sends `events` one by one. */
-export function ndjsonResponse(events: RunEvent[], stepDelayMs = 0, onEnd?: () => void): Response {
-  const encoder = new TextEncoder()
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      try {
-        for (const ev of events) {
-          if (stepDelayMs > 0) await delay(stepDelayMs)
-          controller.enqueue(encoder.encode(JSON.stringify(ev) + '\n'))
-        }
-      } finally {
-        onEnd?.()
-        controller.close()
-      }
-    },
-  })
-  return new HttpResponse(stream, { headers: { 'Content-Type': 'application/x-ndjson' } })
 }
 
 export function createHandlers({ stepDelayMs = 0, lookupDelayMs = 0 }: MockOptions = {}) {

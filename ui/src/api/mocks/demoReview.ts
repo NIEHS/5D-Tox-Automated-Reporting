@@ -1,7 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
 import type { Review, ReviewSection } from '../demoReview'
-import type { ErrorEnvelope } from '../types'
 import {
   ACCEPT_AGAIN,
   ACCEPT_OK,
@@ -14,6 +13,7 @@ import {
   RELEASE_OK,
   SECTION_HISTORY,
 } from './fixtures/demo-review'
+import { envelope } from './respond'
 
 /**
  * The review page, mocked (web_routes/v2_review_routes.py, the section acts
@@ -37,10 +37,6 @@ let db: Record<string, Review> = structuredClone(DEMO_REVIEWS)
 /** Forget every act played on the mock reviews; called between tests. */
 export function resetDemoReviewDb(): void {
   db = structuredClone(DEMO_REVIEWS)
-}
-
-function envelope(body: ErrorEnvelope): Response {
-  return HttpResponse.json(body, { status: body.error.status })
 }
 
 /** The saved rows of a session's section, in every review that lists it. */
