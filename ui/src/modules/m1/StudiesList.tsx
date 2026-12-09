@@ -12,6 +12,7 @@ import { Partitions } from './Partitions'
 import { useStudies } from './queries'
 import { UNASSIGNED_KEY, buildRows, searchRows, sessionMatches, type ListRow } from './rows'
 import { KIND_COLORS, childCount, exactTime, formatUnreadSay, kindLabel, publishedLabel, relativeTime } from './words'
+import { NewTab } from '../../kit/NewTab'
 
 /**
  * S1 Studies list (M1 spec §3). One top-level row per chemical, in the
@@ -141,17 +142,17 @@ export function BookshelfLink({ s }: { s: StudyRow }) {
   const b = s.bookshelf
   if (b.on_shelf && b.url) {
     return (
-      <a href={b.url} target="_blank" rel="noopener noreferrer">
+      <NewTab href={b.url}>
         {b.say} <ExportOutlined aria-label="opens in a new tab" />
-      </a>
+      </NewTab>
     )
   }
   if (b.url) {
     return (
       <Typography.Text type="secondary">
-        <a href={b.url} target="_blank" rel="noopener noreferrer">
+        <NewTab href={b.url}>
           {b.say}
-        </a>
+        </NewTab>
       </Typography.Text>
     )
   }

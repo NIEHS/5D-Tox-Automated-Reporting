@@ -33,6 +33,7 @@ import {
   WHY_DRAFT_TITLE,
   sizeWords,
 } from './words'
+import { NewTab } from '../../kit/NewTab'
 
 /**
  * D3 "Preview and downloads": is this what goes out.
@@ -144,9 +145,9 @@ function DeliverableCard({ d, label, studyId, onRendered }: { d: Deliverable; la
 
         <Space wrap>
           {d.opens === 'page' ? (
-            <a href={d.url} target="_blank" rel="noreferrer">
+            <NewTab href={d.url}>
               <ExportOutlined /> {OPEN_PAGE}
-            </a>
+            </NewTab>
           ) : current ? (
             <Button icon={<DownloadOutlined />} href={d.url} download={d.filename ?? undefined} disabled={busy}>
               {DOWNLOAD}
@@ -163,9 +164,9 @@ function DeliverableCard({ d, label, studyId, onRendered }: { d: Deliverable; la
           )}
           {d.embed && shown && <Button onClick={() => setShown(null)}>{HIDE}</Button>}
           {!d.embed && d.view_url && (
-            <a href={d.view_url} target="_blank" rel="noreferrer">
+            <NewTab href={d.view_url}>
               <ExportOutlined /> {OPEN_PAGE}
-            </a>
+            </NewTab>
           )}
           {d.filename && (
             <Typography.Text type="secondary" data-testid={`filename-${d.key}`}>

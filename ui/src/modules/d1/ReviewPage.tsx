@@ -36,6 +36,7 @@ import {
   RAIL_HELP,
   RAIL_TITLE,
 } from './words'
+import { NewTab } from '../../kit/NewTab'
 
 const RAIL_WIDTH = 380
 const MIN_HEIGHT = 480
@@ -112,9 +113,9 @@ function Heading({ review }: { review: Review }) {
         <Space wrap size="small" data-testid="api-page" style={{ fontSize: 13 }}>
           <Typography.Text type="secondary">{API_PAGE_LEAD}</Typography.Text>
           {review.api_page.map((l) => (
-            <a key={l.group} href={l.href} target="_blank" rel="noopener noreferrer">
+            <NewTab key={l.group} href={l.href}>
               {l.title}
-            </a>
+            </NewTab>
           ))}
         </Space>
       )}

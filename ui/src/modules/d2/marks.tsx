@@ -2,6 +2,7 @@ import { Modal, Tag, Typography } from 'antd'
 import { useState } from 'react'
 import type { RecordKind, WrittenBy } from '../../api/demoWriting'
 import { recordWords, writtenByTags } from './words'
+import { NewTab } from '../../kit/NewTab'
 
 /** Who wrote a part: one tag, or both for a part written by both. */
 export function WrittenByTags({ writtenBy }: { writtenBy: WrittenBy | (string & {}) }) {
@@ -94,8 +95,8 @@ export function RecordedText({ text, label }: { text: string; label: string }) {
 /** A link that leaves the application: a new tab. */
 export function Outside({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer">
+    <NewTab href={href}>
       {children}
-    </a>
+    </NewTab>
   )
 }

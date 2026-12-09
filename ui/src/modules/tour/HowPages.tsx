@@ -2,6 +2,7 @@ import { Alert, Card, Space, Typography } from 'antd'
 import { Link, useParams } from 'react-router'
 import { HOW_TOPICS, howTopic } from './how'
 import { TOUR_STOPS } from './stops'
+import { NewTab } from '../../kit/NewTab'
 
 /**
  * "How it works": the explanations of how the software accomplishes each step,
@@ -68,9 +69,9 @@ export function HowPage() {
       {topic.apiGroup && (
         <Typography.Text type="secondary" data-testid="how-api">
           Every action of this step, with what it reads and writes and where its code is, is listed on{' '}
-          <a href="/docs" target="_blank" rel="noopener noreferrer">
+          <NewTab href="/docs">
             the API page
-          </a>
+          </NewTab>
           , in the group “{topic.apiGroup}”.
         </Typography.Text>
       )}

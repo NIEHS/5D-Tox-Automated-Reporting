@@ -3,6 +3,7 @@ import { useHref } from 'react-router'
 import { howTopic } from './how'
 import { type TourStop } from './stops'
 import type { Side } from './digression'
+import { NewTab } from '../../kit/NewTab'
 
 export function StopBody({
   stop,
@@ -59,9 +60,9 @@ export function StopBody({
               const topic = howTopic(slug)
               return topic ? (
                 <li key={slug}>
-                  <a href={`${base}/${slug}`} target="_blank" rel="noopener noreferrer">
+                  <NewTab href={`${base}/${slug}`}>
                     {topic.title}
-                  </a>
+                  </NewTab>
                 </li>
               ) : null
             })}

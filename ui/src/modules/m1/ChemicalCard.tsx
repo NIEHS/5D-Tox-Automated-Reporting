@@ -6,6 +6,7 @@ import type { ChemicalLookup } from '../../api/types'
 import { IdField } from '../../kit/IdField'
 import { Pending } from '../../kit/Pending'
 import type { IdentityNeed } from './identityGap'
+import { NewTab } from '../../kit/NewTab'
 
 /**
  * "The chemical" (M1 spec §3 S2 step 2): what the lookup found, shown for a
@@ -68,9 +69,9 @@ export function ChemicalCard({ lookup }: { lookup: ChemicalLookup }) {
             </Descriptions.Item>
             <Descriptions.Item label="PubChem number (CID)">
               {id.pubchem_cid !== null ? (
-                <a href={`https://pubchem.ncbi.nlm.nih.gov/compound/${id.pubchem_cid}`} target="_blank" rel="noopener noreferrer">
+                <NewTab href={`https://pubchem.ncbi.nlm.nih.gov/compound/${id.pubchem_cid}`}>
                   {id.pubchem_cid} <ExportOutlined aria-label="opens in a new tab" />
-                </a>
+                </NewTab>
               ) : (
                 <Pending label="PubChem number" cause="The lookup gave none." />
               )}

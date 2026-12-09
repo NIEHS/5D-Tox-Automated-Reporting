@@ -17,6 +17,7 @@ import { NoSuchStudy } from './NoSuchStudy'
 import { STUDIES_KEY, useStudyDetail } from './queries'
 import { BookshelfLink, NextLink } from './StudiesList'
 import { KIND_COLORS, appPath, dayOf, formatSourceSay, formatUnreadSay, identitySourceSay, kindLabel } from './words'
+import { NewTab } from '../../kit/NewTab'
 
 /**
  * S3 Study page (M1 spec §3): the study's landing page. What it is, where it
@@ -32,9 +33,9 @@ function BackendLink({ href, children }: { href: string; children: React.ReactNo
   return p.inApp ? (
     <Link to={p.to}>{children}</Link>
   ) : (
-    <a href={p.to} target="_blank" rel="noopener noreferrer">
+    <NewTab href={p.to}>
       {children}
-    </a>
+    </NewTab>
   )
 }
 

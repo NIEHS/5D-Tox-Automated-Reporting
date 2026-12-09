@@ -4,6 +4,7 @@ import type { ExistingStudyState, MemberStudy } from '../../api/types'
 import { moduleBySlug } from '../../kit/modules'
 import { PhaseTag } from '../../kit/PhaseTag'
 import { phaseWords } from '../../kit/words'
+import { NewTab } from '../../kit/NewTab'
 
 /**
  * Pieces the demo path's data pages share (Combined data, Process): the
@@ -100,9 +101,9 @@ export function FinishedNotice({ state, slug, act }: { state: ExistingStudyState
 export function ApiPageLink({ group }: { group: string }) {
   return (
     <Typography.Text type="secondary">
-      <a href="/docs" target="_blank" rel="noopener noreferrer">
+      <NewTab href="/docs">
         This step on the API page
-      </a>{' '}
+      </NewTab>{' '}
       (the group “{group}”): what each action reads and writes, and where its code is.
     </Typography.Text>
   )

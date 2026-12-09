@@ -18,6 +18,7 @@ import {
 } from './browseWords'
 import { here } from './helpers'
 import { useKbPaper } from './queries'
+import { NewTab } from '../../kit/NewTab'
 
 /**
  * One paper, beside whatever list it was opened from: what is on record of
@@ -61,9 +62,9 @@ export function PaperDrawer({
             ]}
           />
           {p.doi_url ? (
-            <a href={p.doi_url} target="_blank" rel="noreferrer">
+            <NewTab href={p.doi_url}>
               {OPEN_DOI} ({p.doi})
-            </a>
+            </NewTab>
           ) : (
             <Typography.Text type="secondary">{NO_DOI}</Typography.Text>
           )}

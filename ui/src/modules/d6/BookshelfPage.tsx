@@ -40,6 +40,7 @@ import {
   VIEW_TITLE,
   WHOLE_SHELF,
 } from './words'
+import { NewTab } from '../../kit/NewTab'
 
 /**
  * D6 "Bookshelf": a study's own page for its Bookshelf view.
@@ -245,9 +246,9 @@ function Downloads({ downloads }: { downloads: BookshelfDownload[] }) {
           render={(d) => (
             <Space orientation="vertical" size={0}>
               <Space size="small">
-                <a href={d.url} target="_blank" rel="noreferrer">
+                <NewTab href={d.url}>
                   {d.title} ({d.label})
-                </a>
+                </NewTab>
                 <StatusTag status={d.status} />
               </Space>
               <Typography.Text type="secondary">{d.say}</Typography.Text>
@@ -276,9 +277,9 @@ function Related({ related }: { related: BookshelfRelated[] }) {
               <Typography.Text>{r.say}</Typography.Text>
               <Space size="middle" wrap>
                 {r.url && (
-                  <a href={r.url} target="_blank" rel="noreferrer">
+                  <NewTab href={r.url}>
                     {r.open_say}
-                  </a>
+                  </NewTab>
                 )}
                 {page && <Link to={page}>{r.page_say}</Link>}
               </Space>
@@ -328,9 +329,9 @@ function NoBook({ view }: { view: BookshelfPageView }) {
               <Space size="middle" wrap>
                 {reportPage && <Link to={reportPage}>{report.page_say}</Link>}
                 {report.url && (
-                  <a href={report.url} target="_blank" rel="noreferrer">
+                  <NewTab href={report.url}>
                     {report.open_say}
-                  </a>
+                  </NewTab>
                 )}
               </Space>
             </>
@@ -385,12 +386,12 @@ export function BookshelfPage() {
             }
             extra={
               <Space size="middle">
-                <a href={url} target="_blank" rel="noreferrer">
+                <NewTab href={url}>
                   {OPEN_NEW_TAB}
-                </a>
-                <a href={view.shelf_url} target="_blank" rel="noreferrer">
+                </NewTab>
+                <NewTab href={view.shelf_url}>
                   {WHOLE_SHELF}
-                </a>
+                </NewTab>
               </Space>
             }
           >
