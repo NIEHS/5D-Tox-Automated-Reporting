@@ -409,7 +409,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
       const pending = req.identity_pending === true
       if (pending && req.identity !== null) return refusal('identity_unconfirmed', 400, 'A study created with its chemical pending carries no identity.', 'identity_pending with an identity')
       if (pending && !req.dtxsid_checked_by_person) {
-        return refusal('identity_unconfirmed', 400, 'Say that you checked the DTXSID on the CompTox dashboard before creating the study with its chemical pending.', 'identity_pending without dtxsid_checked_by_person')
+        return refusal('identity_unconfirmed', 400, 'The DTXSID is to be checked on the CompTox dashboard, and that said, before the study is created with its chemical pending.', 'identity_pending without dtxsid_checked_by_person')
       }
       if (!pending) {
         const bad = identityRefusal(req.identity)
@@ -420,7 +420,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
       }
       const check = checkFor(id)
       if (id === 'DTXSID1111111111' || req.format_seen?.hash !== check.format.hash) {
-        return refusal('format_changed', 409, 'The report format this id brings changed since you looked. Review it again.', `format hash ${req.format_seen?.hash} != ${check.format.hash}`)
+        return refusal('format_changed', 409, 'The report format this id brings changed since it was last shown. It is shown again for review.', `format hash ${req.format_seen?.hash} != ${check.format.hash}`)
       }
       const sent = pending ? null : req.identity
       const looked = M1_CHEMICALS[id]
@@ -431,7 +431,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
         }
         const casrnDiffers = !casrnByPerson && sent.casrn !== null && looked?.identity.casrn !== sent.casrn
         if (looked && (looked.identity.name !== sent.name || casrnDiffers)) {
-          return refusal('identity_changed', 409, 'The lookup now gives a different chemical than the one you confirmed. Look it up again.', 'identity differs from the cached lookup')
+          return refusal('identity_changed', 409, 'The lookup now gives a different chemical than the one that was confirmed. It is to be looked up again.', 'identity differs from the cached lookup')
         }
       }
       const name = sent?.name ?? null
@@ -490,7 +490,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
       const guard = deleteGuard(id)
       if (guard) return guard
       const req = (await request.json()) as { confirm_id?: string; preview_token?: string; delete?: string[] }
-      if (req.confirm_id !== id) return refusal('confirm_mismatch', 400, "The id you typed doesn't match this study's id. Nothing was deleted.", `confirm_id ${String(req.confirm_id)} != ${id}`)
+      if (req.confirm_id !== id) return refusal('confirm_mismatch', 400, "The id that was typed doesn't match this study's id. Nothing was deleted.", `confirm_id ${String(req.confirm_id)} != ${id}`)
       const token = previewFor(id).preview_token
       if (req.preview_token !== token) {
         return envelope({ error: { ...M1_REFUSAL_CHANGED.error, message: `preview token ${String(req.preview_token)} does not match ${token}` } })
@@ -561,7 +561,7 @@ export function createM1Handlers({ lookupDelayMs = 0 }: { lookupDelayMs?: number
       // PROPOSED (2026-10-16, revised): a lookup without a CAS number asks the person for one, optionally
       if (found) return HttpResponse.json({ ...found, looked_up_at: new Date().toISOString(), ...(found.identity.casrn
         ? { needs: [], needs_say: null }
-        : { needs: ['casrn'], needs_say: `${found.service} gives no CAS number for ${found.identity.name}. If you have it from a source you trust, type it; it will be recorded as stated by you. You may also go on without it: it then shows as "[CASRN pending]".` }) })
+        : { needs: ['casrn'], needs_say: `${found.service} gives no CAS number for ${found.identity.name}. If it is known from a trusted source, it can be typed; it will be recorded as stated by a person. The study can also go on without it: it then shows as "[CASRN pending]".` }) })
       return envelope({
         error: { ...M1_CHEM_NOT_FOUND.error, message: `PubChem lookup failed for name '${id}'`, say: `PubChem has no chemical with the DTXSID ${id}. A single mistyped digit gives another chemical or none. Check the id on the CompTox dashboard.` },
       })

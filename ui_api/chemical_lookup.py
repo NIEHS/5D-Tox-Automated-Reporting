@@ -86,8 +86,8 @@ def lookup_chemical(dtxsid: str, *, fresh: bool = False) -> dict:
         # none. An ask, not a block (decided 2026-10-16, revised).
         "needs": [] if found.casrn else ["casrn"],
         "needs_say": None if found.casrn else (
-            f"{service} gives no CAS number for {found.name}. Type it if you have it; it is "
-            "recorded as stated by you. Otherwise it shows as pending."),
+            f"{service} gives no CAS number for {found.name}. It can be typed when it is "
+            "known; it is recorded as stated by a person. Otherwise it shows as pending."),
     }
     with _LOOKUP_LOCK:
         _LOOKUPS[dtxsid] = (time.monotonic(), dict(result))

@@ -469,13 +469,13 @@ describe('S4 delete', () => {
     expect((await fetch('/api/v2/studies/DTXSID5032498')).status).toBe(404)
   })
 
-  it('AC39: a change elsewhere while the dialog is open: "changed after you reviewed", the list reloads, nothing is deleted', async () => {
+  it('AC39: a change elsewhere while the dialog is open: "changed after the list was shown", the list reloads, nothing is deleted', async () => {
     const { user, typed, ok, dialog } = await openDialog('DTXSID5032498')
     touchMockStudy('DTXSID5032498')
     await user.type(typed(), 'DTXSID5032498')
     await user.click(ok())
     expect(await within(dialog).findByText('The study changed while this was open. Review what this will do again.')).toBeInTheDocument()
-    expect(dialog).toHaveTextContent('The study changed after you reviewed what would be deleted. Nothing was deleted; review the list again.')
+    expect(dialog).toHaveTextContent('The study changed after the list of what would be deleted was shown. Nothing was deleted; review the list again.')
     expect(typed()).toHaveValue('')
     expect(ok()).toBeDisabled()
     expect((await fetch('/api/v2/studies/DTXSID5032498')).status).toBe(200)
@@ -500,13 +500,13 @@ describe('S4 delete', () => {
   it('another refusal of the delete stays in the dialog, in plain words, with the details behind a toggle (AC41)', async () => {
     server.use(
       http.post('/api/v2/studies/:id/delete', () =>
-        HttpResponse.json({ error: { code: 'confirm_mismatch', status: 400, message: 'confirm_id x != y', say: "The id you typed doesn't match this study's id. Nothing was deleted.", fix: null, details: {} } }, { status: 400 }),
+        HttpResponse.json({ error: { code: 'confirm_mismatch', status: 400, message: 'confirm_id x != y', say: "The id that was typed doesn't match this study's id. Nothing was deleted.", fix: null, details: {} } }, { status: 400 }),
       ),
     )
     const { user, typed, ok, dialog } = await openDialog('DTXSID5032498')
     await user.type(typed(), 'DTXSID5032498')
     await user.click(ok())
-    expect(await within(dialog).findByText("The id you typed doesn't match this study's id. Nothing was deleted.")).toBeInTheDocument()
+    expect(await within(dialog).findByText("The id that was typed doesn't match this study's id. Nothing was deleted.")).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Show the technical details' }))
     expect(within(dialog).getByTestId('refusal-details')).toHaveTextContent('confirm_id x != y')
   })

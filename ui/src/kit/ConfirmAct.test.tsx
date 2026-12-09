@@ -215,7 +215,7 @@ describe('<ConfirmAct>, a dry run with a preview token (M1 R4)', () => {
   it('reads the dry run again when the study changed after the review, clears the id and says why', async () => {
     const changed = new ApiError({
       code: 'changed_since_preview', status: 409, message: 'token mismatch',
-      say: 'The study changed after you reviewed what would be deleted. Nothing was deleted; review the list again.', fix: null,
+      say: 'The study changed after the list of what would be deleted was shown. Nothing was deleted; review the list again.', fix: null,
     })
     const perform = vi.fn<(i: unknown) => Promise<unknown>>().mockRejectedValueOnce(changed).mockResolvedValueOnce({ ok: true })
     const second: DryRun = { ...dry, preview_token: 'sha256:bbb', deletes: [...dry.deletes, { what: 'files/new.csv', say: 'a file brought in since' }] }

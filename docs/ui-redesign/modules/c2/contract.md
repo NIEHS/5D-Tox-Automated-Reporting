@@ -12,7 +12,7 @@ A success that did nothing carries `"noop": {"code": "…", "say": "…"}`. `cod
 
 | code | status | message (verbatim) | say (plain words) | fix | raised by |
 |---|---|---|---|---|---|
-| `section_owned` | 409 | `"'{key}' is approved or protected; {act} would replace its text. Release it first, with a reason."` | "This section has been approved, or you chose to keep it, so it can't be replaced automatically. To replace it, reopen it and say why." | D1 | the gate (§3 rule 5): save-section, use run, CLI background, discard of an approved section, regenerate without force |
+| `section_owned` | 409 | `"'{key}' is approved or protected; {act} would replace its text. Release it first, with a reason."` | "This section has been approved, or a person chose to keep it, so it can't be replaced automatically. To replace it, reopen it and say why." | D1 | the gate (§3 rule 5): save-section, use run, CLI background, discard of an approved section, regenerate without force |
 | `section_key_invalid` | 400 | `"'{key}' is not a section of this report"` | "There is no section by that name in this report." | D1 | every section step (rule 1); replaces today's unvalidated restore key |
 | `section_not_found` | 404 | `"No '{key}' section to {act}"` (accept keeps today's `"No '{key}' section to approve"`) | "This section hasn't been written yet, so there is nothing to {act}." | D2 (generate it) | accept, release (today ok), discard, approve-route fence |
 | `reason_required` | 400 | `"A reason is required to {act} '{key}'"` | "Please say why. The reason is kept with the section's history." | D1 | release, restore, discard, any forced write (◆ D3) |

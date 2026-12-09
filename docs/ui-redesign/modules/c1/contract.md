@@ -79,7 +79,7 @@ Every `message` below is the backend's text, verbatim, with `{…}` filled in; t
   `PROCESS refused for {dtxsid}: no method profile has been chosen (method_profile.json is {absent|pinned by default}). Pin one, then process.`
 - **say:** Choose the analysis method (the method profile) this study is reported
   under before processing. Every statistic, benchmark dose and the Methods text
-  depend on it, so it is never chosen for you.
+  depend on it, so it is never chosen automatically.
 - **details:** `{"pin": null | {"name", "pinned_by", "mode"}}`
 
 ## 2. Routes whose response changes

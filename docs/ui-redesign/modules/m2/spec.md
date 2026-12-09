@@ -663,7 +663,7 @@ unless stated.
 | `units_for_converted_file` | 409 | as §4 |
 | `answer_required` | 400 | "Answer the rows marked 'Needs your answer' first: {names}." |
 | `staging_expired` | 410 | "These files were waiting too long and were dropped. Nothing was brought in. Choose them again." |
-| `changed_since_preview` (M1) | 409 | "The study's files changed after you reviewed this. Nothing was done; review it again." |
+| `changed_since_preview` (M1) | 409 | "The study's files changed after the list was shown this. Nothing was done; review it again." |
 | `files_changed` | 409 | "The files changed while this list was open. Nothing was confirmed; look at the list again." |
 | `file_not_found` | 404 | "There is no file {name} in this study. It may have been removed in another tab." (today: "No file '{name}' in the pool for {id}") |
 | `companion_not_removable` | 400 | "{name} belongs to {table}. Remove {table} instead." (today: "… is companion metadata for a data file …") |

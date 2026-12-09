@@ -359,17 +359,17 @@ backend (proposed wording below). **[request]** Add the codes to the closed list
 | `identity_not_found` | 404 | "PubChem has no chemical with the DTXSID {id}. A single mistyped digit gives another chemical or none. Check the id on the CompTox dashboard." | – |
 | `identity_lookup_unreachable` | 503 | "The chemical lookup service ({service}) could not be reached. Nothing was created. Try again in a minute." | – |
 | `identity_unconfirmed` | 400 | "Confirm the chemical before creating the study." | – |
-| `identity_changed` | 409 | "The lookup now gives a different chemical than the one you confirmed. Look it up again." | – |
+| `identity_changed` | 409 | "The lookup now gives a different chemical than the one that was confirmed. It is to be looked up again." | – |
 | `identity_incomplete` | 400 | "A name and a CASRN are needed." (stated path only) | – |
 | `invalid_casrn` | 400 | "This CASRN's check digit doesn't match; a digit is probably mistyped." | – |
 | `identity_exists` | 409 | "This study already has its chemical's identity. Changing it is not done here." | – |
-| `format_changed` | 409 | "The report format this id brings changed since you looked. Review it again." | – |
+| `format_changed` | 409 | "The report format this id brings changed since it was last shown. It is shown again for review." | – |
 | `structure_unavailable` | 404 | (shown as `<Pending>`, not as a refusal) "PubChem did not return a structure picture." | – |
 | `read_only_session` | 409 | "This is the published book's own content, made by a tool. It can't be changed or deleted here." | – |
 | `member_of_report` | 409 | "This is the {species} study of the report {parent}. Deleting it would break that report." | M1 (parent) |
 | `run_in_flight` | 409 | "Process is running on this study (since {time}). Wait for it to finish." | P1 |
-| `confirm_mismatch` | 400 | "The id you typed doesn't match this study's id. Nothing was deleted." | – |
-| `changed_since_preview` | 409 | "The study changed after you reviewed what would be deleted. Nothing was deleted; review the list again." | – |
+| `confirm_mismatch` | 400 | "The id that was typed doesn't match this study's id. Nothing was deleted." | – |
+| `changed_since_preview` | 409 | "The study changed after the list of what would be deleted was shown. Nothing was deleted; review the list again." | – |
 | `unreadable_session_file` | 422 | (existing, global) "A file in this study can't be read: {file}." | – |
 
 ## 7. Destructive acts
@@ -614,7 +614,7 @@ means a copy of the maintainer's 32 session folders.
 38. While Process runs on a study, its page shows the delete button disabled with
     "Process is running on this study since …".
 39. With the dialog open, changing the study in another tab (for example bringing in
-    a file) and then confirming shows "The study changed after you reviewed…". The
+    a file) and then confirming shows "The study changed after the list was shown…". The
     lists reload, and nothing is deleted.
 40. A second tab that had the deleted study open shows "This study was deleted" on its
     next read.

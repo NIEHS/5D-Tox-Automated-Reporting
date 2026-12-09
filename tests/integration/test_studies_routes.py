@@ -308,7 +308,7 @@ class TestCreate:
         monkeypatch.setitem(BPA, "casrn", "")
         found = api.get(f"/api/v2/chemicals/{NEW}").json()
         assert found["identity"]["casrn"] is None and found["needs"] == ["casrn"]
-        assert "Type it if you have it" in found["needs_say"]
+        assert "It can be typed when it is known" in found["needs_say"]
         assert "Otherwise it shows as pending." in found["needs_say"]
         body = _create_body(api)
         body["identity"]["casrn"] = "80-05-8"

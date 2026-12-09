@@ -28,7 +28,7 @@
       "code": "identity_unconfirmed",
       "status": 400,
       "message": "the identity was not confirmed",
-      "say": "Confirm the chemical before going on: tick the box that says it is the chemical you are studying.",
+      "say": "The chemical is confirmed before going on: the box that says it is the chemical of this study is ticked.",
       "fix": null,
       "details": {}
     }

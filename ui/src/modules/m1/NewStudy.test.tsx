@@ -183,8 +183,8 @@ describe('S2 step 2: the chemical and the format', () => {
       const { user } = await toStep2('DTXSID3333333333')
       const ask = await screen.findByTestId('casrn-ask')
       // the backend's needs_say, served
-      expect(ask).toHaveTextContent('PubChem gives no CAS number for Bisphenol A. If you have it from a source you trust, type it')
-      expect(ask).toHaveTextContent('You may also go on without it')
+      expect(ask).toHaveTextContent('PubChem gives no CAS number for Bisphenol A. If it is known from a trusted source, it can be typed')
+      expect(ask).toHaveTextContent('The study can also go on without it')
       const field = within(ask).getByRole('textbox', { name: 'CAS number (optional)' })
       const confirm = screen.getByRole('checkbox', { name: /This is the chemical I am studying/ })
       const create = screen.getByRole('button', { name: 'Create study' })
@@ -556,7 +556,7 @@ describe('S2 step 3: created', () => {
     await user.click(confirm)
     server.use(
       http.post('/api/v2/studies', () =>
-        HttpResponse.json({ error: { code: 'format_changed', status: 409, message: 'hash differs', say: 'The report format this id brings changed since you looked. Review it again.', fix: null, details: {} } }, { status: 409 }),
+        HttpResponse.json({ error: { code: 'format_changed', status: 409, message: 'hash differs', say: 'The report format this id brings changed since it was last shown. It is shown again for review.', fix: null, details: {} } }, { status: 409 }),
       ),
     )
     await user.click(screen.getByRole('button', { name: 'Create study' }))

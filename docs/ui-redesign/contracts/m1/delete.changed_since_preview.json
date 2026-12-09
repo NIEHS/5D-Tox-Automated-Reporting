@@ -13,7 +13,7 @@
       "code": "changed_since_preview",
       "status": 409,
       "message": "preview token sha256:0000000000000000000000000000000000000000000000000000000000000000 does not match sha256:a40aec93ac1d90d6be40c86c78ccb511e896175fc0137989628142022d3349f7",
-      "say": "The study changed after you reviewed what would be deleted. Nothing was deleted; review the list again.",
+      "say": "The study changed after the list of what would be deleted was shown. Nothing was deleted; review the list again.",
       "fix": null,
       "details": {}
     }

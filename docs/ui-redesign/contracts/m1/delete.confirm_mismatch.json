@@ -13,7 +13,7 @@
       "code": "confirm_mismatch",
       "status": 400,
       "message": "typed 'dtxsid5032498', the study is DTXSID5032498",
-      "say": "The id you typed doesn't match this study's id. Nothing was deleted.",
+      "say": "The id that was typed doesn't match this study's id. Nothing was deleted.",
       "fix": null,
       "details": {}
     }

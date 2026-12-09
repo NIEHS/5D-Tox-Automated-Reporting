@@ -576,7 +576,7 @@ interface's translation, Part 6):
 | `release_reason_required` | 409 | sections | D1 | Reopening an approved section needs a reason. … |
 | `stale_content` | 409 | sections | D1 | This section was written before the study's data changed, so it can't be marked final or published. … |
 | `guard_refused` | 409 | sections | D1 | This change to a section was refused to protect content a person owns. … |
-| `section_owned` | 409 | sections | D1 | This section has been approved, or you chose to keep it, so it can't be replaced automatically. To replace it, reopen it and say why. |
+| `section_owned` | 409 | sections | D1 | This section has been approved, or a person chose to keep it, so it can't be replaced automatically. To replace it, reopen it and say why. |
 | `section_key_invalid` | 400 | sections | D1 | There is no section by that name in this report. |
 | `reason_required` | 400 | sections | D1 | Please say why. The reason is kept with the section's history. |
 | `version_not_found` | 404 | sections | D1 | That version of the section doesn't exist. |
@@ -590,7 +590,7 @@ interface's translation, Part 6):
 | `definition_pin_invalid` | 400 | method_and_document | M5 | A document definition can be pinned in two ways only: fixed … or track … |
 | `phase_not_allowed` | 409 | (per phase) | (per phase) | (per phase; the fallback: "This step isn't available at the study's current stage. …") |
 | `validation_out_of_date` | 409 | files | M2 | The file check is out of date: it no longer matches the study's files as the server sees them now. … Run the file check again, then Integrate. |
-| `method_not_chosen` | 409 | method_and_document | M5 | Choose the analysis method (the method profile) this study is reported under before processing. … it is never chosen for you. |
+| `method_not_chosen` | 409 | method_and_document | M5 | Choose the analysis method (the method profile) this study is reported under before processing. … it is never chosen automatically. |
 | `llm_egress_blocked` | 503 | — | — | The language model this needs is not one the study's data may be sent to (only the NIEHS gateway is allowed). Nothing was sent. … |
 | `facts_invalid` | 422 | facts | M4 | Some of what was stated about {what} can't be used, so nothing was saved. The details list each problem … |
 | `background_sources_unreachable` | 503 | sections | D1 | The Background can't be written now: {sources} could not be reached … |
@@ -605,16 +605,16 @@ interface's translation, Part 6):
 | `study_exists` | 409 | study | M1 | A study of this chemical already exists ({id}). Open it instead. |
 | `study_not_found` | 404 | study | M1 | There is no study {id}. It may have been deleted. |
 | `study_id_has_suffix` | 400 | — | — | A study's id is the DTXSID alone. … |
-| `identity_changed` | 409 | — | — | The lookup now gives a different chemical than the one you confirmed. … |
+| `identity_changed` | 409 | — | — | The lookup now gives a different chemical than the one that was confirmed. … |
 | `identity_exists` | 409 | — | — | This study already has its chemical's identity. … |
 | `identity_incomplete` | 400 | — | — | The chemical's name is missing from what was confirmed. … |
 | `identity_lookup_unreachable` | 503 | — | — | The chemical lookup service ({service}) could not be reached. … |
 | `identity_not_found` | 404 | — | — | {service} has no chemical with the DTXSID {id}. … |
 | `identity_unconfirmed` | 400 | — | — | Confirm the chemical before going on … |
 | `run_in_flight` | 409 | process | P1 | Process is running on this study (since {time}). Wait for it to finish. |
-| `confirm_mismatch` | 400 | — | — | The id you typed doesn't match this study's id. Nothing was deleted. |
-| `changed_since_preview` | 409 | — | — | The study changed after you reviewed what would be deleted. … |
-| `format_changed` | 409 | — | — | The report format this id brings changed since you looked. … |
+| `confirm_mismatch` | 400 | — | — | The id that was typed doesn't match this study's id. Nothing was deleted. |
+| `changed_since_preview` | 409 | — | — | The study changed after the list of what would be deleted was shown. … |
+| `format_changed` | 409 | — | — | The report format this id brings changed since it was last shown. … |
 | `list_failed` | 500 | — | — | The list of studies can't be read … |
 | `structure_unavailable` | 404 | — | — | PubChem did not return a structure picture. |
 

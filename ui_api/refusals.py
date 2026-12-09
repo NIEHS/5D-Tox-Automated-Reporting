@@ -33,8 +33,8 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "A study's id is the DTXSID alone. Ids with a suffix (…_rat, …_published) are "
         "made by the system."), None),
     "identity_changed": Refusal(409, (
-        "The lookup now gives a different chemical than the one you confirmed. Look it "
-        "up again."), None),
+        "The lookup now gives a different chemical than the one that was confirmed. It "
+        "is to be looked up again."), None),
     "identity_exists": Refusal(409, (
         "This study already has its chemical's identity. Changing it is not done here."),
         None),
@@ -48,21 +48,22 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "{service} has no chemical with the DTXSID {id}. A single mistyped digit gives "
         "another chemical or none. Check the id on the CompTox dashboard."), None),
     "identity_unconfirmed": Refusal(400, (
-        "Confirm the chemical before going on: tick the box that says it is the chemical "
-        "you are studying."), None),
+        "The chemical is confirmed before going on: the box that says it is the chemical "
+        "of this study is ticked."), None),
     "run_in_flight": Refusal(409, (
         "A long step is under way on this study (since {time}): {what}. Wait for it "
         "to finish."), "process"),
     "confirm_mismatch": Refusal(400, (
-        "The id you typed doesn't match this study's id. Nothing was deleted."), None),
+        "The id that was typed doesn't match this study's id. Nothing was deleted."), None),
     "delete_choice_invalid": Refusal(400, (
         "Nothing was chosen to delete, or what was chosen is not a part of this "
         "report. Nothing was deleted."), None),
     "changed_since_preview": Refusal(409, (
-        "The study changed after you reviewed what would be deleted. Nothing was "
+        "The study changed after the list of what would be deleted was shown. Nothing was "
         "deleted; review the list again."), None),
     "format_changed": Refusal(409, (
-        "The report format this id brings changed since you looked. Review it again."),
+        "The report format this id brings changed since it was last shown. It is shown "
+        "again for review."),
         None),
     "list_failed": Refusal(500, (
         "The list of studies can't be read: the folder that holds them is missing or "

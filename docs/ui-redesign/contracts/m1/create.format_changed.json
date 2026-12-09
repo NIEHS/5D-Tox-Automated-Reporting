@@ -28,7 +28,7 @@
       "code": "format_changed",
       "status": 409,
       "message": "format seen '0000000000000000'; the id now gives cdbd602e773aee83",
-      "say": "The report format this id brings changed since you looked. Review it again.",
+      "say": "The report format this id brings changed since it was last shown. It is shown again for review.",
       "fix": null,
       "details": {
         "hash": "cdbd602e773aee83"
