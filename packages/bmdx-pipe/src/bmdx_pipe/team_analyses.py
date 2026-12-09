@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 META_KEY = "team_analyses"
 
 # The scalar fields of a bestStatResult the classification of a result reads
-# (``apical_report._classify_bmd_result``), and what describes the fit.
+# (``apical_report.classify_bmd_result``), and what describes the fit.
 _BEST_FIELDS = ("@type", "success", "rSquared", "fitPValue", "bmd", "bmdl", "bmdu",
                 "isStepFunction", "adverseDirection")
 

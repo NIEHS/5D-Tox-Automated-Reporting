@@ -12,7 +12,7 @@ overlays read payload KEYS, never caches, so cache→section is a chain through
 run_process):
 
   LAYER 1 (Process, cache→payload-key): wrap cache_plumbing._load_cache /
-    session_db._latest_cache. Every read during run_process is a cache-unit read; the
+    session_db.latest_cache. Every read during run_process is a cache-unit read; the
     12-key payload assembled from ctx is the set those reads feed. Records
     {cache_unit: hit|miss} and the payload keys produced.
 

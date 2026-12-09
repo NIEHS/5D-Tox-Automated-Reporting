@@ -5,7 +5,7 @@ out of a deliverable bundle (issue #3).
 Two layers:
   - scan_pending_markers / PendingContentError (render_common) — the pure
     string scanner and its exception.
-  - _assemble_bundle_files(..., strict=True) + the deliverable callers
+  - assemble_bundle_files(..., strict=True) + the deliverable callers
     (latex_export) — the choke point that refuses to ship a stubbed report.
 
 The renderers still EMIT the stubs (draft visibility is intentional and covered
@@ -18,7 +18,7 @@ import zipfile
 import pytest
 
 from rendering.render_common import scan_pending_markers, PendingContentError
-from rendering.latex_export import build_overleaf_bundle, _assemble_bundle_files
+from rendering.latex_export import build_overleaf_bundle, assemble_bundle_files
 from rendering.report_data import scaffold_report_data
 
 
@@ -89,7 +89,7 @@ def scaffold() -> dict:
 def test_strict_assembly_raises_on_stubbed_scaffold(scaffold):
     """A scaffold (full of stubs) must be rejected by the strict gate."""
     with pytest.raises(PendingContentError) as exc:
-        _assemble_bundle_files(scaffold, strict=True)
+        assemble_bundle_files(scaffold, strict=True)
     assert exc.value.markers, "the error should carry the offending markers"
     # The scaffold has no body/appendix content, so those stubs appear.  (Cover
     # and title-page no longer stub — they render from the identity fields — but
@@ -100,7 +100,7 @@ def test_strict_assembly_raises_on_stubbed_scaffold(scaffold):
 
 def test_lenient_assembly_still_builds_stubbed_scaffold(scaffold):
     """Default (strict=False) is unchanged — the draft path keeps its stubs."""
-    files = _assemble_bundle_files(scaffold)  # no raise
+    files = assemble_bundle_files(scaffold)  # no raise
     assert "report.tex" in files
     assert b"pending" in files["report.tex"].lower()
 

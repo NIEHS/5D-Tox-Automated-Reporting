@@ -65,7 +65,7 @@ _OPS = ("set", "remove", "insert", "move")
 _PLACES = ("after", "before", "into")
 
 
-def _templates_dir() -> Path:
+def templates_dir() -> Path:
     # document_template's, read at call time so a test that points the
     # templates root elsewhere points both modules there.
     from document_model import document_template
@@ -127,7 +127,7 @@ def _read(name: str, read: list | None = None):
         if read is not None:
             read.append((path, _file_stamp(path)))
         return session_definition.read(name)
-    path = _templates_dir() / f"{name}.yaml"
+    path = templates_dir() / f"{name}.yaml"
     if read is not None:
         read.append((path, _file_stamp(path)))
     if not path.exists():
@@ -152,7 +152,7 @@ def load_definition(name: str, _seen: tuple[str, ...] = ()) -> dict | list:
     # is part of what names it (another store may hold the same study id).
     import common.paths
     return kept_while_unchanged(
-        ("definition", str(_templates_dir()), str(common.paths.SESSIONS_DIR), name, _seen),
+        ("definition", str(templates_dir()), str(common.paths.SESSIONS_DIR), name, _seen),
         lambda read: _compose(name, _seen, read))
 
 
@@ -312,7 +312,7 @@ DEFAULT_DEFINITION = "eras/niehs-proposed"
 def study_definition_name(dtxsid: str) -> str | None:
     """``studies/<DTXSID>/document`` when the study has its own definition."""
     name = f"studies/{validate_dtxsid(dtxsid)}/document"
-    return name if (_templates_dir() / f"{name}.yaml").exists() else None
+    return name if (templates_dir() / f"{name}.yaml").exists() else None
 
 
 def report_of_member(dtxsid: str) -> str | None:
@@ -364,3 +364,7 @@ def definition_name(dtxsid: str) -> str:
 def packaging_of(raw) -> str:
     """A composed definition's packaging (chunked when it declares none)."""
     return (raw.get("packaging") if isinstance(raw, dict) else None) or "chunked"
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_templates_dir = templates_dir

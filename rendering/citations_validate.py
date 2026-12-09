@@ -540,8 +540,8 @@ def validate(dtxsid: str, *, view: str | None = None, network: bool = True,
     # change made while it runs shows the record out of date.
     fingerprint = content_fingerprint(dtxsid)
     if inputs is None:
-        from rendering.preview_surface import _preview_inputs
-        inputs = _preview_inputs(dtxsid, view)
+        from rendering.preview_surface import preview_inputs
+        inputs = preview_inputs(dtxsid, view)
     data, tree = inputs
     found = examine(
         data, tree,

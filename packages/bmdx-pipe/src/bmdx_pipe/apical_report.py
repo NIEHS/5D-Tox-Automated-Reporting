@@ -426,7 +426,7 @@ def _adaptive_decimals(*values: float | None, min_dp: int = 1, max_dp: int = 4) 
         return max_dp
 
 
-def _classify_bmd_result(
+def classify_bmd_result(
     bmd: float | None,
     bmdl: float | None,
     lowest_nonzero_dose: float,
@@ -476,7 +476,7 @@ def _build_bmd_result_lookup(bm2_json: dict, criteria=None) -> dict[tuple[str, s
 
     This function resolves Jackson @ref pointers, extracts BMD values,
     and classifies each result into NIEHS bins: viable, NVM, NR, or
-    failure (see _classify_bmd_result and bmd_acceptance).  The parent
+    failure (see classify_bmd_result and bmd_acceptance).  The parent
     experiment's dose range drives the NR (BMD < LNZD/3) and
     BMD > highest dose rules.
 
@@ -553,7 +553,7 @@ def _build_bmd_result_lookup(bm2_json: dict, criteria=None) -> dict[tuple[str, s
             if isinstance(bsr, int):
                 bsr = None  # unresolved @ref — treat as no info
 
-            status = _classify_bmd_result(bmd, bmdl, lnzd, high, bsr, criteria)
+            status = classify_bmd_result(bmd, bmdl, lnzd, high, bsr, criteria)
 
             lookup[(exp_name, probe_id)] = {
                 "bmd": bmd,
@@ -579,7 +579,7 @@ def _build_bmd_result_lookup(bm2_json: dict, criteria=None) -> dict[tuple[str, s
         lnzd, high = dose_range_cache[key[0]]
         lookup[key] = {
             "bmd": entry.get("bmd"), "bmdl": entry.get("bmdl"), "bmdu": entry.get("bmdu"),
-            "status": _classify_bmd_result(entry.get("bmd"), entry.get("bmdl"), lnzd, high,
+            "status": classify_bmd_result(entry.get("bmd"), entry.get("bmdl"), lnzd, high,
                                            entry.get("best"), criteria),
         }
 
@@ -887,7 +887,7 @@ def build_table_data(
         # show the BMDExpress 3 classification if a bMDResult exists,
         # regardless of our stat gate.
         #
-        # NIEHS classification bins (_classify_bmd_result / bmd_acceptance):
+        # NIEHS classification bins (classify_bmd_result / bmd_acceptance):
         #   "viable" → report BMD and BMDL values
         #   "NR"     → not reportable (BMD < 1/3 LNZD); show "<LNZD/3"
         #   "NVM"    → no viable model; show "NVM"
@@ -1342,3 +1342,6 @@ def build_table_data_from_bm2(
 
     return table_data, category_lookup, bm2_json
 
+
+# The name this had before it was public: callers not moved over yet use it.
+_classify_bmd_result = classify_bmd_result

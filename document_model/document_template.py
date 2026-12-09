@@ -723,7 +723,7 @@ def _instantiate_node(
 # Public API
 # ---------------------------------------------------------------------------
 
-def _load_raw(name: str):
+def load_raw(name: str):
     """Parse a template YAML file by name; return the raw deserialized value
     (a list for legacy scaffolds, or a mapping with a ``document:`` key for the
     full config).  Raises FileNotFoundError if absent.  ``@pinned/<id>`` is a
@@ -761,7 +761,7 @@ def load_template(name: str) -> list[dict]:
     and the golden-tree test are unaffected by the sibling blocks.  Raises
     ValueError if the shape is neither.
     """
-    data = _load_raw(name)
+    data = load_raw(name)
     if isinstance(data, list):
         return data
     if isinstance(data, dict) and "document" in data:
@@ -832,7 +832,7 @@ def load_chart_style(name: str) -> dict:
     Unknown *style keys* are not fatal here — they are reported per-instance at
     render time (genomics_viz logs chart_style.unknown_style_keys).
     """
-    data = _load_raw(name)
+    data = load_raw(name)
     if not isinstance(data, dict):
         return {}
     cfg = data.get("chart_style")
@@ -864,7 +864,7 @@ def load_book_meta(name: str) -> dict:
     bare-list template or one without the block.  Shape-checked loudly: a mapping
     whose known sub-blocks are mappings; an unknown key is an authoring error.
     """
-    data = _load_raw(name)
+    data = load_raw(name)
     raw = data.get("book_meta") if isinstance(data, dict) else None
     if raw is None:
         return {}
@@ -891,7 +891,7 @@ def load_object_position(name: str) -> dict:
     """The BITS @position of tables and figures per region (ADR-0029):
     ``{body: float, back: anchor}`` style; a region left out gets no
     @position.  Shape-checked loudly."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     block = raw.get("object_position") if isinstance(raw, dict) else None
     if block is None:
         return {}
@@ -906,7 +906,7 @@ def load_tissue_order(name: str) -> list[str]:
     """The order the report takes the tissues of its genomic analyses in
     (ADR-0029): the tissues named first, in that order, then the rest
     alphabetically.  [] (all alphabetically) when the template names none."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     order = raw.get("tissue_order") if isinstance(raw, dict) else None
     if order is None:
         return []
@@ -925,7 +925,7 @@ def load_table_notes(name: str) -> dict:
     ``table_notes:`` over it.  ``outlier_exclusions: false`` — the tables do
     not note the values the outlier test excluded (NIEHS-12 excludes them
     silently; NIEHS-13 notes them)."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     block = raw.get("table_notes") if isinstance(raw, dict) else None
     if block is None:
         return dict(TABLE_NOTES)
@@ -941,7 +941,7 @@ def load_phrasing(name: str) -> dict:
     document_model.phrasing): the definition's ``phrasing:`` block, checked
     against its schema.  {} when the definition states none."""
     from document_model.phrasing import PhrasingError, validate
-    raw = _load_raw(name)
+    raw = load_raw(name)
     block = raw.get("phrasing") if isinstance(raw, dict) else None
     if block is None:
         return {}
@@ -963,7 +963,7 @@ def load_foreword(name: str) -> list:
     which takes the shared template's."""
     from rendering.render_common import make_ext_link
     from document_model.definition_pin import PINNED
-    raw = _load_raw(name)
+    raw = load_raw(name)
     paras = raw.get("foreword") if isinstance(raw, dict) else None
     if paras is None:
         if name.startswith(PINNED):
@@ -993,7 +993,7 @@ def load_organ_descriptions(name: str) -> dict:
     """The definition's ``organ_descriptions`` ({organ: its description, the
     books' text}) for the appendix "Organ Weight Descriptions"
     (rendering.organ_descriptions); {} when it states none."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     texts = raw.get("organ_descriptions") if isinstance(raw, dict) else None
     if texts is None:
         return {}
@@ -1007,7 +1007,7 @@ def load_organ_descriptions(name: str) -> dict:
 def load_organ_description_order(name: str) -> list[str]:
     """The order the appendix describes organs in (``organ_description_order``);
     the organs it does not name follow alphabetically.  [] = alphabetical."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     order = raw.get("organ_description_order") if isinstance(raw, dict) else None
     if order is None:
         return []
@@ -1026,7 +1026,7 @@ def load_dose_terms(name: str) -> dict:
     "Internal Dose" for gavage, "Exposure Concentration" / "Internal
     Concentration" for inhalation.  {} when the definition states none."""
     from pipeline.study_design import ROUTES
-    raw = _load_raw(name)
+    raw = load_raw(name)
     terms = raw.get("dose_terms") if isinstance(raw, dict) else None
     if terms is None:
         return {}
@@ -1046,7 +1046,7 @@ def load_dose_terms(name: str) -> dict:
 def load_knowledge_base(name: str) -> str | None:
     """The literature knowledge base the definition names (knowledge_base.registry);
     None when it names none (the report reads the default)."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     kb = raw.get("knowledge_base") if isinstance(raw, dict) else None
     if kb is None:
         return None
@@ -1059,7 +1059,7 @@ def load_citation_style(name: str) -> str:
     """How the report writes its citations where no section says otherwise
     (ADR-0038): the definition's ``citation_style:``, one of CITATION_STYLES.
     The published books' superscript when the template says nothing."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     style = raw.get("citation_style") if isinstance(raw, dict) else None
     if style is None:
         return DEFAULT_CITATION_STYLE
@@ -1087,7 +1087,7 @@ def load_pca_figure(name: str) -> dict:
     (``pca_figure:`` — ``style``, ``legend_title`` with ``${unit}``, and the
     ``notes`` printed under each figure).  The 2023 books' form when the
     template says nothing."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     block = raw.get("pca_figure") if isinstance(raw, dict) else None
     if block is None:
         return dict(DEFAULT_PCA_FIGURE)
@@ -1109,7 +1109,7 @@ def load_abstract_genes(name: str) -> bool:
     """Whether the abstract names individual genes (ADR-0029): the 2023 books
     do, the 2026 books name gene sets only.  True when the template says
     nothing."""
-    raw = _load_raw(name)
+    raw = load_raw(name)
     genes = raw.get("abstract_genes", True) if isinstance(raw, dict) else True
     if not isinstance(genes, bool):
         raise ValueError(f"template {name!r}: abstract_genes is true or false, got {genes!r}")
@@ -1121,7 +1121,7 @@ def load_packaging(name: str) -> str:
     one file per part, NIEHS-07 on) unless the definition says ``single-file``
     (the whole book in one book-part, RR-8 and NIEHS-02 … 06)."""
     from document_model.document_definition import packaging_of
-    return packaging_of(_load_raw(name))
+    return packaging_of(load_raw(name))
 
 
 def load_chart_types(name: str):
@@ -1137,7 +1137,7 @@ def load_chart_types(name: str):
     """
     import genomics.chart_registry as chart_registry
 
-    data = _load_raw(name)
+    data = load_raw(name)
     raw = data.get("chart_types") if isinstance(data, dict) else None
     if raw is not None and not isinstance(raw, dict):
         raise ValueError(
@@ -1168,7 +1168,7 @@ def load_layout_style(name: str) -> dict:
     """
     import document_model.layout_style as layout_style
 
-    data = _load_raw(name)
+    data = load_raw(name)
     if not isinstance(data, dict):
         return {}
     cfg = data.get("styles")
@@ -1274,7 +1274,7 @@ def _load_per_area_block(
     wording stable.
     """
     noun = area_noun or key
-    data = _load_raw(name)
+    data = load_raw(name)
     if not isinstance(data, dict):
         return {}
     raw = data.get(key)
@@ -1325,7 +1325,7 @@ def _load_flat_block(name: str, key: str) -> list[str]:
     that is a bare list, returns ``[]`` (no filtering).  Validates that the
     block is a list of strings; a mapping is the rejected per-area shape.
     """
-    data = _load_raw(name)
+    data = load_raw(name)
     if not isinstance(data, dict):
         return []
     raw = data.get(key)
@@ -1430,7 +1430,7 @@ def load_report_assays(name: str) -> dict[str, list[str] | dict[str, list[str]]]
     REPORT_ASSAY_AREAS; each area value is a token list OR a mapping whose keys
     are in {male, female} and whose values are token lists.
     """
-    data = _load_raw(name)
+    data = load_raw(name)
     if not isinstance(data, dict):
         return {}
     raw = data.get("assays")
@@ -1519,7 +1519,7 @@ def load_report_charts(name: str) -> list[str] | None:
     (genomics_charts.attach_genomics_charts's ``enabled_types``), so the HTML
     preview and the Overleaf export agree on which figures appear.
     """
-    data = _load_raw(name)
+    data = load_raw(name)
     if not isinstance(data, dict) or "charts" not in data:
         return None
     raw = data.get("charts")
@@ -1773,3 +1773,7 @@ def instantiate(template: list[dict]) -> list[DocNode]:
 def build_tree(name: str) -> list[DocNode]:
     """Convenience: load a named template and instantiate it in one call."""
     return instantiate(load_template(name))
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_load_raw = load_raw

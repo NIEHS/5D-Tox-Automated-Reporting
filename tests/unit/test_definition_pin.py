@@ -102,14 +102,14 @@ def test_a_pinned_definition_is_read_once_while_its_files_are_unchanged(study, m
         parsed.append(1)
         return real(text)
     monkeypatch.setattr(dp.yaml, "safe_load", safe_load)
-    first = dt._load_raw("@pinned/DTXSIDX")
-    first_copy = dt._load_raw("@pinned/DTXSIDX")
+    first = dt.load_raw("@pinned/DTXSIDX")
+    first_copy = dt.load_raw("@pinned/DTXSIDX")
     assert first == first_copy and first is not first_copy and len(parsed) == 1
     first["document"].clear()                                   # a caller's own copy
-    assert dt._load_raw("@pinned/DTXSIDX")["document"]
+    assert dt.load_raw("@pinned/DTXSIDX")["document"]
     # A snapshot altered after it was pinned is still refused.
     snapshot = session / dp.SNAPSHOT_FILE
     snapshot.write_text(snapshot.read_text(encoding="utf-8").replace("Methods", "Altered"),
                         encoding="utf-8")
     with pytest.raises(dp.DefinitionPinError):
-        dt._load_raw("@pinned/DTXSIDX")
+        dt.load_raw("@pinned/DTXSIDX")

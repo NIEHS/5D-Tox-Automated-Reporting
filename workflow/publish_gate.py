@@ -362,10 +362,10 @@ def section_blockers(store, dtxsid: str, catalog, titles: dict, sections: dict, 
 
 def _data_blockers(store, dtxsid: str, catalog_titles, *, owns, stale: frozenset) -> list[dict]:
     """A study's own: processed, its method, its sections and its text."""
-    from workflow.engine import _is_processed
+    from workflow.engine import is_processed
 
     out: list[dict] = []
-    processed = _is_processed(store.session_dir(dtxsid))
+    processed = is_processed(store.session_dir(dtxsid))
     if not processed:
         out.append({"section_key": "study", "reason": "study_not_processed"})
     out += method_blockers(store, dtxsid)

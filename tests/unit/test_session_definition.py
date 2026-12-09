@@ -51,7 +51,7 @@ def test_what_cannot_be_a_definition(sections, said):
 
 
 def test_a_stated_definition_comes_before_anything_keyed_to_the_chemical(sessions_dir):
-    from document_model.definition_pin import _current
+    from document_model.definition_pin import current_definition
     from document_model.document_definition import current_definition_name
 
     published = "DTXSID1020431"                        # NIEHS-13: has a definition of its own
@@ -64,7 +64,7 @@ def test_a_stated_definition_comes_before_anything_keyed_to_the_chemical(session
     assert statement["sections"] == ["apical-analysis", "bmd-summary", "appendix-b"]   # the layout's order
     assert current_definition_name(published) == f"sessions/{published}"
     assert current_definition_name(f"{published}_rat") == f"sessions/{published}"      # the report's
-    name, raw = _current(published)
+    name, raw = current_definition(published)
     back = [n["id"] for region in raw["document"] if region.get("region") == "back"
             for n in region["children"]]
     assert back == ["appendix-b"]

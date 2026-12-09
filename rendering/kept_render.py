@@ -109,9 +109,9 @@ def _definition_stamp(dtxsid: str) -> str:
     try:
         from document_model.definition_pin import definition_hash
         from document_model.document_definition import definition_name
-        from document_model.document_template import _load_raw
+        from document_model.document_template import load_raw
         name = definition_name(dtxsid)
-        return f"{name}\t{definition_hash(_load_raw(name))}"
+        return f"{name}\t{definition_hash(load_raw(name))}"
     except Exception as e:  # noqa: BLE001 — an unreadable definition is its own state
         return f"unreadable\t{type(e).__name__}: {e}"
 

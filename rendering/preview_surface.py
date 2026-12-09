@@ -184,7 +184,7 @@ def materialize_preview(
     view = view or DEFAULT_VIEW
     ts = now_iso()
 
-    data, tree = _preview_inputs(dtxsid, view)
+    data, tree = preview_inputs(dtxsid, view)
 
     preview_dir = _preview_dir(dtxsid, view)
     preview_dir.mkdir(parents=True, exist_ok=True)
@@ -233,7 +233,7 @@ def preview_file_path(
     return _preview_dir(dtxsid, view) / name
 
 
-def _preview_inputs(dtxsid: str, view: str) -> tuple[dict, "list | None"]:
+def preview_inputs(dtxsid: str, view: str) -> tuple[dict, "list | None"]:
     """The (data, tree) a preview renders from: the session data loaded for the
     view, plus the view's DocNode tree.  Shared by materialize_preview (which
     persists) and render_preview (on-demand, no persist) so the two cannot
@@ -273,7 +273,7 @@ def render_preview(
     but-unimplemented one (e.g. latex)."""
     if surface not in KNOWN_SURFACES:
         raise ValueError(f"Unknown preview surface: {surface!r}")
-    data, tree = _preview_inputs(dtxsid, view or DEFAULT_VIEW)
+    data, tree = preview_inputs(dtxsid, view or DEFAULT_VIEW)
     if surface == "bookshelf" and not data.get("published_from"):
         # Our version of a report already published says so (bookshelf_preview).
         from narrative.prompt_workshop import report_of
@@ -281,3 +281,7 @@ def render_preview(
         if report:
             data = dict(data, generated_of_published=report)
     return render_surface(data, tree, surface=surface, downloads=downloads, shelf=shelf)
+
+
+# The name this had before it was public: callers not moved over yet use it.
+_preview_inputs = preview_inputs
