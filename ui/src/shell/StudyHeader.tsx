@@ -19,6 +19,12 @@ function MissingOr({ value, label, fix, studyId }: { value?: string | null; labe
   return <Pending label={label} cause={`The ${label} is not known yet.`} fix={fix} studyId={studyId} />
 }
 
+/** The chemical's name or CAS number: looked up on the study's own page, which is no module's. */
+function ChemicalOr({ value, label, studyId }: { value?: string | null; label: string; studyId: string }) {
+  if (value) return <>{value}</>
+  return <Pending label={label} cause={`The ${label} is not known yet.`} to={studyRoute(studyId)} toLabel="Look the chemical up on the study's page" />
+}
+
 /** What the session is, in plain words, with the links to the sessions it belongs with. */
 function KindNote({ state }: { state: ExistingStudyState }) {
   if (state.kind === 'companion') {
@@ -144,11 +150,11 @@ export function StudyHeader({ state }: { state: ExistingStudyState }) {
 
         <Descriptions size="small" column={{ xs: 1, sm: 2, lg: 3 }}>
           <Descriptions.Item label="Chemical">
-            <MissingOr value={identity?.name} label="chemical name" fix="M3" studyId={id} />
+            <ChemicalOr value={identity?.name} label="chemical name" studyId={id} />
           </Descriptions.Item>
           <Descriptions.Item label="CAS number">
             <span style={{ whiteSpace: 'nowrap' }}>
-              <MissingOr value={identity?.casrn} label="CAS number" fix="M3" studyId={id} />
+              <ChemicalOr value={identity?.casrn} label="CAS number" studyId={id} />
             </span>
           </Descriptions.Item>
           <Descriptions.Item label="Short name">

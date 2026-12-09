@@ -1,13 +1,13 @@
 import { API_V2, getJson, sendJson } from './client'
-import { whoIAm } from './whoIAm'
 
 /**
  * People, assignments and the record of acts (ADR-0044). The backend is
  * web_routes/v2_people_routes.py (ui_api.people).
  *
  * Rudimentary on purpose: a person picks their name (kept in this browser,
- * sent with every request by the client), an assignment stops nobody, and the
- * whole of it is off unless the server says `enabled`.
+ * sent with every request by the client) and an assignment stops nobody.
+ * People are always kept track of; the `enabled` the answers still carry is
+ * always true.
  */
 
 const enc = encodeURIComponent
@@ -68,8 +68,6 @@ export interface Responsibilities {
   acts: Act[]
   acts_total?: number
 }
-
-export { whoIAm }
 
 export function getPeople(signal?: AbortSignal): Promise<PeopleState> {
   return getJson<PeopleState>(peoplePaths.people(), signal)

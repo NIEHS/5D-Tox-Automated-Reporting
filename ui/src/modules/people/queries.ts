@@ -5,7 +5,7 @@ import { studyKey } from '../../kit/useStudyState'
 
 export const PEOPLE_KEY = ['people'] as const
 
-/** Whether people are kept track of, and who is on the list. Asked once per page load and after a change. */
+/** Who is on the list of people, and who the server takes this browser to be. Asked once per page load and after a change. */
 export function usePeople() {
   return useQuery<PeopleState, ApiError>({
     queryKey: PEOPLE_KEY,
