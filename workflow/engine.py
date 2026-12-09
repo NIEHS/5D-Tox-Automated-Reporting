@@ -274,78 +274,22 @@ class WorkflowEngine:
         A published book's content is published by definition: none of the
         further checks apply to it.
         """
-        from workflow.reprocess import blocking_llm_sections
+        from workflow import publish_gate as gate
+        from workflow.publish_checks import CHECKS, check_of
 
-        sections = self.store.read_section_dicts(self.dtxsid)
-        blocking = []
-        for key in blocking_llm_sections(sections):
-            regen = sections.get(key, {}).get("regenerated")
-            reason = regen.get("reason") if isinstance(regen, dict) else "stale"
-            blocking.append({"section_key": key, "reason": reason})
-        # An apical BMD far below its NOEL/LOEL needs a reviewer's decision
-        # (pipeline.bmd_review), and the decision a Process to take effect.
-        from pipeline.bmd_review import FLAGS_FILE, REVIEWS_FILE, unsettled
-        from rendering.report_compose import STUDIES_FILE
+        store, dtxsid = self.store, self.dtxsid
+        sections = store.read_section_dicts(dtxsid)
+        sessions = [dtxsid, *gate.existing_members(store, dtxsid)]
 
-        from workflow import publish_gate
-
-        # The studies a report covers that exist: a listed study that does not
-        # is a blocker of its own (publish_gate), and is not read (the
-        # production store would create its folder).
-        members = self.store.read_json(self.dtxsid, STUDIES_FILE)
-        members = {k: v for k, v in (members if isinstance(members, dict) else {}).items()
-                   if publish_gate.session_exists(self.store, v)}
-        for session in [self.dtxsid, *members.values()]:
-            flags = (self.store.read_json(session, FLAGS_FILE) or {}).get("flags") or []
-            reviews = self.store.read_json(session, REVIEWS_FILE) or {}
-            prefix = "" if session == self.dtxsid else f"{session}:"
-            for item in unsettled(flags, reviews):
-                entry = {"section_key": f"bmd_review:{prefix}{item['key']}",
-                         "reason": item["reason"]}
-                if prefix:
-                    entry["session"] = session
-                blocking.append(entry)
-        # The citations are checked on the report as it stands, and the check
-        # found no error (rendering.citations_validate, ADR-0038).
-        from rendering.citations_validate import PASSED, RECORD_FILE, status
-
-        check = status(self.dtxsid, self.store.read_json(self.dtxsid, RECORD_FILE))
-        if check["state"] != PASSED:
-            blocking.append({"section_key": "citations",
-                             "reason": f"citations_{check['state']}"})
-        elif publish_gate.role_of(self.store, self.dtxsid) != publish_gate.COMPANION:
-            # What the check does not judge is a person's: each listed
-            # reference and each sentence that cites it has a verdict that
-            # holds, and none is a rejection (rendering.reference_verdicts,
-            # ADR-0043).  Read from the check that holds, so only then.
-            from rendering.reference_verdicts import FILE as VERDICTS, unsettled as unvalidated
-
-            blocking += unvalidated(self.store.read_json(self.dtxsid, RECORD_FILE),
-                                    self.store.read_json(self.dtxsid, VERDICTS))
-        # What the application computed is held against what a package's PDF
-        # states of the same thing (pipeline.pdf_compare, ADR-0041): a real
-        # difference blocks, in the study it is of.
-        from pipeline.pdf_compare import RECORD_FILE as COMPARISONS, blocking as differing
-        from pipeline.pdf_data import DATA_FILE as PDF_DATA
-
-        for session in [self.dtxsid, *members.values()]:
-            prefix = "" if session == self.dtxsid else f"{session}:"
-            for item in differing(self.store.read_json(session, PDF_DATA),
-                                  self.store.read_json(session, COMPARISONS)):
-                entry = {**item, "section_key": item["section_key"].replace(
-                    "comparison:", f"comparison:{prefix}", 1)}
-                if prefix:
-                    entry["session"] = session
-                blocking.append(entry)
-        # The rest of what publishing waits for (workflow.publish_gate): the
-        # studies, the method and the definition, nothing printed pending,
-        # every section approved one by one approved.
+        blocking = gate.stale_blockers(sections)
+        blocking += gate.bmd_review_blockers(store, dtxsid, sessions)
+        blocking += gate.citation_blockers(store, dtxsid)
+        blocking += gate.comparison_blockers(store, dtxsid, sessions)
         own_stale = frozenset(b["section_key"] for b in blocking
                               if b["section_key"] in sections)
-        blocking += publish_gate.further_blockers(self.store, self.dtxsid, own_stale)
-        # In the order the checks are cleared (workflow.publish_checks.CHECKS);
-        # within a check, the report's own first, then each study's.
-        from workflow.publish_checks import CHECKS, check_of
+        blocking += gate.further_blockers(store, dtxsid, own_stale)
+        # In the order the checks are cleared; within a check, the report's
+        # own first, then each study's.
         order = list(CHECKS)
         blocking.sort(key=lambda b: order.index(check_of(b)))
         return {"can_publish": not blocking, "blocking": blocking}
