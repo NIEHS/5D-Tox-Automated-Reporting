@@ -82,6 +82,21 @@ def require_data_session(dtxsid: str, store=None) -> None:
                            {"id": dtxsid, "members": ids})
 
 
+def require_not_companion(dtxsid: str, whose: str) -> None:
+    """Refuse (``read_only_session``) an act on a published book's companion:
+    its content is the book's, made by a tool, and nothing in it is stated
+    here.  ``whose``: what the act would have stated, as the refusal's message
+    ends ("its definition is the book's")."""
+    import common.paths
+    from rendering.published_clone import CLONE_FILE
+    from safeguards.refusals import StudyRefusal
+
+    if (common.paths.SESSIONS_DIR / dtxsid / CLONE_FILE).is_file():
+        raise StudyRefusal("read_only_session",
+                           f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
+                           f"{whose}", 409, {"id": dtxsid})
+
+
 def require_deletable(dtxsid: str, releasing: bool = False) -> None:
     """Refuse removing a session's folder when it is a published book's
     companion (``read_only_session``: a tool rebuilds it from the book) or one

@@ -15,7 +15,7 @@ The notebook calls the core steps directly: the same workflow, unguarded.
 
 from __future__ import annotations
 
-from safeguards.acts import require
+from safeguards.acts import require, require_not_companion
 from safeguards.inputs import (
     require_valid_bmd_review, require_valid_design, require_valid_experiment_metadata,
 )
@@ -184,13 +184,7 @@ def pin_definition(dtxsid: str, mode: str, store=None) -> dict:
     ``fixed`` keeps the definition as it is now, ``track`` follows the files.
     Not done on a published book's companion."""
     from document_model import definition_pin as dp
-    import common.paths
-    from rendering.published_clone import CLONE_FILE
-    from safeguards.refusals import StudyRefusal
-    if (common.paths.SESSIONS_DIR / dtxsid / CLONE_FILE).is_file():
-        raise StudyRefusal("read_only_session",
-                           f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
-                           "its definition is the book's", 409, {"id": dtxsid})
+    require_not_companion(dtxsid, "its definition is the book's")
     return dp.pin_definition(dtxsid, mode, by="user")
 
 
@@ -199,14 +193,8 @@ def record_report_details(dtxsid: str, given: dict, store, *, parts: tuple[str, 
     (pipeline.report_details). Legal in every phase: it changes no data and
     nothing computed. Not done on a published book's companion, whose content
     is the book's."""
-    import common.paths
     from pipeline import report_details
-    from rendering.published_clone import CLONE_FILE
-    from safeguards.refusals import StudyRefusal
-    if (common.paths.SESSIONS_DIR / dtxsid / CLONE_FILE).is_file():
-        raise StudyRefusal("read_only_session",
-                           f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
-                           "its details are the book's", 409, {"id": dtxsid})
+    require_not_companion(dtxsid, "its details are the book's")
     return report_details.record(dtxsid, given, store, parts=parts)
 
 
@@ -236,17 +224,12 @@ def state_report_definition(dtxsid: str, sections, store=None) -> dict:
     book's), on a study of a report over several studies (the report states
     it), or while the report is fixed on its definition as it was (it is set
     to follow its definition first)."""
-    import common.paths
     from document_model import definition_pin as dp
     from document_model import session_definition as sd
     from document_model.document_definition import report_of_member
-    from rendering.published_clone import CLONE_FILE
     from safeguards.refusals import StudyRefusal
 
-    if (common.paths.SESSIONS_DIR / dtxsid / CLONE_FILE).is_file():
-        raise StudyRefusal("read_only_session",
-                           f"{dtxsid} is a published book's companion ({CLONE_FILE}); "
-                           "its definition is the book's", 409, {"id": dtxsid})
+    require_not_companion(dtxsid, "its definition is the book's")
     report = report_of_member(dtxsid)
     if report and report != dtxsid:
         raise StudyRefusal("definition_is_the_reports",
