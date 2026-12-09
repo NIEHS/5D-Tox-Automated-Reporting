@@ -115,7 +115,7 @@ groups:
           for each file. The confirmed description is written into the working
           copy of each text file.
         writes: the working copies in `files/`, and `_fingerprints.json`.
-        code: workflow.steps.confirm_metadata_step
+        code: workflow.file_steps.confirm_metadata_step
         notebook: 7. Confirm the file classification
       - op: DELETE /api/pool/{dtxsid}/files/{filename}
         title: Remove one file from the study
