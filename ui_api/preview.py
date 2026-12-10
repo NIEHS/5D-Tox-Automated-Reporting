@@ -52,6 +52,7 @@ import time
 from datetime import datetime, timezone
 
 from safeguards.refusals import Refusal, StudyRefusal, register
+from ui_api.report_readiness import BLOCKED, NOT_FULLY_CHECKED, draft_status, whole_report
 from ui_api.sessions import existing_session
 
 logger = logging.getLogger(__name__)
@@ -201,23 +202,14 @@ def _whose(dtxsid: str) -> dict:
 def _readiness(report: str) -> dict:
     """The report's publish readiness with each covered study's own folded in
     (a study's out-of-date section is the study's, and still holds the
-    report): the read model's shape, each study's item naming the study."""
+    report): ui_api.report_readiness, as the hand-out page reads it."""
     from ui_api.read_model import (ReadOnlyDiskPoolStore, members_state,
                                    publish_readiness_state)
     from workflow.engine import WorkflowEngine
 
     store = ReadOnlyDiskPoolStore()
-    readiness = publish_readiness_state(WorkflowEngine(report, store))
-    items = list(readiness["items"])
-    seen = {(i["id"], i.get("section"), i.get("study"), i.get("reason")) for i in items}
-    for member in members_state(report, store) or []:
-        for item in ((member.get("readiness") or {}).get("publish") or {}).get("items", []):
-            item = {**item, "study": item.get("study") or member["id"]}
-            mark = (item["id"], item.get("section"), item.get("study"), item.get("reason"))
-            if mark not in seen:
-                seen.add(mark)
-                items.append(item)
-    return {**readiness, "ready": readiness["ready"] and not items, "items": items}
+    return whole_report(publish_readiness_state(WorkflowEngine(report, store)),
+                        members_state(report, store))
 
 
 def _label(role: str, report: str) -> dict:
@@ -227,13 +219,14 @@ def _label(role: str, report: str) -> dict:
                 "say": ("These are the published book's own pages and files. They are neither "
                         "a draft nor a version to be approved.")}
     readiness = _readiness(report)
-    blocks = len(readiness["items"])
-    if blocks:
+    found = draft_status(readiness)
+    blocks = found["blocks"]
+    if found["status"] == BLOCKED:
         things = "1 thing stops" if blocks == 1 else f"{blocks} things stop"
         return {"status": "draft", "word": "DRAFT", "readiness": readiness,
                 "say": (f"Everything on this page is a draft: {things} the report being "
                         "published. Each is listed below with the page where it is settled.")}
-    if not readiness.get("complete"):
+    if found["status"] == NOT_FULLY_CHECKED:
         return {"status": "draft", "word": "DRAFT", "readiness": readiness,
                 "say": ("Everything on this page is a draft. The checks that are made found "
                         "nothing that stops publishing, but they are not yet a full check of "

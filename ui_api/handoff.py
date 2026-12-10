@@ -47,6 +47,7 @@ import re
 import zipfile
 
 from safeguards.refusals import Refusal, StudyRefusal, register
+from ui_api.report_readiness import BLOCKED, NOT_FULLY_CHECKED, draft_status, whole_report
 from ui_api.sessions import existing_folder
 
 logger = logging.getLogger(__name__)
@@ -190,34 +191,27 @@ def _whose(dtxsid: str, state: dict) -> dict:
 
 def _publish(state: dict) -> dict:
     """The report's publish readiness with its studies' items beside its own,
-    each naming the study it was found in."""
-    own = (state.get("readiness") or {}).get("publish") or {"ready": False, "items": []}
-    items = list(own.get("items") or [])
-    for member in state.get("members") or []:
-        found = ((member.get("readiness") or {}).get("publish") or {}).get("items") or []
-        items.extend({**item, "study": member["id"]} for item in found)
-    return {"ready": not any(i.get("level") == "block" for i in items),
-            "complete": bool(own.get("complete")),
-            "checks": list(own.get("checks") or []), "items": items}
+    each naming the study it was found in (ui_api.report_readiness)."""
+    return whole_report((state.get("readiness") or {}).get("publish"), state.get("members"))
 
 
 def _draft(publish: dict) -> dict:
-    """Whether what is handed out is a draft, in words. Until the publish
-    checks are complete the report is a draft whatever they found."""
-    blocks = sum(1 for i in publish["items"] if i.get("level") == "block")
-    if blocks:
+    """Whether what is handed out is a draft, in words: the one rule of
+    ui_api.report_readiness, in this page's words."""
+    found = draft_status(publish)
+    blocks = found["blocks"]
+    if found["status"] == BLOCKED:
         say = (f"DRAFT. {blocks} thing{'' if blocks == 1 else 's'} found by the checks "
                f"stop{'s' if blocks == 1 else ''} the report being published. What is "
                "handed out is a draft: the file's name says so, the document itself "
                "does not.")
-    elif not publish["complete"]:
+    elif found["status"] == NOT_FULLY_CHECKED:
         say = ("DRAFT. The checks found nothing that stops publishing, but they are not "
                "a full check of the report. What is handed out is a draft: the file's "
                "name says so, the document itself does not.")
     else:
-        return {"is_draft": False, "blocks": 0,
-                "say": "Nothing stops the report being published."}
-    return {"is_draft": True, "blocks": blocks, "say": say}
+        say = "Nothing stops the report being published."
+    return {"is_draft": found["is_draft"], "blocks": blocks, "say": say}
 
 
 def _act(dtxsid: str, whose: dict) -> dict:
