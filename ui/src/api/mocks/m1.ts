@@ -168,7 +168,7 @@ function rowOf(d: StudyDetail): StudyRow {
 function withRunGuard<T extends StudyRow>(row: T): T {
   const since = running.get(row.id)
   if (!since || !row.actions.delete.allowed) return row
-  const time = new Date(since).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const time = new Date(since).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
   return {
     ...row,
     actions: { ...row.actions, delete: { allowed: false, code: 'run_in_flight', say: `Process is running on this study (since ${time}). Wait for it to finish.` } },
@@ -334,7 +334,7 @@ function deleteGuard(id: string): Response | null {
   }
   const since = running.get(id)
   if (since) {
-    const time = new Date(since).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    const time = new Date(since).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
     return refusal('run_in_flight', 409, `Process is running on this study (since ${time}). Wait for it to finish.`, `process lock held for ${id} since ${since}`, { started_at: since }, 'P1')
   }
   return null

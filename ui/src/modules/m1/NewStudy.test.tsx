@@ -471,7 +471,7 @@ describe('S2 step 3: created', () => {
 
     await user.click(within(r).getByRole('button', { name: 'Open' }))
     const src = await screen.findByTestId('identity-source')
-    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    const today = new Date().toLocaleDateString('en-US', { dateStyle: 'medium' })
     expect(src).toHaveTextContent(`Confirmed by a person from a PubChem lookup on ${today}.`)
   })
 

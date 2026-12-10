@@ -44,7 +44,7 @@ export const OP_WORDS = { changed: 'Changed', removed: 'Removed', added: 'Added'
 
 /** When a hand-out was made, as a person reads it. */
 export function whenWords(at: string | null): string {
-  return formatWhen(at, { locale: 'en-US', absent: 'at a time not recorded', unreadable: 'at a time not recorded' })
+  return formatWhen(at, { absent: 'at a time not recorded', unreadable: 'at a time not recorded' })
 }
 
 export function sizeWords(bytes: number | null): string | null {

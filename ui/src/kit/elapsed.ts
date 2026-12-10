@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LOCALE } from './format'
 
 /** "42 s", "3 min 05 s", "1 h 02 min". */
 export function formatElapsed(ms: number): string {
@@ -16,7 +17,7 @@ export function formatClock(iso: string | null | undefined): string | null {
   if (!iso) return null
   const t = Date.parse(iso)
   if (Number.isNaN(t)) return null
-  return new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })
 }
 
 /** Milliseconds since `startMs`, re-rendered every second; null when the start is unknown. */

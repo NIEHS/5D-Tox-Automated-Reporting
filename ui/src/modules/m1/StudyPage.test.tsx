@@ -308,7 +308,7 @@ describe('S3 the study page', () => {
     server.use(http.get('/api/v2/studies/DTXSID50469320', () => HttpResponse.json(d)))
     await openStudyPage('DTXSID50469320')
     expect(screen.getByTestId('identity-source')).toHaveTextContent(
-      'Confirmed by a person from a PubChem lookup on 16 Oct 2026. CAS number stated by a person (the lookup gave none).',
+      'Confirmed by a person from a PubChem lookup on Oct 16, 2026. CAS number stated by a person (the lookup gave none).',
     )
   })
 

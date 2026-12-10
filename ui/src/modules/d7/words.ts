@@ -43,7 +43,7 @@ export function progressOf(r: ReferenceToValidate): { label: string; color: stri
 }
 
 export function whenWords(at: string | null | undefined): string {
-  return formatWhen(at, { locale: 'en-US' })
+  return formatWhen(at)
 }
 
 /** Where a source came from, which decides what stands behind it. */

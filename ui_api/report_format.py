@@ -158,9 +158,9 @@ def format_summary(dtxsid: str, kind: str, relations: dict | None = None,
 
 
 def _day(stamp: str | None) -> str:
-    """"2026-10-12T…" as "12 Oct 2026"; an unrecorded time says so."""
+    """"2026-10-12T…" as "Oct 12, 2026"; an unrecorded time says so."""
     try:
-        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).strftime("%-d %b %Y")
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).strftime("%b %-d, %Y")
     except ValueError:
         return "a date not recorded"
 

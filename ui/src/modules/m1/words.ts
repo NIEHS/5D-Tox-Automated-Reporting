@@ -1,4 +1,5 @@
 import type { FormatSummary, IdentitySource, PublishedReport, StudyRow } from '../../api/types'
+import { LOCALE } from '../../kit/format'
 
 /**
  * Plain words for what the backend serves about a session. These translate;
@@ -84,7 +85,7 @@ export function publishedLabel(p: PublishedReport): { report: string; when: stri
   return { report: p.report, when: publishedWhen(p.date) }
 }
 
-const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+const rtf = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' })
 
 /** "2 days ago"; null when the time is not readable. */
 export function relativeTime(iso: string | null | undefined, now = Date.now()): string | null {
@@ -105,14 +106,14 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
 export function exactTime(iso: string | null | undefined): string | null {
   if (!iso) return null
   const t = Date.parse(iso)
-  return Number.isNaN(t) ? null : new Date(t).toLocaleString()
+  return Number.isNaN(t) ? null : new Date(t).toLocaleString(LOCALE)
 }
 
-/** "14 Oct 2026" */
+/** "Oct 14, 2026" */
 export function dayOf(iso: string | null | undefined): string | null {
   if (!iso) return null
   const t = Date.parse(iso)
-  return Number.isNaN(t) ? null : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return Number.isNaN(t) ? null : new Date(t).toLocaleDateString(LOCALE, { dateStyle: 'medium' })
 }
 
 /** Where the identity on file came from, in a person's words. */

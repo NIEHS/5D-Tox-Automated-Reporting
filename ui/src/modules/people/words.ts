@@ -28,7 +28,7 @@ export const PICK_FIRST = 'No name is picked at the top of the page: what is don
 export const ADD_PEOPLE_FIRST = 'Nobody is on the list yet. People are added on the People page.'
 
 export function whenWords(at: string | null | undefined): string {
-  return formatWhen(at, { locale: 'en-US' })
+  return formatWhen(at)
 }
 
 export const ASK_TITLE = 'Who is working?'
