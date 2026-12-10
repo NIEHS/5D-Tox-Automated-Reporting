@@ -74,7 +74,7 @@ Both routes need the same environment, because both run the same pipeline
 
 | Need | Why | How |
 |------|-----|-----|
-| Repo + venv | All the code | `uv sync`. Run everything **from the repo root**: the knowledge base `bmdx.duckdb` and the templates are found relative to the current directory |
+| Repo + venv | All the code | `uv sync`. Run everything **from the repo root**: the knowledge bases (`knowledge_bases/<name>/`, ADR-0034) and the templates are found relative to the current directory |
 | **JDK 21** first on `PATH` | Integration and statistics call compiled Java helpers (class version 65). On JDK 17 they fail with `UnsupportedClassVersionError` | `/opt/liberica-jdk-21/bin` in the sandbox |
 | `BMDX_PROJECT_ROOT` | Tells the Java bridge where to find the BMDExpress-3 jars (`$BMDX_PROJECT_ROOT/target/*.jar`) | `/workspace/BMDExpress-3` in the sandbox |
 | `ANTHROPIC_API_KEY` (+ `ANTHROPIC_BASE_URL`) | LLM narratives, Methods, Background, Summary | Toxpipe LiteLLM gateway |
@@ -1254,8 +1254,8 @@ The rules come from the profile's `internal_dose` settings [`profile.yaml`], exc
 - **Genomics prose** has two layers:
   - an intro and one findings paragraph per organ, built without a model from
     the ranked tables, using the reliability rules below;
-  - the LLM interpretation per organ and sex, grounded in the knowledge base
-    (`bmdx.duckdb`).
+  - the LLM interpretation per organ and sex, grounded in the study's knowledge base
+    (a named one, found by `knowledge_base.registry.kb_for`; ADR-0034).
 - **Charts.** [`template.yaml`] [`view.yaml`] The UMAP and cluster charts are off: the template's `charts: []`
   matches the NIEHS report, which has no main-body genomics figures. Turned
   on, clusters are labelled with the study's own GO terms, or with Enrichr
@@ -1380,7 +1380,7 @@ names the files that also shape its content (see the labels in B.2).
 | Apical BMD summary | Data + profile | `.bm2` results reconciled with ToxicR; profile acceptance filter (NVM); LOEL/NOEL from the statistics | The BMR is inferred from the profile and footnoted; NOEL is "ND" | `profile.yaml`, `view.yaml` |
 | Apical BMD analytical paragraph | LLM | The summary rows | — | — |
 | Gene set and gene BMD tables | Data + profile | BMDExpress gene-level and GO analyses from the `.bm2`; ranking statistic and cutoffs from the profile; fold change is the mean over probes | — | `profile.yaml`, `view.yaml` |
-| Gene set and gene narratives | Data, then LLM + knowledge base | Intro and per-organ findings built from the ranked tables; then the per-organ, per-sex interpretation grounded in `bmdx.duckdb` | Findings drop out without dose groups | `view.yaml` |
+| Gene set and gene narratives | Data, then LLM + knowledge base | Intro and per-organ findings built from the ranked tables; then the per-organ, per-sex interpretation grounded in the study's knowledge base | Findings drop out without dose groups | `view.yaml` |
 | References | Knowledge base, Background sources | The papers the narratives actually cite; `citation_check` drops citations to anything not given | — | — |
 | Genomics charts | Data | UMAP and cluster charts from the GO tables; off in the shipped template (`charts: []`) | — | `template.yaml`, `view.yaml` |
 | Summary | Data | Built from the same inputs as the Abstract, without a model | — | — |

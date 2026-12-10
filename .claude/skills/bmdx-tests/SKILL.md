@@ -11,11 +11,10 @@ entry suppresses approval prompts — runs are unattended.
 
 ## Why this exists
 
-The repo has no bare `python` (use `.venv/bin/python`), e2e tests hang
-unattended (they call `page.pause()`), and two unit tests are pre-broken by
-deleted PNG fixtures unrelated to current work. Typing a slightly different
-`pytest ...` string each time triggers a fresh approval. This wrapper fixes the
-command shape so it only needs approving once.
+The repo has no bare `python` (use `.venv/bin/python`), and e2e tests hang
+unattended (they call `page.pause()`; pyproject excludes them). Typing a slightly
+different `pytest ...` string each time triggers a fresh approval. This wrapper
+fixes the command shape so it only needs approving once.
 
 ## Usage
 
@@ -44,22 +43,16 @@ Invoke the script directly via Bash:
   - **`smart`** (no args) — diffs the working tree against `HEAD` (override
     with `BMDX_TEST_BASE`) plus untracked `.py`. Conservative: because it sees
     *all* uncommitted changes, a dirty `conftest.py`/`pyproject.toml`/fixture
-    in the tree forces a full-suite fallback. In this repo the working tree has
-    a pre-existing modified `tests/conftest.py`, so the no-arg form falls back
-    to `full` until that is committed — use the explicit form below for lean
-    selection during the refactor.
+    in the tree forces a full-suite fallback.
   - **`smart <file...>`** — pass the exact files you changed this step. Precise
     selection regardless of unrelated working-tree noise. This is the form to
     use between refactor extractions: `smart process_integrated.py`.
   - Fallbacks: a `conftest.py`/test-config/`tests/fixtures/` change → run
     `full` (blast radius unbounded); a change touching no test's import graph →
     run `guard` as a floor.
-- **`full`** — the whole suite. e2e is excluded by pyproject's
-  `-m 'not e2e'`. Two known-unrelated failures
-  (`test_render_semantic_parity::test_figure_numbers_agree_across_surfaces`,
-  `test_latex_export::test_load_session_data_overlays_real_session_when_present`)
-  are deselected because they depend on genomics figure PNGs deleted from the
-  working tree before this session — not real regressions.
+- **`full`** — the whole suite (about 8 minutes on `main`). e2e is excluded by
+  pyproject's `-m 'not e2e'`. Tests that need a processed study absent from this
+  machine skip themselves.
 - **passthrough** — anything else is forwarded straight to `pytest` (after
   `-p no:cacheprovider`), e.g. a single file or `-k` expression.
 
@@ -67,6 +60,20 @@ Exit code is pytest's: `0` green, nonzero means look at the output.
 `smart` selection is import-static: a purely dynamic reference (e.g. a
 monkeypatch target named as a string) is not followed, which is why `guard`
 remains the authoritative net for the decomposition work.
+
+## The three suites
+
+The wrapper runs the Python suite of the checkout it is called from. There are
+three suites in all:
+
+| Suite | Where | Command |
+|---|---|---|
+| core | `/workspace/rlm-bmdx` (`main`) | `.claude/skills/bmdx-tests/run-tests.sh full` |
+| interface backend | `/workspace/rlm-bmdx-ui` (`ui-redesign`) | `.venv/bin/python -m pytest -p no:cacheprovider` (the core tests plus `ui_api` and the `v2_*` routes; about 10 minutes) |
+| front end | `/workspace/rlm-bmdx-ui/ui` | `npm run lint; npx tsc -b; rm -f tsconfig.tsbuildinfo; npm run test -- --run; npm run build` |
+
+Send a long run's output to a file under `.logs/` and read its tail. Do not edit
+a checkout's sources while its suite runs. Never commit `ui/tsconfig.tsbuildinfo`.
 
 ## Notes
 

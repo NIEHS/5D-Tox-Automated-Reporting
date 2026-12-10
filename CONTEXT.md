@@ -71,8 +71,16 @@ you're inventing language the project doesn't use, or there's a real gap.
 | **Template** | A YAML file in `templates/` that *authors* a report: which components, in what order, with what bindings. Instantiated into a `DocNode` tree at load time. |
 | **Platform** | A data domain within a study (e.g. "Body Weight", "Clinical Chemistry", "Tissue Concentration", "Gene Expression"). Maps to one or more report sections via the tree. |
 | **Apical vs Genomics** | The two halves of the report. Apical = programmatic tables from integrated.json. Genomics = KB-grounded, LLM-written transcriptomic interpretation. |
-| **Knowledge base (KB)** | `bmdx.duckdb` — a toxicogenomics database (genes, GO terms, pathways, papers, claims) that *grounds* the genomics narrative in literature rather than model training data. |
+| **Knowledge base (KB)** | A named toxicogenomics database (genes, GO terms, pathways, papers, claims) built by a named **crawl query** (ADR-0034) and kept under `knowledge_bases/<name>/`. It *grounds* the genomics narrative in literature rather than model training data. A reader finds a study's knowledge base through `knowledge_base.registry.kb_for`, never by a path. |
+| **Crawl query** | A YAML file in `crawl_queries/` that states what a crawl of the literature looks for; it drives every stage of the crawl and names the knowledge base that results. |
 | **Pool** | The set of uploaded files for a session as they move through fingerprint → validate → integrate → process. The UI's phase is derived from what pool artifacts exist. |
+| **Study parameter** | A fact of the study the computation needs (species, dose unit, duration…). Recorded in the data or stated in `study_design.json`; never assumed (ADR-0035). |
+| **Method profile** | A versioned, immutable statement of the analysis settings of a published era (`profiles/`), pinned per study (ADR-0027). |
+| **Era / document definition** | An era (`templates/eras/*.yaml`) is the format the published reports of a period share; a report's document definition is an era plus that report's alterations (ADR-0029). |
+| **Safeguard / refusal** | A safeguard checks an act before the core step runs (`safeguards/`, ADR-0031). A refusal is its explained "no": a code in `safeguards.refusals`, raised as `StudyRefusal`, in words that address nobody. |
+| **Person / assignment / act** | A person is a name on the list; a step of a study is assigned to a person; every changing request is recorded as an act of somebody (ADR-0044). Nothing is refused on account of who asks. |
+| **Verdict** | A person's recorded decision on a reference or on a sentence that cites it (ADR-0043), or on an unreliable estimate of potency (ADR-0033). Publishing waits for verdicts. |
+| **Published companion** | A session named `<study>_published` that holds a published book's content, for comparing a generated report with the published one. Read-only to the workflow's acts. |
 | **Narrative** | Prose for a section. Some narratives are LLM-generated (background, methods, genomics interpretation), some are programmatic/deterministic. A narrative the user has edited is **user-owned** and never silently recomputed. |
 | **Render surface** | An output projection of the document tree. Four emitters exist, all over the shared IR (`render_common`): the in-app **HTML preview** and the **Overleaf LaTeX bundle** (both live HTTP endpoints), plus a **Word/OOXML `.docx`** deliverable (ADR-0008) and **BITS/JATS** XML for PMC/Bookshelf submission (ADR-0004); the latter two are built emitters, invoked offline rather than wired to a route. |
 
@@ -160,8 +168,8 @@ they read:
 ### The transcriptomic interpretation must be credible → it is KB-grounded
 
 A genomics narrative that hallucinated pathway claims would be worse than
-useless. So the interpretation step queries the **knowledge base**
-(`bmdx.duckdb`) — pathway/GO enrichment, organ signatures, paper-derived claims —
+useless. So the interpretation step queries the study's **knowledge base**
+(a named one, resolved by `registry.kb_for`) — pathway/GO enrichment, organ signatures, paper-derived claims —
 and feeds that structured, literature-grounded context to the LLM. The KB schema
 is a cross-project contract. Apical narratives, by contrast, are largely
 deterministic; knowing **which sections are LLM vs programmatic** is essential
@@ -198,9 +206,12 @@ bearing version of the sections above.
    section mapping all come from the `DocNode` tree. Nothing structural is
    hardcoded in a renderer.
 
-3. **UI phase is derived, never imperatively set.** `derivePoolPhase(artifacts)`
-   examines which artifacts exist and returns the phase; code dispatches on its
-   result. (Transient async phases are the only exception.)
+3. **UI phase is derived, never imperatively set.**
+   `workflow.phases.derive_phase(artifacts)` examines which artifacts exist and
+   returns the phase; `workflow.engine.WorkflowEngine(dtxsid).state()` serves it
+   with the legal actions, and code dispatches on the result. The rule covers
+   every derived state: section readiness, guards, currency, the publish gate.
+   (A transient "in progress" state belongs to a front end alone.)
 
 ---
 
@@ -235,9 +246,26 @@ contradicts one, surface it explicitly rather than silently overriding.
 | [0022](docs/adr/0022-session-interpretation-chat.md) | Session interpretation chat: a tool-using, knowledge-graph-grounded assistant over one session's data and report; citations verified post-answer; exploratory only (ADR-0018). *(Accepted 2026-09-21.)* |
 | [0023](docs/adr/0023-figure-provenance-boundary.md) | Figure provenance boundary: data-figures MUST be constructed from study data (no upload path), authored-figures (diagram/artwork) are supplied via the freeform channel; enforced by disjoint source channels, not inspection; a future AI-artwork tool stays on the authored side. *(Proposed 2026-09-23.)* |
 | [0024](docs/adr/0024-data-definitions-as-declarative-artifacts.md) | Data definitions become first-class declarative artifacts (fields/units/identity/validation/metadata), not hardcoded `_PLATFORM_PATTERNS`; novel data flows into the one `integrated.json`; sequenced format → pipeline consumption → UI (admin route behind the existing obscurity gate, last). Prerequisite for the annotated-chart tool (ADR-0023). *(Proposed 2026-09-23.)* |
+| [0025](docs/adr/0025-bits-profile-as-structural-grammar.md) | The document grammar is a BITS profile; provenance is a binding attribute of a node, not a separate structure. |
+| [0026](docs/adr/0026-typed-claim-graph-checked-against-ontologies.md) | The literature's claims become a typed graph, and narratives are checked against it. |
 | [0027](docs/adr/0027-pinned-method-profiles.md) | Analysis methods are versioned, immutable **method profiles** (closed list of settings that differ between published eras, registered implementations, no code), pinned per study; resolved defaults → profile → study overlay with per-value source; footnotes/methods text rendered from resolved values; `.bm2` `analysisInfo` checked against the profile at ingest; each profile validated by a published reference report; correctness fixes are never profile settings. *(Proposed 2026-10-02.)* |
+| [0028](docs/adr/0028-yaml-is-a-bits-profile-one-to-one.md) | The structure YAML corresponds one-to-one with the published BITS book: each element of a book has one YAML counterpart. |
+| [0029](docs/adr/0029-report-document-definitions.md) | Each report has a **document definition**: an era base (`templates/eras/`) plus that report's alterations (`studies/<DTXSID>/document.yaml`). A difference between reports is a definition, never a renderer change. |
+| [0030](docs/adr/0030-bmds-2-7-engine-under-wine.md) | The BMDS-era apical engine is NTP's own BMDS 2.7 package, run under Wine. *(Engine off until the real `msvcrt.dll` is supplied.)* |
+| [0031](docs/adr/0031-safeguards-idiot-proofing-as-a-layer.md) | **Safeguards**: the idiot-proofing is a layer of its own (`safeguards/`). Front ends call `safeguards.guarded`, which checks the act and then calls the core step; a refusal is explained. Core packages never import it; the notebook calls the core unguarded. |
+| [0032](docs/adr/0032-study-workbooks-drive-the-data.md) | The study workbooks (`.xlsx`) drive the data: they are primary for metadata and structure, and a contradiction with another file is a finding of the file check. |
+| [0033](docs/adr/0033-urep-is-a-reviewers-decision.md) | An unreliable estimate of potency (UREP) is a reviewer's decision: the screen flags a BMD far below the lowest dose, a person decides, and publishing waits for the decision. |
+| [0034](docs/adr/0034-named-crawl-queries-and-knowledge-bases.md) | Named crawl queries make named knowledge bases: the query YAML (`crawl_queries/`) drives every stage of a crawl, and every reader resolves its knowledge base through `knowledge_base.registry.kb_for`. |
+| [0035](docs/adr/0035-study-parameters-are-recorded-or-stated.md) | Every study parameter is recorded in the data or stated in `study_design.json`; none is assumed. A parameter neither recorded nor stated is a refusal, not a default. |
+| [0036](docs/adr/0036-the-report-states-the-computation-that-ran.md) | The report states the computation that ran: one record of the apical BMD method feeds the Methods text and the tables' footnotes. |
 | [0037](docs/adr/0037-excluded-values-are-data.md) | The values left out of the apical analysis are data: the package names each value and why (`measurement problem`, `unrelated illness`, `as published`), the conversion leaves it out and marks it in the sidecar, the table and the Methods say so. No outlier test decides a value. Body weights by study day are listed in the BMD summary. *(Accepted 2026-11-20.)* |
 | [0038](docs/adr/0038-citations-are-records-and-the-list-is-derived.md) | Sources are records and text cites them by record; the numbers and the reference list are derived from what a presented report prints (so only cited sources are listed, each once); boilerplate sources live in the definitions' library; the citation check is an act with a record and the publish gate waits for it. *(Accepted 2026-11-20.)* |
+| [0039](docs/adr/0039-the-background-is-written-from-the-documents-an-author-consults.md) | The Background is written from the documents an author consults (the public sources named for the chemical), each kept as a source record. |
+| [0040](docs/adr/0040-what-no-data-file-records-arrives-as-a-file.md) | What no data file records arrives as a file: a study fact or a report definition is brought in like any other file and read by the file check. |
+| [0041](docs/adr/0041-data-deposited-only-as-a-pdf-is-read-from-the-pdf.md) | Data deposited only as a PDF is read from the PDF, by the file check, and compared with the other files of the package. |
+| [0042](docs/adr/0042-a-study-teams-benchmark-dose-analyses-are-combined-when-brought-in.md) | A study team's benchmark dose analyses (a non-genomic BMDExpress project among the study's files) are combined when brought in: attached to the study's own endpoints, and read by everything that reads an analysis. The files brought in decide what a report is written from; an old study is processed as a new one. |
+| [0043](docs/adr/0043-a-person-validates-each-reference-and-each-sentence-that-cites-it.md) | A person validates each reference and each sentence that cites it; the verdicts are records, and publishing waits for them. |
+| [0044](docs/adr/0044-people-are-named-steps-are-assigned-acts-are-recorded.md) | People are named, steps are assigned, acts are recorded; nobody is refused. There is no access control: a name is picked, and the record says who did what. |
 
 > **Note (2026-05):** the report's output pivoted from Typst/PDF to
 > **LaTeX/Overleaf** + the HTML preview; Typst/PDF is no longer a surface. A
