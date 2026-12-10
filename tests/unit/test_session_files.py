@@ -85,3 +85,58 @@ def test_lock_does_not_overwrite_a_corrupt_override_store(client, sessions_dir):
     assert r.status_code == 422
     assert NARRATIVE_OVERRIDES_FILE in r.json()["error"]
     assert store.read_text() == '{"gene_set": {"liver": ["locked text"]'
+
+
+# --- a record keeps the version before its last save, and falls back to it ---
+
+def test_a_save_keeps_the_version_it_replaced(tmp_path):
+    from common.session_files import previous_of, read_json_or, write_json_file
+
+    record = tmp_path / "verdicts.json"
+    write_json_file(record, {"n": 1})
+    assert not previous_of(record).exists()             # the first save replaced nothing
+    write_json_file(record, {"n": 2})
+    assert read_json_or(record) == {"n": 2}
+    assert json.loads(previous_of(record).read_text()) == {"n": 1}
+    assert not list(tmp_path.glob("*.writing"))         # nothing is left half written
+
+
+def test_a_damaged_record_is_read_from_the_version_before_and_said_to_be(tmp_path):
+    from common.session_files import fallbacks_in_use, read_dict_or, write_json_file
+
+    record = tmp_path / "verdicts.json"
+    write_json_file(record, {"n": 1})
+    write_json_file(record, {"n": 2})
+    assert fallbacks_in_use(tmp_path) == []
+    record.write_text('{"n": 3, "tr', encoding="utf-8")   # a save that did not finish
+    assert read_dict_or(record, {}) == {"n": 1}
+    (found,) = fallbacks_in_use(tmp_path)
+    assert found["file"] == "verdicts.json" and found["previous_saved_at"].endswith("Z")
+
+
+def test_saving_over_a_damaged_record_keeps_the_last_good_version(tmp_path):
+    from common.session_files import fallbacks_in_use, previous_of, read_json_or, write_json_file
+
+    record = tmp_path / "verdicts.json"
+    write_json_file(record, {"n": 1})
+    write_json_file(record, {"n": 2})
+    record.write_text("not json", encoding="utf-8")
+    write_json_file(record, {"n": 4})                   # the damaged text is not kept as "previous"
+    assert read_json_or(record) == {"n": 4}
+    assert json.loads(previous_of(record).read_text()) == {"n": 1}
+    assert fallbacks_in_use(tmp_path) == []
+
+
+def test_a_damaged_record_with_nothing_kept_reads_as_none_and_a_new_life_starts_clean(tmp_path):
+    from common.session_files import previous_of, read_json_or, write_json_file
+
+    record = tmp_path / "guesses.json"
+    record.write_text("{", encoding="utf-8")
+    assert read_json_or(record, {}) == {}
+    assert read_json_or(tmp_path / "absent.json", "none") == "none"
+    # a record deleted and written again does not inherit the old life's previous version
+    write_json_file(record, {"n": 1})
+    write_json_file(record, {"n": 2})
+    record.unlink()
+    write_json_file(record, {"n": 9})
+    assert not previous_of(record).exists()

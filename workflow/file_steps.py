@@ -23,6 +23,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from common.provenance import step_provenance
+from common.session_files import previous_of
 from pipeline.file_kinds import fp_get
 from pipeline.intake import BRINGS_IN
 from workflow.errors import StepError
@@ -251,6 +252,7 @@ def reset_files_step(dtxsid: str, store: PoolStore) -> dict:
         if p.exists():
             p.unlink()
             deleted.append(artifact)
+        previous_of(p).unlink(missing_ok=True)        # its kept version goes with it
     for cache_file in sorted(session_dir.glob("_cache_*.json")):
         cache_file.unlink()
         deleted.append(cache_file.name)
