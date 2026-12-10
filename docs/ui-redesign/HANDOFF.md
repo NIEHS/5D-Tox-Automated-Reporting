@@ -5,6 +5,30 @@ interface for this application. It explains what the workflow is for, how it is
 implemented, where its checkpoints are, and what the people who use it need. It
 does this without describing the interfaces built before.
 
+> **Since it was written (note of 2026-12-10).** The interface this document
+> prepared for is built: every step of the workflow has a page, from an empty
+> study to the Word file. What follows is still the rationale to read first; these
+> are the things it could not know.
+> - **What is built, and its state:** `BOARD.md` (state), `MODULES.md` (the pages
+>   and their directories), `WORKFLOW-AND-SAFEGUARDS.md` (each step with its
+>   safeguards). The front end is `ui/`, its backend `ui_api/` (one module per
+>   page) behind the `web_routes/v2_*` routes.
+> - **The checks of §4 became a layer:** `safeguards/` (ADR-0031). A front end
+>   calls `safeguards.guarded`; a refusal is a code in `safeguards.refusals`.
+> - **Decisions taken since:** ADRs 0031–0044. Those that changed the workflow:
+>   the study workbooks drive the data (0032); an unreliable estimate is a
+>   reviewer's decision (0033); a study parameter is stated or refused (0035);
+>   sources are records and text cites them (0038); what no file records arrives
+>   as a file (0040); PDFs of a package are read as data (0041); a team's
+>   analyses are combined when brought in (0042); a person validates each
+>   reference and citing sentence (0043); people are named, steps assigned, acts
+>   recorded (0044, which answers question 8 of §10).
+> - **§10's questions** are answered by what was built; where an answer is still
+>   open, `BOARD.md` says so.
+> - **Two checkouts:** interface work is in `/workspace/rlm-bmdx-ui` (branch
+>   `ui-redesign`, UI-only); core work is on `main` in `/workspace/rlm-bmdx` and
+>   merged in.
+
 **The interface's most important purpose is idiot-proofing** (the maintainer,
 2026-10-14). The workflow can already be driven step by step from a notebook. What
 a user interface adds is keeping a person who is not a programmer from going
@@ -18,6 +42,8 @@ from the workflow, not from them. There are two exceptions:
 
 Companion files:
 - `WALL.md`: what is walled, and what is allowed;
+- `TEAM.md`: the team of agents that builds the interface, its flow and sign-offs
+  (`BOARD.md` is the state of the work);
 - `http-api.md`: the backend routes that exist today.
 
 Further reading, in order:
@@ -27,7 +53,7 @@ Further reading, in order:
    explained: purpose, implementation (module:function), reads → writes, how it
    fails. It shows the workflow and its code with none of the guarding. Run it to
    see every step's real output (§9).
-3. ADRs 0014, 0015, 0018, 0020, 0021, 0027, 0029;
+3. ADRs 0014, 0015, 0018, 0020, 0021, 0027, 0029, and 0031–0044 (see the note above);
 4. `docs/headless-report-generation.md`: the whole workflow driven from the
    command line and over HTTP.
 
@@ -219,14 +245,17 @@ artifacts, completeness}` (also `GET /api/workflow/{id}/state`). The phase is
 `derive_phase(artifacts)`; the first rule that matches wins:
 
 1. no files → **EMPTY**;
-2. never validated → **UPLOADED**;
+2. never validated (a file change deletes the validation report) → **UPLOADED**;
 3. validation errors → **VALIDATION_ERRORS**;
-4. not integrated, or integrated from another validation
-   (`workflow.integration_basis`) → **VALIDATED**;
+4. not integrated, or integrated from a different validation → **VALIDATED**;
 5. integrated, no `animal_report.json` → **INTEGRATED**;
 6. otherwise → **APPROVED**.
 
-A stale section does not move the phase (its currency and the publish gate do, §4.4).
+Since C1 (2026-10-15) a stale section no longer moves the phase (staleness is a
+section matter: currency and the publish gate, §4.4). Rule 4's "integrated from a
+different validation" is `workflow/integration_basis.py`: integration records the
+basis it was built from in `integration_basis.json` (step 5), and the state reads
+`integration: current | out_of_date | unrecorded`.
 
 | phase | legal actions | next step |
 |---|---|---|
@@ -236,14 +265,27 @@ A stale section does not move the phase (its currency and the publish gate do, �
 | VALIDATED | the above, INTEGRATE | INTEGRATE |
 | INTEGRATED, APPROVED | all, adding STATE_DATASET_FACTS, APPROVE, PROCESS | — |
 
-**Enforcement is the safeguards' (ADR-0031).** The interface calls
+Process is legal from INTEGRATED on: the data approval informs and gates nothing
+(decision Q3).
+
+**Enforcement is the safeguards' (ADR-0031, 2026-10-23).** The table is derived
+state in the core (`workflow.phases.LEGAL_ACTIONS`); refusing an act is the
+`safeguards` layer's. The interface's backend (`ui_api/`, the v2 routes) calls
 `safeguards.guarded` (the core steps' names and signatures), never
-`workflow.steps` directly. It refuses an act outside this table, Process until
-a person chose the method profile, a machine's write over a person's text, a
-missing reason, facts outside the vocabularies, a Background without its
-sources, and shipping past the publish gate. Every refusal reaches the client
-as `{error, code, say, fix, details}`: `say` is the plain-words explanation and
-`fix` the place in the workflow that clears it (`safeguards.refusals.PLACES`).
+`workflow.steps` directly. It refuses:
+- an act outside this table (`phase_not_allowed`, naming the phase, what is
+  allowed now and the next step);
+- Process until a person chose the method profile;
+- every data act on a published book's companion or a report over several
+  studies (R6, `safeguards.acts.require_data_session`: `read_only_session`,
+  `report_has_no_data`; the read model serves `legal_actions: []` for them);
+- a machine's write over a person's text, and a missing reason;
+- facts outside the vocabularies, and a Background without its sources;
+- shipping past the publish gate.
+
+Every refusal is explained by `safeguards.refusals.explain`; the interface's
+§4.2 envelope is that explanation with its `fix` (a workflow place) translated
+to the module that clears it (`ui_api.refusals`).
 
 `completeness`, from the validation coverage matrix, gives each platform's
 readiness and what it is missing. For example, an apical platform needs both
@@ -280,6 +322,18 @@ derives the consequence, the **guard**, on two axes:
 `ownership.may_machine_write` is the one predicate. Accepting a section is
 `accept_section_step`; reopening it is `release_section_step` with a reason, and
 the reason is kept in the version trail.
+
+**Since C2 (2026-10-15) every write to a section file goes through one gate,**
+`workflow.section_writes.write_section`. A machine's write over content a person
+owns (approved, PROTECTED, edited, ingested: `ownership.is_owned`) is held and
+recorded, never applied. For an apical result section whose numbers changed, the
+approval is withdrawn with a `review` marker instead (the deliverable already
+prints the new numbers). An unchanged write writes nothing. A person's write over
+locked content needs an explicit, reasoned act. Restoring a past version is
+`restore_section_step`; discarding is `discard_section_step` (old route and pool
+reset only). Every event is one line of `history/<key>/index.jsonl`, the source
+of the report changelog (C11). The read model serves each section's `maturity`,
+`review` and `version_status`.
 
 ### 4.4 Currency and the publish gate (`workflow/currency.py`, `reprocess.py`)
 
@@ -400,7 +454,9 @@ workshop).
 | Package or file | What a front-end uses it for |
 |---|---|
 | `workflow/engine.py` | `WorkflowEngine(id).state()`, `.derive_section_readiness()`, `.publish_readiness()` |
-| `workflow/steps.py` | every mutating step (§3); raises `StepError(status, message)` |
+| `workflow/steps.py`, `workflow/file_steps.py` | every mutating step (§3); raises `StepError(status, message)`. The steps on a study's files are in `file_steps` |
+| `safeguards/` | `guarded`: the check of an act, then the core step (ADR-0031); `refusals`: the explained "no" |
+| `common/session_files.py` | the one reader and writer of a session's JSON records; `session_folder` |
 | `workflow/store.py` | `PoolStore` / `DiskPoolStore`: the state seam (fake it in tests) |
 | `tooling/generate_report.py` | the reference sequence; `_resolve_identity`, `apply_*`, `process_async`, `render` |
 | `pipeline/process_integrated.py` | `run_process` / `run_document`: the heavy computation and content preparation |
@@ -410,7 +466,8 @@ workshop).
 | `rendering/latex_export.py` | `load_session_data`: the data every surface renders from; the Overleaf bundle |
 | `narrative/` | LLM writers (background, methods, summary, genomics); prompt workshop; session chat (ADR-0022) |
 | `common/paths.py` | `SESSIONS_DIR`, `OUTPUT_DIR` (both overridable by environment variables) |
-| `web_routes/` | the existing HTTP layer (`http-api.md`); `background_server.py` assembles the app |
+| `web_routes/` | the HTTP layer (`http-api.md`); `background_server.py` assembles the app; `v2_*` are the new interface's routes |
+| `ui_api/` | the new interface's backend: one module per page, `read_model` (a study's state), `sessions`, `long_acts` |
 
 The house rules for a route or any other driver:
 - **Thin drivers.** Parse, call the core, serialize. No workflow logic in the
@@ -485,8 +542,10 @@ The command-line drivers are `tooling/report_compare.py` and `tooling/report_qc.
 
   `./run-server.sh --run CMD` runs any command with that environment.
 - **Forwarded ports:** 9000 9100 9200 9300 9400 (`SANDBOX_PORT`).
-  - 9000: the main app;
-  - 9100: the maintainer's own JupyterLab. Leave it alone.
+  - 9000: the main app, run from `/workspace/rlm-bmdx-ui`;
+  - 9200: JupyterLab on the notebook;
+  - 9300: an alias of 9000 that lands on the Bookshelf (`tooling/port_alias.py`),
+    unless a workspace is using the port.
 - **Workspaces:** `tooling/workspace.sh <name>` gives another person their own
   sessions (so their own Bookshelf), their own outputs and an app on 9300.
   - It also starts a JupyterLab on 9400, on the workspace's copy of the notebook.
@@ -504,7 +563,8 @@ The command-line drivers are `tooling/report_compare.py` and `tooling/report_qc.
 
 ## 10. Open design questions, for the new interface to settle
 
-Stated neutrally; none has an agreed answer.
+Stated neutrally, as they stood on 2026-10-14, when none had an agreed answer.
+The interface built since answers them (see the note at the top).
 
 0. **How each step is made fool-proof** (the first question for every screen):
    - what can a person get wrong there;

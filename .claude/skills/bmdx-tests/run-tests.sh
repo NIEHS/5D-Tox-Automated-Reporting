@@ -14,8 +14,7 @@
 #                        # transitively import a changed file (vs. the merge
 #                        # base). Falls back to `full` when it can't bound the
 #                        # blast radius (conftest/config/fixture change, etc.).
-#   run-tests.sh full    # whole suite, minus 2 known-unrelated failures that
-#                        # depend on genomics PNG fixtures deleted pre-session.
+#   run-tests.sh full    # whole suite (e2e excluded by pyproject).
 #   run-tests.sh <paths and pytest args...>   # explicit passthrough.
 #
 # Exit code is pytest's: 0 = green, nonzero = something to look at.
@@ -43,18 +42,10 @@ GUARD_TESTS=(
     tests/integration/test_process_integrated_golden.py
 )
 
-# Pre-existing failures unrelated to any current work: both depend on
-# genomics figure PNGs deleted from the working tree before this session.
-# Deselect them so a `full` run's signal reflects only real regressions.
-KNOWN_BROKEN=(
-    --deselect "tests/unit/test_render_semantic_parity.py::test_figure_numbers_agree_across_surfaces"
-    --deselect "tests/unit/test_latex_export.py::test_load_session_data_overlays_real_session_when_present"
-)
-
 run_full() {
-    echo ">>> bmdx-tests: FULL suite (e2e excluded, 2 known-broken deselected)"
+    echo ">>> bmdx-tests: FULL suite (e2e excluded)"
     set -x
-    "$PY" -m pytest "${KNOWN_BROKEN[@]}" -p no:cacheprovider
+    "$PY" -m pytest -p no:cacheprovider
 }
 
 mode="${1:-guard}"
@@ -108,9 +99,9 @@ case "$mode" in
         "$PY" -m pytest "${selected[@]}" -p no:cacheprovider
         ;;
     full)
-        echo ">>> bmdx-tests: FULL suite (e2e excluded, 2 known-broken deselected)"
+        echo ">>> bmdx-tests: FULL suite (e2e excluded)"
         set -x
-        "$PY" -m pytest "${KNOWN_BROKEN[@]}" -p no:cacheprovider
+        "$PY" -m pytest -p no:cacheprovider
         ;;
     *)
         echo ">>> bmdx-tests: passthrough -> pytest $*"

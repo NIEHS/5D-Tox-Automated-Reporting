@@ -1,12 +1,14 @@
 # rlm-bmdx
 
-## ★ Current direction (2026-10-14): a new user interface, behind a Chinese wall
+## ★ Current direction: a new user interface, behind a Chinese wall
 
-The maintainer is designing a **new user interface from scratch**, with **Ant
-Design** (`antd`, React) as its component library. Its **most important purpose is
-idiot-proofing**. Read `docs/ui-redesign/HANDOFF.md` first: the
-workflow's rationale, code, checkpoints, the users' requirements and the open design
-questions.
+Since 2026-10-14 the maintainer has been building a **new user interface from
+scratch**, with **Ant Design** (`antd`, React) as its component library. Its **most
+important purpose is idiot-proofing**. As of 2026-12 every workflow step has a page in
+it, from an empty study to the Word file ("alpha release"). Read
+`docs/ui-redesign/HANDOFF.md` first: the workflow's rationale, code, checkpoints, the
+users' requirements and the open design questions. What is being worked on right now
+is in the memory index's STATE block, not here.
 
 The existing front-ends are **off limits** (`docs/ui-redesign/WALL.md`):
 - `wizard-ui/`, `web_wizard/`, `web/`;
@@ -19,6 +21,12 @@ The existing front-ends are **off limits** (`docs/ui-redesign/WALL.md`):
   code.
 
 Only the maintainer lifts the wall.
+
+**Two checkouts, two branches.** Core work (every package in the table below) is done
+on `main` in `/workspace/rlm-bmdx` and then merged into the interface branch. The
+interface branch is UI-only: `ui/` (the front end), `ui_api/` (its backend), the
+`web_routes/v2_*` routes, their tests and `docs/ui-redesign/`. A change to a core
+package made there is a mistake to be moved to `main`.
 
 **Work on the new UI in `/workspace/rlm-bmdx-ui`** (branch `ui-redesign`). It is a
 sparse worktree without the old front-ends: their files are absent, so a
@@ -36,9 +44,10 @@ imports are package-qualified (`from rendering.render_common import ...`,
 
 | package | concern |
 |---------|---------|
-| `common/` | dependency-free leaf: `paths` (SESSIONS_DIR) + `clock` (now_iso); imports NO other first-party package |
-| `web_routes/` | FastAPI app + HTTP routes (entrypoint: `python -m web_routes.background_server`); `pool_routes`, `integrated_routes`, `genomics_routes` own the routers formerly defined in `pipeline/`/`genomics/` |
-| `pipeline/` | pool lifecycle + processing; `process_integrated`, `session_store`, `bmd_project_schema`, `integrated_io`, `cache_plumbing`, `pool_*`, `section_serializers`; HTTP-free (no FastAPI) since 2026-09-18 |
+| `common/` | dependency-free leaf, imports NO other first-party package: `paths` (SESSIONS_DIR), `clock` (`now_iso`, `now_z`), `dtxsid` (id validation), `session_files` (the one reader and writer of a session's JSON records), `actor` (who is acting, for the length of a request), `provenance` |
+| `web_routes/` | FastAPI app + HTTP routes (entrypoint: `python -m web_routes.background_server`); `pool_routes`, `integrated_routes`, `genomics_routes` own the routers formerly defined in `pipeline/`/`genomics/`; `api_guide` (+ `.yaml`: the API page by workflow step; every new route needs an entry); `act_recording` (a changing request as an act of somebody, ADR-0044); on `ui-redesign` also the `v2_*` routes of the new interface |
+| `pipeline/` | pool lifecycle + processing; `process_integrated`, `session_store`, `bmd_project_schema`, `integrated_io`, `cache_plumbing`, `pool_*`, `section_serializers`; the files of a study: `intake` (bringing a batch in), `file_kinds` (reading the check's fingerprints), `classifications` (+ `classification_guess`), and the kinds read for themselves (`study_facts`, `report_definition_file`, `excluded_values`, `bmd_analyses`, `efdr_files`, `pdf_data` + `pdf_compare`); `study_parameters` (stated or refused, ADR-0035), `method_profile`; HTTP-free (no FastAPI) since 2026-09-18 |
+| `workflow/` | the workflow as code, HTTP-free: `phases` + `engine` (the phase and every other state DERIVED, invariant 3), `steps` and `file_steps` (the core steps), `publish_gate` + `publish_checks` (what publishing waits for), `section_*` (catalog, readiness, writes), `file_issues` (the check's findings in plain words), `people` (names, assignments, the record of acts) |
 | `document_model/` | `document_tree`/`document_node`/`document_template`/`document_config`, `render_capabilities`, `vocabulary`, `cover_layouts`, `layout_style` |
 | `rendering/` | shared IR `render_common` + the 4 emitters (`html_generator`, `latex_generator`, `docx_generator`, `jats_generator`) + `report_data*`, `latex_export`, `cross_references`, `jats_stylecheck` |
 | `tables/` | `table_builder_common`, `*_table`, `apical_bmds`, `sample_counts_table` |
@@ -48,10 +57,27 @@ imports are package-qualified (`from rendering.render_common import ...`,
 | `styling_export/` | `docx_style_extract`, `freeform_content`, `export_sessions`, `*_provision`, `llm_endpoints`, `llm_helpers` |
 | `safeguards/` | the idiot-proofing, as a layer (ADR-0031): front ends (web routes, CLI) call `safeguards.guarded`, which checks the act (`acts`: R6, phase, method chosen; `sections`: ownership, reasons; `inputs`; `sources`; `publish`) then calls the core step; refusals explained (`refusals`). Core packages never import it; the notebook calls the core unguarded |
 | `tooling/` | dev/scratch/build scripts |
+| `ui_api/` (branch `ui-redesign` only) | the new interface's backend: one module per page (reads, and acts through `safeguards.guarded`), `read_model` (a study's state), `sessions` (finding the session a page is asked about), `long_acts` (an act that takes minutes, told as it goes), `refusals` |
+| `packages/bmdx-pipe/` | the file-processing library (a uv workspace member, installed editable): fingerprinting, conversion, integration; edit it here |
 
 `roundtrip/` and `pdf_text/` are pre-existing packages. Resolution is the
 repo-root-on-`sys.path` (cwd) model — no `pip install` needed. Known accepted
 debt: cross-package import cycles the flat layout had masked (see ADR-0013).
+
+### Shared code: use it, do not write another copy
+
+A code review in 2026-12 found the same few things written out many times. Each now
+has one home:
+
+- a session's JSON record: `common.session_files` (`read_session_json` refuses a damaged file; `read_json_or` / `read_dict_or` read leniently and fall back to the version before the last save; `write_json_file` saves in one step and keeps that version);
+- a session's folder: `common.session_files.session_folder`; in the interface, `ui_api.sessions`;
+- a fingerprint of the file check: `pipeline.file_kinds` (`fp_get`, `named_files`);
+- the marks of a citation in text: `narrative.sources` (`TOKEN_RE`, `NUMBERED_RE`, `POOLED_RE`, `expand_numbers`);
+- a timestamp: `common.clock`;
+- a refusal: a code in `safeguards.refusals` (or registered by the interface), raised as `StudyRefusal`; its words address nobody.
+
+Text a person on the study team reads (the interface, refusals, slides) never says
+"you" and is in American spelling; tests enforce it on both branches.
 
 ## Work Type Constraints
 
@@ -95,7 +121,7 @@ Consult these memory files when working in unfamiliar areas:
 - `expertise_knowledge_base.md` — named knowledge bases (ADR-0034), toxkb schema, ToxKBQuerier
 - `expertise_document_tree.md` — DocNode structure, four-surface render IR (Typst dead), NIEHS fidelity gap
 - `docs/ui-redesign/HANDOFF.md` — the workflow, its checkpoints and the requirements, for the new UI (the old `expertise_ui_state.md` is behind the wall)
-- `todo.md` — prioritized work items (CRITICAL/HIGH/MEDIUM/LONG-TERM)
+- `todo.md` — an older prioritized list (last revised 2026-09); check an item's date before acting on it. Current work is in the memory index's STATE block
 
 ## Agent skills
 
