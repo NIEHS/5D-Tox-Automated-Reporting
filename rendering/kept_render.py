@@ -53,6 +53,10 @@ _NOT_RENDERED_FROM = {"history", "preview", "narrative_runs", "_originals"}
 # not part of the report either.
 _NOT_RENDERED_FROM_FILES = {"citations_check.json", "reference_verdicts.json",
                             "responsibilities.json", "acts.jsonl"}
+# Beside a record, the version before its last save and the text of a save
+# under way (common.session_files): the record itself is what is read, and its
+# own change is what counts.
+_KEPT_BESIDE = (".previous", ".writing")
 # What the render runs, beside the sessions.
 _CODE_DIRS = ("common", "document_model", "genomics", "knowledge_base", "narrative", "pipeline",
               "rendering", "styling_export", "tables", "workflow", "templates", "profiles", "vocab")
@@ -81,7 +85,7 @@ def _stat_lines(root: Path, skip: set[str] = frozenset(),
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d not in skip and d != "__pycache__")
         for name in sorted(filenames):
-            if name in skip_files:
+            if name in skip_files or name.endswith(_KEPT_BESIDE):
                 continue
             path = Path(dirpath) / name
             try:

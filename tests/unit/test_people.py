@@ -135,3 +135,18 @@ def test_a_request_that_changed_nothing_can_say_so():
         assert actor.was_nothing_done() is True
         assert actor.said_about() == [{"kind": "file", "name": "a.txt"}]
     assert actor.was_nothing_done() is False
+
+
+def test_the_version_kept_before_a_save_is_not_report_content(study):
+    """Saving a record keeps the version before it beside the record; that
+    copy does not put a check of the report out of date."""
+    from common.session_files import write_json_file
+    from rendering.kept_render import content_fingerprint
+
+    (study / "sections.json").write_text("{}")
+    record = study / "reference_verdicts.json"
+    write_json_file(record, {"n": 1})
+    before = content_fingerprint(ID)
+    write_json_file(record, {"n": 2})
+    assert (study / "reference_verdicts.json.previous").exists()
+    assert content_fingerprint(ID) == before
