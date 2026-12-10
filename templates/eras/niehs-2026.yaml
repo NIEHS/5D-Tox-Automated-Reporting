@@ -29,6 +29,15 @@
 # Rationale" and "Internal Dose Assessment" (NIEHS-07 … 10) — the user's
 # decision (2026-10-19), superseding "concentration whatever the route"
 # (2026-10-12).
+# What this format is called where a person chooses or reads a study's
+# format: the full name, one that fits a table cell, and the name inside a
+# sentence ("… is written in <phrase>").  They name this file only: a
+# definition that extends it does not take them over.
+names:
+  title: "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13)"
+  short: "NIEHS Report, 2026"
+  phrase: "the NIEHS Report as published in 2026"
+
 extends: eras/niehs-2023
 # The words the headings name the dose by, per route (${dose_term},
 # ${internal_dose_term}; document_tree.dose_term_values).  A route with no

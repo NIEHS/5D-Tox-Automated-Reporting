@@ -189,9 +189,10 @@ def test_a_published_chemical_brings_its_book_format_and_files(sessions_dir):
 
 
 def test_every_era_has_a_declared_title():
-    from document_model.document_definition import ERA_TITLES, templates_dir
-    eras = {f"eras/{p.stem}" for p in (templates_dir() / "eras").glob("*.yaml")}
-    assert eras == set(ERA_TITLES)
+    from document_model.document_definition import era_title, templates_dir
+    for path in (templates_dir() / "eras").glob("*.yaml"):
+        era = f"eras/{path.stem}"
+        assert era not in era_title(era).values(), era      # named by its file: none stated
 
 
 def test_the_outline_counts_changes_and_alterations():

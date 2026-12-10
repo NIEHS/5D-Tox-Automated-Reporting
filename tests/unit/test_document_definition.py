@@ -298,3 +298,21 @@ def test_a_changed_file_of_the_chain_is_read_again(parses, templates, tmp_path):
     (tmp_path / "base.yaml").unlink()
     with pytest.raises(FileNotFoundError):
         load_definition("study")
+
+
+def test_every_format_states_its_own_names_and_they_are_not_inherited():
+    from document_model.document_definition import (
+        NAME_KINDS, era_title, load_definition, templates_dir,
+    )
+    eras = sorted(f"eras/{p.stem}" for p in (templates_dir() / "eras").glob("*.yaml"))
+    assert eras
+    for era in eras:
+        names = era_title(era)
+        assert set(names) == set(NAME_KINDS)
+        assert all(v and v != era for v in names.values()), era
+        # the names are the file's alone: composing a definition drops them
+        assert "names" not in load_definition(era)
+    assert era_title("eras/niehs-2026")["short"] == "NIEHS Report, 2026"
+    # a format that states none is named by its file, never guessed
+    assert era_title("eras/no-such-format") == dict.fromkeys(NAME_KINDS, "eras/no-such-format")
+    assert era_title(None)["title"] == "an undeclared format"

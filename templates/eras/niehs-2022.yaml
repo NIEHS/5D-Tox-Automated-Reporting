@@ -2,6 +2,15 @@
 # the organophosphate flame retardants; microarray transcriptomics).  ADR-0029:
 # the 2023 generation (eras/niehs-2023) plus what these books do differently.
 # A published study of this generation extends this file.
+# What this format is called where a person chooses or reads a study's
+# format: the full name, one that fits a table cell, and the name inside a
+# sentence ("… is written in <phrase>").  They name this file only: a
+# definition that extends it does not take them over.
+names:
+  title: "NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file"
+  short: "NIEHS Report, October 2022"
+  phrase: "the NIEHS Report as published in October 2022"
+
 extends: eras/niehs-2023
 
 # One file: the whole book is one <book-part> whose chapters are top-level

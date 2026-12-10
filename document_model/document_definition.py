@@ -60,7 +60,7 @@ _DEFINITION_KEYS = frozenset({"extends", "packaging", "object_position", "book_m
                               "phrasing", "tissue_order", "abstract_genes", "foreword",
                               "dose_terms", "organ_descriptions", "organ_description_order",
                               "knowledge_base", "table_notes", "citation_style", "pca_figure",
-                              "changes"})
+                              "names", "changes"})
 _OPS = ("set", "remove", "insert", "move")
 _PLACES = ("after", "before", "into")
 
@@ -367,46 +367,12 @@ def packaging_of(raw) -> str:
 
 
 # ---------------------------------------------------------------------------
-# The formats' names (Q-M1-6, signed 2026-10-15)
+# The formats' names
 # ---------------------------------------------------------------------------
 
-# What each era is called where a person chooses or reads a study's format.
-# ``title`` is the full name — the books in brackets are the ones published in
-# the format, said so ("the format of …"): read bare, "(NIEHS-12, 13)" beside a
-# study looked like the study belonged to both books (the maintainer,
-# 2026-11-30).  ``short`` fits a table cell, ``phrase`` is the
-# name inside a sentence ("… is written in <phrase>").  Declared here, beside
-# DEFAULT_DEFINITION, so no screen or route names a format itself.  An era
-# with no entry is named by its file (``era_title``), never guessed.
-ERA_TITLES: dict[str, dict[str, str]] = {
-    "eras/ntp-rr-2018": {
-        "title": "NTP Research Report, as published in December 2018 (the format of RR-8)",
-        "short": "NTP Research Report, 2018",
-        "phrase": "the NTP Research Report as published in 2018",
-    },
-    "eras/niehs-2022": {
-        "title": "NIEHS Report, as published in October 2022 (the format of NIEHS-02 … 06), one file",
-        "short": "NIEHS Report, October 2022",
-        "phrase": "the NIEHS Report as published in October 2022",
-    },
-    "eras/niehs-2023": {
-        "title": "NIEHS Report, as published in March 2023 (the format of NIEHS-07 … 10)",
-        "short": "NIEHS Report, March 2023",
-        "phrase": "the NIEHS Report as published in March 2023",
-    },
-    "eras/niehs-2026": {
-        "title": "NIEHS Report, as published in 2026 (the format of NIEHS-12 and 13)",
-        "short": "NIEHS Report, 2026",
-        "phrase": "the NIEHS Report as published in 2026",
-    },
-    # The default since 2026-10-21 (DEFAULT_DEFINITION). Words not yet signed.
-    "eras/niehs-proposed": {
-        "title": ("Proposed NIEHS Report standard: the 2026 format with the gene set "
-                  "semantic map and clusters; the format for new studies"),
-        "short": "Proposed NIEHS standard",
-        "phrase": "the proposed NIEHS Report standard",
-    },
-}
+#: The three names a format states for itself (its ``names:`` block): the full
+#: one, one that fits a table cell, and the one inside a sentence.
+NAME_KINDS = ("title", "short", "phrase")
 
 # What a definition may alter besides its structure (_DEFINITION_KEYS), in the
 # words a person reads ("… with its own series details").
@@ -421,11 +387,19 @@ ALTERATION_WORDS: dict[str, str] = {
 
 
 def era_title(era: str | None) -> dict[str, str]:
-    """{title, short, phrase} of an era; an undeclared one is named by its file."""
-    if era in ERA_TITLES:
-        return dict(ERA_TITLES[era])
+    """{title, short, phrase} of a format, as its own file states them
+    (``names:``).  A format that states none, or a file that is not there, is
+    named by its file, never guessed.  The names are the file's alone: they
+    are not composed, so a definition that extends a format has none."""
     name = era or "an undeclared format"
-    return {"title": name, "short": name, "phrase": name}
+    try:
+        raw = _read(era) if era else None
+    except FileNotFoundError:
+        raw = None
+    names = raw.get("names") if isinstance(raw, dict) else None
+    if not isinstance(names, dict):
+        return dict.fromkeys(NAME_KINDS, name)
+    return {kind: str(names.get(kind) or name) for kind in NAME_KINDS}
 
 
 def definition_outline(name: str) -> dict:

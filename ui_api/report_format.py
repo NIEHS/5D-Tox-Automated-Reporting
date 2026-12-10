@@ -58,7 +58,7 @@ def format_summary(dtxsid: str, kind: str, relations: dict | None = None,
     document.yaml, a companion's), ``pinned`` (a FIXED snapshot), ``study``
     (templates/studies/<id>/document.yaml), ``default`` (the format for new
     studies) or ``era`` (an era named some other way). The title is the era's
-    declared one (document_definition.ERA_TITLES). A member study is written in
+    declared one (its era file's ``names``, document_definition.era_title). A member study is written in
     its report's format. ``prospective`` words it for a study not yet created
     ("A study under this id is written in …")."""
     from document_model import definition_pin as dp
