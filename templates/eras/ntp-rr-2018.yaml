@@ -2,6 +2,15 @@
 # 2018: Triphenyl Phosphate), the model the NIEHS Report series was later built
 # on.  ADR-0029: the 2022 generation (eras/niehs-2022, single-file) plus what
 # this book does differently.
+# What this format is called where a person chooses or reads a study's
+# format: the full name, one that fits a table cell, and the name inside a
+# sentence ("… is written in <phrase>").  They name this file only: a
+# definition that extends it does not take them over.
+names:
+  title: "NTP Research Report, as published in December 2018 (the format of RR-8)"
+  short: "NTP Research Report, 2018"
+  phrase: "the NTP Research Report as published in 2018"
+
 extends: eras/niehs-2022
 
 # Every table and figure floats, the appendices' included.

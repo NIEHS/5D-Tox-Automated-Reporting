@@ -60,7 +60,7 @@ _DEFINITION_KEYS = frozenset({"extends", "packaging", "object_position", "book_m
                               "phrasing", "tissue_order", "abstract_genes", "foreword",
                               "dose_terms", "organ_descriptions", "organ_description_order",
                               "knowledge_base", "table_notes", "citation_style", "pca_figure",
-                              "changes"})
+                              "names", "changes"})
 _OPS = ("set", "remove", "insert", "move")
 _PLACES = ("after", "before", "into")
 
@@ -364,6 +364,68 @@ def definition_name(dtxsid: str) -> str:
 def packaging_of(raw) -> str:
     """A composed definition's packaging (chunked when it declares none)."""
     return (raw.get("packaging") if isinstance(raw, dict) else None) or "chunked"
+
+
+# ---------------------------------------------------------------------------
+# The formats' names
+# ---------------------------------------------------------------------------
+
+#: The three names a format states for itself (its ``names:`` block): the full
+#: one, one that fits a table cell, and the one inside a sentence.
+NAME_KINDS = ("title", "short", "phrase")
+
+# What a definition may alter besides its structure (_DEFINITION_KEYS), in the
+# words a person reads ("… with its own series details").
+ALTERATION_WORDS: dict[str, str] = {
+    "packaging": "packaging",
+    "object_position": "placement of tables and figures",
+    "book_meta": "series details",
+    "phrasing": "wording",
+    "tissue_order": "order of tissues",
+    "abstract_genes": "naming of genes in the abstract",
+}
+
+
+def era_title(era: str | None) -> dict[str, str]:
+    """{title, short, phrase} of a format, as its own file states them
+    (``names:``).  A format that states none, or a file that is not there, is
+    named by its file, never guessed.  The names are the file's alone: they
+    are not composed, so a definition that extends a format has none."""
+    name = era or "an undeclared format"
+    try:
+        raw = _read(era) if era else None
+    except FileNotFoundError:
+        raw = None
+    names = raw.get("names") if isinstance(raw, dict) else None
+    if not isinstance(names, dict):
+        return dict.fromkeys(NAME_KINDS, name)
+    return {kind: str(names.get(kind) or name) for kind in NAME_KINDS}
+
+
+def definition_outline(name: str) -> dict:
+    """Where a definition stands among the declared formats, read from the
+    files without composing them: ``{era, changes, alters}``.
+
+    ``era`` is the first ``eras/…`` definition on its ``extends`` chain (the
+    name itself when it is one; None when the chain reaches no era).
+    ``changes`` counts the structural changes the definitions between it and
+    its era state; ``alters`` lists the other keys they set (book_meta, …),
+    in ALTERATION_WORDS order.  Cheap: one small YAML read per link."""
+    changes, alters = 0, []
+    seen: list[str] = []
+    current: str | None = name
+    while current and not current.startswith("eras/"):
+        if current in seen:
+            raise ValueError(f"definition {name!r}: extends cycle {' -> '.join((*seen, current))}")
+        seen.append(current)
+        raw = _read(current)
+        if not is_extension(raw):
+            return {"era": None, "changes": changes, "alters": alters}
+        changes += len(raw.get("changes") or [])
+        alters += [k for k in ALTERATION_WORDS if k in raw and k not in alters]
+        current = str(raw["extends"])
+    return {"era": current, "changes": changes,
+            "alters": [k for k in ALTERATION_WORDS if k in alters]}
 
 
 # The name this had before it was public: callers not moved over yet use it.

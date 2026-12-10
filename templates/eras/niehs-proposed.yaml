@@ -25,6 +25,16 @@
 #     its clusters (by gene set cluster, then by semantic cluster).
 # The wording of both sections is proposed (phrasing.genomic_figures below),
 # for review with the drafts.
+# What this format is called where a person chooses or reads a study's
+# format: the full name, one that fits a table cell, and the name inside a
+# sentence ("… is written in <phrase>").  They name this file only: a
+# definition that extends it does not take them over.
+# Its words are not yet signed.
+names:
+  title: "Proposed NIEHS Report standard: the 2026 format with the gene set semantic map and clusters; the format for new studies"
+  short: "Proposed NIEHS standard"
+  phrase: "the proposed NIEHS Report standard"
+
 extends: eras/niehs-2026
 
 phrasing:

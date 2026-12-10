@@ -2,6 +2,15 @@
 # chunked Bookshelf bundles).  ADR-0029: the shared template plus what the
 # published books do differently.  A published study of this generation
 # extends this file (templates/studies/<DTXSID>/document.yaml).
+# What this format is called where a person chooses or reads a study's
+# format: the full name, one that fits a table cell, and the name inside a
+# sentence ("… is written in <phrase>").  They name this file only: a
+# definition that extends it does not take them over.
+names:
+  title: "NIEHS Report, as published in March 2023 (the format of NIEHS-07 … 10)"
+  short: "NIEHS Report, March 2023"
+  phrase: "the NIEHS Report as published in March 2023"
+
 extends: niehs-5day-report
 changes:
   # Appendix A's one section is the plasma method, named for the test article;
