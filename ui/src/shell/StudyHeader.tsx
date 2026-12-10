@@ -1,8 +1,10 @@
 import { ArrowRightOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Descriptions, Space, Tag, Typography } from 'antd'
 import { Link, useLocation } from 'react-router'
-import type { ExistingStudyState, ModuleId } from '../api/types'
+import type { ExistingStudyState, ModuleId, RecordProblem } from '../api/types'
 import { nextStepOf } from './nextStep'
+import { formatWhen } from '../kit/format'
+import { ItemList } from '../kit/ItemList'
 import { moduleById, moduleRoute, studyRoute } from '../kit/modules'
 import { Pending } from '../kit/Pending'
 import { PhaseTag } from '../kit/PhaseTag'
@@ -23,6 +25,35 @@ function MissingOr({ value, label, fix, studyId }: { value?: string | null; labe
 function ChemicalOr({ value, label, studyId }: { value?: string | null; label: string; studyId: string }) {
   if (value) return <>{value}</>
   return <Pending label={label} cause={`The ${label} is not known yet.`} to={studyRoute(studyId)} toLabel="Look the chemical up on the study's page" />
+}
+
+/**
+ * Records of the study that were found damaged: each is read from the version
+ * before its last save, and a person is told what that means. The words are
+ * the backend's; only the time is put in words here.
+ */
+function RecordProblems({ problems }: { problems: RecordProblem[] }) {
+  if (problems.length === 0) return null
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      data-testid="record-problems"
+      title={problems.length === 1 ? 'A record of this study was damaged; its earlier version is in use' : `${problems.length} records of this study were damaged; their earlier versions are in use`}
+      description={
+        <ItemList
+          dense
+          items={problems}
+          rowKey={(p) => p.file}
+          render={(p) => (
+            <span>
+              {p.say} The version in use was saved {formatWhen(p.previous_saved_at)}.
+            </span>
+          )}
+        />
+      }
+    />
+  )
 }
 
 /** What the session is, in plain words, with the links to the sessions it belongs with. */
@@ -179,6 +210,7 @@ export function StudyHeader({ state }: { state: ExistingStudyState }) {
         <PairNote state={state} />
 
         <KindNote state={state} />
+        <RecordProblems problems={state.record_problems ?? []} />
 
         {showStage && !words.known ? (
           <Alert type="error" showIcon title="This page cannot offer any step" description={words.explain} />

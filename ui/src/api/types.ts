@@ -320,6 +320,16 @@ export interface ExistingStudyState {
   chemical_dtxsid_from: 'id' | 'id_prefix' | (string & {}) | null
   /** where the study stands, in plain words, and the next step (M1 R2) */
   stands: Stands
+  /** records found damaged and read from the version before their last save */
+  record_problems?: RecordProblem[]
+}
+
+/** A record of the study that could not be read; its earlier version is in use. */
+export interface RecordProblem {
+  file: string
+  holds: string
+  previous_saved_at: string
+  say: string
 }
 
 /** No session has this id. */

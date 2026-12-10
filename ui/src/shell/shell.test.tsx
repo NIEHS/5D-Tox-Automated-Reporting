@@ -169,6 +169,26 @@ describe('the study frame', () => {
     expect(alert).toHaveTextContent('mouse (DTXSID1020431_mouse)')
   })
 
+  it('says when a record of the study was damaged and its earlier version is in use', async () => {
+    const damaged: ExistingStudyState = {
+      ...STATE_REPORT,
+      record_problems: [
+        {
+          file: 'reference_verdicts.json',
+          holds: 'the verdicts on the references',
+          previous_saved_at: '2026-12-09T14:03:27Z',
+          say: 'The verdicts on the references could not be read (reference_verdicts.json): the record was damaged. The version from before its last save is in use.',
+        },
+      ],
+    }
+    server.use(http.get('/api/v2/studies/:id/state', () => HttpResponse.json(damaged)))
+    renderApp(`/studies/${STATE_REPORT.id}/review`)
+    const note = await screen.findByTestId('record-problems')
+    expect(note).toHaveTextContent('A record of this study was damaged; its earlier version is in use')
+    expect(note).toHaveTextContent('The verdicts on the references could not be read')
+    expect(note).toHaveTextContent('The version in use was saved Dec 9, 2026')
+  })
+
   it('links a member study to its report', async () => {
     await openHeader(STATE_MEMBER_RAT.id)
     const note = await screen.findByTestId('kind-note')

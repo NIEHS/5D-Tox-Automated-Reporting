@@ -797,6 +797,10 @@ def study_state(dtxsid: str, store: PoolStore | None = None) -> dict:
     pair = pair_of(dtxsid, session.parent)
     if pair:
         state["demo"] = pair
+    # Records found damaged and read from the version before their last save
+    # (ui_api.record_problems): a person is told, on every page of the study.
+    from ui_api.record_problems import record_problems
+    state["record_problems"] = record_problems(session)
     state["stands"] = stands(state["kind"], state["phase"], state["processed"],
                              member_states=members, publish=state["readiness"]["publish"],
                              waits=process_waits_on(dtxsid, session, state["kind"], state["phase"],
