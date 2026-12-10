@@ -33,12 +33,10 @@ not stop it, and the study is held until it ends.
 from __future__ import annotations
 
 import logging
-import queue
-import threading
-import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from ui_api.long_acts import Steps
 from ui_api.sessions import existing_session
 from ui_api.studies import StudyRefusal
 from ui_api.writing import _json, _kind, runs_of
@@ -136,68 +134,16 @@ def citation_check_verdict(dtxsid: str, kind: dict) -> dict:
 # A long act as a run's event stream
 # ---------------------------------------------------------------------------
 
-class _Steps:
-    """The step events of one run: a step starts, then is done or failed."""
-
-    def __init__(self, emit: Callable[[dict], None]):
-        self._emit = emit
-        self._open: tuple[str, str, float] | None = None
-
-    def start(self, unit: str, say: str) -> None:
-        self.done()
-        self._open = (unit, say, time.monotonic())
-        self._emit({"event": "step", "unit": unit, "status": "computing", "say": say})
-
-    def _close(self, status: str) -> None:
-        if self._open is None:
-            return
-        unit, say, since = self._open
-        self._open = None
-        self._emit({"event": "step", "unit": unit, "status": status, "say": say,
-                    "ms": round((time.monotonic() - since) * 1000)})
-
-    def done(self) -> None:
-        self._close("done")
-
-    def failed(self) -> None:
-        self._close("failed")
-
-
-def _run_events(dtxsid: str, what: str, work: Callable[[_Steps], dict]) -> Iterator[dict]:
+def _run_events(dtxsid: str, what: str, work: Callable[[Steps], dict], *, act: str) -> Iterator[dict]:
     """Hold the study, run ``work`` in its own thread, and yield its events:
     its steps, then ``result`` with what it returned, or ``error`` with the
-    envelope of what it raised. ``run_in_flight`` is raised here, before any
-    event. The work ends whether or not anyone reads the events."""
-    from ui_api import runs
-    from ui_api.refusals import explain
+    envelope of what it raised (ui_api.long_acts, as Combine and Process).
+    ``run_in_flight`` is raised here, before any event. The work ends whether
+    or not anyone reads the events. ``act``: the end of the act's address."""
+    from ui_api import long_acts
 
-    hold = runs.running(dtxsid, what)
-    hold.__enter__()
-    events: queue.Queue = queue.Queue()
-    steps = _Steps(events.put)
-
-    def run() -> None:
-        try:
-            summary = work(steps)
-            steps.done()
-            events.put({"event": "result", "ok": True, "summary": summary})
-        except BaseException as exc:  # noqa: BLE001 — every failure ends the stream with its envelope
-            steps.failed()
-            body = explain(exc)["error"]
-            if body["code"] == "unexpected":
-                logger.error("%s failed for %s", what, dtxsid, exc_info=exc)
-            events.put({"event": "error", "error": body})
-        finally:
-            hold.__exit__(None, None, None)
-            events.put(None)
-
-    threading.Thread(target=run, name=f"writing-{dtxsid}", daemon=True).start()
-
-    def stream() -> Iterator[dict]:
-        while (event := events.get()) is not None:
-            yield event
-
-    return stream()
+    return long_acts.events(dtxsid, what, long_acts.in_sequence(work),
+                            path=f"/api/v2/studies/{dtxsid}/{act}")
 
 
 # ---------------------------------------------------------------------------
@@ -224,7 +170,7 @@ def _chemical_identity(dtxsid: str, session: Path) -> dict:
     return identity
 
 
-def _write_background(dtxsid: str, steps: _Steps) -> dict:
+def _write_background(dtxsid: str, steps: Steps) -> dict:
     from narrative.background_writer import (
         DEFAULT_CLAUDE_MODEL, background_run_record, generate_background,
     )
@@ -289,14 +235,14 @@ def write_background(dtxsid: str) -> Iterator[dict]:
     existing_session(dtxsid)
     _require_act(dtxsid, BACKGROUND)
     return _run_events(dtxsid, "the writing of the Background",
-                       lambda steps: _write_background(dtxsid, steps))
+                       lambda steps: _write_background(dtxsid, steps), act="writing/background")
 
 
 # ---------------------------------------------------------------------------
 # Run the Summary
 # ---------------------------------------------------------------------------
 
-def _run_summary(dtxsid: str, steps: _Steps) -> dict:
+def _run_summary(dtxsid: str, steps: Steps) -> dict:
     import asyncio
 
     from narrative.model_policy import ModelNotAllowed
@@ -331,7 +277,8 @@ def run_summary(dtxsid: str) -> Iterator[dict]:
     the run's events. The report's Summary is not changed."""
     existing_session(dtxsid)
     _require_act(dtxsid, SUMMARY)
-    return _run_events(dtxsid, "a Summary run", lambda steps: _run_summary(dtxsid, steps))
+    return _run_events(dtxsid, "a Summary run", lambda steps: _run_summary(dtxsid, steps),
+                       act="writing/summary")
 
 
 def use_summary_run(dtxsid: str, run_id: str) -> dict:
@@ -372,7 +319,7 @@ def use_summary_run(dtxsid: str, run_id: str) -> dict:
 # Check the citations
 # ---------------------------------------------------------------------------
 
-def _check_citations(dtxsid: str, steps: _Steps) -> dict:
+def _check_citations(dtxsid: str, steps: Steps) -> dict:
     from document_model.view_config import DEFAULT_VIEW
     from rendering.citations_validate import validate
     from rendering.preview_surface import preview_inputs
@@ -394,7 +341,7 @@ def check_citations(dtxsid: str) -> Iterator[dict]:
     existing_session(dtxsid)
     _require_act(dtxsid, CITATIONS)
     return _run_events(dtxsid, "the check of the citations",
-                       lambda steps: _check_citations(dtxsid, steps))
+                       lambda steps: _check_citations(dtxsid, steps), act="citations/check")
 
 
 

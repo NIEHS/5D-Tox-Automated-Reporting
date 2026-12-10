@@ -11,9 +11,9 @@ act's events as lines of JSON:
   or
     {"event": "error", "error": {…the §4.2 envelope's body…}}
 
-``start`` holds the study for the act (ui_api.runs: a second act is refused
+``events`` holds the study for the act (ui_api.runs: a second act is refused
 ``run_in_flight`` before anything is answered), then runs the act on a thread
-of its own and returns the lines.  The act does not depend on who is reading:
+of its own and returns its events (``start``: the same, as lines of JSON).  The act does not depend on who is reading:
 a page that is closed or reloaded stops reading, and the act goes on to its
 end and releases the study (the wait has no cancel, Q12).
 
@@ -43,8 +43,14 @@ Report = Callable[..., None]
 
 
 def start(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str) -> Iterator[str]:
+    """``events`` as the lines of the answer: one event of JSON per line."""
+    return (json.dumps(event, default=str) + "\n"
+            for event in events(dtxsid, what, work, path=path))
+
+
+def events(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str) -> Iterator[dict]:
     """Hold ``dtxsid`` for the act ``what`` and run ``work(report)`` on its own
-    thread; the lines of its event stream.  ``work`` returns the result's
+    thread; the events of the act, as they happen.  ``work`` returns the result's
     summary or raises; a raise becomes the stream's ``error`` (the envelope's
     body).  Refused ``run_in_flight`` here, before a line is answered, when
     the study is already held.  ``path``: the request's, for the provenance
@@ -55,13 +61,13 @@ def start(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str) 
 
     held = ExitStack()
     held.enter_context(runs.running(dtxsid, what))
-    events: queue.Queue = queue.Queue()
+    told: queue.Queue = queue.Queue()
 
     def report(unit: str, status: str, say: str, ms: float | None = None) -> None:
         event = {"event": "step", "unit": unit, "status": status, "say": say}
         if ms is not None:
             event["ms"] = round(ms)
-        events.put(event)
+        told.put(event)
 
     def run() -> None:
         began = time.monotonic()
@@ -80,8 +86,8 @@ def start(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str) 
             # Released before the last line: whoever reads it re-reads the
             # study's state, which must no longer say a run is in flight.
             held.close()
-        events.put(last)
-        events.put(None)
+        told.put(last)
+        told.put(None)
 
     try:
         threading.Thread(target=run, name=f"long-act-{dtxsid}", daemon=True).start()
@@ -89,11 +95,11 @@ def start(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str) 
         held.close()
         raise
 
-    def lines() -> Iterator[str]:
-        while (event := events.get()) is not None:
-            yield json.dumps(event, default=str) + "\n"
+    def as_they_happen() -> Iterator[dict]:
+        while (event := told.get()) is not None:
+            yield event
 
-    return lines()
+    return as_they_happen()
 
 
 @contextmanager
@@ -187,3 +193,46 @@ def unit_events(dtxsid: str, on_unit: Callable[[str, str, float | None], None] |
         yield outcome
     finally:
         provenance.logger.removeHandler(handler)
+
+
+class Steps:
+    """The steps of an act that follow one another: starting one ends the one
+    before it.  For an act told as a sequence (``timed_step`` is for one told
+    as blocks of work)."""
+
+    def __init__(self, report: Report):
+        self._report = report
+        self._open: tuple[str, str, float] | None = None
+
+    def start(self, unit: str, say: str) -> None:
+        self.done()
+        self._open = (unit, say, time.monotonic())
+        self._report(unit, "computing", say)
+
+    def _close(self, status: str) -> None:
+        if self._open is None:
+            return
+        unit, say, since = self._open
+        self._open = None
+        self._report(unit, status, say, (time.monotonic() - since) * 1000)
+
+    def done(self) -> None:
+        self._close("done")
+
+    def failed(self) -> None:
+        self._close("failed")
+
+
+def in_sequence(work: Callable[[Steps], dict]) -> Callable[[Report], dict]:
+    """``work(steps)`` as the work ``events`` runs: its last step is ended as
+    done when it returns, as failed when it raises."""
+    def run(report: Report) -> dict:
+        steps = Steps(report)
+        try:
+            summary = work(steps)
+        except BaseException:
+            steps.failed()
+            raise
+        steps.done()
+        return summary
+    return run
