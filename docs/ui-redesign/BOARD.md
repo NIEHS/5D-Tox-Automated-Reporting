@@ -3,6 +3,31 @@
 The state of every module of the new interface (see `TEAM.md`). Kept by the
 orchestrator.
 
+## Where it stands (2026-12-10)
+
+Every workflow step has a page: a study goes from nothing to its Word file in the
+new interface ("alpha release", reached 2026-11-25 and filled in since). The table
+under **Modules** at the end of this file is the state of each page. The sections
+between here and there are the record of how it got there, in order, and are of
+their day: where one says "not started" or "next" about something the table calls
+built, the table is right.
+
+2026-12-09/10, a code review and cleanup of everything written since the last one
+(nothing a person sees changed except as listed): shared helpers in place of copies
+(`ui_api/sessions.py`, `ui_api/long_acts.py` for every long act, `kit/format.ts`,
+`kit/useAct.ts`, `src/test/wording.ts`), `ui_api/studies.py` and nine long pages split,
+and five decisions by the maintainer: a damaged record falls back to the version
+before its last save and the study's header says so; one locale, American; one
+long-act runner; one rule for "is this report a draft" (`ui_api/report_readiness.py`);
+each format's names in its era file. The refusals of M1 were reworded so that none
+addresses its reader; `modules/m1/spec.md`, the contract fixtures and
+`WORKFLOW-AND-SAFEGUARDS` were brought in line.
+
+Not built, and known: C3 to C8 as specified (parts exist under other names: reads
+have no side effects, long acts are guarded and told as they go, readiness is
+derived); a draft mark inside the files themselves; text editing in the application
+(ADR-0018 stands); any check of who a person is.
+
 ## Gate 0: the module map and the contracts
 
 In progress (2026-10-14). Stage 1: three workflow analysts, in parallel:
@@ -208,15 +233,20 @@ outranks it.
 | C8 dry-run and undo | not started | | | | Q9 |
 | M1 Studies | **merged with its fix round** (2e3bfcd): test (`modules/m1/test.md`) and review (`modules/m1/review.md`) findings fixed; a missing CAS number is asked for (2026-10-16); demo on 9200 | – | 2026-10-15 | **awaiting the maintainer's done sign-off**; open: delete during Process (C5 or stopgap) | |
 | M2 Study files | the READ and TWO ACTS are **built and released** 2026-11-24 (`ui_api/files.py` + `files_acts.py`, `ui/src/modules/m2/`, `GET/POST …/files`, `POST …/check`): a study goes from nothing to checked in the new interface. Removing a file is built too, and the three gaps the check let through are CLOSED (2026-11-25, main `d866e93`): the same file twice, a project of two test articles, and a file whose contents belong to another assay now BLOCK, measured at zero false positives on all 20 real studies. Saying what a file is is built too (2026-11-25), so the WHOLE working path of the first workflow step is in the new interface; starting the files over is built too, so the step is COMPLETE: bring in, check, say what each file is, remove one, start over. That act surfaced three bugs in `confirm_metadata_step`, all fixed on main — worst: a statement made after a server restart wiped `_fingerprints.json`. Durable classifications landed on `main` (`pipeline/classifications.py`), so part of C3 is done. See `modules/m2/spec.md` §"What was built". Still awaiting the maintainer on Q-M2-3a, 12–15 | – | | | part of C3 done; C4, C8 still open |
-| M3 Integration and the dataset | not started; **carry:** `integrate_step` overwrites a confirmed `identity.json` with the request body (`workflow/steps.py:432`, M1 review 4) | | | | |
+| M3 Combined data (`ui/src/modules/m3`; `ui_api/dataset.py`) | **built** 2026-11-18 as the demo path's first page, since extended: the dataset as combined, the files behind each table, the team's benchmark dose analyses, the values left out, the accounting of animals; the act Combine as a long act told as it goes. Not re-verified since: **carry:** `integrate_step` overwrites a confirmed `identity.json` with the request body (`workflow/steps.py:432`, M1 review 4) | | | | |
 | M4 Study facts | **built** 2026-11-25 (`ui_api/facts.py`, `ui/src/modules/m4/`, `GET …/facts`, `GET …/facts/workbook`; core on main `cd354f8`): facts arrive BY FILE, in the study facts workbook the page hands out; the file check takes it as the study's statement; nothing is typed. See `modules/m4/spec.md`. Open: a workbook value contradicting the files' record does not block | – | | | |
 | M5 Method and document pins | **built** 2026-11-25 (`ui_api/pins.py`, `ui/src/modules/m5/`, `GET …/pins`, `POST …/pins/method`, `POST …/pins/definition`; guarded acts on main `870dafb`): a person chooses the analysis method in the interface (proposed, never applied); the definition is fixed or followed. See `modules/m5/spec.md`. Open: not offered for a report over several studies; P2 not built | – | | | |
 | M6 Data review (`ui/src/modules/m6`; `ui_api/data_review.py`) | built 2026-12-01 as a page that INFORMS and stops nothing (Q3): the study's animals (the workbooks') kept apart from the gene expression samples, which the animal accounting on record counts as animals; the groups; each assay's animals with data by group and by set; an animal the files give two sexes or doses; the values the package left out; a checklist of what the earlier steps settled, each linking to its page. No act. NOT built: a recorded approval by a person, expected-coverage rules per assay | | | | |
-| P1 Process | not started; **carry:** a pending identity becomes "Test Compound" in Process (`pipeline/process_integrated.py:1554-1562`); must be "[name pending]", never a silent default | | | | |
+| P1 Process (`ui/src/modules/p1`; `ui_api/process_run.py`) | **built** 2026-11-18: the study's parameters and what Process waits for, the method and definition it runs under, the knowledge base, the comparison with the laboratory's summaries, and the run itself told as it goes. Not re-verified since: **carry:** a pending identity becomes "Test Compound" in Process (`pipeline/process_integrated.py:1554-1562`); must be "[name pending]", never a silent default | | | | |
 | P2 What a change affects (`ui/src/modules/p2`; `ui_api/impact.py`) | FIRST VERSION built 2026-12-02, read-only: for the study as it stands, what each kind of change (a file, the files started over, a study fact, the method, the definition, Process again, delete) would clear, redo, keep, and whether it can be undone, each read from the act's own derivation. NOT built: the effect of one named file; the effect on the report of a study's data change; which numbers or sentences a change alters | | | | |
-| D1 Review | not started | | | | |
-| D2 Narrative generation | not started | | | | |
+| D1 Review the report (`ui/src/modules/d1`; `ui_api/review.py`) | **built** 2026-11-19 (released by the maintainer that day: approve and reopen only): the report read section by section, each approved or reopened with a reason, its history and versions, what stops publishing | | | | |
+| D2 Written sections (`ui/src/modules/d2`; `ui_api/writing.py`, `writing_acts.py`, `writing_references.py`) | **built** 2026-11-18, extended through 2026-12: the Background and the Summary written as long acts, how each was written (prompt, model, sources), sources added and citations placed by hand, and the citation check with its findings (ADR-0038) | | | | |
 | D3 Preview and downloads (`ui/src/modules/d3`; `ui_api/preview.py`) | FIRST VERSION built 2026-12-02: seven deliverables (Word, its PDF shown in the page, LaTeX PDF, Bookshelf page, content view, BITS XML, Bookshelf bundle), each kept-or-rendered-on-request, all labeled draft/final in the page and the file name. NOT built: a draft mark inside the files; a render that streams its steps; the page on a published book's content (the frame offers it no page); **carry:** a pending identity previews as "Test Article" / "000-00-0" (`rendering/preview_surface.py:139-140`); must be "[… pending]" | | | | |
 | D4 Word and Overleaf (`ui/src/modules/d4`; `ui_api/handoff.py`) | FIRST VERSION built 2026-12-02: hand out as Word or as the LaTeX project for Overleaf, each recorded (`history/_handouts`); a returned `report.tex` / Overleaf archive compared part by part with what was handed out (`roundtrip.reconcile`), nothing written. NOT built: reading a returned Word document (nothing in the backend reads one, ADR-0018's gap); bringing a version in; the changelog; the automatic Overleaf exchange (needs a GitHub repository and sign-in, absent here) | | | | |
 | D5 Report setup (`ui/src/modules/d5`; `ui_api/setup.py`; core `pipeline/report_details.py`) | FIRST VERSION built 2026-12-01: who wrote the report and how it is published (authors, contributors, report number, DOI, date, strain designation), typed on the page by the maintainer's decision (details of the report, not of the data); a report over several studies states the people and the publication, each of its studies its strain designation. NOT built: the report's structure, layout styles, saved views, the deposited files | | | | |
 | D6 Bookshelf, the study's page (`ui/src/modules/d6`; `ui_api/bookshelf_page.py`) | built 2026-12-02: the Bookshelf view in a frame, a draft notice with what stops publishing, the approval count, the downloads, the published book's content beside it. The Compare link of the Bookshelf's own page is taken out of the frame. NOT built: a draft mark on the view and files themselves; the page on a published book's content (the frame offers it no page) | | | | Q17 |
+| D7 Validate the references (`ui/src/modules/d7`; `ui_api/reference_validation.py`) | **built** 2026-12-08 (ADR-0043): a person's verdict on each listed reference and on each sentence that cites it; holds publishing until every one is validated and none rejected | | | | |
+| People (`ui/src/modules/people`; `ui_api/people.py`) | **built** 2026-12-08 (ADR-0044), always on: a name is picked, steps are assigned, every changing act is recorded with who did it and what it was about; each page shows its step's assignment and history. It keeps track; it protects nothing | | | | |
+| Tour and How it works (`ui/src/modules/tour`) | **built** 2026-12-05 to 12-08: a walk through every page in workflow order with one control explained at a time, a digression on validating a reference, and the explanations it links to | | | | |
+| Landing page (`ui/src/modules/home`) | first version 2026-11-19: the purpose, the entry points, the studies by stage, the steps | | | | |
+| Crawl queries and knowledge bases (`ui/src/modules/kb`; `ui_api/crawl.py`, `kb_browse.py`) | **built** 2026-12-04: a named crawl query edited and run, its knowledge base browsed (papers, claims, values, the GO map, comparison) | | | | |
