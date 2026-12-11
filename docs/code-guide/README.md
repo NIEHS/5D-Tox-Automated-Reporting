@@ -22,6 +22,7 @@ their own index of the code (`rlm-code`); neither is needed to read this.
 | 7 | [Working on the code](07-working-on-the-code.md) | running it, testing it, following a number in the report back to the code that made it |
 | 8 | [The interface](../ui-redesign/CODE-GUIDE.md) | each page, its backend module, its routes. The chapter is on the `ui-redesign` branch, with the interface |
 | 9 | [The formulas](09-the-formulas.md) | every calculation the application does itself, written out as mathematics for the statistician: the NTP tests, what the tables print, which benchmark doses are printed, the reviewer screen, the eFDR. Not BMDExpress's own calculations |
+| 10 | [From results to a printed table](10-the-tables.md) | how a table is made from the statistics, when a cell holds a word (ND, NVM, NA, BD…) instead of a number, and where each footnote comes from |
 
 Chapter 1 is the one to read first. The others can be read in any order.
 

@@ -28,6 +28,44 @@ group $0$ being the vehicle control. Group $i$ has $n_i$ animals with values
 $x_{i1}, \dots, x_{i n_i}$ and mean $\bar{x}_i$. $N = \sum_i n_i$.
 $\Phi$ is the standard normal distribution function.
 
+## When each calculation is used
+
+The rules of use in one place. Each row's section below gives the mathematics.
+
+| Calculation | Used for | Used when | Not used |
+|---|---|---|---|
+| Jonckheere trend (§3) | every continuous apical endpoint: body weight, organ weight (absolute and relative), clinical chemistry, hematology, hormones, urinalysis; internal concentrations | always, when the control group has values and at least one treatment group enters | clinical observations (incidence, no test); the `n` row |
+| Williams (§4) | body weight, organ weight | the Jonckheere $p_J \le 0.01$ | clinical pathology |
+| Dunnett (§6) | body weight, organ weight | the Jonckheere $p_J > 0.01$ | clinical pathology |
+| Shirley (§5) | clinical chemistry, hematology, hormones, urinalysis, internal concentrations | $p_J \le 0.01$ | weights |
+| Dunn (§7) | the same | $p_J > 0.01$ | weights |
+| Asterisks | every tested cell | $p \le 0.05$ one, $p \le 0.01$ two; the control cell shows the trend, a dose cell its pairwise test | a group left out of the tests carries none |
+| LOEL, NOEL (§8) | every tested endpoint | from the pairwise p-values | |
+| Responsive (§10) | every tested endpoint | trend $p_J \le 0.05$ **and** at least one dose with pairwise $p \le 0.05$ | does not decide whether a row is printed: every endpoint measured is printed |
+| BMD and BMDL printed (§10) | responsive endpoints | the value passes the acceptance rules | a non-responsive endpoint prints ND whatever was modeled |
+| ToxicR fill (BMDExpress's engine) | an endpoint the study's `.bm2` did not model | at Process, with the benchmark response recorded in the `.bm2`, else the method's | never replaces a value the `.bm2` holds; it only cross-checks those |
+| Reviewer screen (§11) | every printed numeric BMD | the BMD is more than 10 times below the NOEL (else the LOEL) | an endpoint with neither |
+| Half-life (§12) | plasma concentration at two sampled times | both group means are positive and the later is lower | |
+| Dixon's outlier test (§13) | internal concentrations only | groups of 3 to 7 values | apical endpoints: no outlier is removed by a rule there. A value is left out of an apical endpoint only when the study's package names it (ADR-0037) |
+| Half the limit (§13) | concentrations below the limit of detection | the group is not "BD" | |
+| eFDR (§14) | the genomic analysis | the synthetic-null analyses are among the study's files | |
+| Fisher and Benjamini-Hochberg (§15) | ranking terms for the written interpretation | | no table value |
+
+Three rules sit above the table:
+
+- **The method decides, not the code.** Which family a platform gets, the two
+  significance levels, the level at which the trend picks the pairwise test, the
+  smallest group, and the acceptance thresholds are read from the study's
+  pinned method profile. The functions below take them as arguments.
+- **Significance and modeling are separate.** The statistics here decide the
+  asterisks, the LOEL and NOEL, and whether an endpoint is responsive.
+  BMDExpress decides the BMD. The two meet only in the printed cell: a BMD is
+  shown for a responsive endpoint.
+- **One implementation for apical endpoints.** These Python functions are the
+  only apical tests. A Java Williams and Dunnett also exists
+  (`bmdx_pipe.apical_stats.run_java_prefilter`); it reproduces BMDExpress's own
+  prefilter for gene probes and is never used for an apical endpoint.
+
 ## 1. Which animals and groups enter a test
 
 `bmdx_pipe.ntp_stats._clean`.
@@ -58,13 +96,16 @@ profile (`pipeline.method_profile`), not decided here.
 direction. The trend-sensitive test (Williams or Shirley) is then run in that
 direction; otherwise Dunnett or Dunn.
 
+How a value, a mark or a word such as ND reaches the printed cell, and how the
+footnotes follow from these rules, is [chapter 10](10-the-tables.md).
+
 **The marks.** One asterisk for $p \le 0.05$, two for $p \le 0.01$. The mark in
 the control column is the Jonckheere trend test; the mark in a dose column is
 that dose's pairwise test.
 
 ## 3. Jonckheere's trend test
 
-`bmdx_pipe.ntp_stats.jonckheere`. Over all pairs of groups with the lower dose
+`bmdx_pipe.ntp_stats.jonckheere`. **Used when:** always, for every tested endpoint; its p-value marks the control cell and picks the pairwise test. Over all pairs of groups with the lower dose
 first, count the pairs of animals in which the higher-dose animal has the larger
 value; a tie counts one half:
 
@@ -110,7 +151,7 @@ or $z = 0$, $p_J = 1$ and there is no direction.
 
 ## 4. Williams' test
 
-`bmdx_pipe.ntp_stats.williams`. Used for weights when a trend is seen. If the
+`bmdx_pipe.ntp_stats.williams`. **Used when:** the endpoint is a body or organ weight and $p_J \le 0.01$. If the
 direction is DOWN every value is multiplied by $-1$ first, so the test always
 looks for an increase.
 
@@ -167,7 +208,7 @@ that dose and every lower dose get $p = 1$.
 
 ## 5. Shirley's test
 
-`bmdx_pipe.ntp_stats.shirley`. Used for clinical pathology when a trend is seen.
+`bmdx_pipe.ntp_stats.shirley`. **Used when:** the endpoint is clinical pathology or an internal concentration and $p_J \le 0.01$.
 Shirley's test with Williams' 1986 modification: the ranks are recomputed at
 every step. As with Williams, a DOWN trend is handled by negating the values.
 
@@ -195,7 +236,7 @@ steps down exactly as Williams' does.
 
 ## 6. Dunnett's test
 
-`bmdx_pipe.ntp_stats.dunnett`. Used for weights when no trend is seen. Each
+`bmdx_pipe.ntp_stats.dunnett`. **Used when:** the endpoint is a body or organ weight and $p_J > 0.01$. Each
 treatment group against the control, two-sided, with the pooled variance $s^2$
 of section 4:
 
@@ -211,7 +252,7 @@ integration. If every value in the endpoint is identical, every $p = 1$.
 
 ## 7. Dunn's test
 
-`bmdx_pipe.ntp_stats.dunn`. Used for clinical pathology when no trend is seen.
+`bmdx_pipe.ntp_stats.dunn`. **Used when:** the endpoint is clinical pathology or an internal concentration and $p_J > 0.01$.
 All groups are ranked together once. With $\bar{R}_i$ the mean rank of group $i$
 and
 
