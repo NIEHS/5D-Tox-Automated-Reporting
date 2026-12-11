@@ -121,6 +121,7 @@ Consult these memory files when working in unfamiliar areas:
 - `expertise_knowledge_base.md` — named knowledge bases (ADR-0034), toxkb schema, ToxKBQuerier
 - `expertise_document_tree.md` — DocNode structure, four-surface render IR (Typst dead), NIEHS fidelity gap
 - `docs/ui-redesign/HANDOFF.md` — the workflow, its checkpoints and the requirements, for the new UI (the old `expertise_ui_state.md` is behind the wall)
+- `docs/code-guide/` — the reader's guide to the code, written for a person (2026-12-11): the steps, the study on disk, the data and document sides, state and safeguards, the knowledge base, working on the code; the interface's chapter is `docs/ui-redesign/CODE-GUIDE.md` on `ui-redesign`. Keep it true when a module it names is moved or renamed
 - `todo.md` — an older prioritized list (last revised 2026-09); check an item's date before acting on it. Current work is in the memory index's STATE block
 
 ## Agent skills
