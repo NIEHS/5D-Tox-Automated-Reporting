@@ -1,5 +1,10 @@
 # The new interface's team: roles, flow, sign-offs
 
+> **Note of 2026-12-11.** A record of how the interface was built. The wall and
+> the separate worktrees it describes are gone: the branch is merged into `main`
+> and the earlier interface is retired (`WALL.md`). A team set up again would
+> work on `main`.
+
 Set up 2026-10-14, at the maintainer's request: the new interface is built by a
 **team of agents under an orchestrator**, with the independent parts ("modules",
 in the plain sense: pieces of the interface that can be built separately, not a

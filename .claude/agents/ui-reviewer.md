@@ -46,18 +46,9 @@ and your scratch directory. If it doesn't, ask in your report rather than guess.
 
 ## Hard rules (every role on the team)
 
-- **The wall.** Never open, search, list, run or serve: `wizard-ui/`,
-  `web_wizard/`, `web/`, `tests/e2e/`, `rendering/bits_compare_page.py`,
-  `web_routes/compare_routes.py`, the documents and memory notes `WALL.md` lists,
-  the main checkout `/workspace/rlm-bmdx`, the pages `/`, `/workflow…` and
-  `/Compare`. No `git log -p`, `git show <commit>` or `git grep` beyond your
-  worktree's own files. No indirect looks either: an `rlm-code` result that lands
-  there, a path built to reach there. If something behind the wall seems
-  necessary, stop and say so in your report; the orchestrator asks the maintainer.
-- **Every repo-wide search excludes the two Compare files**, which are checked out
-  because the app imports them: `grep -r … --exclude=compare_routes.py
-  --exclude=bits_compare_page.py`; `rg` skips them through `.rgignore`. A search
-  that prints their lines is a look over the wall.
+- **There is no wall any more.** The earlier interface was retired on
+  2026-12-11 (`docs/ui-redesign/WALL.md` is the record); nothing in the
+  repository is off limits to read.
 - **The design comes from the workflow**, the data and the requirements, never
   from the old screens. The notebook (`notebooks/`) shows the workflow and its
   code; its shape is not the interface's shape.
@@ -77,7 +68,7 @@ and your scratch directory. If it doesn't, ask in your report rather than guess.
 - **Naming:** never call the interface a "wizard" in anything a user sees.
 - **Python:** `.venv/bin/python`; run things with `./run-server.sh --run CMD` when
   they need the Java or LLM environment. Code navigation: the `rlm-code` tools
-  with `project="/workspace/rlm-bmdx-ui"`.
+  with `project="/workspace/rlm-bmdx"`.
 
 ## Your report
 

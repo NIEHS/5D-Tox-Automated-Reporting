@@ -3,17 +3,18 @@
 Running it, testing it, finding things, and the house rules.
 [Back to the guide](README.md).
 
-## Two checkouts, two branches
+## One checkout, one branch
 
-| Folder | Branch | What is done there |
-|---|---|---|
-| `/workspace/rlm-bmdx` | `main` | everything in chapters 1–6: the core |
-| `/workspace/rlm-bmdx-ui` | `ui-redesign` | only the new interface: `ui/`, `ui_api/`, the `web_routes/v2_*` routes, their tests, `docs/ui-redesign/` |
+Everything is on `main`, in `/workspace/rlm-bmdx`: the core, the interface and
+its backend. The app on port 9000 runs from there.
 
-A change to the core is made on `main` and then merged into `ui-redesign`. The
-interface checkout shares the studies, the outputs and the Python environment
-with the main one (they are linked in, not copied). Nothing is pushed from the
-sandbox; pushing is done from the host.
+Until 2026-12-11 the interface was built on a branch of its own
+(`ui-redesign`, in a second folder, `/workspace/rlm-bmdx-ui`), kept apart from
+an earlier interface it was not to be modeled on. That branch was merged into
+`main` and the earlier interface retired. The second folder still exists
+because the test instance's script reads its layout; no work is done there.
+
+Nothing is pushed from the sandbox; pushing is done from the host.
 
 ## Running it
 
@@ -38,13 +39,12 @@ SESSIONS_DIR=/tmp/try/s OUTPUT_DIR=/tmp/try/o ./run-server.sh --port 9455 --host
 
 ## The tests
 
-Three suites:
+Two suites:
 
 | Suite | Where | Command | Takes |
 |---|---|---|---|
-| core | `/workspace/rlm-bmdx` | `.claude/skills/bmdx-tests/run-tests.sh full` | about 8 minutes |
-| interface backend | `/workspace/rlm-bmdx-ui` | `.venv/bin/python -m pytest -p no:cacheprovider` | about 10 minutes |
-| front end | `/workspace/rlm-bmdx-ui/ui` | `npm run lint`, `npx tsc -b`, `npm run test -- --run`, `npm run build` | a few minutes |
+| Python: the core and the interface's backend | `/workspace/rlm-bmdx` | `.claude/skills/bmdx-tests/run-tests.sh full` | about 10 minutes |
+| front end | `/workspace/rlm-bmdx/ui` | `npm run lint`, `npx tsc -b`, `npm run test -- --run`, `npm run build` | a few minutes |
 
 One file: `.venv/bin/python -m pytest tests/unit/test_people.py`. One test: add
 `-k "part of its name"`.
@@ -154,7 +154,7 @@ These are the maintainer's standing decisions. Each has caught a real mistake.
 |---|---|
 | `CONTEXT.md` | the purpose, the glossary (use its words), the invariants, a line for each decision |
 | `docs/adr/` | one decision per file, 0001 to 0044: what was decided, why, what was given up |
-| `docs/ui-redesign/` | the interface: `HANDOFF.md` (why), `MODULES.md` (the pages), `BOARD.md` (state), `WALL.md` |
+| `docs/ui-redesign/` | the interface's design record: `HANDOFF.md` (why), `MODULES.md` (the pages), `BOARD.md` (state) |
 | `docs/headless-report-generation.md` | the command-line manual |
 | `docs/writing-rules-inventory.md` | what decides the report's wording, rule by rule |
 | `CLAUDE.md` | instructions for the agents working on the code |

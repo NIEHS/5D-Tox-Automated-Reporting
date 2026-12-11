@@ -86,7 +86,7 @@ answer (chapter 5).
 - **The command line**, `tooling/generate_report.py`: its `main()` runs every step
   in order through the safeguards. `docs/headless-report-generation.md` is its
   manual.
-- **The interface** (branch `ui-redesign`): one page per step or group of steps.
+- **The interface** (`ui/`, chapter 8): one page per step or group of steps.
   The page asks its backend module in `ui_api/`, which calls the guarded step.
 
 All three call the same step functions. A difference in behavior between them is

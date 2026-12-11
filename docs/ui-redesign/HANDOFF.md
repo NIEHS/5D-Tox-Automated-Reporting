@@ -25,17 +25,19 @@ does this without describing the interfaces built before.
 >   recorded (0044, which answers question 8 of §10).
 > - **§10's questions** are answered by what was built; where an answer is still
 >   open, `BOARD.md` says so.
-> - **Two checkouts:** interface work is in `/workspace/rlm-bmdx-ui` (branch
->   `ui-redesign`, UI-only); core work is on `main` in `/workspace/rlm-bmdx` and
->   merged in.
+> - **One checkout since 2026-12-11:** the interface's branch was merged into
+>   `main` and the earlier interface retired, so the wall this document speaks of
+>   is gone (`WALL.md` is the record). All work is on `main` in
+>   `/workspace/rlm-bmdx`. The reader's guide to the code is `docs/code-guide/`.
 
 **The interface's most important purpose is idiot-proofing** (the maintainer,
 2026-10-14). The workflow can already be driven step by step from a notebook. What
 a user interface adds is keeping a person who is not a programmer from going
 wrong. Judge every design choice by that first (§2).
 
-**Read `WALL.md` first.** The existing front-ends are off limits: the design comes
-from the workflow, not from them. There are two exceptions:
+**When this was written the existing front-ends were off limits** (`WALL.md`; the
+wall was lifted and they were retired on 2026-12-11): the design was to come
+from the workflow, not from them. Two things were in scope throughout:
 - the **Bookshelf**, which is kept (§8);
 - the **Jupyter notebook** (`notebooks/workflow_walkthrough.ipynb`), the direct
   view of the workflow and its code.
@@ -542,7 +544,7 @@ The command-line drivers are `tooling/report_compare.py` and `tooling/report_qc.
 
   `./run-server.sh --run CMD` runs any command with that environment.
 - **Forwarded ports:** 9000 9100 9200 9300 9400 (`SANDBOX_PORT`).
-  - 9000: the main app, run from `/workspace/rlm-bmdx-ui`;
+  - 9000: the main app, run from `/workspace/rlm-bmdx`;
   - 9200: JupyterLab on the notebook;
   - 9300: an alias of 9000 that lands on the Bookshelf (`tooling/port_alias.py`),
     unless a workspace is using the port.

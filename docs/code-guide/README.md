@@ -1,7 +1,6 @@
 # A reader's guide to the code
 
-Written 2026-12-11 from the code as it stands on `main` (and, for the interface,
-on `ui-redesign`). For an engineer who knows the domain and knows how application
+Written 2026-12-11 from the code as it stands on `main`. For an engineer who knows the domain and knows how application
 projects run, and who wants to find their way in this code without reading all of
 it. Every name in the guide is a real folder, file or function; a name in
 `code type` can be searched for.
@@ -20,7 +19,7 @@ their own index of the code (`rlm-code`); neither is needed to read this.
 | 5 | [State, safeguards and people](05-state-safeguards-people.md) | how the application knows where a study stands, what it refuses and why, who did what |
 | 6 | [The knowledge base](06-the-knowledge-base.md) | how the literature is crawled into a database, and how the genomic interpretation reads it |
 | 7 | [Working on the code](07-working-on-the-code.md) | running it, testing it, following a number in the report back to the code that made it |
-| 8 | [The interface](../ui-redesign/CODE-GUIDE.md) | each page, its backend module, its routes. The chapter is on the `ui-redesign` branch, with the interface |
+| 8 | [The interface](08-the-interface.md) | each page of the interface, its backend module, its routes; one act followed from the click to the disk |
 | 9 | [The formulas](09-the-formulas.md) | every calculation the application does itself, written out as mathematics for the statistician: the NTP tests, what the tables print, which benchmark doses are printed, the reviewer screen, the eFDR. Not BMDExpress's own calculations |
 | 10 | [From results to a printed table](10-the-tables.md) | how a table is made from the statistics, when a cell holds a word (ND, NVM, NA, BD…) instead of a number, and where each footnote comes from |
 
@@ -55,8 +54,8 @@ Around the two halves:
   would go wrong (out of order, over a person's approved text, with a value outside
   the vocabulary) and says why in plain words.
 - **Front ends** call the safeguards: the web routes (`web_routes/`), the command
-  line (`tooling/generate_report.py`) and the new interface (`ui/` and `ui_api/`,
-  on the `ui-redesign` branch). The **notebook** (`notebooks/`) calls the steps
+  line (`tooling/generate_report.py`) and the interface (`ui/` and `ui_api/`).
+  The **notebook** (`notebooks/`) calls the steps
   directly, with no safeguards, to show the workflow bare.
 - **`knowledge_base/`** builds the literature database the genomic interpretation
   is grounded in. It is a separate production line with its own inputs.
@@ -82,15 +81,15 @@ A folder at the top of the repository is a *package*: a group of Python files
 | `knowledge_base/` | Crawl queries, the crawl, extraction, the database, its readers. | 6 |
 | `common/` | Small shared things with no dependencies: where sessions live, the clock, reading and writing a study's records. | 2 |
 | `web_routes/` | The HTTP addresses. Each route is thin: read the request, call a guarded step, send the answer. | 5, 8 |
-| `ui_api/`, `ui/` | (branch `ui-redesign`) The new interface: its backend, one module per page, and its React front end. | 8 |
+| `ui_api/`, `ui/` | The interface: its backend, one module per page, and its React front end. | 8 |
 | `tooling/` | Scripts run by hand: the command-line driver, building the published reports, comparisons, workspaces. | 7 |
 | `notebooks/` | The workflow one step per cell, each explained. | 1 |
 | `templates/`, `profiles/`, `vocab/`, `crawl_queries/` | Not code: the declarations the code reads (report definitions, method profiles, vocabularies, crawl queries). | 3, 4, 6 |
 | `tests/` | The tests. Their names say what they pin. | 7 |
 | `sessions/` | Not code and not in git: the studies themselves, one folder each. | 2 |
 
-Folders not in this table (`wizard-ui/`, `web_wizard/`, `web/`) are the earlier
-front ends. They are being replaced and the guide does not describe them.
+An earlier interface (`wizard-ui/`) was retired on 2026-12-11 and is no longer
+in the repository; it remains in git history.
 
 ## Three rules that explain most of the design
 

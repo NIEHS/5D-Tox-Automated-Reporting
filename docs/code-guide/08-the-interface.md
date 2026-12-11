@@ -1,8 +1,7 @@
 # 8. The interface
 
-Chapter 8 of the reader's guide to the code (`docs/code-guide/README.md`). It
-lives here because the interface exists only on the `ui-redesign` branch.
-Written 2026-12-11.
+Each page of the interface, its backend module and its routes.
+[Back to the guide](README.md).
 
 ## What the interface is
 
@@ -170,14 +169,14 @@ in `ui/src/test/wording.ts`. Backend:
   backend and its routes.
 - `tests/unit/test_ui_api_layering.py`: nothing below the interface imports it.
 
-## The other documents in this folder
+## The interface's design record, in `docs/ui-redesign/`
 
 | | What it is |
 |---|---|
 | `HANDOFF.md` | why the interface exists and what the workflow guarantees; written before it was built, with a note of what changed since |
 | `MODULES.md` | the pages as designed, and the folders each owns |
 | `BOARD.md` | the state of the work |
-| `WALL.md` | what of the earlier front ends is off limits |
+| `WALL.md` | the record of the wall around the earlier interface while this one was designed, lifted 2026-12-11 |
 | `modules/<id>/spec.md`, `contract.md` | a page's design, and the exact shape of what its backend answers |
 | `WORKFLOW-AND-SAFEGUARDS.md` | a longer account of the core, the safeguards and the first page built (2026-10-24). Its Part 6 is out of date; this chapter replaces it |
 | `http-api.md` | the routes that existed before the interface |

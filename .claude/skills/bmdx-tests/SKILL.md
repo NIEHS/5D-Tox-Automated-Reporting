@@ -59,19 +59,19 @@ Exit code is pytest's: `0` green, nonzero means look at the output.
 monkeypatch target named as a string) is not followed, which is why `guard`
 remains the authoritative net for the decomposition work.
 
-## The three suites
+## The two suites
 
-The wrapper runs the Python suite of the checkout it is called from. There are
-three suites in all:
+Everything is on `main` in `/workspace/rlm-bmdx` (the interface's branch was
+merged in on 2026-12-11).
 
 | Suite | Where | Command |
 |---|---|---|
-| core | `/workspace/rlm-bmdx` (`main`) | `.claude/skills/bmdx-tests/run-tests.sh full` |
-| interface backend | `/workspace/rlm-bmdx-ui` (`ui-redesign`) | `.venv/bin/python -m pytest -p no:cacheprovider` (the core tests plus `ui_api` and the `v2_*` routes; about 10 minutes) |
-| front end | `/workspace/rlm-bmdx-ui/ui` | `npm run lint; npx tsc -b; rm -f tsconfig.tsbuildinfo; npm run test -- --run; npm run build` |
+| Python: the core and the interface's backend | `/workspace/rlm-bmdx` | `.claude/skills/bmdx-tests/run-tests.sh full` (about 10 minutes) |
+| front end | `/workspace/rlm-bmdx/ui` | `npm run lint; npx tsc -b; rm -f tsconfig.tsbuildinfo; npm run test -- --run; npm run build` |
 
 Send a long run's output to a file under `.logs/` and read its tail. Do not edit
-a checkout's sources while its suite runs. Never commit `ui/tsconfig.tsbuildinfo`.
+the checkout's sources while its suite runs. Never commit `ui/tsconfig.tsbuildinfo`.
+Never `git add -A` here: the checkout holds a great deal of untracked data.
 
 ## Notes
 

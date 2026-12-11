@@ -1,7 +1,7 @@
 """web_routes/guide_routes.py — the reader's guide to the code, as pages.
 
-The guide is written as Markdown for a person (``docs/code-guide/``, and the
-interface's chapter ``docs/ui-redesign/CODE-GUIDE.md``).  These routes show it
+The guide is written as Markdown for a person (``docs/code-guide/``).  These
+routes show it
 in the browser, so the first page of the interface can lead to it:
 
   GET /guide                   the guide's front page
@@ -34,9 +34,6 @@ router = APIRouter()
 
 _REPO = Path(__file__).resolve().parent.parent
 GUIDE_DIR = _REPO / "docs" / "code-guide"
-#: The interface's chapter lives with the interface's documents.
-INTERFACE_CHAPTER = _REPO / "docs" / "ui-redesign" / "CODE-GUIDE.md"
-INTERFACE_SLUG = "08-the-interface"
 FRONT = "README"
 
 _markdown = mistune.create_markdown(plugins=["table", "math"])
@@ -64,8 +61,6 @@ def _draw_formulas(body: str) -> str:
 def chapters() -> dict[str, Path]:
     """{slug: file} of every chapter there is, in order; the front page first."""
     found = {p.stem: p for p in GUIDE_DIR.glob("*.md")}
-    if INTERFACE_CHAPTER.exists():
-        found[INTERFACE_SLUG] = INTERFACE_CHAPTER
     ordered = {FRONT: found.pop(FRONT)} if FRONT in found else {}
     ordered.update(sorted(found.items()))
     return ordered
@@ -85,8 +80,6 @@ def _point_links_at_pages(body: str, known: dict[str, Path]) -> str:
     their pages; any other link is left as written."""
     def swap(m: re.Match) -> str:
         slug = Path(m.group(1)).stem
-        if Path(m.group(1)).name == INTERFACE_CHAPTER.name:
-            slug = INTERFACE_SLUG
         return f'href="{_address(slug)}"' if slug in known else m.group(0)
     return re.sub(r'href="([^"#:]+\.md)"', swap, body)
 

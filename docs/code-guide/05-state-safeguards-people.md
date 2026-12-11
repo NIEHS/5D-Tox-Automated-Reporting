@@ -149,12 +149,12 @@ call the guarded step, send back the answer or the refusal
 - The routes named `v2_*` belong to the new interface.
 - `web_routes/api_guide.yaml` lists every route by workflow step for the page at
   `/docs`. A new route needs an entry there; a test checks it.
-- `docs/ui-redesign/http-api.md` describes the routes that existed before the new
-  interface.
+- `docs/ui-redesign/http-api.md` describes the routes that existed before the
+  interface was built.
 
 ## For more depth
 
-`docs/ui-redesign/WORKFLOW-AND-SAFEGUARDS.md` (on the `ui-redesign` branch) goes
+`docs/ui-redesign/WORKFLOW-AND-SAFEGUARDS.md` goes
 through this chapter's ground at length: every refusal code, every guarded step
 and worked examples of one refusal followed from the core to the screen. It was
 written 2026-10-24, so its account of what the interface has built is out of

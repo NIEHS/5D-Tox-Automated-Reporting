@@ -26,7 +26,7 @@ def test_the_front_page_is_served_and_names_every_chapter(client):
 
 def test_every_chapter_is_a_page(client):
     slugs = [s for s in guide_routes.chapters() if s != guide_routes.FRONT]
-    assert len(slugs) >= 8 and guide_routes.INTERFACE_SLUG in slugs
+    assert len(slugs) >= 8 and "08-the-interface" in slugs
     for slug in slugs:
         page = client.get(f"/guide/{slug}")
         assert page.status_code == 200, slug
@@ -36,7 +36,7 @@ def test_every_chapter_is_a_page(client):
 def test_a_link_between_chapter_files_leads_to_the_chapters_page(client):
     front = client.get("/guide").text
     assert 'href="/guide/01-a-study-step-by-step"' in front
-    assert f'href="/guide/{guide_routes.INTERFACE_SLUG}"' in front
+    assert 'href="/guide/08-the-interface"' in front
     chapter = client.get("/guide/01-a-study-step-by-step").text
     assert 'href="/guide"' in chapter            # back to the guide
 
