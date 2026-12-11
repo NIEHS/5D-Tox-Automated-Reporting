@@ -27,6 +27,7 @@ dependencies = [
     "kaleido>=1.2.0",
     "pyyaml>=6.0.3",
     "jinja2>=3.1",
+    "mistune>=3.3.4",
 ]
 
 [project.optional-dependencies]
