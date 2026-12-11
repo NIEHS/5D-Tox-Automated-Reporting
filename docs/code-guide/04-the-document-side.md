@@ -71,9 +71,9 @@ is produced (by code, by a model, authored by a person, or derived). The roles
 and what may nest under what are copied from the BITS standard, not invented
 (ADR-0025, ADR-0028).
 
-Other modules here: `phrasing` (the wording a definition declares for sentences
-code writes), `vocabulary` and `layout_style` (named styles and fonts),
-`cover_layouts`, `filters` and `view_config` (a view of a report limited to
+Other modules here: `document_model.phrasing` (the wording a definition declares for sentences
+code writes), `document_model.vocabulary` and `layout_style` (named styles and fonts),
+`cover_layouts`, `document_model.filters` and `view_config` (a view of a report limited to
 some organs, sexes or assays), `workflow.section_catalog` (the tree as the list
 of sections a person reviews).
 
@@ -88,9 +88,9 @@ One builder per kind of table, in `tables/`:
 | `clinical_pathology_table` | clinical chemistry, hematology, hormones |
 | `tissue_concentration_table`, `blood_tissue_concentration_table` | internal concentrations |
 | `sample_counts_table` | the counts in Materials and Methods |
-| `toxicokinetics` | the internal dose assessment |
+| `tables.toxicokinetics` | the internal dose assessment |
 | `table_builder_common` | what they share: reading the dataset, means and errors, the statistical marks, footnotes |
-| `display_precision`, `units` | how many decimals a row prints; units as the data record them |
+| `display_precision`, `tables.units` | how many decimals a row prints; units as the data record them |
 | `row_sources` | for a printed row, the dataset endpoints it was built from. This is how a table value is followed back to its files |
 
 A builder reads the dataset and the files beside it, never a raw study file. Its
@@ -107,12 +107,12 @@ Who writes what (`workflow.content_origin`):
 |---|---|---|
 | Apical results prose (one per platform) | **code**, from the table rows | `narrative.unified_narrative` |
 | Gene set and gene results | **code**, in the books' own sentences | `rendering.genomics_results`, `genomics.gene_bodies` |
-| Abstract paragraphs | **code**, from the results | `narrative.abstract_*` |
-| Materials and Methods | **code** for the subsections built from the data and from the record of the computation (`methods_design`, `methods_analysis`); a **model** for the rest (`methods_prompt`). Reviewed as model-written | `narrative.methods_*` |
+| Abstract paragraphs | **code**, from the results | `narrative.abstract_summary` and its `abstract_apical`, `abstract_genomics`, `abstract_methods`, `abstract_pk` |
+| Materials and Methods | **code** for the subsections built from the data and from the record of the computation (`methods_design`, `methods_analysis`); a **model** for the rest (`methods_prompt`). Reviewed as model-written | `methods_design`, `methods_analysis`, `methods_prompt`, `methods_extract` |
 | Background | a **model**, from the public documents an author consults, each kept as a source | `narrative.background_writer`, `agency_sources`, `source_fetch` |
 | Summary | a **model** words facts that code chose | `narrative.report_summary`, `summary_llm` |
 | Apical benchmark dose narrative | a **model** | `narrative.apical_bmd_llm` |
-| Genomic interpretation, per organ and sex | a **model**, grounded in the knowledge base | `narrative.genomics_llm`, `interpret*` |
+| Genomic interpretation, per organ and sex | a **model**, grounded in the knowledge base | `narrative.genomics_llm`, `narrative.interpret` |
 
 The distinction matters after a reprocess. Code-written text follows the new
 numbers by itself. Model-written text is rewritten, marked as changed, and must
@@ -173,11 +173,11 @@ verdict on each reference and each sentence citing it (ADR-0043).
 
 The Bookshelf output has more behind it, because it is the deliverable:
 `bits_book` (the report as a BITS `<book>`), `bits_bundle` (as the Bookshelf holds
-it), `bookshelf_preview` and `bookshelf_landing` (a faithful picture of how the
+it), `rendering.bookshelf_preview` and `bookshelf_landing` (a faithful picture of how the
 Bookshelf will show it), `jats_stylecheck` (the publisher's own checker, offline).
 
 Comparing a generated report with the published one: `rendering.bits_compare`,
-`bits_compare_tables`, `published_clone`; and `tooling/report_compare.py`.
+`bits_compare_tables`, `rendering.published_clone`; and `tooling/report_compare.py`.
 
 ## The largest files here
 

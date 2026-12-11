@@ -48,12 +48,12 @@ stage whose section is absent is skipped.
 
 | Stage | Module | What it does |
 |---|---|---|
-| crawl | `citegraph` | Starts from seed papers and searches, follows citations through Semantic Scholar, scores each paper's relevance, and stops when new papers stop adding anything or the budget is spent. |
-| fulltext | `fulltext` | Fetches open full text where it can be had. |
-| extract | `extract` | A model reads each paper (abstract, or full text) and fills the fields the query asks for: genes, organs, claims. |
-| consensus | (in `run_crawl`) | Counts one field across all papers, so the genes most often reported stand out. |
+| crawl | `knowledge_base.citegraph` | Starts from seed papers and searches, follows citations through Semantic Scholar, scores each paper's relevance, and stops when new papers stop adding anything or the budget is spent. |
+| fulltext | `knowledge_base.fulltext` | Fetches open full text where it can be had. |
+| extract | `knowledge_base.extract` | A model reads each paper (abstract, or full text) and fills the fields the query asks for: genes, organs, claims. |
+| consensus | (in `knowledge_base.run_crawl`) | Counts one field across all papers, so the genes most often reported stand out. |
 | follow-on | `entity_crawl` | A second crawl seeded from what the consensus found, then fulltext, extract and consensus again. |
-| annotate | `annotate` | GO terms and pathways for the genes. |
+| annotate | `knowledge_base.annotate` | GO terms and pathways for the genes. |
 | build | `build_db` | Writes the database. |
 
 The manifest marks each stage as ran, skipped, could not run (and why), failed,
@@ -69,7 +69,7 @@ for ran.
   database (papers for a gene, claims for an organ…). Its tables are a contract:
   other code depends on their columns. The memory note
   `expertise_knowledge_base.md` has the schema.
-- `knowledge_base.browse`, `bibliography`: reading a finished knowledge base to
+- `knowledge_base.browse`, `knowledge_base.bibliography`: reading a finished knowledge base to
   look at it. The interface's knowledge base pages use these.
 - `knowledge_base.enrichment_stats`: the over-representation statistics.
 
