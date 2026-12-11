@@ -82,12 +82,22 @@ and its variance, corrected for ties (Hollander and Wolfe), with $t_g$ the numbe
 of animals sharing the $g$-th distinct value:
 
 $$
-\begin{aligned}
-\mathrm{Var}[J] ={} & \frac{N(N-1)(2N+5) - \sum_i n_i(n_i-1)(2n_i+5) - \sum_g t_g(t_g-1)(2t_g+5)}{72} \\
-& + \frac{\left[\sum_i n_i(n_i-1)(n_i-2)\right]\left[\sum_g t_g(t_g-1)(t_g-2)\right]}{36\,N(N-1)(N-2)} \\
-& + \frac{\left[\sum_i n_i(n_i-1)\right]\left[\sum_g t_g(t_g-1)\right]}{8\,N(N-1)}
-\end{aligned}
+\mathrm{Var}[J] = A + B + C
 $$
+
+$$
+A = \frac{N(N-1)(2N+5) - \sum_i n_i(n_i-1)(2n_i+5) - \sum_g t_g(t_g-1)(2t_g+5)}{72}
+$$
+
+$$
+B = \frac{\left[\sum_i n_i(n_i-1)(n_i-2)\right]\left[\sum_g t_g(t_g-1)(t_g-2)\right]}{36\,N(N-1)(N-2)}
+$$
+
+$$
+C = \frac{\left[\sum_i n_i(n_i-1)\right]\left[\sum_g t_g(t_g-1)\right]}{8\,N(N-1)}
+$$
+
+($B$ is taken as zero when $N \le 2$.)
 
 The statistic and its two-sided p-value:
 
