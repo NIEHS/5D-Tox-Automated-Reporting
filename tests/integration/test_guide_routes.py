@@ -49,3 +49,17 @@ def test_a_table_and_a_diagram_are_drawn(client):
 @pytest.mark.parametrize("name", ["nothing-here", "..%2F..%2FCLAUDE", "README.md", "CODE-GUIDE"])
 def test_what_is_not_a_chapter_is_not_served(client, name):
     assert client.get(f"/guide/{name}").status_code == 404
+
+
+def test_a_chapter_links_the_code_it_names_and_the_code_is_a_page(client):
+    chapter = client.get("/guide/01-a-study-step-by-step").text
+    assert 'href="/guide/code?path=workflow/steps.py&amp;show=validate_step"' in chapter
+    page = client.get("/guide/code", params={"path": "workflow/steps.py", "show": "validate_step"})
+    assert page.status_code == 200 and 'class="box"' in page.text
+    assert client.get("/guide/code", params={"path": "workflow"}).status_code == 200      # a folder
+
+
+@pytest.mark.parametrize("path", [".claude/settings.local.json", "sessions/_people.json",
+                                  "web_routes/compare_routes.py", "pyproject.toml"])
+def test_the_code_pages_show_nothing_else(client, path):
+    assert client.get("/guide/code", params={"path": path}).status_code == 404

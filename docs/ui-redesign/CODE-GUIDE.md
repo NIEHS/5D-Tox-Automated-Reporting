@@ -37,29 +37,29 @@ checks), so the core does not know the interface exists.
 `/app/studies/<id>/`, its title and its one-line purpose. The ids (M1, D2…) are
 the names the team's documents use.
 
-| Page | Address | Front end (`ui/src/modules/`) | Backend (`ui_api/`) | Routes (`web_routes/`) |
+| Page | Address | Front end | Backend | Routes |
 |---|---|---|---|---|
-| Landing | `/app` | `home` | – | – |
-| **M1** Studies: create, open, delete | `/studies`, `/studies/new` | `m1` | `studies`, `study_steps`, `study_creation`, `chemical_lookup`, `session_relations` | `studies_routes` |
-| **M4** Study facts | `…/facts` | `m4` | `facts` | `v2_facts_routes` |
-| **M7** Report definition | `…/definition` | `m5` (`DefinitionChoice`) | `pins`, `report_format` | `v2_pins_routes` |
-| **M2** Study files: bring in, check, say what each is | `…/files` | `m2` | `files`, `files_acts` | `v2_files_routes` |
-| **M3** Combined data | `…/dataset` | `m3` | `dataset` | `v2_data_routes` |
-| **M5** Analysis method | `…/pins` | `m5` (`MethodChoice`) | `pins` | `v2_pins_routes` |
-| **M6** Data review | `…/data-review` | `m6` | `data_review` | `v2_review_data_routes` |
-| **P1** Process | `…/process` | `p1` | `process_run`, `long_acts`, `runs` | `v2_data_routes` |
-| **P2** What a change affects | `…/impact` | `p2` | `impact` | `v2_impact_routes` |
-| **D2** Written sections, with its Citations tab | `…/writing` | `d2` | `writing`, `writing_acts`, `writing_references`, `writing_tables` | `v2_writing_routes` |
-| **D7** Validate the references | `…/references` | `d7` | `reference_validation` | `v2_writing_routes` |
-| **D5** Report setup | `…/setup` | `d5` | `setup` | `v2_setup_routes` |
-| **D1** Review the report | `…/review` | `d1` | `review` | `v2_review_routes`, `v2_section_routes` |
-| **D3** Preview and downloads | `…/preview` | `d3` | `preview`, `report_readiness` | `v2_preview_routes` |
-| **D4** Word and Overleaf | `…/handoff` | `d4` | `handoff`, `report_readiness` | `v2_handoff_routes` |
-| **D6** Bookshelf | `…/bookshelf` | `d6` | `bookshelf_page` | `v2_bookshelf_page_routes` |
-| People, and who does what | `/people`, `…/people` | `people` | `people` | `v2_people_routes` |
-| Crawl queries and knowledge bases | `/crawl-queries`, `/knowledge-bases/<name>` | `kb` | `crawl`, `kb_browse` | `v2_crawl_routes` |
-| The guided tour and "How it works" | `/how` | `tour` | – | – |
-| A finished report and its live copy | – | (in `m3`) | `demo` | `demo_routes` |
+| Landing | `/app` | `ui/src/modules/home/` | – | – |
+| **M1** Studies: create, open, delete | `/studies`, `/studies/new` | `ui/src/modules/m1/` | `ui_api.studies`, `ui_api.study_steps`, `ui_api.study_creation`, `ui_api.chemical_lookup`, `ui_api.session_relations` | `web_routes.studies_routes` |
+| **M4** Study facts | `…/facts` | `ui/src/modules/m4/` | `ui_api.facts` | `web_routes.v2_facts_routes` |
+| **M7** Report definition | `…/definition` | `ui/src/modules/m5/` (`DefinitionChoice`) | `ui_api.pins`, `ui_api.report_format` | `web_routes.v2_pins_routes` |
+| **M2** Study files: bring in, check, say what each is | `…/files` | `ui/src/modules/m2/` | `ui_api.files`, `ui_api.files_acts` | `web_routes.v2_files_routes` |
+| **M3** Combined data | `…/dataset` | `ui/src/modules/m3/` | `ui_api.dataset` | `web_routes.v2_data_routes` |
+| **M5** Analysis method | `…/pins` | `ui/src/modules/m5/` (`MethodChoice`) | `ui_api.pins` | `web_routes.v2_pins_routes` |
+| **M6** Data review | `…/data-review` | `ui/src/modules/m6/` | `ui_api.data_review` | `web_routes.v2_review_data_routes` |
+| **P1** Process | `…/process` | `ui/src/modules/p1/` | `ui_api.process_run`, `ui_api.long_acts`, `ui_api.runs` | `web_routes.v2_data_routes` |
+| **P2** What a change affects | `…/impact` | `ui/src/modules/p2/` | `ui_api.impact` | `web_routes.v2_impact_routes` |
+| **D2** Written sections, with its Citations tab | `…/writing` | `ui/src/modules/d2/` | `ui_api.writing`, `ui_api.writing_acts`, `ui_api.writing_references`, `ui_api.writing_tables` | `web_routes.v2_writing_routes` |
+| **D7** Validate the references | `…/references` | `ui/src/modules/d7/` | `ui_api.reference_validation` | `web_routes.v2_writing_routes` |
+| **D5** Report setup | `…/setup` | `ui/src/modules/d5/` | `ui_api.setup` | `web_routes.v2_setup_routes` |
+| **D1** Review the report | `…/review` | `ui/src/modules/d1/` | `ui_api.review` | `web_routes.v2_review_routes`, `web_routes.v2_section_routes` |
+| **D3** Preview and downloads | `…/preview` | `ui/src/modules/d3/` | `ui_api.preview`, `ui_api.report_readiness` | `web_routes.v2_preview_routes` |
+| **D4** Word and Overleaf | `…/handoff` | `ui/src/modules/d4/` | `ui_api.handoff`, `ui_api.report_readiness` | `web_routes.v2_handoff_routes` |
+| **D6** Bookshelf | `…/bookshelf` | `ui/src/modules/d6/` | `ui_api.bookshelf_page` | `web_routes.v2_bookshelf_page_routes` |
+| People, and who does what | `/people`, `…/people` | `ui/src/modules/people/` | `ui_api.people` | `web_routes.v2_people_routes` |
+| Crawl queries and knowledge bases | `/crawl-queries`, `/knowledge-bases/<name>` | `ui/src/modules/kb/` | `ui_api.crawl`, `ui_api.kb_browse` | `web_routes.v2_crawl_routes` |
+| The guided tour and "How it works" | `/how` | `ui/src/modules/tour/` | – | – |
+| A finished report and its live copy | – | (in `ui/src/modules/m3/`) | `ui_api.demo` | `web_routes.demo_routes` |
 
 So to change a page: its screen is `ui/src/modules/<id>/`, what it is told is
 `ui_api/<page>.py`, and what it may do is in the guarded step that module calls.

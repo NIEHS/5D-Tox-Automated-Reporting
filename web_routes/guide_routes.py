@@ -4,8 +4,14 @@ The guide is written as Markdown for a person (``docs/code-guide/``, and the
 interface's chapter ``docs/ui-redesign/CODE-GUIDE.md``).  These routes show it
 in the browser, so the first page of the interface can lead to it:
 
-  GET /guide              the guide's front page
-  GET /guide/<chapter>    one chapter, by its file's name without ``.md``
+  GET /guide                   the guide's front page
+  GET /guide/<chapter>         one chapter, by its file's name without ``.md``
+  GET /guide/code?path=<path>  a file or a folder the guide names, shown
+                               (``&show=<name>``: with that function or class
+                               in a box of its own; web_routes.guide_code)
+
+A name in a chapter's text that names a module, a function or a file is a link
+to it.
 
 A chapter is read each time it is asked for, so an edited chapter shows without
 a restart.  Only the chapters listed by ``chapters()`` are served: a name that
@@ -21,6 +27,8 @@ from pathlib import Path
 import mistune
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
+
+from web_routes import guide_code
 
 router = APIRouter()
 
@@ -94,19 +102,25 @@ def render(slug: str) -> str | None:
     if path is None:
         return None
     text = path.read_text(encoding="utf-8")
-    body = _point_links_at_pages(_markdown(text), known)
+    body = guide_code.link_names(_point_links_at_pages(_markdown(text), known))
     links = []
     for other, file in known.items():
         label = "The guide" if other == FRONT else _title(file.read_text(encoding="utf-8"), other)
         here = ' class="here"' if other == slug else ""
         links.append(f'<a{here} href="{_address(other)}">{_html.escape(label)}</a>')
+    return _shell(_title(text, slug), f"<nav class=\"chapters\">{' '.join(links)}</nav>{body}")
+
+
+def _shell(title: str, body: str) -> str:
+    """One page of the guide: the same frame around a chapter and around code."""
     return (
         "<!doctype html><html lang=\"en-US\"><head><meta charset=\"utf-8\">"
-        f"<title>{_html.escape(_title(text, slug))}</title>"
+        f"<title>{_html.escape(title)}</title>"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-        f"<style>{_STYLE}</style></head><body>"
-        "<header><a href=\"/app\">Potency reports</a><a href=\"/docs\">The API page</a></header>"
-        f"<main><nav class=\"chapters\">{' '.join(links)}</nav>{body}</main></body></html>"
+        f"<style>{_STYLE}{guide_code.STYLE}</style></head><body>"
+        "<header><a href=\"/app\">Potency reports</a><a href=\"/guide\">The guide to the code</a>"
+        "<a href=\"/docs\">The API page</a></header>"
+        f"<main>{body}</main></body></html>"
     )
 
 
@@ -121,6 +135,16 @@ def _page(slug: str) -> HTMLResponse:
 async def guide_front():
     """The reader's guide to the code: its front page."""
     return _page(FRONT)
+
+
+@router.get("/guide/code", response_class=HTMLResponse)
+async def guide_code_page(path: str, show: str | None = None):
+    """A file or a folder the guide names, shown: the function or class asked
+    for in a box of its own, then the whole file with its lines numbered."""
+    page = guide_code.file_page(path, show) or guide_code.folder_page(path)
+    if page is None:
+        return HTMLResponse("<p>The guide does not show this. <a href=\"/guide\">The guide</a></p>", status_code=404)
+    return HTMLResponse(_shell(*page))
 
 
 @router.get("/guide/{chapter}", response_class=HTMLResponse)

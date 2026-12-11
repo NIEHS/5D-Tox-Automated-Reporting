@@ -844,6 +844,13 @@ groups:
           and where to look for what.
       - op: GET /guide/{chapter}
         title: One chapter of the guide to the code
+      - op: GET /guide/code
+        title: A file or a folder the guide names, shown
+        does: >
+          Shows the code a chapter names: the function or class asked for in a
+          box of its own, then the whole file with its lines numbered. Only the
+          application's own code, its declarations and the documents the guide
+          points at are shown; no study, setting or output is.
       - op: POST /api/process-bm2
         title: Run the statistics on a single .bm2 file (earlier route)
       - op: POST /api/process-genomics
