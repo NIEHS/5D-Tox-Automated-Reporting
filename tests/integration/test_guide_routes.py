@@ -1,0 +1,51 @@
+"""The reader's guide to the code is served as pages (web_routes/guide_routes):
+the first page of the interface leads to it."""
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from web_routes import guide_routes
+
+
+@pytest.fixture(scope="module")
+def client():
+    app = FastAPI()
+    app.include_router(guide_routes.router)
+    return TestClient(app)
+
+
+def test_the_front_page_is_served_and_names_every_chapter(client):
+    page = client.get("/guide")
+    assert page.status_code == 200
+    assert "A reader's guide to the code" in page.text or "A reader&#x27;s guide to the code" in page.text
+    for slug in guide_routes.chapters():
+        if slug != guide_routes.FRONT:
+            assert f'href="/guide/{slug}"' in page.text
+
+
+def test_every_chapter_is_a_page(client):
+    slugs = [s for s in guide_routes.chapters() if s != guide_routes.FRONT]
+    assert len(slugs) >= 8 and guide_routes.INTERFACE_SLUG in slugs
+    for slug in slugs:
+        page = client.get(f"/guide/{slug}")
+        assert page.status_code == 200, slug
+        assert "<h1>" in page.text
+
+
+def test_a_link_between_chapter_files_leads_to_the_chapters_page(client):
+    front = client.get("/guide").text
+    assert 'href="/guide/01-a-study-step-by-step"' in front
+    assert f'href="/guide/{guide_routes.INTERFACE_SLUG}"' in front
+    chapter = client.get("/guide/01-a-study-step-by-step").text
+    assert 'href="/guide"' in chapter            # back to the guide
+
+
+def test_a_table_and_a_diagram_are_drawn(client):
+    front = client.get("/guide").text
+    assert "<table>" in front and "<pre><code>" in front
+
+
+@pytest.mark.parametrize("name", ["nothing-here", "..%2F..%2FCLAUDE", "README.md", "CODE-GUIDE"])
+def test_what_is_not_a_chapter_is_not_served(client, name):
+    assert client.get(f"/guide/{name}").status_code == 404

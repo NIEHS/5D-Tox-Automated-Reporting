@@ -35,6 +35,7 @@ describe('the first page', () => {
     expect(within(home).getByRole('heading', { level: 2, name: 'Potency reports' })).toBeInTheDocument()
     expect(within(home).getByRole('link', { name: /Open the Bookshelf/ })).toHaveAttribute('href', '/Bookshelf')
     expect(within(home).getByRole('link', { name: /Open the API page/ })).toHaveAttribute('href', '/docs')
+    expect(within(home).getByRole('link', { name: /Open the guide to the code/ })).toHaveAttribute('href', '/guide')
     await user.click(within(home).getByRole('button', { name: /Go to the studies/ }))
     expect(router.state.location.pathname).toBe('/studies')
   })

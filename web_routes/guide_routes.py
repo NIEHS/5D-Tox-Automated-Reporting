@@ -1,0 +1,129 @@
+"""web_routes/guide_routes.py — the reader's guide to the code, as pages.
+
+The guide is written as Markdown for a person (``docs/code-guide/``, and the
+interface's chapter ``docs/ui-redesign/CODE-GUIDE.md``).  These routes show it
+in the browser, so the first page of the interface can lead to it:
+
+  GET /guide              the guide's front page
+  GET /guide/<chapter>    one chapter, by its file's name without ``.md``
+
+A chapter is read each time it is asked for, so an edited chapter shows without
+a restart.  Only the chapters listed by ``chapters()`` are served: a name that
+is not one of them is a 404, whatever it looks like.
+"""
+
+from __future__ import annotations
+
+import html as _html
+import re
+from pathlib import Path
+
+import mistune
+from fastapi import APIRouter
+from fastapi.responses import HTMLResponse
+
+router = APIRouter()
+
+_REPO = Path(__file__).resolve().parent.parent
+GUIDE_DIR = _REPO / "docs" / "code-guide"
+#: The interface's chapter lives with the interface's documents.
+INTERFACE_CHAPTER = _REPO / "docs" / "ui-redesign" / "CODE-GUIDE.md"
+INTERFACE_SLUG = "08-the-interface"
+FRONT = "README"
+
+_markdown = mistune.create_markdown(plugins=["table"])
+
+
+def chapters() -> dict[str, Path]:
+    """{slug: file} of every chapter there is, in order; the front page first."""
+    found = {p.stem: p for p in sorted(GUIDE_DIR.glob("*.md"))}
+    ordered = {FRONT: found.pop(FRONT)} if FRONT in found else {}
+    ordered.update(found)
+    if INTERFACE_CHAPTER.exists():
+        ordered[INTERFACE_SLUG] = INTERFACE_CHAPTER
+    return ordered
+
+
+def _address(slug: str) -> str:
+    return "/guide" if slug == FRONT else f"/guide/{slug}"
+
+
+def _title(text: str, fallback: str) -> str:
+    m = re.search(r"^# +(.+)$", text, flags=re.M)
+    return m.group(1).strip() if m else fallback
+
+
+def _point_links_at_pages(body: str, known: dict[str, Path]) -> str:
+    """A link from one chapter's file to another's becomes a link between
+    their pages; any other link is left as written."""
+    def swap(m: re.Match) -> str:
+        slug = Path(m.group(1)).stem
+        if Path(m.group(1)).name == INTERFACE_CHAPTER.name:
+            slug = INTERFACE_SLUG
+        return f'href="{_address(slug)}"' if slug in known else m.group(0)
+    return re.sub(r'href="([^"#:]+\.md)"', swap, body)
+
+
+_STYLE = """
+body { font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f1f1f;
+       margin: 0; background: #fff; }
+header { border-bottom: 1px solid #e5e5e5; padding: 10px 24px; font-size: 14px; }
+header a { margin-right: 18px; }
+main { max-width: 1040px; margin: 0 auto; padding: 8px 24px 64px; }
+nav.chapters { font-size: 14px; margin: 16px 0 0; line-height: 2; }
+nav.chapters a { margin-right: 14px; white-space: nowrap; }
+nav.chapters .here { font-weight: 600; }
+a { color: #1677ff; text-decoration: none; } a:hover { text-decoration: underline; }
+h1 { font-size: 30px; margin: 24px 0 12px; } h2 { margin-top: 36px; border-bottom: 1px solid #eee; padding-bottom: 4px; }
+code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #f5f5f5;
+       padding: 1px 4px; border-radius: 3px; }
+pre { background: #f7f7f7; border: 1px solid #eee; border-radius: 6px; padding: 12px 14px; overflow-x: auto;
+      line-height: 1.3; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; margin: 14px 0; font-size: 15px; }
+th, td { border: 1px solid #e3e3e3; padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: #fafafa; }
+blockquote { border-left: 3px solid #d9d9d9; margin: 12px 0; padding: 2px 14px; color: #555; }
+"""
+
+
+def render(slug: str) -> str | None:
+    """The page of one chapter, or None when there is no such chapter."""
+    known = chapters()
+    path = known.get(slug)
+    if path is None:
+        return None
+    text = path.read_text(encoding="utf-8")
+    body = _point_links_at_pages(_markdown(text), known)
+    links = []
+    for other, file in known.items():
+        label = "The guide" if other == FRONT else _title(file.read_text(encoding="utf-8"), other)
+        here = ' class="here"' if other == slug else ""
+        links.append(f'<a{here} href="{_address(other)}">{_html.escape(label)}</a>')
+    return (
+        "<!doctype html><html lang=\"en-US\"><head><meta charset=\"utf-8\">"
+        f"<title>{_html.escape(_title(text, slug))}</title>"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        f"<style>{_STYLE}</style></head><body>"
+        "<header><a href=\"/app\">Potency reports</a><a href=\"/docs\">The API page</a></header>"
+        f"<main><nav class=\"chapters\">{' '.join(links)}</nav>{body}</main></body></html>"
+    )
+
+
+def _page(slug: str) -> HTMLResponse:
+    page = render(slug)
+    if page is None:
+        return HTMLResponse("<p>There is no such chapter. <a href=\"/guide\">The guide</a></p>", status_code=404)
+    return HTMLResponse(page)
+
+
+@router.get("/guide", response_class=HTMLResponse)
+async def guide_front():
+    """The reader's guide to the code: its front page."""
+    return _page(FRONT)
+
+
+@router.get("/guide/{chapter}", response_class=HTMLResponse)
+async def guide_chapter(chapter: str):
+    """One chapter of the reader's guide to the code."""
+    return _page(chapter)

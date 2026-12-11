@@ -7,7 +7,7 @@ import { isBuilt } from '../../shell/modulePages'
 import { useOnlyPartition } from '../m1/onlyPartition'
 import { useStudies } from '../m1/queries'
 import { ROLE_WORDS } from '../m1/words'
-import { API_PAGE, BOOKSHELF, GROUPS, LEDE, NOTEBOOK, TITLE } from './words'
+import { API_PAGE, BOOKSHELF, GROUPS, GUIDE, LEDE, NOTEBOOK, TITLE } from './words'
 
 /**
  * The first page (/): what the application is for, where to go, the studies
@@ -66,6 +66,10 @@ function WhereToGo() {
           <Typography.Paragraph>{API_PAGE}</Typography.Paragraph>
           <Button href="/docs" icon={<ArrowRightOutlined />} iconPlacement="end">
             Open the API page
+          </Button>
+          <Typography.Paragraph style={{ marginTop: 16 }}>{GUIDE}</Typography.Paragraph>
+          <Button href="/guide" icon={<ArrowRightOutlined />} iconPlacement="end">
+            Open the guide to the code
           </Button>
           <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
             {NOTEBOOK}

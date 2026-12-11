@@ -836,6 +836,14 @@ groups:
         title: Download the whole study store as one archive
       - op: GET /manual
         title: The command-line manual
+      - op: GET /guide
+        title: The reader's guide to the code
+        does: >
+          Shows the front page of the guide written for a person
+          (docs/code-guide): the picture in one page, what each folder is for,
+          and where to look for what.
+      - op: GET /guide/{chapter}
+        title: One chapter of the guide to the code
       - op: POST /api/process-bm2
         title: Run the statistics on a single .bm2 file (earlier route)
       - op: POST /api/process-genomics
