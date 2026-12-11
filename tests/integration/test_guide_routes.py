@@ -76,4 +76,4 @@ def test_the_formulas_are_drawn_as_mathematics_and_none_is_left_as_written(clien
 
 def test_the_chapters_are_in_their_numbered_order(client):
     slugs = [s for s in guide_routes.chapters() if s != guide_routes.FRONT]
-    assert slugs == sorted(slugs) and slugs[-1].startswith("09-")
+    assert slugs == sorted(slugs) and slugs[0].startswith("01-") and len(slugs) >= 10
