@@ -63,3 +63,17 @@ def test_a_chapter_links_the_code_it_names_and_the_code_is_a_page(client):
                                   "web_routes/compare_routes.py", "pyproject.toml"])
 def test_the_code_pages_show_nothing_else(client, path):
     assert client.get("/guide/code", params={"path": path}).status_code == 404
+
+
+def test_the_formulas_are_drawn_as_mathematics_and_none_is_left_as_written(client):
+    page = client.get("/guide/09-the-formulas")
+    assert page.status_code == 200
+    assert page.text.count('class="formula"') >= 20 and "<math" in page.text
+    assert "$$" not in page.text and "\\frac" not in page.text and "\\sum" not in page.text
+    # the code each formula was written from is a link beside it
+    assert 'href="/guide/code?path=packages/bmdx-pipe/src/bmdx_pipe/ntp_stats.py&amp;show=williams"' in page.text
+
+
+def test_the_chapters_are_in_their_numbered_order(client):
+    slugs = [s for s in guide_routes.chapters() if s != guide_routes.FRONT]
+    assert slugs == sorted(slugs) and slugs[-1].startswith("09-")

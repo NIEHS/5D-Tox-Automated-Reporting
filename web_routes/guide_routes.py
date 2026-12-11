@@ -39,16 +39,35 @@ INTERFACE_CHAPTER = _REPO / "docs" / "ui-redesign" / "CODE-GUIDE.md"
 INTERFACE_SLUG = "08-the-interface"
 FRONT = "README"
 
-_markdown = mistune.create_markdown(plugins=["table"])
+_markdown = mistune.create_markdown(plugins=["table", "math"])
+
+
+def _draw_formulas(body: str) -> str:
+    """A formula written in a chapter (``$$ … $$`` on lines of its own, or
+    ``$ … $`` in a sentence) drawn as mathematics, in MathML, which a browser
+    shows by itself: nothing is fetched from anywhere.  A formula that cannot
+    be read is left as it was written, in a box, rather than dropped."""
+    from latex2mathml.converter import convert
+
+    def draw(tex: str, display: str) -> str:
+        try:
+            return convert(_html.unescape(tex).strip(), display=display)
+        except Exception:                                   # noqa: BLE001 — shown, not lost
+            return f"<code>{tex}</code>"
+
+    body = re.sub(r'<div class="math">\$\$(.*?)\$\$</div>',
+                  lambda m: f'<div class="formula">{draw(m.group(1), "block")}</div>', body, flags=re.S)
+    return re.sub(r'<span class="math">\\\((.*?)\\\)</span>',
+                  lambda m: draw(m.group(1), "inline"), body, flags=re.S)
 
 
 def chapters() -> dict[str, Path]:
     """{slug: file} of every chapter there is, in order; the front page first."""
-    found = {p.stem: p for p in sorted(GUIDE_DIR.glob("*.md"))}
-    ordered = {FRONT: found.pop(FRONT)} if FRONT in found else {}
-    ordered.update(found)
+    found = {p.stem: p for p in GUIDE_DIR.glob("*.md")}
     if INTERFACE_CHAPTER.exists():
-        ordered[INTERFACE_SLUG] = INTERFACE_CHAPTER
+        found[INTERFACE_SLUG] = INTERFACE_CHAPTER
+    ordered = {FRONT: found.pop(FRONT)} if FRONT in found else {}
+    ordered.update(sorted(found.items()))
     return ordered
 
 
@@ -91,6 +110,9 @@ pre code { background: none; padding: 0; }
 table { border-collapse: collapse; margin: 14px 0; font-size: 15px; }
 th, td { border: 1px solid #e3e3e3; padding: 6px 10px; text-align: left; vertical-align: top; }
 th { background: #fafafa; }
+.formula { margin: 14px 0 18px; padding: 14px 18px; background: #f8fafc; border: 1px solid #e2e8f0;
+           border-radius: 8px; overflow-x: auto; }
+math { font-size: 1.08em; } .formula math { font-size: 1.2em; }
 blockquote { border-left: 3px solid #d9d9d9; margin: 12px 0; padding: 2px 14px; color: #555; }
 """
 
@@ -102,7 +124,7 @@ def render(slug: str) -> str | None:
     if path is None:
         return None
     text = path.read_text(encoding="utf-8")
-    body = guide_code.link_names(_point_links_at_pages(_markdown(text), known))
+    body = guide_code.link_names(_point_links_at_pages(_draw_formulas(_markdown(text)), known))
     links = []
     for other, file in known.items():
         label = "The guide" if other == FRONT else _title(file.read_text(encoding="utf-8"), other)
