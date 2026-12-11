@@ -1,14 +1,14 @@
 """
-Wizard UI convenience routes (thin transport layer).
+Read-only convenience routes over a study's files (thin transport layer).
 
-The wizard front-end (served at /wizard, source in wizard-ui/) drives the SAME
-UI-agnostic workflow core (ADR-0014) as the legacy app and the notebook:
-workflow.steps.* + WorkflowEngine over a DiskPoolStore. Every real step
-(validate / resolve / confirm-metadata / integrate / approve / process / state /
-reset / upload) already has a thin route elsewhere and is reused verbatim.
+They were written for the earlier front end (retired 2026-12-11), which is why
+their addresses begin /api/wizard; the command-line manual
+(docs/headless-report-generation.md) uses them, so they are kept under that
+address.  Every real step (validate / resolve / confirm-metadata / integrate /
+approve / process / state / reset / upload) has a thin route elsewhere.
 
-This module adds only the two read-only helpers the wizard needs that aren't
-already a single clean call:
+This module adds only the read-only helpers that aren't already a single clean
+call:
 
   GET /api/wizard/{dtxsid}/files
       List the raw study files uploaded into sessions/{dtxsid}/files/.

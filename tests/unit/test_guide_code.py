@@ -42,7 +42,6 @@ def test_what_names_no_one_place_is_not_a_link(token):
     ".claude/settings.local.json", "sessions/_people.json", "pyproject.toml", ".env",
     "../outside.py", "workflow/../.claude/settings.local.json", "/etc/passwd",
     "output/anything.md", "ui/node_modules/x/index.ts",
-    "web_routes/compare_routes.py", "rendering/bits_compare_page.py",   # behind the wall
 ])
 def test_nothing_outside_the_shown_code_is_served(rel):
     assert g.shown_file(rel) is None

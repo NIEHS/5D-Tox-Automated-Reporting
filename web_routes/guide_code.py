@@ -12,8 +12,7 @@ own, then the whole file with its lines numbered.
 
 What may be shown is a closed list (``SHOWN``): the first-party code, the
 declarations it reads and the documents the guide points at.  Nothing else of
-the repository is served — no study, no settings, no output — and a file behind
-the wall of the earlier front ends is not shown either.
+the repository is served: no study, no settings, no output.
 
 HTTP-free: the routes are in guide_routes.
 """
@@ -53,8 +52,6 @@ SHOWN_FILES: tuple[str, ...] = (
     "CONTEXT.md", "CLAUDE.md", "run-server.sh", "tests/conftest.py", "docs/headless-report-generation.md",
     "docs/writing-rules-inventory.md",
 )
-#: Behind the wall of the earlier front ends (docs/ui-redesign/WALL.md).
-WALLED: tuple[str, ...] = ("web_routes/compare_routes.py", "rendering/bits_compare_page.py")
 
 SUFFIXES = {".py", ".md", ".yaml", ".yml", ".ts", ".tsx", ".sh", ".java", ".toml"}
 _SKIPPED_PARTS = {"__pycache__", "node_modules", "retired", ".ipynb_checkpoints"}
@@ -85,7 +82,7 @@ def shown_file(rel: str) -> Path | None:
     """The file at ``rel``, when it is one the guide may show."""
     rel = _clean(rel) or ""
     path = REPO / rel
-    if (not rel or rel in WALLED or not _inside_shown(rel) or path.suffix not in SUFFIXES
+    if (not rel or not _inside_shown(rel) or path.suffix not in SUFFIXES
             or _SKIPPED_PARTS & set(path.parts) or not path.is_file()
             or path.stat().st_size > _MAX_BYTES):
         return None

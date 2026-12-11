@@ -3,8 +3,7 @@
 #
 # Single stable command prefix so one settings allow-list entry suppresses
 # per-run approval prompts.  Always uses the repo venv (no bare `python` on
-# this box) and respects pyproject's `-m 'not e2e'` default (e2e calls
-# page.pause() and hangs unattended).
+# this box).
 #
 # Usage:
 #   run-tests.sh guard   # DEFAULT: the api_process_integrated regression net
@@ -14,7 +13,7 @@
 #                        # transitively import a changed file (vs. the merge
 #                        # base). Falls back to `full` when it can't bound the
 #                        # blast radius (conftest/config/fixture change, etc.).
-#   run-tests.sh full    # whole suite (e2e excluded by pyproject).
+#   run-tests.sh full    # whole suite.
 #   run-tests.sh <paths and pytest args...>   # explicit passthrough.
 #
 # Exit code is pytest's: 0 = green, nonzero = something to look at.
@@ -43,7 +42,7 @@ GUARD_TESTS=(
 )
 
 run_full() {
-    echo ">>> bmdx-tests: FULL suite (e2e excluded)"
+    echo ">>> bmdx-tests: FULL suite"
     set -x
     "$PY" -m pytest -p no:cacheprovider
 }
@@ -99,7 +98,7 @@ case "$mode" in
         "$PY" -m pytest "${selected[@]}" -p no:cacheprovider
         ;;
     full)
-        echo ">>> bmdx-tests: FULL suite (e2e excluded)"
+        echo ">>> bmdx-tests: FULL suite"
         set -x
         "$PY" -m pytest -p no:cacheprovider
         ;;

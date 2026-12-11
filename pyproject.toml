@@ -40,18 +40,11 @@ testpaths = ["tests"]
 markers = [
     "unit: Pure function tests, no I/O",
     "integration: TestClient tests with mocked externals",
-    "e2e: Full pipeline smoke tests",
     "smoke: Non-interactive end-to-end smoke (a real server process over HTTP); CI gate",
     "wine: runs EPA BMDS 2.7 executables under Wine (skipped without Wine)",
 ]
-# Exclude e2e tests from default runs.  The e2e suite's `_step_impl`
-# helper (tests/e2e/conftest.py) calls page.pause() between every step
-# to open Playwright Inspector for interactive review, which hangs any
-# unattended invocation of `pytest tests/`.  Opt in explicitly with
-# `pytest -m e2e` or `pytest tests/e2e/ -m e2e`.  See the todo.md entry
-# "E2e test default: skip interactive pauses" for the deeper fix.
-# `wine` (BMDS 2.7 under Wine, minutes) is opt-in too: `pytest -m wine`.
-addopts = "--tb=short -q -m 'not e2e and not wine'"
+# `wine` (BMDS 2.7 under Wine, minutes) is opt-in: `pytest -m wine`.
+addopts = "--tb=short -q -m 'not wine'"
 
 [tool.uv.workspace]
 members = ["packages/bmdx-pipe"]
@@ -87,7 +80,7 @@ line-length = 120
 # pipeline/bmds27/ntp_bmds is NTP's vendored bmds 0.11.0, kept byte-identical to
 # the CEBS deposit (PROVENANCE.md; tests/unit/test_bmds27_vendored.py) — never lint-fix it.
 # output/ holds generated deliverables, not source.
-extend-exclude = ["notebooks", "web_wizard", "wizard-ui", "citegraph_output*", "java", "latex",
+extend-exclude = ["notebooks", "citegraph_output*", "java", "latex",
                   "output", "pipeline/bmds27/ntp_bmds"]
 
 [tool.ruff.lint]

@@ -60,7 +60,7 @@ def test_a_chapter_links_the_code_it_names_and_the_code_is_a_page(client):
 
 
 @pytest.mark.parametrize("path", [".claude/settings.local.json", "sessions/_people.json",
-                                  "web_routes/compare_routes.py", "pyproject.toml"])
+                                  "output/report.md", "pyproject.toml"])
 def test_the_code_pages_show_nothing_else(client, path):
     assert client.get("/guide/code", params={"path": path}).status_code == 404
 

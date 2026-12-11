@@ -11,8 +11,7 @@ entry suppresses approval prompts — runs are unattended.
 
 ## Why this exists
 
-The repo has no bare `python` (use `.venv/bin/python`), and e2e tests hang
-unattended (they call `page.pause()`; pyproject excludes them). Typing a slightly
+The repo has no bare `python` (use `.venv/bin/python`). Typing a slightly
 different `pytest ...` string each time triggers a fresh approval. This wrapper
 fixes the command shape so it only needs approving once.
 
@@ -50,8 +49,7 @@ Invoke the script directly via Bash:
   - Fallbacks: a `conftest.py`/test-config/`tests/fixtures/` change → run
     `full` (blast radius unbounded); a change touching no test's import graph →
     run `guard` as a floor.
-- **`full`** — the whole suite (about 8 minutes on `main`). e2e is excluded by
-  pyproject's `-m 'not e2e'`. Tests that need a processed study absent from this
+- **`full`** — the whole suite (about 10 minutes). Tests that need a processed study absent from this
   machine skip themselves.
 - **passthrough** — anything else is forwarded straight to `pytest` (after
   `-p no:cacheprovider`), e.g. a single file or `-k` expression.

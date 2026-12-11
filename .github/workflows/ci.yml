@@ -5,8 +5,6 @@
 #   * bmdx-pipe lives in this repo as the uv workspace member
 #     packages/bmdx-pipe (pyproject.toml [tool.uv.workspace]), so one checkout
 #     and one `uv sync` install both; no sibling repo or token is needed.
-#   * e2e (Playwright) tests are already excluded by pyproject's addopts;
-#     they are an interactive walkthrough, not a regression suite.
 #   * Tests that need the PROCESSED golden session (a GCS mount that exists
 #     only on the author's machines) skip themselves via the
 #     `real_session_50469320` fixture in tests/conftest.py.

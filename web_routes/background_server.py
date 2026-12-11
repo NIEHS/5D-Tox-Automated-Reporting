@@ -29,7 +29,6 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
-from starlette.staticfiles import StaticFiles
 
 from narrative.chem_resolver import resolve_chemical
 from pipeline.session_store import SESSIONS_DIR
@@ -363,8 +362,7 @@ app.include_router(supplemental_routes.router)
 
 # The new interface (MODULES.md §4, §5): its shared routes under /api/v2/ (the
 # study state read model, the vocabularies; every failure in the §4.2 error
-# envelope), and its built bundle (ui/dist) served at /app. Nothing at / or
-# /workflow changes.
+# envelope), and its built bundle (ui/dist) served at /app.
 import web_routes.v2_routes as v2_routes
 app.include_router(v2_routes.router)
 import web_routes.v2_section_routes as v2_section_routes  # C2
@@ -416,9 +414,7 @@ app.include_router(app_mount.router)
 # GET / — serve the web UI
 # ---------------------------------------------------------------------------
 
-# The root route (GET /) is registered further down, after the frontend-dir guard:
-# it serves the new SPA landing (web_wizard/index.html). The retired Alpine root
-# handler that served web/index.html was removed when the Alpine UI was retired.
+# The root route (GET /) is registered further down: it leads to the interface (/app).
 # ---------------------------------------------------------------------------
 # GET /api/document-tree — serialized document structure tree
 # ---------------------------------------------------------------------------
@@ -654,18 +650,6 @@ async def no_cache_dev_assets(request: Request, call_next):
     return response
 
 
-# ---------------------------------------------------------------------------
-# The single-page front end (built from wizard-ui/). Three client-side surfaces:
-# ---------------------------------------------------------------------------
-#   /                 → LANDING (chooser + workstream pillars)
-#   /workflow/        → DATA prep
-#   /workflow/report  → DOCUMENT generation & review
-# The Vite build (base="/workflow/") lands in web_wizard/. The static mount at
-# /workflow serves its hashed assets; the landing at / and the client-side routes
-# (/workflow/report) are served the SPA index directly. The legacy Alpine app
-# under web/ is retired — the SPA now owns the root. Guarded so the server still
-# starts before the frontend has been built.
-_wizard_dir = Path(__file__).parent.parent / "web_wizard"
 # The command-line manual (docs/headless-report-generation.html), re-read each
 # call so an edited manual shows without a restart.
 _MANUAL = Path(__file__).resolve().parent.parent / "docs" / "headless-report-generation.html"
@@ -678,63 +662,13 @@ async def _manual():
     return HTMLResponse(_MANUAL.read_text(encoding="utf-8"))
 
 
-if _wizard_dir.exists():
-    def _index_response() -> HTMLResponse:
-        # Re-read each call so a rebuilt bundle is picked up without a restart.
-        return HTMLResponse((_wizard_dir / "index.html").read_text(encoding="utf-8"))
-
-    # Landing surface at the root.
-    @app.get("/")
-    async def _spa_root():
-        return _index_response()
-
-    # Bare /workflow (no trailing slash) → /workflow/ so the SPA loads either way.
-    @app.get("/workflow")
-    async def _workflow_redirect():
-        from starlette.responses import RedirectResponse
-        return RedirectResponse(url="/workflow/")
-
-    # Document mode is a client-side route of the same SPA. StaticFiles would 404
-    # it (no such file on disk), so serve index.html and let the app switch modes
-    # from the path. Registered before the mount so it wins.
-    @app.get("/workflow/report")
-    async def _workflow_report():
-        return _index_response()
-
-    # Configure mode — another client-side SPA route (authors/publication +
-    # document structure). Same reason it needs an explicit index route.
-    @app.get("/workflow/configure")
-    async def _workflow_configure():
-        return _index_response()
-
-    # Knowledge-graph mode — client-side SPA route (literature-crawl config editor).
-    @app.get("/workflow/knowledge-graph")
-    async def _workflow_knowledge_graph():
-        return _index_response()
-
-    # Corpus mode — client-side SPA route (corpus curation editor).
-    @app.get("/workflow/corpus")
-    async def _workflow_corpus():
-        return _index_response()
-
-    # Prompts mode — client-side SPA route (prompt workshop, any study).
-    @app.get("/workflow/prompts")
-    async def _workflow_prompts():
-        return _index_response()
-
-    app.mount("/workflow", StaticFiles(directory=_wizard_dir, html=True), name="workflow")
-else:
-    logger.warning("Front end not built (%s missing) — / and /workflow disabled. "
-                   "Run: cd wizard-ui && npm install && npm run build", _wizard_dir)
-
-    # Where that front end is not served, / is the new interface's first page
-    # (ui/src/modules/home), so the address of the server alone leads somewhere
-    # and the Bookshelf's "app home" link works.
-    @app.get("/", include_in_schema=False)
-    async def _root_to_the_interface():
-        from starlette.responses import RedirectResponse
-        from web_routes.app_mount import PREFIX
-        return RedirectResponse(url=f"{PREFIX}/")
+# / is the interface's first page (ui/src/modules/home), so the address of the
+# server alone leads somewhere and the Bookshelf's "app home" link works.
+@app.get("/", include_in_schema=False)
+async def _root_to_the_interface():
+    from starlette.responses import RedirectResponse
+    from web_routes.app_mount import PREFIX
+    return RedirectResponse(url=f"{PREFIX}/")
 
 
 # ---------------------------------------------------------------------------
