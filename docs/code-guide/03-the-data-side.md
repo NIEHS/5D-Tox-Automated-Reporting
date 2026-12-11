@@ -22,27 +22,27 @@ PDFs that hold data deposited no other way.
 
 `workflow.steps.validate_step` runs it. The work is in `packages/bmdx-pipe`:
 
-| Module (`bmdx_pipe.…`) | What it does |
+| Module | What it does |
 |---|---|
-| `file_integrator` | The check itself. Fingerprints each file (platform, kind of data, animals, dose groups) and holds the files against each other: gaps in coverage, contradictions between tiers, duplicates. The largest file on the data side. |
-| `study_workbook` | Reads one NTP Individual Animal workbook, once, by column name. |
-| `study_structure` | Puts the workbooks together into "the study": its number and title, dose unit, dose groups, and every animal with its sex and dose. Every other file is checked against this (ADR-0032). The workbooks must agree with each other first. |
-| `sample_sheet` | Which animal each genomic sample came from. |
-| `excluded_values` | The values the package says were left out of the analysis, each with its reason (ADR-0037). |
-| `pdf_data` | Reads three kinds of PDF as data: the sample sheet, the inhaled dose table, the concentration summary. A PDF is read whole or not at all (ADR-0041). |
-| `study_facts`, `report_definition` | The two workbooks by which a person states, in a file, what no data file records (ADR-0040). |
-| `bm2_contents`, `bm2_cache` | What a BMDExpress project holds, analysis by analysis; a cache so a 250 MB project is read once. |
-| `animal_report` | The per-animal trace across all files that the data approval looks at. |
+| `bmdx_pipe.file_integrator` | The check itself. Fingerprints each file (platform, kind of data, animals, dose groups) and holds the files against each other: gaps in coverage, contradictions between tiers, duplicates. The largest file on the data side. |
+| `bmdx_pipe.study_workbook` | Reads one NTP Individual Animal workbook, once, by column name. |
+| `bmdx_pipe.study_structure` | Puts the workbooks together into "the study": its number and title, dose unit, dose groups, and every animal with its sex and dose. Every other file is checked against this (ADR-0032). The workbooks must agree with each other first. |
+| `bmdx_pipe.sample_sheet` | Which animal each genomic sample came from. |
+| `bmdx_pipe.excluded_values` | The values the package says were left out of the analysis, each with its reason (ADR-0037). |
+| `bmdx_pipe.pdf_data` | Reads three kinds of PDF as data: the sample sheet, the inhaled dose table, the concentration summary. A PDF is read whole or not at all (ADR-0041). |
+| `bmdx_pipe.study_facts`, `bmdx_pipe.report_definition` | The two workbooks by which a person states, in a file, what no data file records (ADR-0040). |
+| `bmdx_pipe.bm2_contents`, `bmdx_pipe.bm2_cache` | What a BMDExpress project holds, analysis by analysis; a cache so a 250 MB project is read once. |
+| `bmdx_pipe.animal_report` | The per-animal trace across all files that the data approval looks at. |
 
 Around the check, in `pipeline/`:
 
 | Module | What it does |
 |---|---|
 | `pipeline.intake` | Before a file joins the study: is its name usable, does its content match its ending, would it replace something. One verdict per file. |
-| `pipeline.classifications`, `classification_guess` | A person's statement of what a file is, kept and reapplied; a model's reading offered for confirmation. |
+| `pipeline.classifications`, `pipeline.classification_guess` | A person's statement of what a file is, kept and reapplied; a model's reading offered for confirmation. |
 | `pipeline.file_kinds` | The one way to read the fingerprints (`fp_get`, `named_files`). |
 | `pipeline.pool_state` | What a change to the files makes invalid, and removing it. "Pool" is the code's older word for a study's set of files. |
-| `pipeline.pdf_data`, `pdf_compare` | Keeps what the PDFs said; later holds the application's own tables against the laboratory's summaries. A difference blocks publishing. |
+| `pipeline.pdf_data`, `pipeline.pdf_compare` | Keeps what the PDFs said; later holds the application's own tables against the laboratory's summaries. A difference blocks publishing. |
 | `workflow.file_issues` | Every finding of the check in words a toxicologist reads. |
 
 ## Combining
@@ -155,7 +155,7 @@ dataset: `genomics.bmdexpress_categories` reads its category analyses, and the
 Java helper `ExportGenomics` exports the gene-level detail.
 `pipeline.processing_helpers` applies the method's cutoffs. `genomics.efdr`
 computes the empirical false discovery rate from the synthetic-null analyses
-among the files. The figures are in `genomics.genomics_viz`, `pca_figure` and the
+among the files. The figures are in `genomics.genomics_viz`, `genomics.pca_figure` and the
 chart modules.
 
 ### The caches
@@ -171,10 +171,10 @@ are not read.
 
 | File | Lines | What makes it large |
 |---|---|---|
-| `bmdx_pipe/file_integrator.py` | ~3,000 | every kind of file and every cross-check |
+| `bmdx_pipe.file_integrator` | ~3,000 | every kind of file and every cross-check |
 | `pipeline/process_integrated.py` | ~2,050 | Process's sequence and its context |
 | `pipeline/processing_helpers.py` | ~1,860 | the functions Process calls for each part |
-| `bmdx_pipe/pool_integrator.py` | ~1,500 | choosing files per platform and merging |
+| `bmdx_pipe.pool_integrator` | ~1,500 | choosing files per platform and merging |
 | `tables/table_builder_common.py` | ~1,450 | what every results table shares |
 
 These are the places where a change needs the most care, and where the tests are
