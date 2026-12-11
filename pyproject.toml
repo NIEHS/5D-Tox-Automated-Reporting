@@ -29,6 +29,7 @@ dependencies = [
     "jinja2>=3.1",
     "mistune>=3.3.4",
     "pygments>=2.20.0",
+    "latex2mathml>=3.81.1",
 ]
 
 [project.optional-dependencies]
