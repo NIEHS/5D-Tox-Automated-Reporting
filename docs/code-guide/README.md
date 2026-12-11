@@ -20,7 +20,7 @@ their own index of the code (`rlm-code`); neither is needed to read this.
 | 5 | [State, safeguards and people](05-state-safeguards-people.md) | how the application knows where a study stands, what it refuses and why, who did what |
 | 6 | [The knowledge base](06-the-knowledge-base.md) | how the literature is crawled into a database, and how the genomic interpretation reads it |
 | 7 | [Working on the code](07-working-on-the-code.md) | running it, testing it, following a number in the report back to the code that made it |
-| 8 | The interface | on the `ui-redesign` branch: `docs/ui-redesign/CODE-GUIDE.md` (each page, its backend module, its routes) |
+| 8 | [The interface](../ui-redesign/CODE-GUIDE.md) | each page, its backend module, its routes. The chapter is on the `ui-redesign` branch, with the interface |
 
 Chapter 1 is the one to read first. The others can be read in any order.
 
