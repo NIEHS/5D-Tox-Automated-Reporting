@@ -4,6 +4,13 @@
 `package-layout-workflow-engine` at b2916e4). Every name below is a real module,
 function, file or code; where something is not built yet, it says so.*
 
+> **Note of 2026-12-11.** The reader's guide to the code is now
+> `docs/code-guide/` (chapters 1–7) and `CODE-GUIDE.md` in this folder (the
+> interface). This document remains the longer account of the core and the
+> safeguards: every refusal code, every guarded step, worked examples. Its
+> Part 6 describes the interface when only the Studies page was built and is
+> out of date; `CODE-GUIDE.md` replaces it.
+
 This document explains, from the bottom up:
 
 1. **the workflow core**: what a study is on disk, every step, and the state the
