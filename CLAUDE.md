@@ -65,7 +65,7 @@ has one home:
 - a refusal: a code in `safeguards.refusals` (or registered by the interface), raised as `StudyRefusal`; its words address nobody.
 
 Text a person on the study team reads (the interface, refusals, slides) never says
-"you" and is in American spelling; tests enforce it on both branches.
+"you" and is in American spelling; tests enforce it.
 
 ## Work Type Constraints
 

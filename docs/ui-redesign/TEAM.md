@@ -13,7 +13,7 @@ first; this file says how the team works, not what it builds.
 
 ## Roles
 
-The role definitions are in `.claude/agents/` (tracked on `ui-redesign`).
+The role definitions are in `.claude/agents/` (tracked on `main`).
 
 | Role | Agent | Produces |
 |---|---|---|
@@ -79,20 +79,19 @@ it touches is told; a change to a signed spec is signed again.
 
 ## How the work is laid out
 
-- **Module documents:** `docs/ui-redesign/modules/<m>/`, in the orchestrator's
-  worktree (`/workspace/rlm-bmdx-ui`). The harness does not let subagents write
+- **Module documents:** `docs/ui-redesign/modules/<m>/`, in the main checkout
+  (`/workspace/rlm-bmdx`). The harness does not let subagents write
   report files, so the analyst, designer, tester and reviewer return their
   document as Markdown in their final report, and the orchestrator saves and
   commits it.
-- **Code:** each coding agent works in **its own sparse worktree**, made by
+- **Code:** each coding agent works in **its own worktree**, made by
   `tooling/ui_team_worktree.sh add <m>-<role>`: path `/workspace/ui-team/<m>-<role>`,
-  branch `ui-<m>-<role>`, from `ui-redesign`, with the same sparse-checkout rules
-  as the orchestrator's worktree (the old front-end is not on disk) and the same
-  links to the untracked data. Coding agents commit on their own branch; the
+  branch `ui-<m>-<role>`, from `main`, a full checkout with links to the main
+  checkout's untracked data (studies, assets, the Python environment). Coding agents commit on their own branch; the
   orchestrator merges.
 - **Never use worktree isolation** (the `Agent` tool's `isolation: "worktree"`, or
-  `EnterWorktree`): it branches from `main` with a full checkout, which puts the
-  walled front-ends on disk.
+  `EnterWorktree`): it makes a worktree without the links to the untracked data, so the app
+  and most tests cannot run in it.
 - **Ownership:** each module owns the directories `MODULES.md` gives it. Files
   every module touches (the router, the API client, route registration in
   `web_routes/background_server.py`, the shared kit) belong to the orchestrator;

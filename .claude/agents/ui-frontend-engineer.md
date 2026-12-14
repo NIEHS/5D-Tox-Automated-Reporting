@@ -1,6 +1,6 @@
 ---
 name: ui-frontend-engineer
-description: "New-UI team: builds a module's screens in React + Ant Design against its spec and contract (mocks first), using the shared kit, with tests for every acceptance criterion. Works and commits in its own sparse worktree branch."
+description: "New-UI team: builds a module's screens in React + Ant Design against its spec and contract (mocks first), using the shared kit, with tests for every acceptance criterion. Works and commits in its own worktree branch."
 ---
 
 # Front-end engineer (new-interface team)

@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# tooling/ui_team_worktree.sh — a sparse worktree for one agent of the new-UI team
-# (docs/ui-redesign/TEAM.md).
+# tooling/ui_team_worktree.sh — a worktree for one agent of the interface's build
+# team (docs/ui-redesign/TEAM.md).
 #
-#   /workspace/ui-team/<name>/              the worktree, on branch ui-<name>
-#   /workspace/ui-team/_scratch/<name>/     its scratch SESSIONS_DIR / OUTPUT_DIR / screenshots
+#   <main>/../ui-team/<name>/              the worktree, on branch ui-<name>
+#   <main>/../ui-team/_scratch/<name>/     its scratch SESSIONS_DIR / OUTPUT_DIR / screenshots
 #
-# The worktree branches from ui-redesign (or BASE) and takes the SAME sparse-checkout
-# rules as the orchestrator's worktree (/workspace/rlm-bmdx-ui), so the walled old
-# front-end is not on disk (docs/ui-redesign/WALL.md).  This is why agents must not
-# use worktree isolation: that branches from main with a full checkout.  The
-# untracked data the orchestrator's worktree links in (sessions/, .venv, …) is
-# linked in the same way; sessions/ stays read-only by the team's rules.
+# The worktree branches from main (or BASE) and is a full checkout.  The
+# untracked data of the main checkout (sessions/, .venv, assets, …) is linked
+# in, because the code reads it by path; sessions/ stays read-only by the
+# team's rules, and an agent's own studies go in its scratch folder.
+#
+# Until 2026-12-11 a worktree branched from ui-redesign and left the earlier
+# interface off disk (docs/ui-redesign/WALL.md is the record).  That branch is
+# merged and the earlier interface retired: there is nothing to leave out.
 #
 # `remove` removes the worktree only; its branch is kept (the orchestrator merges
 # or deletes branches deliberately).
@@ -22,29 +24,33 @@
 #   tooling/ui_team_worktree.sh list
 set -euo pipefail
 
-SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ROOT=/workspace/ui-team
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# the main checkout: where the repository's own .git folder is (this script may
+# be run from a worktree's copy of it)
+SRC="$(dirname "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir)")"
+ROOT="${BMDX_UI_TEAM_DIR:-$(dirname "$SRC")/ui-team}"
+# never linked: what a running app or a tool leaves behind, and what an agent
+# must have of its own (outputs, the built interface, its dependencies)
+NEVER='(^|/)(__pycache__|\.pytest_cache|\.ruff_cache|\.ipynb_checkpoints|\.logs|\.git)(/|$)|\.(log|pid)$|^\.rlm-code|^jupyter-url\.txt$|\.duckdb\.wal$|tsconfig\.tsbuildinfo$|^(output|tmp|workspaces|\.claude|ui/dist)(/|$)'
 CMD="${1:-}"
 NAME="${2:-}"
 
 usage() { echo "usage: $0 add NAME [BASE] | relink NAME | remove NAME | list" >&2; exit 2; }
 
-# The orchestrator's links to untracked data, at any depth, as "path<TAB>target"
-# (git's own and the dependency folders skipped; .claude/ has its own rules).
+# The untracked data of the main checkout, one path per line: a folder git
+# tracks nothing in is named once, as the folder (names as they are, unquoted).
 data_links() {
-  (cd "$SRC" && find . \( -path ./.git -o -path ./ui/node_modules -o -path ./.claude \) -prune \
-       -o -type l -printf '%P\t%l\n')
+  git -C "$SRC" -c core.quotePath=false ls-files --others --directory --no-empty-directory |
+    sed 's:/$::' | grep -Ev "$NEVER" || true
 }
 
-# Link them into worktree $1: never over a path that exists, never where git
-# tracks the path.
+# Link them into worktree $1: never over a path that exists there.
 link_data() {
-  local wt="$1" link target
-  data_links | while IFS=$'\t' read -r link target; do
-    [[ -e "$wt/$link" || -L "$wt/$link" ]] && continue
-    git -C "$wt" ls-files --error-unmatch -- "$link" >/dev/null 2>&1 && continue
-    mkdir -p "$wt/$(dirname "$link")"
-    ln -s "$target" "$wt/$link"
+  local wt="$1" rel
+  data_links | while IFS= read -r rel; do
+    [[ -e "$wt/$rel" || -L "$wt/$rel" ]] && continue
+    mkdir -p "$wt/$(dirname "$rel")"
+    ln -s "$SRC/$rel" "$wt/$rel"
   done
 }
 
@@ -54,24 +60,13 @@ case "$CMD" in
     ;;
   add)
     [[ "$NAME" =~ ^[A-Za-z0-9_-]+$ ]] || usage
-    BASE="${3:-ui-redesign}"
+    BASE="${3:-main}"
     WT="$ROOT/$NAME"
     BRANCH="ui-$NAME"
     [[ -e "$WT" ]] && { echo "$WT already exists" >&2; exit 1; }
     mkdir -p "$ROOT" "$ROOT/_scratch/$NAME"/{sessions,output}
 
-    # Create without a checkout, give it the orchestrator's sparse rules, THEN
-    # populate — so the walled paths are never written to disk, not even briefly.
-    git -C "$SRC" worktree add --no-checkout -b "$BRANCH" "$WT" "$BASE"
-    git -C "$WT" config --worktree core.sparseCheckout true
-    git -C "$WT" config --worktree core.sparseCheckoutCone false
-    cp "$(git -C "$SRC" rev-parse --git-path info/sparse-checkout)" \
-       "$(git -C "$WT" rev-parse --git-path info/sparse-checkout)"
-    git -C "$WT" reset --hard -q "$BRANCH"
-
-    # The same links to untracked data as the orchestrator's worktree, at any
-    # depth (assets/cebs/_bookshelf, the CEBS packages, …): the code reads them
-    # by path. Each keeps its target; a path git tracks is never replaced.
+    git -C "$SRC" worktree add -b "$BRANCH" "$WT" "$BASE"
     link_data "$WT"
 
     echo "worktree  $WT  (branch $BRANCH, from $BASE)"
@@ -89,8 +84,8 @@ case "$CMD" in
     WT="$ROOT/$NAME"
     # Drop the data links `add` made (they read as untracked files); anything
     # else uncommitted still makes `git worktree remove` refuse, as it should.
-    data_links | while IFS=$'\t' read -r link _; do
-      [[ -L "$WT/$link" ]] && rm "$WT/$link"
+    data_links | while IFS= read -r rel; do
+      [[ -L "$WT/$rel" ]] && rm "$WT/$rel"
     done
     git -C "$SRC" worktree remove "$WT"
     echo "removed $ROOT/$NAME (branch ui-$NAME kept)"

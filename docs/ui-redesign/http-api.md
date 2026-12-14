@@ -8,8 +8,10 @@ replace the rest. Whatever you add, follow the house rule that a route is
 **parse → call the UI-agnostic core (`workflow.steps` / `WorkflowEngine` /
 `rendering.preview_surface`) → serialize**, with no workflow logic in the route.
 
-Rows marked **(walled)** serve the old front-ends' pages; don't open their
-implementations (see WALL.md). Everything under `/Bookshelf` is kept and in scope.
+Rows that served the earlier interface's pages were marked **(walled)** here
+until that interface was retired on 2026-12-11 (see WALL.md); its page routes
+(`/workflow…`) are gone and `/` leads to `/app/`. Everything under `/Bookshelf`
+is kept.
 
 Every `/api/` path is gated by `ALLOWED_USERS` (`?user=`) only when that env var
 is set; it is unset here (open mode). There is no real authentication.
@@ -24,13 +26,6 @@ is set; it is unset here (open mode). There is no real authentication.
 | GET | `/api/admin/sessions/export` | Stream the sessions/ directory as a .tar.gz download. |
 | GET | `/api/admin/sessions/summary` | Return a quick summary of what's in the sessions/ directory. |
 | GET | `/manual` | The command-line manual (docs/headless-report-generation.html). |
-| GET | `/` **(walled)** |  |
-| GET | `/workflow` **(walled)** |  |
-| GET | `/workflow/report` **(walled)** |  |
-| GET | `/workflow/configure` **(walled)** |  |
-| GET | `/workflow/knowledge-graph` **(walled)** |  |
-| GET | `/workflow/corpus` **(walled)** |  |
-| GET | `/workflow/prompts` **(walled)** |  |
 
 ## `web_routes/bookshelf_routes.py`
 
@@ -51,7 +46,7 @@ is set; it is unset here (open mode). There is no real authentication.
 | DELETE | `/api/chat/{dtxsid}/threads/{thread_id}` |  |
 | POST | `/api/chat/{dtxsid}/threads/{thread_id}/messages` |  |
 
-## `web_routes/compare_routes.py`  (walled: the Compare page)
+## `web_routes/compare_routes.py`
 
 | method | path | what it does |
 |---|---|---|

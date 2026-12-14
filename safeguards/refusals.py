@@ -32,8 +32,9 @@ phase guard's ``PhaseRefusal`` says, per phase, what to do next).
 
 The refusals the safeguards raise themselves are defined here too:
 ``PhaseRefusal`` and ``MethodNotChosen`` (C1), ``StudyRefusal`` (R6).
-Ported from the UI team's ``workflow.refusals`` / ``workflow.errors``
-(ui-redesign), without the codes of its study-creation module.
+They began as the ``workflow.refusals`` / ``workflow.errors`` of the team that
+built the interface; the codes of its study-creation module are registered by
+the interface (``ui_api.refusals``), not here.
 """
 
 from __future__ import annotations

@@ -1,5 +1,10 @@
 # A user system: preparation for planning
 
+> **Note of 2026-12-14.** A first version was built on 2026-12-08 (ADR-0044,
+> `workflow/people.py`): names, assignments and the record of acts, with no
+> access control. This note is the preparation that preceded it; where it speaks
+> of an interface branch, the interface is now on `main` like everything else.
+
 **Written 2026-11-19. Nothing here is decided and nothing is built.** This note
 gathers what a plan will need: the purpose as the maintainer stated it, what the
 software records about people today, what earlier decisions it touches, and the
@@ -58,7 +63,7 @@ Summary), creating and deleting a study, and the report's details. A table of
 | Reviewer's decisions on flagged benchmark doses (`bmd_reviews.json`) | decision, reason, when | who |
 | Conflicts between files settled (`precedence.json`) | the choice, when | who |
 | Data approval (the animal accounting) | when | who; and no person reads anything, the software accounts |
-| A long step under way (`ui_api/runs.py`, interface branch) | which step, since when | who started it |
+| A long step under way (`ui_api/runs.py`) | which step, since when | who started it |
 
 The section history already has the place for a name. The other records need
 one.
@@ -194,7 +199,6 @@ report.
   for whom" is derived from the assignments and the artifacts, like the phase.
 - Core packages do not import the safeguards layer (ADR-0031); the core records
   the name it is given, the layer decides whether the act is the person's.
-- Content and core changes go on `main`; the interface branch is interface only.
 - An ADR records the decision before code: it supersedes the "no access
   control" position and names what ADR-0018 keeps.
 

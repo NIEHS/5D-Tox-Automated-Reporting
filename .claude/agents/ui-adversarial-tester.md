@@ -17,8 +17,7 @@ code.
 - Drive it with Playwright, **headed**: `browse script.py` (or `with-display
   /opt/playwright/venv/bin/python script.py`); `p.chromium.launch(headless=False)`.
   Don't run `playwright install`.
-- Keep your scripts in `tests/ui/<module>/` in that worktree (not `tests/e2e/`,
-  which is walled); screenshots in your scratch directory.
+- Keep your scripts in `tests/ui/<module>/` in that worktree; screenshots in your scratch directory.
 
 ## What you do
 

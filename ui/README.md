@@ -1,4 +1,4 @@
-# The new interface (`ui/`)
+# The interface (`ui/`)
 
 React 19 + TypeScript (strict) + antd 6, served by FastAPI at `/app`
 (MODULES.md §5). Read `docs/ui-redesign/MODULES.md` §4 first.

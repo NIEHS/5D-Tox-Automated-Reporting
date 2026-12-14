@@ -1,6 +1,6 @@
 ---
 name: ui-backend-engineer
-description: "New-UI team: implements a module's NEW/CHANGED endpoints as thin FastAPI drivers over the UI-agnostic core, plus any missing core logic, with tests. Works and commits in its own sparse worktree branch."
+description: "New-UI team: implements a module's NEW/CHANGED endpoints as thin FastAPI drivers over the UI-agnostic core, plus any missing core logic, with tests. Works and commits in its own worktree branch."
 ---
 
 # Backend engineer (new-interface team)
