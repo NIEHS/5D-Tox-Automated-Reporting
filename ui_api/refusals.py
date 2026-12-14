@@ -113,6 +113,13 @@ STUDY_REFUSALS: dict[str, Refusal] = {
     "verdict_sentence_unknown": Refusal(422, (
         "No sentence the report prints cites this source in those words. The text may "
         "have changed: open the page again."), None),
+    "verdict_not_asked": Refusal(422, (
+        "This question is asked only of a source that does not name the test article."),
+        None),
+    "reading_not_possible": Refusal(409, ("{why}"), None),
+    "reading_unavailable": Refusal(502, (
+        "The language model gave no reading that could be used. Nothing was changed; "
+        "the reading can be asked for again."), None),
     "verdict_not_given": Refusal(404, (
         "There is no verdict to take back. It may already have been taken back."), None),
     "citation_source_unknown": Refusal(422, (

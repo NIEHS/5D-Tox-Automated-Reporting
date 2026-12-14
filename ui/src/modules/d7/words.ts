@@ -12,6 +12,22 @@ export const SHOW_ALL = 'All'
 export const NONE_TO_SHOW = 'No reference is in this list.'
 export const REFERENCE_TITLE = '1. The reference'
 export const SENTENCES_TITLE = '2. The sentences that cite it'
+export const CHEMICAL_TITLE = 'The test article'
+export const CHEMICAL_FLAG = 'This source does not name the test article.'
+export const VALIDATE_CHEMICAL = 'It is rightly cited for this chemical'
+export const REJECT_CHEMICAL = 'It is the wrong source for this chemical'
+export const CHEMICAL_WHY = 'Why'
+export const CHEMICAL_RECORD = 'Record the answer'
+export const READING_ASK = 'Ask a model to read these sentences against the source'
+export const READING_ASK_AGAIN = 'Ask the model again'
+export const READING_WHAT =
+  'A language model is given the names of the test article, the text the writer was given of this source and the sentences below, and says of each whether what it states is about the test article according to the source. Its reading is a suggestion, shown beside the sentence: the verdict is given by a person.'
+export const READING_LABEL = 'A model’s reading, not a verdict'
+export const READING_ABOUT: Record<string, { label: string; color: string }> = {
+  yes: { label: 'About the test article, according to the source', color: 'green' },
+  no: { label: 'Not about the test article, according to the source', color: 'red' },
+  cannot_tell: { label: 'The text given does not settle it', color: 'gold' },
+}
 export const OPEN_SOURCE = 'Open the source in a new tab'
 export const NO_LINK = 'The entry has no DOI and no address: the work is looked up by its title.'
 export const STATEMENTS_TITLE = 'What the knowledge base took from this paper'
@@ -33,9 +49,9 @@ export const STATE_TAG: Record<string, { label: string; color: string }> = {
   out_of_date: { label: 'To give again', color: 'gold' },
 }
 
-/** How far one reference is: its own verdict and its sentences'. */
+/** How far one reference is: its own verdict, its sentences', and the one on its use for this chemical where that is asked. */
 export function progressOf(r: ReferenceToValidate): { label: string; color: string } {
-  const all: Given[] = [r.identity, ...r.sentences]
+  const all: Given[] = [r.identity, ...r.sentences, ...(r.chemical ? [r.chemical] : [])]
   const done = all.filter((g) => g.state === 'validated').length
   if (r.rejected) return { label: 'Rejected', color: 'red' }
   if (r.settled) return { label: 'Validated', color: 'green' }

@@ -19,6 +19,8 @@ const SAYS = {
   identity_say: 'The reference: the entry describes the work its DOI or address leads to. Open the link and compare the authors, year, title, journal and pages.',
   support_say:
     'Each sentence that cites it: the source supports the sentence. Compare the sentence with the statements taken from the paper and, where it matters, with the paper itself.',
+  chemical_say:
+    'A source gathered for the Background, or added by a person, is searched for the names of the test article: in its entry and in the text the writer was given of it. A source that names it nowhere may still be rightly cited, or may be about another chemical: a program cannot tell, so the question is asked here, and either answer says why.',
   holds_say:
     "A verdict holds while what it was given on stands: a reference's while its entry reads the same, a sentence's while that sentence is still printed citing that source. A sentence written again in other words is asked again.",
 }
@@ -71,6 +73,40 @@ export function resetD7Db() {
   references = fresh()
 }
 
+/**
+ * Add a source gathered for the Background that does not name the test
+ * article: it carries the third question, and a model can be asked to read
+ * its one citing sentence (tests of that question; the other tests keep two
+ * references).
+ */
+export function addSourceNotNamingTheChemical() {
+  references.push({
+    n: 3,
+    slug: 'iris1990',
+    kind: 'background_source',
+    entry: 'U.S. Environmental Protection Agency. IRIS Summary: 1,2-Dichlorobenzene. 1990.',
+    title: 'IRIS Summary: 1,2-Dichlorobenzene',
+    url: 'https://example.org/iris',
+    doi: null,
+    knowledge_base: null,
+    genes: [],
+    statements: null,
+    identity: none(),
+    sentences: [{ id: 'cccc000000000001', text: 'The kidney is the critical target.', ...none(), reading: null }],
+    names_test_article: {
+      named: false,
+      by: [],
+      searched: ['its entry', 'the text the writer was given of it'],
+      text_on_record: true,
+      say: 'Does not name the test article. Searched: its entry and the text the writer was given of it. Looked for: 1,4-Dichlorobenzene (name), 106-46-7 (CAS number), DTXSID1020431 (DTXSID).',
+    },
+    chemical: none(),
+    reading: { allowed: true, say: null },
+    settled: false,
+    rejected: false,
+  })
+}
+
 function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`
 }
@@ -95,11 +131,11 @@ function viewOf(id: string): ValidationView {
     }
   }
   for (const r of references) {
-    const states = [r.identity.state, ...r.sentences.map((s) => s.state)]
+    const states = [r.identity.state, ...r.sentences.map((s) => s.state), ...(r.chemical ? [r.chemical.state] : [])]
     r.rejected = states.includes('rejected')
     r.settled = states.every((s) => s === 'validated')
   }
-  const all = references.flatMap((r) => [r.identity.state, ...r.sentences.map((s) => s.state)])
+  const all = references.flatMap((r) => [r.identity.state, ...r.sentences.map((s) => s.state), ...(r.chemical ? [r.chemical.state] : [])])
   const counts = {
     references: references.length,
     references_settled: references.filter((r) => r.settled).length,
@@ -125,9 +161,10 @@ function viewOf(id: string): ValidationView {
   }
 }
 
-function target(slug: string, sentence?: string | null): Given | null {
+function target(slug: string, sentence?: string | null, question?: string | null): Given | null {
   const ref = references.find((r) => r.slug === slug)
   if (!ref) return null
+  if (question === 'chemical') return ref.chemical ?? null
   return sentence ? (ref.sentences.find((s) => s.id === sentence) ?? null) : ref.identity
 }
 
@@ -141,14 +178,35 @@ export function createD7Handlers() {
       if (body.verdict === 'rejected' && !body.note?.trim()) {
         return refusal('verdict_needs_reason', 422, 'A rejection says what is wrong, so that whoever corrects it knows. State the reason, then reject.')
       }
-      const on = target(body.slug, body.sentence)
+      if (body.question === 'chemical' && !body.note?.trim()) {
+        return refusal('verdict_needs_reason', 422, 'The source does not name the test article: the answer says why it is rightly cited for this chemical.')
+      }
+      const on = target(body.slug, body.sentence, body.question)
       if (!on) return refusal('verdict_reference_unknown', 422, "The report's reference list has no such source.")
       Object.assign(on, { state: body.verdict, verdict: body.verdict, note: body.note?.trim() || null, at: '2026-12-08T10:00:00Z', by: 'person' })
       return HttpResponse.json({ ok: true, say: 'Recorded.' })
     }),
 
+    http.post(`${API_V2}/studies/:id/references/:slug/reading`, ({ params }) => {
+      const ref = references.find((r) => r.slug === String(params.slug))
+      if (!ref?.reading?.allowed) {
+        return refusal('reading_not_possible', 409, 'The text of this source is not on record, so a model has nothing to read the sentences against.')
+      }
+      for (const s of ref.sentences) {
+        s.reading = { about: 'no', why: 'The source is of “1,2-Dichlorobenzene (CASRN 95-50-1)”.', model: 'claude-haiku-4-5', at: '2026-12-14T10:00:00Z' }
+      }
+      return HttpResponse.json({
+        ok: true,
+        asked: ref.sentences.length,
+        answered: ref.sentences.length,
+        model: 'claude-haiku-4-5',
+        say: `A model read ${ref.sentences.length} of ${ref.sentences.length} sentence against the source. Its reading is shown beside each sentence. It is a suggestion: the verdict is given by a person.`,
+      })
+    }),
+
     http.delete(`${API_V2}/studies/:id/references/verdicts/:slug`, ({ params, request }) => {
-      const on = target(String(params.slug), new URL(request.url).searchParams.get('sentence'))
+      const q = new URL(request.url).searchParams
+      const on = target(String(params.slug), q.get('sentence'), q.get('question'))
       if (!on || on.state === 'not_given') return refusal('verdict_not_given', 404, 'There is no verdict to take back. It may already have been taken back.')
       for (const key of ['verdict', 'note', 'at', 'by'] as const) delete on[key]
       on.state = 'not_given'

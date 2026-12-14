@@ -586,6 +586,21 @@ export const HOW_TOPICS: readonly HowTopic[] = [
         ],
       },
       {
+        heading: 'A source that does not name the test article',
+        paragraphs: [
+          'A source gathered for the Background, or added by a person, is searched for the names of the test article: its name, its CAS number, its DTXSID and the other names its sources were gathered by. The reference’s entry is searched, and the text the writer was given of the source where that is on record.',
+          'A source that names the chemical nowhere may still be rightly cited, or may be about another chemical: an isomer, a compound of a similar name, a class. A program cannot tell which. So such a source carries a third verdict, whether it is rightly cited for this chemical, and either answer says why. Publishing waits for it as for the others.',
+          'The question is not asked of a paper of the knowledge base, which is about a gene or a pathway, or of a source of the definitions’ library, which is about a method.',
+        ],
+      },
+      {
+        heading: 'A model’s reading of the sentences',
+        paragraphs: [
+          'For a source whose text is on record, a language model can be asked to read the sentences that cite it against that text, and to say of each whether what it states is about the test article according to the source, with the words of the source its answer rests on.',
+          'What it says is shown beside the sentence as a model’s reading. It is a suggestion to the person who validates: it is no verdict, and it counts toward nothing.',
+        ],
+      },
+      {
         heading: 'How the verdicts are kept',
         paragraphs: [
           'The software derives the work from the record of the citation check that holds: the references the report lists and the sentences that cite each. Without a check that holds there is no work to show, which is why the page leads to the check first.',

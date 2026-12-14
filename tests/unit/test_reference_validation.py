@@ -20,7 +20,10 @@ REFS = [
 def study(sessions_dir):
     folder = sessions_dir / ID
     folder.mkdir(parents=True)
-    (folder / "identity.json").write_text(json.dumps({"name": "X", "dtxsid": ID}))
+    # No name of the test article a source could be searched for: these tests
+    # are of the two verdicts every reference has (the third question, asked
+    # of a source that does not name the chemical, is test_reference_chemical's).
+    (folder / "identity.json").write_text(json.dumps({"name": "X"}))
     return folder
 
 

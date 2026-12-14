@@ -10,6 +10,13 @@ person's to settle, and this module records the person's verdict on each:
   * of a REFERENCE: the entry describes the work its DOI or address leads to;
   * of a SENTENCE that cites it: the source supports the sentence.
 
+A third question is asked only of a reference that does not name the study's
+test article (rendering.reference_chemical: the entry and the text the writer
+was given were searched for the chemical's names):
+
+  * of such a REFERENCE: it is rightly cited for this chemical.  Either
+    answer says why, since a program found no reason of its own.
+
 The work is DERIVED from the citation check's record: the references the
 report lists and the sentences that cite each, as printed.  So there is work
 only once a check holds, and a report whose citations were never checked has
@@ -19,10 +26,12 @@ The verdicts (``reference_verdicts.json`` in the report's session) are
 statements, kept with what they were made on:
 
   {"references": {slug: {"verdict", "note", "at", "by", "entry"}},
-   "sentences":  {slug: {sentence id: {"verdict", "note", "at", "by", "sentence"}}}}
+   "sentences":  {slug: {sentence id: {"verdict", "note", "at", "by", "sentence"}}},
+   "chemical":   {slug: {"verdict", "note", "at", "by", "entry"}}}
 
 Whether a verdict still holds is derived, never stored.  A reference's verdict
-holds while the entry reads as it did when the verdict was given.  A
+holds while the entry reads as it did when the verdict was given (so does the
+answer to the third question).  A
 sentence's verdict holds while that sentence is still printed citing that
 source: a sentence written again in other words is another sentence, with no
 verdict.  Nothing is ever removed by a change of the report; a verdict that no
@@ -61,8 +70,12 @@ def sentence_id(sentence: str) -> str:
     return hashlib.sha256(flat.encode("utf-8")).hexdigest()[:16]
 
 
+#: The question of a reference that is not about its entry: see the module docstring.
+CHEMICAL = "chemical"
+
+
 def _empty() -> dict:
-    return {"references": {}, "sentences": {}}
+    return {"references": {}, "sentences": {}, CHEMICAL: {}}
 
 
 def _clean(blob) -> dict:
@@ -91,13 +104,16 @@ def _given(kept: dict | None, holds: bool) -> dict:
     return out
 
 
-def work(record: dict | None, verdicts: dict | None) -> dict:
+def work(record: dict | None, verdicts: dict | None, unnamed=()) -> dict:
     """The references to validate and where each stands.
 
     ``record``: the citation check's record that holds (None: there is no
     work to show).  Each reference carries its own state (``identity``) and
     its citing sentences with theirs; ``settled`` is true when the reference
-    and every one of its sentences are validated.
+    and every one of its sentences are validated.  ``unnamed``: the slugs of
+    the references that do not name the test article
+    (rendering.reference_chemical.flagged); each carries the third question
+    (``chemical``), which is part of what settles it.
     """
     verdicts = _clean(verdicts)
     references = []
@@ -113,31 +129,40 @@ def work(record: dict | None, verdicts: dict | None) -> dict:
         for text in ref.get("sentences") or []:
             sid = sentence_id(text)
             sentences.append({"id": sid, "text": text, **_given(of_slug.get(sid), True)})
-        states = [identity["state"], *(s["state"] for s in sentences)]
+        chemical = None
+        if slug in unnamed:
+            asked = verdicts[CHEMICAL].get(slug)
+            chemical = _given(asked, isinstance(asked, dict)
+                              and asked.get("entry") == ref.get("entry"))
+        states = [identity["state"], *(s["state"] for s in sentences),
+                  *([chemical["state"]] if chemical else [])]
         references.append({
             **{k: v for k, v in ref.items() if k != "sentences"},
-            "identity": identity, "sentences": sentences,
+            "identity": identity, "sentences": sentences, "chemical": chemical,
             "rejected": REJECTED in states,
             "settled": all(s == VALIDATED for s in states),
         })
-    total = len(references) + sum(len(r["sentences"]) for r in references)
-    done = sum((r["identity"]["state"] == VALIDATED)
-               + sum(s["state"] == VALIDATED for s in r["sentences"]) for r in references)
-    rejected = sum((r["identity"]["state"] == REJECTED)
-                   + sum(s["state"] == REJECTED for s in r["sentences"]) for r in references)
+    def states_of(r: dict) -> list[str]:
+        return [r["identity"]["state"], *(s["state"] for s in r["sentences"]),
+                *([r["chemical"]["state"]] if r["chemical"] else [])]
+
+    total = sum(len(states_of(r)) for r in references)
+    done = sum(states_of(r).count(VALIDATED) for r in references)
+    rejected = sum(states_of(r).count(REJECTED) for r in references)
     return {
         "references": references,
         "counts": {"references": len(references),
                    "references_settled": sum(r["settled"] for r in references),
+                   "not_naming": sum(r["chemical"] is not None for r in references),
                    "verdicts": total, "validated": done, "rejected": rejected,
                    "to_give": total - done - rejected},
     }
 
 
-def unsettled(record: dict | None, verdicts: dict | None) -> list[dict]:
+def unsettled(record: dict | None, verdicts: dict | None, unnamed=()) -> list[dict]:
     """What publishing waits for, of a citation check that holds: a blocker
     for the rejections, and one for what has no verdict that holds."""
-    counts = work(record, verdicts)["counts"]
+    counts = work(record, verdicts, unnamed)["counts"]
     out = []
     if counts["rejected"]:
         out.append({"section_key": "references", "reason": "references_rejected",
@@ -166,16 +191,25 @@ def _target(record: dict | None, slug: str, sentence: str | None) -> tuple[dict,
 
 
 def give(dtxsid: str, record: dict | None, slug: str, verdict: str, *,
-         sentence: str | None = None, note: str | None = None, by: str | None = None) -> dict:
+         sentence: str | None = None, note: str | None = None, by: str | None = None,
+         question: str | None = None) -> dict:
     """Record a person's verdict on a reference (``sentence`` None) or on one
-    sentence that cites it (``sentence``: its id).  A rejection says why."""
+    sentence that cites it (``sentence``: its id).  A rejection says why.
+    ``question`` CHEMICAL: the verdict is on whether the reference is rightly
+    cited for this chemical; it says why whichever way it goes."""
     from common.clock import now_iso
 
     if verdict not in VERDICTS:
         raise VerdictError("verdict_unknown", f"A verdict is one of: {', '.join(VERDICTS)}.")
     note = (note or "").strip() or None
+    if question not in (None, CHEMICAL) or (question and sentence is not None):
+        raise VerdictError("verdict_unknown", "There is no such question of a reference.")
     if verdict == REJECTED and not note:
         raise VerdictError("verdict_needs_reason", "A rejection says what is wrong.")
+    if question == CHEMICAL and not note:
+        raise VerdictError("verdict_needs_reason",
+                           "The source does not name the test article: the answer says why "
+                           "it is rightly cited for this chemical.")
     ref, text = _target(record, slug, sentence)
     from common.actor import about, current_name
     # named as a reader knows it: its number and title, not its internal name
@@ -186,7 +220,9 @@ def give(dtxsid: str, record: dict | None, slug: str, verdict: str, *,
         about("sentence", text[:120])
     kept = {"verdict": verdict, "note": note, "at": now_iso(), "by": current_name() or by}
     verdicts = load(dtxsid)
-    if sentence is None:
+    if question == CHEMICAL:
+        verdicts[CHEMICAL][slug] = {**kept, "entry": ref.get("entry")}
+    elif sentence is None:
         verdicts["references"][slug] = {**kept, "entry": ref.get("entry")}
     else:
         verdicts["sentences"].setdefault(slug, {})[sentence] = {**kept, "sentence": text}
@@ -194,10 +230,13 @@ def give(dtxsid: str, record: dict | None, slug: str, verdict: str, *,
     return verdicts
 
 
-def take_back(dtxsid: str, slug: str, *, sentence: str | None = None) -> dict:
+def take_back(dtxsid: str, slug: str, *, sentence: str | None = None,
+              question: str | None = None) -> dict:
     """Withdraw a verdict: the reference or sentence then has none."""
     verdicts = load(dtxsid)
-    if sentence is None:
+    if question == CHEMICAL:
+        found = verdicts[CHEMICAL].pop(slug, None)
+    elif sentence is None:
         found = verdicts["references"].pop(slug, None)
     else:
         found = (verdicts["sentences"].get(slug) or {}).pop(sentence, None)

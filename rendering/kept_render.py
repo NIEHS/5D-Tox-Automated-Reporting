@@ -48,10 +48,13 @@ _NOT_RENDERED_FROM = {"history", "preview", "narrative_runs", "_originals"}
 # Files of a session no render reads: the record of a citation check is about
 # the report, not part of it (rendering.citations_validate), and so are a
 # person's verdicts on its references (rendering.reference_verdicts): giving
-# one must not put the check they are read from out of date.
+# one must not put the check they are read from out of date.  A model's
+# reading of a citing sentence (narrative.citation_reading) is a suggestion
+# shown beside them, and no part of the report either.
 # Who is assigned a step and who did what (workflow.people) is about the work,
 # not part of the report either.
 _NOT_RENDERED_FROM_FILES = {"citations_check.json", "reference_verdicts.json",
+                            "reference_readings.json",
                             "responsibilities.json", "acts.jsonl"}
 # Beside a record, the version before its last save and the text of a save
 # under way (common.session_files): the record itself is what is read, and its

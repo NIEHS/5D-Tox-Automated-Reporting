@@ -142,7 +142,13 @@ ADR-0038, in three modules:
   asks the DOI system and the sources' addresses whether each is real.
 
 Then the part no check can make: `rendering.reference_verdicts` keeps a person's
-verdict on each reference and each sentence citing it (ADR-0043).
+verdict on each reference and each sentence citing it (ADR-0043). A source
+gathered for the Background, or added by a person, is also searched for the
+names of the test article (`rendering.reference_chemical`: its entry and the
+text the writer was given of it); one that names it nowhere carries a third
+verdict, whether it is rightly cited for this chemical. A model can be asked to
+read the citing sentences against the source (`narrative.citation_reading`);
+what it says is shown as its reading and is no verdict (ADR-0045).
 
 ## Rendering
 

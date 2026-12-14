@@ -484,6 +484,44 @@ def _format_mechanism_papers(data: BackgroundData, start: int = 1) -> str:
     return "\n".join(lines)
 
 
+_DOCUMENT_HEAD = re.compile(r"(?m)^--- DOCUMENT \[(\d+)\]: .*? ---$")
+_SECTION_HEAD = re.compile(r"(?m)^=== .* ===$")
+_PAPER_LINE = re.compile(r"(?m)^  \[(\d+)\] ")
+_PAPERS_HEAD = "=== PEER-REVIEWED PAPERS ON TOXICITY, METABOLISM AND KINETICS ==="
+
+
+def documents_said(prompt: str) -> dict[int, str]:
+    """What the writer was given of each numbered source, read back from the
+    prompt as it was sent and recorded: {the source's number: its text}.
+
+    The text of a document read (``_format_documents``: the block under
+    "--- DOCUMENT [n]: … ---") and the abstract of a paper
+    (``_format_mechanism_papers``: "Abstract: …" under its "[n]" line).  A
+    source the writer was given the entry of and nothing more is absent.
+    This is the inverse of those two formatters and is kept beside them; a
+    test holds the three together."""
+    prompt = str(prompt or "")
+    out: dict[int, str] = {}
+    heads = list(_DOCUMENT_HEAD.finditer(prompt))
+    for i, head in enumerate(heads):
+        end = heads[i + 1].start() if i + 1 < len(heads) else len(prompt)
+        closing = _SECTION_HEAD.search(prompt, head.end(), end)
+        text = prompt[head.end():closing.start() if closing else end].strip()
+        if text:
+            out[int(head.group(1))] = text
+    start = prompt.find(_PAPERS_HEAD)
+    if start >= 0:
+        closing = _SECTION_HEAD.search(prompt, start + len(_PAPERS_HEAD))
+        block = prompt[start:closing.start() if closing else len(prompt)]
+        lines = list(_PAPER_LINE.finditer(block))
+        for i, line in enumerate(lines):
+            entry = block[line.end():lines[i + 1].start() if i + 1 < len(lines) else len(block)]
+            found = re.search(r"(?m)^      Abstract: (.*)$", entry)
+            if found and found.group(1).strip():
+                out[int(line.group(1))] = found.group(1).strip()
+    return out
+
+
 # ---------------------------------------------------------------------------
 # LLM generation — Claude primary, Ollama fallback
 # ---------------------------------------------------------------------------
@@ -583,7 +621,19 @@ def generate_background(data: BackgroundData,
         "model_used": model_used,
         "prompt_tokens_approx": prompt_tokens_approx,
         "prompt": {"system": system, "user": prompt},
+        # The names the sources were gathered by: what a check that a source
+        # names the test article searches for (rendering.reference_chemical).
+        "chemical_names": _chemical_names(data),
     }
+
+
+def _chemical_names(data: BackgroundData) -> list[str]:
+    """The names the chemical was resolved to (its name, its IUPAC name, the
+    synonyms its public record lists), once each."""
+    identity = getattr(data, "identity", None)
+    names = [getattr(identity, "name", ""), getattr(identity, "iupac_name", ""),
+             *(getattr(identity, "synonyms", None) or [])]
+    return list(dict.fromkeys(str(n).strip() for n in names if str(n or "").strip()))
 
 
 def background_run_record(dtxsid: str, result: dict, *, version: int | None = None) -> dict:
@@ -600,6 +650,7 @@ def background_run_record(dtxsid: str, result: dict, *, version: int | None = No
         "paragraphs": result.get("paragraphs") or [],
         "references": result.get("references") or [],
         "sources": result.get("sources") or [],
+        "chemical_names": result.get("chemical_names") or [],
         "citation_report": result.get("citation_report"),
         "section_version": version,
     }

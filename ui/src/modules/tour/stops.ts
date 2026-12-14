@@ -460,6 +460,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
           'It holds while what it was given on stands. A reference’s verdict holds while its entry reads the same; if the entry is corrected the verdict reads “To give again”. A sentence’s verdict holds while that sentence is still printed citing that source; a sentence written again in other words is a new sentence with no verdict, and one written the same keeps its verdict.',
           'So the work survives a new citation check: only what changed is asked again. “Take back” withdraws a verdict.',
           'A rejection holds publishing until what it is about is corrected, which is the subject of the last stop.',
+          'A source that does not name the test article anywhere carries one more verdict, on whether it is rightly cited for this chemical; either answer to it says why.',
         ],
         targets: ['[data-testid^="verdict-"]', t('progress')],
         whenMissing: 'The verdicts are shown once a row of the list is opened.',

@@ -33,6 +33,11 @@ IDENTITY_SAY = ("The reference: the entry describes the work its DOI or address 
 SUPPORT_SAY = ("Each sentence that cites it: the source supports the sentence. Compare the "
                "sentence with the statements taken from the paper and, where it matters, with "
                "the paper itself.")
+CHEMICAL_SAY = ("A source gathered for the Background, or added by a person, is searched for "
+                "the names of the test article: in its entry and in the text the writer was "
+                "given of it. A source that names it nowhere may still be rightly cited, or "
+                "may be about another chemical: a program cannot tell, so the question is "
+                "asked here, and either answer says why.")
 HOLDS_SAY = ("A verdict holds while what it was given on stands: a reference's while its entry "
              "reads the same, a sentence's while that sentence is still printed citing that "
              "source. A sentence written again in other words is asked again.")
@@ -88,6 +93,7 @@ def validation(dtxsid: str) -> dict:
     kind = _kind(dtxsid)
     out: dict = {"id": dtxsid, "kind": kind["kind"], "what_say": WHAT_SAY,
                  "identity_say": IDENTITY_SAY, "support_say": SUPPORT_SAY, "holds_say": HOLDS_SAY,
+                 "chemical_say": CHEMICAL_SAY,
                  "references": [], "counts": None, "act": {"allowed": False, "say": None}}
     if kind["kind"] == "member":
         parent = kind["relations"]["parent"]
@@ -103,15 +109,30 @@ def validation(dtxsid: str) -> dict:
     if stand not in (PASSED, FAILED):
         return {**out, "state": "waits", "check_state": stand, "say": _WAITS[stand]}
 
-    found = rv.work(record, rv.load(dtxsid))
+    session = existing_session(dtxsid)
+    names = chemical_flags(session, record)
+    found = rv.work(record, rv.load(dtxsid), {s for s, f in names.items() if not f["named"]})
+    readings = model_readings(session, found["references"])
     listed = [r for r in found["references"]]
     statements = _statements(listed)
     references = []
     for ref in listed:
         shown = _entry(dtxsid, {**ref, "sentences": []}, statements)
         shown.pop("cited_in", None)
-        references.append({**shown, "identity": ref["identity"], "sentences": ref["sentences"],
-                           "settled": ref["settled"], "rejected": ref["rejected"]})
+        flag = names.get(ref["slug"])
+        references.append({
+            **shown, "identity": ref["identity"],
+            "sentences": [{**s, "reading": readings.get((ref["slug"], s["id"]))}
+                          for s in ref["sentences"]],
+            # Whether the source names the test article (None: not asked of a
+            # source of this origin), and the verdict the page asks for when
+            # it does not.
+            "names_test_article": _names_say(flag) if flag else None,
+            "chemical": ref["chemical"],
+            # Whether a model can be asked to read the sentences against the
+            # source: only where the text the writer was given is on record.
+            "reading": _reading_act(flag, ref),
+            "settled": ref["settled"], "rejected": ref["rejected"]})
     counts = found["counts"]
     state = ("nothing" if not counts["verdicts"] else "rejected" if counts["rejected"]
              else "to_give" if counts["to_give"] else "complete")
@@ -120,6 +141,45 @@ def validation(dtxsid: str) -> dict:
                                  "errors. They are listed on the Citations tab; correcting "
                                  "them may change this list.") if stand == FAILED else None,
             "references": references, "counts": counts, "act": _act(dtxsid)}
+
+
+def chemical_flags(session, record: dict) -> dict:
+    from rendering.reference_chemical import flags
+    return flags(session, record)
+
+
+def model_readings(session, references: list[dict]) -> dict:
+    from narrative.citation_reading import readings_that_hold
+    return readings_that_hold(session, references)
+
+
+def _names_say(flag: dict) -> dict:
+    """The flag in words: what was searched, for what, and what was found."""
+    searched = " and ".join(flag["searched"])
+    looked_for = ", ".join(f"{t['term']} ({t['what']})" for t in flag["terms"])
+    if flag["named"]:
+        say = ("Names the test article: " + ", ".join(t["term"] for t in flag["by"])
+               + f" (found in {searched}).")
+    else:
+        say = (f"Does not name the test article. Searched: {searched}. Looked for: "
+               f"{looked_for}."
+               + ("" if flag["text_on_record"] else " The text of the source itself is not "
+                  "on record, so only its entry could be searched."))
+    return {"named": flag["named"], "by": flag["by"], "searched": flag["searched"],
+            "text_on_record": flag["text_on_record"], "say": say}
+
+
+def _reading_act(flag: dict | None, ref: dict) -> dict | None:
+    """Whether a model can be asked to read this reference's sentences."""
+    if flag is None:
+        return None
+    if not ref["sentences"]:
+        return {"allowed": False, "say": "No printed sentence cites this source."}
+    if not flag["text_on_record"]:
+        return {"allowed": False,
+                "say": ("The text of this source is not on record, so a model has nothing "
+                        "to read the sentences against.")}
+    return {"allowed": True, "say": None}
 
 
 def _record_that_holds(dtxsid: str) -> dict:
@@ -153,7 +213,7 @@ def _refuse(dtxsid: str, error) -> StudyRefusal:
 
 
 def give_verdict(dtxsid: str, slug: str, verdict: str, *, sentence: str | None = None,
-                 note: str | None = None) -> dict:
+                 note: str | None = None, question: str | None = None) -> dict:
     """Record a person's verdict on a reference (``sentence`` None) or on one
     sentence that cites it. Refused while no citation check holds, on a study
     of a report, on a published book's content and on the finished side of a
@@ -163,17 +223,69 @@ def give_verdict(dtxsid: str, slug: str, verdict: str, *, sentence: str | None =
 
     record = _record_that_holds(dtxsid)
     try:
-        rv.give(dtxsid, record, slug, verdict, sentence=sentence, note=note, by="person")
+        if question == rv.CHEMICAL and slug not in {
+                s for s, f in chemical_flags(existing_session(dtxsid), record).items()
+                if not f["named"]}:
+            raise rv.VerdictError("verdict_not_asked",
+                                  "This question is asked only of a source that does not "
+                                  "name the test article.")
+        rv.give(dtxsid, record, slug, verdict, sentence=sentence, note=note, by="person",
+                question=question)
     except rv.VerdictError as error:
         raise _refuse(dtxsid, error) from error
     logger.info("%s: %s on %s%s", dtxsid, verdict, slug, f" sentence {sentence}" if sentence else "")
-    what = "the sentence" if sentence else "the reference"
+    what = ("the source's use for this chemical" if question else
+            "the sentence" if sentence else "the reference")
     return {"ok": True,
             "say": (f"Recorded: {what} is validated." if verdict == rv.VALIDATED
                     else f"Recorded: {what} is rejected. Publishing waits until it is corrected.")}
 
 
-def take_back_verdict(dtxsid: str, slug: str, *, sentence: str | None = None) -> dict:
+def ask_model(dtxsid: str, slug: str) -> dict:
+    """Ask a language model to read the sentences that cite one reference
+    against the text the writer was given of it: for each, whether what it
+    states is about the test article according to the source.  The answers
+    are kept and shown beside the sentences as a model's reading; they are no
+    verdict and count toward nothing.  Refused where the text of the source
+    is not on record, for a source the question is not asked of, and when no
+    model the study's data may go to answers."""
+    from narrative import citation_reading as cr
+    from narrative.model_policy import ModelNotAllowed
+    from rendering import reference_verdicts as rv
+    from rendering.reference_chemical import texts_given
+
+    record = _record_that_holds(dtxsid)
+    session = existing_session(dtxsid)
+    flag = chemical_flags(session, record).get(slug)
+    reference = next((r for r in rv.work(record, rv.load(dtxsid))["references"]
+                      if r["slug"] == slug), None)
+    if reference is None:
+        raise _refuse(dtxsid, rv.VerdictError("verdict_reference_unknown",
+                                              "The report's reference list has no such source."))
+    act = _reading_act(flag, reference)
+    if not act or not act["allowed"]:
+        raise StudyRefusal("reading_not_possible", f"{dtxsid}: {slug} cannot be read", 409,
+                           {"id": dtxsid, "why": (act or {}).get("say") or (
+                               "A model's reading is offered for a source gathered for the "
+                               "Background or added by a person.")})
+    try:
+        out = cr.ask(dtxsid, session, reference, texts_given(session)[slug], flag["terms"])
+    except cr.ReadingUnavailable as unavailable:
+        if isinstance(unavailable.__cause__, ModelNotAllowed):
+            raise StudyRefusal("model_not_allowed", str(unavailable), 403,
+                               {"id": dtxsid}) from unavailable
+        raise StudyRefusal("reading_unavailable", f"{dtxsid}: {unavailable}", 502,
+                           {"id": dtxsid}) from unavailable
+    n = out["answered"]
+    return {"ok": True, **out,
+            "say": (f"A model read {n} of {out['asked']} "
+                    f"{'sentence' if out['asked'] == 1 else 'sentences'} against the source. "
+                    "Its reading is shown beside each sentence. It is a suggestion: the "
+                    "verdict is given by a person.")}
+
+
+def take_back_verdict(dtxsid: str, slug: str, *, sentence: str | None = None,
+                      question: str | None = None) -> dict:
     """Withdraw a verdict; the reference or sentence then has none."""
     from rendering import reference_verdicts as rv
     from ui_api.demo import require_not_reference
@@ -181,7 +293,7 @@ def take_back_verdict(dtxsid: str, slug: str, *, sentence: str | None = None) ->
     existing_session(dtxsid)
     require_not_reference(dtxsid)
     try:
-        rv.take_back(dtxsid, slug, sentence=sentence)
+        rv.take_back(dtxsid, slug, sentence=sentence, question=question)
     except rv.VerdictError as error:
         raise _refuse(dtxsid, error) from error
     return {"ok": True, "say": "The verdict is taken back."}

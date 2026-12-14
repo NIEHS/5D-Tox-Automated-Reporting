@@ -140,6 +140,9 @@ class ReferenceVerdict(BaseModel):
     verdict: str
     sentence: str | None = None
     note: str | None = None
+    #: "chemical": the verdict is on whether a source that does not name the
+    #: test article is rightly cited for this chemical
+    question: str | None = None
 
 
 @router.put("/studies/{dtxsid}/references/verdicts")
@@ -147,14 +150,25 @@ def api_v2_give_reference_verdict(dtxsid: str, body: ReferenceVerdict):
     """Record a verdict on a reference or on a sentence that cites it."""
     from ui_api.reference_validation import give_verdict
     return JSONResponse(give_verdict(dtxsid, body.slug, body.verdict,
-                                     sentence=body.sentence, note=body.note))
+                                     sentence=body.sentence, note=body.note,
+                                     question=body.question))
 
 
 @router.delete("/studies/{dtxsid}/references/verdicts/{slug}")
-def api_v2_take_back_reference_verdict(dtxsid: str, slug: str, sentence: str | None = None):
-    """Take back a verdict on a reference, or (``sentence``) on one sentence."""
+def api_v2_take_back_reference_verdict(dtxsid: str, slug: str, sentence: str | None = None,
+                                       question: str | None = None):
+    """Take back a verdict on a reference, or (``sentence``) on one sentence,
+    or (``question``) on its use for this chemical."""
     from ui_api.reference_validation import take_back_verdict
-    return JSONResponse(take_back_verdict(dtxsid, slug, sentence=sentence))
+    return JSONResponse(take_back_verdict(dtxsid, slug, sentence=sentence, question=question))
+
+
+@router.post("/studies/{dtxsid}/references/{slug}/reading")
+def api_v2_ask_reference_reading(dtxsid: str, slug: str):
+    """Ask a language model to read the sentences citing one reference against
+    the source's text: a suggestion for the person validating, not a verdict."""
+    from ui_api.reference_validation import ask_model
+    return JSONResponse(ask_model(dtxsid, slug))
 
 
 @router.post("/studies/{dtxsid}/writing/background")

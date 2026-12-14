@@ -437,9 +437,10 @@ def citation_blockers(store, dtxsid: str) -> list[dict]:
     found no error (rendering.citations_validate, ADR-0038).  Once that check
     holds, what it does not judge is a person's: each listed reference and
     each sentence that cites it has a verdict that holds, and none is a
-    rejection (rendering.reference_verdicts, ADR-0043).  The verdicts are read
-    from the check that holds, so only then; a published book's content has
-    none."""
+    rejection (rendering.reference_verdicts, ADR-0043).  A reference that does
+    not name the test article has a third verdict to wait for
+    (rendering.reference_chemical).  The verdicts are read from the check that
+    holds, so only then; a published book's content has none."""
     from rendering.citations_validate import PASSED, RECORD_FILE, status
     from rendering.reference_verdicts import FILE as VERDICTS, unsettled
 
@@ -449,7 +450,11 @@ def citation_blockers(store, dtxsid: str) -> list[dict]:
         return [{"section_key": "citations", "reason": f"citations_{check['state']}"}]
     if role_of(store, dtxsid) == COMPANION:
         return []
-    return unsettled(record, store.read_json(dtxsid, VERDICTS))
+    from common.session_files import session_folder
+    from rendering.reference_chemical import flagged
+
+    return unsettled(record, store.read_json(dtxsid, VERDICTS),
+                     flagged(session_folder(dtxsid), record))
 
 
 def comparison_blockers(store, dtxsid: str, sessions: list[str]) -> list[dict]:

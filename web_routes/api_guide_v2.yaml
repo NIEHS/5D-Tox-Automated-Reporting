@@ -891,7 +891,12 @@ groups:
         title: Give a verdict on a reference or on a sentence that cites it
         does: >
           Records that a person validated or rejected a reference, or one
-          sentence that cites it. A rejection states what is wrong. The
+          sentence that cites it. A rejection states what is wrong. With
+          `question: chemical` the verdict is on a third question, asked only
+          of a source that does not name the test article (its entry and the
+          text the writer was given of it were searched for the chemical's
+          name, CAS number and DTXSID): whether it is rightly cited for this
+          chemical; either answer states why. The
           verdict changes no text and no approval. Publishing waits until
           every reference and every citing sentence is validated and none is
           rejected. Refused while no citation check holds, for a study of a
@@ -904,12 +909,35 @@ groups:
         title: Take back a verdict
         does: >
           Withdraws the verdict on a reference, or with `sentence` the verdict
-          on one sentence that cites it. The reference or sentence then has
+          on one sentence that cites it, or with `question=chemical` the
+          verdict on its use for this chemical. The reference or sentence then has
           none, and publishing waits for it again.
         writes: "`reference_verdicts.json` in the session."
         code:
           - ui_api.reference_validation.take_back_verdict
           - rendering.reference_verdicts.take_back
+      - op: POST /api/v2/studies/{dtxsid}/references/{slug}/reading
+        title: Ask a model to read the sentences that cite a reference against the source
+        does: >
+          For one reference gathered for the Background: sends a language
+          model the names of the test article, the text the writer was given
+          of the source (the passages that mention the chemical, when the
+          text is long) and the printed sentences that cite it, and asks, for
+          each sentence, whether what it states is about the test article
+          according to the source: yes, no, or cannot tell, with the words of
+          the source the answer rests on. The answers are shown beside the
+          sentences as a model's reading. They are a suggestion: they are no
+          verdict, and count toward nothing. Sent only to a model the study's
+          data may go to. Refused where the text of the source is not on
+          record, and for a source the question is not asked of.
+        reads: >
+          the citation check's record, `identity.json`, `background.json` and
+          the record of the Background's last run.
+        writes: "`reference_readings.json` in the session."
+        code:
+          - ui_api.reference_validation.ask_model
+          - narrative.citation_reading.ask
+          - rendering.reference_chemical.flags
       - op: POST /api/v2/studies/{dtxsid}/citations/check
         title: Check the report's citations and record the result
         does: >

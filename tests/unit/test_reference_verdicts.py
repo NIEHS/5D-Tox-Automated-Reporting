@@ -27,7 +27,8 @@ def _sid(n=0, ref=0):
 def test_the_work_is_every_listed_reference_and_every_sentence_citing_it():
     got = rv.work(RECORD, None)
     assert [r["slug"] for r in got["references"]] == ["smith2020", "lee2019"]
-    assert got["counts"] == {"references": 2, "references_settled": 0, "verdicts": 5,
+    assert got["counts"] == {"references": 2, "references_settled": 0, "not_naming": 0,
+                             "verdicts": 5,
                              "validated": 0, "rejected": 0, "to_give": 5}
     assert got["references"][0]["identity"] == {"state": "not_given"}
     assert rv.work(None, None)["references"] == []

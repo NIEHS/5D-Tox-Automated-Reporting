@@ -20,6 +20,7 @@ from pathlib import Path
 #: named by its file.
 HOLDS = {
     "reference_verdicts.json": "the verdicts on the references",
+    "reference_readings.json": "a model's readings of the citing sentences",
     "responsibilities.json": "who is assigned each step",
     "classifications.json": "what each file was said to be",
     "classification_guesses.json": "the model's reading of what each file is",

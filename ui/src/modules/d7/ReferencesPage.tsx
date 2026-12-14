@@ -4,9 +4,11 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import type { ApiError } from '../../api/errors'
 import {
+  askReading,
   giveVerdict,
   takeBackVerdict,
   type Given,
+  type Question,
   type ReferenceToValidate,
   type ValidationView,
   type Verdict,
@@ -17,12 +19,22 @@ import { useInvalidateStudy } from '../../kit/useStudyState'
 import { useValidation } from './queries'
 import {
   CANCEL,
+  CHEMICAL_FLAG,
+  CHEMICAL_RECORD,
+  CHEMICAL_TITLE,
+  CHEMICAL_WHY,
   NONE_TO_SHOW,
   NO_LINK,
   OPEN_SOURCE,
   OUT_OF_DATE,
+  READING_ABOUT,
+  READING_ASK,
+  READING_ASK_AGAIN,
+  READING_LABEL,
+  READING_WHAT,
   REFERENCE_TITLE,
   REJECT,
+  REJECT_CHEMICAL,
   REJECT_RECORD,
   REJECT_WHY,
   SENTENCES_TITLE,
@@ -37,6 +49,7 @@ import {
   TITLE,
   TO_CHECK,
   TO_REPORT,
+  VALIDATE_CHEMICAL,
   VALIDATE_REFERENCE,
   VALIDATE_SENTENCE,
   fromWords,
@@ -50,7 +63,11 @@ import {
  * The citation check lists the report's references and the sentences that
  * cite each. Here a person says, of each reference, that it is the work its
  * entry describes, and of each citing sentence, that the source supports it.
- * A rejection says why. The work, where each verdict stands, the counts and
+ * A rejection says why. A source that does not name the test article carries a
+ * third question, whether it is rightly cited for this chemical, and either
+ * answer to it says why. A model can be asked to read a source's citing
+ * sentences against its text; what it says is shown as its reading, and is
+ * no verdict. The work, where each verdict stands, the counts and
  * whether a verdict can be given are the backend's
  * (GET /api/v2/studies/{id}/references/validation and the acts beside it).
  */
@@ -59,6 +76,8 @@ interface Target {
   slug: string
   /** the sentence's id; absent: the reference itself */
   sentence?: string
+  /** 'chemical': the reference's use for this chemical */
+  question?: Question
 }
 
 function VerdictControl({
@@ -66,6 +85,8 @@ function VerdictControl({
   target,
   given,
   validateLabel,
+  rejectLabel = REJECT,
+  reasonAlways = false,
   allowed,
   testid,
 }: {
@@ -73,22 +94,27 @@ function VerdictControl({
   target: Target
   given: Given
   validateLabel: string
+  rejectLabel?: string
+  /** true: validating says why too (the question of a source that does not name the test article) */
+  reasonAlways?: boolean
   allowed: boolean
   testid: string
 }) {
   const invalidate = useInvalidateStudy()
-  const [rejecting, setRejecting] = useState(false)
+  // the verdict a reason is being typed for
+  const [reasoning, setReasoning] = useState<Verdict | null>(null)
+  const rejecting = reasoning !== null
   const [why, setWhy] = useState('')
   const give = useMutation<unknown, ApiError, { verdict: Verdict; note?: string }>({
     mutationFn: ({ verdict, note }) => giveVerdict(studyId, { ...target, verdict, note }),
     onSuccess: () => {
-      setRejecting(false)
+      setReasoning(null)
       setWhy('')
     },
     onSettled: () => invalidate(studyId),
   })
   const takeBack = useMutation<unknown, ApiError>({
-    mutationFn: () => takeBackVerdict(studyId, target.slug, target.sentence),
+    mutationFn: () => takeBackVerdict(studyId, target.slug, target.sentence, target.question),
     onSettled: () => invalidate(studyId),
   })
   const tag = STATE_TAG[given.state] ?? STATE_TAG.not_given!
@@ -110,11 +136,11 @@ function VerdictControl({
         {given.state === 'out_of_date' && <Typography.Text type="warning">{OUT_OF_DATE}</Typography.Text>}
         {allowed && !decided && !rejecting && (
           <>
-            <Button size="small" type="primary" loading={give.isPending} onClick={() => give.mutate({ verdict: 'validated' })} data-testid={`${testid}-validate`}>
+            <Button size="small" type="primary" loading={give.isPending} onClick={() => (reasonAlways ? setReasoning('validated') : give.mutate({ verdict: 'validated' }))} data-testid={`${testid}-validate`}>
               {validateLabel}
             </Button>
-            <Button size="small" danger onClick={() => setRejecting(true)} data-testid={`${testid}-reject`}>
-              {REJECT}
+            <Button size="small" danger onClick={() => setReasoning('rejected')} data-testid={`${testid}-reject`}>
+              {rejectLabel}
             </Button>
           </>
         )}
@@ -124,32 +150,64 @@ function VerdictControl({
           </Button>
         )}
       </Space>
-      {given.state === 'rejected' && given.note && (
-        <Typography.Text type="danger" data-testid={`${testid}-note`}>
+      {(given.state === 'rejected' || (reasonAlways && given.state === 'validated')) && given.note && (
+        <Typography.Text type={given.state === 'rejected' ? 'danger' : 'secondary'} data-testid={`${testid}-note`}>
           {given.note}
         </Typography.Text>
       )}
       {rejecting && (
         <Space orientation="vertical" size={4} style={{ width: '100%', maxWidth: 640 }}>
           <Input.TextArea
-            aria-label={REJECT_WHY}
-            placeholder={REJECT_WHY}
+            aria-label={reasonAlways ? CHEMICAL_WHY : REJECT_WHY}
+            placeholder={reasonAlways ? CHEMICAL_WHY : REJECT_WHY}
             autoSize={{ minRows: 2 }}
             value={why}
             onChange={(e) => setWhy(e.target.value)}
             data-testid={`${testid}-why`}
           />
           <Space size="small">
-            <Button size="small" danger type="primary" disabled={!why.trim()} loading={give.isPending} onClick={() => give.mutate({ verdict: 'rejected', note: why })} data-testid={`${testid}-reject-go`}>
-              {REJECT_RECORD}
+            <Button
+              size="small"
+              danger={reasoning === 'rejected'}
+              type="primary"
+              disabled={!why.trim()}
+              loading={give.isPending}
+              onClick={() => reasoning && give.mutate({ verdict: reasoning, note: why })}
+              data-testid={`${testid}-reject-go`}
+            >
+              {reasonAlways ? CHEMICAL_RECORD : REJECT_RECORD}
             </Button>
-            <Button size="small" onClick={() => setRejecting(false)}>
+            <Button size="small" onClick={() => setReasoning(null)}>
               {CANCEL}
             </Button>
           </Space>
         </Space>
       )}
       {error && <Refusal error={error} />}
+    </Space>
+  )
+}
+
+/** Ask a model to read the citing sentences against the source: offered where the source's text is on record. */
+function AskReading({ studyId, r, allowed }: { studyId: string; r: ReferenceToValidate; allowed: boolean }) {
+  const invalidate = useInvalidateStudy()
+  const ask = useMutation<{ say: string }, ApiError>({
+    mutationFn: () => askReading(studyId, r.slug),
+    onSettled: () => invalidate(studyId),
+  })
+  if (!r.reading) return null
+  const read = r.sentences.some((s) => s.reading)
+  return (
+    <Space orientation="vertical" size={4} style={{ width: '100%', marginBottom: 12 }} data-testid={`reading-${r.slug}`}>
+      <Typography.Text type="secondary">{READING_WHAT}</Typography.Text>
+      <div>
+        <Button size="small" disabled={!allowed || !r.reading.allowed} loading={ask.isPending} onClick={() => ask.mutate()} data-testid={`reading-ask-${r.slug}`}>
+          {read ? READING_ASK_AGAIN : READING_ASK}
+        </Button>
+      </div>
+      {!r.reading.allowed && r.reading.say && <Typography.Text type="secondary">{r.reading.say}</Typography.Text>}
+      {ask.data && !ask.isPending && <Typography.Text type="success">{ask.data.say}</Typography.Text>}
+      {ask.error && <Refusal error={ask.error} />}
     </Space>
   )
 }
@@ -184,6 +242,36 @@ function Reference({ studyId, r, view }: { studyId: string; r: ReferenceToValida
         <VerdictControl studyId={studyId} target={{ slug: r.slug }} given={r.identity} validateLabel={VALIDATE_REFERENCE} allowed={allowed} testid={`verdict-${r.slug}`} />
       </section>
 
+      {r.names_test_article && (
+        <section aria-label={CHEMICAL_TITLE} data-testid={`chemical-${r.slug}`}>
+          <Typography.Title level={5} style={{ marginTop: 0 }}>
+            {CHEMICAL_TITLE}
+          </Typography.Title>
+          {r.chemical ? (
+            <>
+              <Alert type="warning" showIcon title={CHEMICAL_FLAG} description={r.names_test_article.say} style={{ marginBottom: 8 }} />
+              <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+                {view.chemical_say}
+              </Typography.Paragraph>
+              <VerdictControl
+                studyId={studyId}
+                target={{ slug: r.slug, question: 'chemical' }}
+                given={r.chemical}
+                validateLabel={VALIDATE_CHEMICAL}
+                rejectLabel={REJECT_CHEMICAL}
+                reasonAlways
+                allowed={allowed}
+                testid={`verdict-${r.slug}-chemical`}
+              />
+            </>
+          ) : (
+            <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+              {r.names_test_article.say}
+            </Typography.Paragraph>
+          )}
+        </section>
+      )}
+
       <section aria-label={SENTENCES_TITLE}>
         <Typography.Title level={5} style={{ marginTop: 0 }}>
           {SENTENCES_TITLE} ({r.sentences.length})
@@ -205,6 +293,7 @@ function Reference({ studyId, r, view }: { studyId: string; r: ReferenceToValida
             {STATEMENTS_NONE}
           </Typography.Paragraph>
         )}
+        <AskReading studyId={studyId} r={r} allowed={allowed} />
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           {r.sentences.map((s, i) => (
             <div key={s.id} data-testid={`sentence-${s.id}`}>
@@ -212,6 +301,15 @@ function Reference({ studyId, r, view }: { studyId: string; r: ReferenceToValida
                 <Typography.Text type="secondary">{i + 1}. </Typography.Text>
                 {s.text}
               </Typography.Paragraph>
+              {s.reading && (
+                <div style={{ marginBottom: 6, paddingInlineStart: 12, borderInlineStart: '3px solid #d3adf7' }} data-testid={`reading-${s.id}`}>
+                  <Typography.Text type="secondary">{READING_LABEL}: </Typography.Text>
+                  <Tag color={READING_ABOUT[s.reading.about]?.color} style={{ margin: 0 }}>
+                    {READING_ABOUT[s.reading.about]?.label ?? s.reading.about}
+                  </Tag>
+                  {s.reading.why && <div>{s.reading.why}</div>}
+                </div>
+              )}
               <VerdictControl
                 studyId={studyId}
                 target={{ slug: r.slug, sentence: s.id }}

@@ -40,7 +40,7 @@ def test_the_words_address_nobody(tmp_path):
 
 
 def test_every_record_named_here_is_one_the_core_writes():
-    from narrative import placed_citations, sources
+    from narrative import citation_reading, placed_citations, sources
     from pipeline import (bmd_analyses, classification_guess, classifications, kb_currency,
                           pdf_compare, pdf_data, report_details)
     from rendering import citations_validate, reference_verdicts
@@ -48,6 +48,7 @@ def test_every_record_named_here_is_one_the_core_writes():
     from workflow import people
 
     written = {placed_citations.FILE, sources.SESSION_FILE, bmd_analyses.FILE,
+               citation_reading.FILE,
                classification_guess.FILE_NAME, classifications.FILE_NAME,
                kb_currency.RECORD_FILE, pdf_compare.RECORD_FILE, pdf_data.DATA_FILE,
                report_details.FILE, citations_validate.RECORD_FILE, reference_verdicts.FILE,

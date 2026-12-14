@@ -71,7 +71,8 @@ gets a store of its own.
 | `references.json` | the papers the genomic interpretation cites, as gathered at Process | step 9 |
 | `sources.json`, `citations_placed.json` | sources and citations a person added by hand | Written sections |
 | `citations_check.json` | the record of the last citation check | step 12 |
-| `reference_verdicts.json` | a person's verdict on each reference and each citing sentence | step 13 |
+| `reference_verdicts.json` | a person's verdict on each reference and each citing sentence, and on the use for this chemical of a source that does not name it | step 13 |
+| `reference_readings.json` | a model's reading of citing sentences against their source: a suggestion shown to the person validating, no verdict | step 13, when a person asks |
 | `narrative_runs/` | each run of a language model for a section: what it was given and what it wrote | steps 9, 10 |
 | `session.duckdb`, `session_parquet/` | the study as database tables, for read-only questions in SQL | step 9 |
 

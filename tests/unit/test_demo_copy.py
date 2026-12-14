@@ -144,4 +144,5 @@ def test_a_background_run_is_recorded_with_the_exact_prompt():
     assert record == {"section": "background", "dtxsid": "DTXSID0000777",
                       "prompt": {"system": "s", "user": "u"}, "model_used": "m",
                       "paragraphs": ["p"], "references": ["r"], "sources": [],
+                      "chemical_names": [],
                       "citation_report": {"issues": []}, "section_version": 3}
