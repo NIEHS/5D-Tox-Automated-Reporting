@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HOW_TOPICS } from './how'
-import { TOUR_STOPS, stopsFor } from './stops'
+import { TOURS, TOUR_STOPS, stopsFor } from './stops'
 
 /** The stops as a list: where each goes, and which explanation each points at. */
 
@@ -40,6 +40,23 @@ describe("the tour's stops", () => {
     expect(ids.indexOf('ref-start')).toBe(ids.indexOf('citation-check') + 1)
     expect(ids.indexOf('setup')).toBe(ids.indexOf('ref-repair') + 1)
     for (const stop of side) expect(stop.topics[0]).toBe('validating-a-reference')
+  })
+
+  it('offers short tours whose stops are stops of the whole workflow, in its order, with no digression', () => {
+    const ids = TOUR_STOPS.map((s) => s.id)
+    expect(TOURS.map((c) => c.id)).toEqual(['workflow', 'statistics', 'references'])
+    for (const choice of TOURS.filter((c) => c.stops)) {
+      const stops = stopsFor('X', choice.id)
+      expect(stops.map((s) => s.id), choice.id).toEqual(choice.stops)
+      expect(stops.length).toBeLessThanOrEqual(12)
+      const places = stops.map((s) => ids.indexOf(s.id))
+      expect(places.every((p) => p >= 0)).toBe(true)
+      expect([...places].sort((a, b) => a - b)).toEqual(places)
+      expect(stops.every((s) => !s.digression)).toBe(true)
+      // a short tour is of a study's pages
+      expect(stopsFor(null, choice.id)).toEqual([])
+    }
+    expect(stopsFor('X', 'statistics').map((s) => s.id)).toEqual(['method', 'follow-table', 'calculation', 'statistics-check'])
   })
 
   it('leaves out the stops that need a study when none is chosen', () => {

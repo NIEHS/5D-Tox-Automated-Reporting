@@ -400,6 +400,44 @@ export const HOW_TOPICS: readonly HowTopic[] = [
     seeAlso: ['the-analysis-method', 'what-a-change-affects', 'how-text-is-written'],
   },
   {
+    slug: 'a-statistic-written-out',
+    title: 'How a statistic is written out, and how the tables are checked',
+    summary:
+      'For any row of a results table the calculation behind its marks can be read step by step, with the formulas and the values of the experiment; and every table can be checked against what the software computes now.',
+    sections: [
+      {
+        heading: 'The calculation of one row',
+        paragraphs: [
+          'On the Combined data page, under “Follow a table back”, each row of a results table has “Show the calculation”. It gives the values of each dose group as they entered the tests, then the trend test, the choice of the pairwise test, and that test: each step as its formula, the formula with the experiment’s values, and the result.',
+          'The numbers are recorded by the functions that compute the statistics, while they compute. There is no second copy of the calculation made for showing: what is read is what ran.',
+        ],
+      },
+      {
+        heading: 'Printed against computed',
+        paragraphs: [
+          'Beside the calculation, each cell of the row as the table prints it is held against what is computed now: the mark exactly, and the mean to the precision the cell prints. A cell that differs is marked.',
+        ],
+      },
+      {
+        heading: 'The check of every table',
+        paragraphs: [
+          '“Check the statistics against the tables” does the same for every row of every results table of the study, and lists each cell that differs. It is the check to run after the software is updated: it says whether a finished study’s tables would still come out the same.',
+          'A difference has one of three causes: the data changed after the tables were written, the method changed, or the software computes differently than it did. The first two also show as out of date elsewhere; the third shows only here.',
+        ],
+      },
+      {
+        heading: 'What is not written out',
+        points: [
+          'the benchmark doses: they are computed by BMDExpress, and documented with it;',
+          'the table of internal concentrations, which computes its statistics from each sample and its limit of detection;',
+          'a table that counts what the files record, such as the clinical observations: it has no test.',
+        ],
+      },
+    ],
+    apiGroup: 'Combined data: one dataset from all the files',
+    seeAlso: ['the-analysis-method', 'the-analysis'],
+  },
+  {
     slug: 'what-a-change-affects',
     title: 'How the application tracks what a change affects',
     summary: 'Every piece of the report knows what it was built from. When that changes, the piece is marked out of date, and the software says in advance what a change would redo or undo.',

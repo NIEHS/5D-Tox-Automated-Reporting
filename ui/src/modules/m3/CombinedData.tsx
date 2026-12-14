@@ -143,7 +143,7 @@ function CombinedDataOf({ id }: { id: string }) {
             </Card>
             <TeamBenchmarkDoses records={d.team_analyses ?? []} />
             <LeftOut values={d.left_out} />
-            <Card size="small" title="Follow a table back">
+            <Card size="small" title="Follow a table back" data-tour="follow-table">
               <FollowTable studyId={id} />
             </Card>
             <Card size="small" title="Animal accounting">

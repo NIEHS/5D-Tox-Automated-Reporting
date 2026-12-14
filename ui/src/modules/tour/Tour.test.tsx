@@ -67,6 +67,20 @@ describe('the tour', () => {
   }, 20000)
 })
 
+describe('a short tour', () => {
+  it('walks only its own stops: the statistics', async () => {
+    const { user, router, ask } = await begin('/studies/DTXSID6020430_rat')
+    await user.click(within(ask).getByTestId('tour-choice-statistics'))
+    await user.click(within(ask).getByRole('button', { name: 'Start the tour' }))
+    expect(await screen.findByTestId('tour-stop-method')).toBeInTheDocument()
+    expect(screen.getByTestId('tour-count')).toHaveTextContent('Stop 1 of 4')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByTestId('tour-stop-follow-table', undefined, { timeout: 8000 })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/studies/DTXSID6020430_rat/dataset')
+    expect(screen.queryByTestId('tour-digression')).toBeNull()
+  }, 30000)
+})
+
 describe('how it works', () => {
   it('lists the explanations in workflow order and shows one whole', async () => {
     const { user } = renderApp('/how')

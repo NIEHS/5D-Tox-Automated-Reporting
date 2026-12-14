@@ -1,9 +1,9 @@
-import { Modal, Select, Space, Tour, Typography } from 'antd'
+import { Modal, Radio, Select, Space, Tour, Typography } from 'antd'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { StudyRow } from '../../api/types'
 import { useStudies } from '../m1/queries'
-import { stopsFor } from './stops'
+import { TOURS, stopsFor } from './stops'
 import { TourContext, WAIT_FOR_CONTROL, studyOfPath } from './tourContext'
 import { StopBody } from './StopBody'
 import { sideOf } from './digression'
@@ -53,6 +53,8 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const [openStudy, setOpenStudy] = useState<string | null>(null)
   const [index, setIndex] = useState(0)
+  // which tour: the whole workflow, or a short path
+  const [tourId, setTourId] = useState('workflow')
   // the control found for the stop at `index`: null while the page is still being read
   const [found, setFound] = useState<{ index: number; el: HTMLElement | null; missing: boolean } | null>(null)
   // the studies are asked for only once the tour is opened
@@ -67,7 +69,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const studyId = picked === undefined ? proposed : picked
   // the report the study belongs to: the pages of the report are the report's
   const reportId = rows.find((r) => r.id === studyId)?.relations?.parent ?? null
-  const stops = useMemo(() => stopsFor(studyId), [studyId])
+  const stops = useMemo(() => stopsFor(studyId, tourId), [studyId, tourId])
   const stop = stops[index]
 
   // a hands-on stop marks its control itself, since nothing is dimmed around it
@@ -127,7 +129,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
         open={asking}
         title="A tour of the workflow"
         okText="Start the tour"
-        okButtonProps={{ disabled: studies.isPending }}
+        okButtonProps={{ disabled: studies.isPending || stops.length === 0 }}
         onOk={start}
         onCancel={() => setAsking(false)}
         destroyOnHidden
@@ -137,6 +139,24 @@ export function TourProvider({ children }: { children: ReactNode }) {
             The tour goes through the pages of one study in workflow order and explains one control at each stop. It only looks: nothing in the
             study is changed.
           </Typography.Paragraph>
+          <Typography.Text strong>Which tour</Typography.Text>
+          <Radio.Group
+            aria-label="Which tour"
+            value={tourId}
+            onChange={(e) => setTourId(String(e.target.value))}
+            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+            options={TOURS.map((c) => ({
+              value: c.id,
+              label: (
+                <span data-testid={`tour-choice-${c.id}`}>
+                  {c.title}{' '}
+                  <Typography.Text type="secondary">
+                    ({stopsFor(studyId ?? 'a study', c.id).length} stops) {c.about}
+                  </Typography.Text>
+                </span>
+              ),
+            }))}
+          />
           <Typography.Text strong>The study to walk through</Typography.Text>
           <Select
             aria-label="The study to walk through"
@@ -154,7 +174,9 @@ export function TourProvider({ children }: { children: ReactNode }) {
           <Typography.Text type="secondary">
             {studyId
               ? 'A study that has been analyzed shows the most: controls of later steps are absent until the earlier steps are done, and the tour says so where that is the case.'
-              : 'Without a study the tour covers the first pages only: the steps, and creating a study.'}
+              : tourId === 'workflow'
+                ? 'Without a study the tour covers the first pages only: the steps, and creating a study.'
+                : 'This tour is of a study’s pages: a study is chosen first.'}
           </Typography.Text>
         </Space>
       </Modal>

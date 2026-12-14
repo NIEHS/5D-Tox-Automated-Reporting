@@ -53,6 +53,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     text: [
       'This tour goes through the steps of making a report in the order they are done: from a study’s files to the finished document. At each stop one control is highlighted and explained.',
       'Each stop links to a longer explanation of how the software accomplishes that step: what it reads, what it checks, what it writes, and what it refuses. Each explanation opens in a window over the page, so the tour stays where it is.',
+      'There are shorter tours too, on the statistics and on the references: they are chosen where the tour is started.',
       'The tour only looks. It presses nothing and changes nothing in the study.',
     ],
     route: () => '/',
@@ -269,6 +270,52 @@ export const TOUR_STOPS: readonly TourStop[] = [
     menu: 'process',
     whenMissing: 'When Process cannot run, the page says why and names the page that clears the reason.',
     topics: ['the-analysis', 'the-analysis-method'],
+  },
+  {
+    id: 'follow-table',
+    title: 'Following a table back',
+    text: [
+      'Once the analysis has run, each results table of the report can be chosen here and followed back, row by row: the endpoint in the dataset, the experiment, the file the data was taken from, and the workbook that file was converted from.',
+      'A table is chosen with the buttons; the page stays usable while this stop is shown.',
+    ],
+    route: study('dataset'),
+    needsStudy: true,
+    targets: [tour('follow-table')],
+    handsOn: true,
+    menu: 'dataset',
+    whenMissing: 'The tables are followed back once the files are combined and the analysis has run.',
+    topics: ['a-statistic-written-out', 'combining-the-files'],
+  },
+  {
+    id: 'calculation',
+    title: 'The calculation behind a row',
+    text: [
+      'Each row of a chosen table has “Show the calculation”. It opens the statistic of that row written out: the values of each dose group, the trend test, which pairwise test it selects, and that test, step by step. Each step gives its formula, the formula with this experiment’s values, and the result.',
+      'The numbers are recorded by the functions that compute the statistics, as they compute. The top of the window holds each printed cell against what is computed now.',
+      'This is the place for a statistician to read exactly what was done to an endpoint.',
+    ],
+    route: study('dataset'),
+    needsStudy: true,
+    targets: ['[data-testid^="calc-open-"]', tour('follow-table')],
+    handsOn: true,
+    menu: 'dataset',
+    whenMissing: 'The button is on each row once a table is chosen under “Follow a table back”.',
+    topics: ['a-statistic-written-out', 'the-analysis-method'],
+  },
+  {
+    id: 'statistics-check',
+    title: 'Checking the statistics against the tables',
+    text: [
+      'This computes the statistic of every row of every results table again, with the software as it is now, and holds each cell against the table as printed: the mark exactly, the mean to the printed precision.',
+      'It is the check to run after the software is updated. It says how many cells were checked and lists each one that differs. It changes nothing.',
+    ],
+    route: study('dataset'),
+    needsStudy: true,
+    targets: [t('statistics-check')],
+    handsOn: true,
+    menu: 'dataset',
+    whenMissing: 'The check is offered once the analysis has written the results tables.',
+    topics: ['a-statistic-written-out'],
   },
   {
     id: 'impact',
@@ -541,7 +588,50 @@ export const TOUR_STOPS: readonly TourStop[] = [
   },
 ]
 
-/** The stops of a tour: all of them with a study, the app's own without. */
-export function stopsFor(studyId: string | null): TourStop[] {
-  return TOUR_STOPS.filter((s) => studyId || !s.needsStudy)
+/**
+ * The tours on offer. The first is the whole workflow; the others are short
+ * paths through what worries a study team most, for a person who will not
+ * take every stop: `stops` names theirs, in order.
+ */
+export interface TourChoice {
+  id: string
+  title: string
+  about: string
+  /** the ids of its stops; undefined: every stop */
+  stops?: string[]
+}
+
+export const TOURS: readonly TourChoice[] = [
+  {
+    id: 'workflow',
+    title: 'The whole workflow, in order',
+    about: 'Every step from a study’s files to its report.',
+  },
+  {
+    id: 'statistics',
+    title: 'The statistics: how a number is computed, and how that is checked',
+    about: 'The method a person chooses, the calculation behind a row of a table written out, and the check of every table against what the software computes now.',
+    stops: ['method', 'follow-table', 'calculation', 'statistics-check'],
+  },
+  {
+    id: 'references',
+    title: 'The references: where they come from, and how they are validated',
+    about: 'The sources of a section, the citation check, and validating each reference and each sentence that cites it.',
+    stops: ['highlight', 'sources', 'citation-check', 'ref-start', 'ref-list', 'ref-identity', 'ref-use', 'ref-support', 'ref-verdicts', 'ref-models', 'ref-repair'],
+  },
+]
+
+/**
+ * The stops of a tour: all of them with a study, the app's own without. A
+ * short tour has its own stops only, each on its main path (what is a
+ * digression of the whole workflow is the subject of a short tour).
+ */
+export function stopsFor(studyId: string | null, tourId = 'workflow'): TourStop[] {
+  const all = TOUR_STOPS.filter((s) => studyId || !s.needsStudy)
+  const ids = TOURS.find((c) => c.id === tourId)?.stops
+  if (!ids) return all
+  return ids.flatMap((id) => {
+    const stop = all.find((s) => s.id === id)
+    return stop ? [{ ...stop, digression: undefined }] : []
+  })
 }
