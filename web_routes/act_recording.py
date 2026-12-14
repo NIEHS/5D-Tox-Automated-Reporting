@@ -31,7 +31,7 @@ _STEP_OF_PATH: tuple[tuple[str, str], ...] = (
     (r"^pins/method\b", "method"),
     (r"^(files|check)\b", "files"),
     (r"^integrate\b", "dataset"),
-    (r"^process\b", "process"),
+    (r"^(process|run-through)\b", "process"),
     (r"^citations/check\b", "citations"),
     (r"^(writing|sources|citations/placed)\b", "writing"),
     (r"^report-details\b", "setup"),

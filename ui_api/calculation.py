@@ -34,9 +34,8 @@ def _inputs(dtxsid: str):
     """(the endpoints as the statistics take them, the apical dataset, the
     study's statistics method), kept while the dataset and the method are the
     same."""
-    from bmdx_pipe.apical_report import collect_endpoints
     from pipeline.method_profile import session_method
-    from pipeline.processing_helpers import _drop_internal_dose, _filter_gene_expression
+    from tables.worked_study import study_inputs
 
     session = data_session(dtxsid)
     path = session / "integrated.json"
@@ -53,11 +52,7 @@ def _inputs(dtxsid: str):
     if not isinstance(integrated, dict):
         raise StudyRefusal("not_integrated", f"{dtxsid} has no combined dataset", 400,
                            {"id": dtxsid})
-    # the dataset as Process gives it to the statistics
-    apical = _drop_internal_dose(_filter_gene_expression(integrated))
-    stats = method.stats_method()
-    endpoints = collect_endpoints(apical, None, stats, method.get("apical.derived_endpoints"))
-    made = (endpoints, apical, stats)
+    made = study_inputs(dtxsid, integrated)
     with _LOCK:
         if len(_MEMO) >= 8:
             _MEMO.clear()
@@ -66,24 +61,11 @@ def _inputs(dtxsid: str):
 
 
 def _concentrations(dtxsid: str) -> dict | None:
-    """The study's concentration samples as the table takes them, per sex:
-    ``{sex: {"endpoints", "rules"}}``; None when the study has none in the
-    study-day layout.  Read where Process reads them: the sidecars of the
-    converted concentration tables, under the study's method."""
-    from pipeline.method_profile import session_method
-    from tables.blood_tissue_concentration_table import (
-        Rules, concentration_endpoints, is_day_layout,
-    )
-    from tables.table_builder_common import find_sidecar_paths, load_sidecar
+    """The study's concentration samples as the table takes them
+    (tables.worked_study.study_concentrations)."""
+    from tables.worked_study import study_concentrations
 
-    paths = find_sidecar_paths(str(data_session(dtxsid)), platform="Tissue Concentration")
-    sidecars = {sex: load_sidecar(path) for sex, path in (paths or {}).items()}
-    sidecars = {sex: sc for sex, sc in sidecars.items() if sc}
-    if not sidecars or not is_day_layout(sidecars.values()):
-        return None
-    rules = Rules.from_method(session_method(dtxsid))
-    return {sex: {"endpoints": concentration_endpoints(sc, rules), "rules": rules}
-            for sex, sc in sidecars.items()}
+    return study_concentrations(data_session(dtxsid), dtxsid)
 
 
 def _table(dtxsid: str, key: str) -> dict:
@@ -116,30 +98,7 @@ def row_calculation(dtxsid: str, key: str, sex: str, label: str,
 
 def statistics_check(dtxsid: str) -> dict:
     """Every row of every results table, computed now, against the tables as
-    printed."""
-    from tables.worked_statistic import check_tables
+    printed (tables.worked_study.check_study)."""
+    from tables.worked_study import check_study
 
-    session = data_session(dtxsid)
-    tables = {}
-    for path in sorted(session.glob(f"{RESULT_PREFIX}*.json")):
-        data = _read(path)
-        if isinstance(data, dict) and isinstance(data.get("tables_json"), dict):
-            tables[path.stem] = data
-    endpoints, apical, stats = _inputs(dtxsid)
-    concentrations = (_concentrations(dtxsid)
-                      if any(t.get("platform") == "Tissue Concentration" for t in tables.values())
-                      else None)
-    result = check_tables(endpoints, apical, stats, tables, concentrations)
-    n = len(result["differing"])
-    if not tables:
-        say = "The study has no results tables yet: they are written when the analysis is run."
-    elif result["agrees"]:
-        say = (f"The statistics computed now are the ones the tables print: "
-               f"{result['cells_checked']} cells of {result['rows_checked']} rows, every mark "
-               f"and every mean.")
-    else:
-        say = (f"{n} cell{'s' if n != 1 else ''} of the tables as printed "
-               f"{'differ' if n != 1 else 'differs'} from what the software computes now. "
-               f"Either the data or the method changed after the tables were written, or the "
-               f"software computes differently than it did: each cell is listed.")
-    return {"id": dtxsid, "tables": len(tables), "say": say, **result}
+    return {"id": dtxsid, **check_study(data_session(dtxsid), dtxsid, _inputs(dtxsid))}

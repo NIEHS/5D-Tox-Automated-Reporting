@@ -509,6 +509,40 @@ groups:
           - workflow.steps.materialize_result_sections
           - workflow.steps.materialize_summary
         notebook: 12. Process
+      - op: GET /api/v2/studies/{dtxsid}/run-through
+        title: Which of the study's steps a run would take now (new interface)
+        does: >
+          For the study as it stands: each step from the file check to
+          Process as done, to be run, or known now to stop a run (problems
+          the check found, a method no person chose), with the page that
+          clears it, and how many files are not confirmed. Derived on every
+          read; nothing is stored.
+        reads: >
+          the study's phase, the files and what each was said to be, the
+          pinned method, whether the study was processed and under what.
+        code:
+          - ui_api.run_through.plan
+      - op: POST /api/v2/studies/{dtxsid}/run-through
+        title: Take the study's steps one after another, until a safeguard refuses (new interface)
+        does: >
+          Runs each next step in turn by the same guarded steps the pages
+          use: the file check, combining the files and accounting for
+          every animal, then the analysis with the results sections and the
+          Summary. It does not confirm what each file was read as (a
+          person's word; combining does not wait for it). It decides
+          nothing: the first refusal ends the run, as that refusal; what
+          ran before it stays done, and a step already done is not done
+          again. The answer is a stream of lines, as for the analysis.
+        reads: >
+          what each of those steps reads.
+        writes: >
+          what each of those steps writes.
+        code:
+          - ui_api.run_through.start_run_through
+          - workflow.steps.validate_step
+          - workflow.steps.integrate_step
+          - workflow.steps.process_step
+        notebook: 12. Process
       - op: GET /api/v2/studies/{dtxsid}/impact
         title: What each kind of change would redo or undo, before it is made (new interface)
         does: >

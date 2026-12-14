@@ -182,7 +182,7 @@ These are the maintainer's standing decisions. Each has caught a real mistake.
 | | What it holds |
 |---|---|
 | `CONTEXT.md` | the purpose, the glossary (use its words), the invariants, a line for each decision |
-| `docs/adr/` | one decision per file, 0001 to 0046: what was decided, why, what was given up |
+| `docs/adr/` | one decision per file, 0001 to 0047: what was decided, why, what was given up |
 | `docs/ui-redesign/` | the interface's design record: `HANDOFF.md` (why), `MODULES.md` (the pages), `BOARD.md` (state) |
 | `docs/headless-report-generation.md` | the command-line manual |
 | `docs/writing-rules-inventory.md` | what decides the report's wording, rule by rule |

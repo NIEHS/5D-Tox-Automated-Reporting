@@ -307,12 +307,15 @@ def reading(report: str, page: Path | None = None) -> dict:
             continue
         check = None
         try:
-            from ui_api.calculation import statistics_check
-            answer = statistics_check(sid)
-            check = {k: answer.get(k) for k in ("state", "say", "cells", "rows", "differing")
-                     if k in answer}
+            from pipeline.integrated_io import load_integrated
+            from tables.worked_study import check_study, study_inputs
+            answer = check_study(session, sid, study_inputs(sid, load_integrated(sid)))
+            check = {"agrees": answer["agrees"], "say": answer["say"],
+                     "cells": answer["cells_checked"], "rows": answer["rows_checked"],
+                     "differing": len(answer["differing"])}
         except Exception as exc:  # noqa: BLE001 — said, not hidden
-            check = {"state": "not_made", "say": f"{type(exc).__name__}: {exc}"[:300]}
+            check = {"agrees": None, "say": f"The check could not be made "
+                                            f"({type(exc).__name__}: {exc})"[:300]}
         method = _read(session / "method_profile.json") or {}
         studies[sid] = {"processed": True,
                         "method": {k: method.get(k) for k in ("name", "hash", "mode")},

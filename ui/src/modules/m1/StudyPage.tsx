@@ -18,6 +18,7 @@ import { STUDIES_KEY, useStudyDetail } from './queries'
 import { BookshelfLink, NextLink } from './StudiesList'
 import { KIND_COLORS, appPath, dayOf, formatSourceSay, formatUnreadSay, identitySourceSay, kindLabel } from './words'
 import { NewTab } from '../../kit/NewTab'
+import { RunThrough } from './RunThrough'
 
 /**
  * S3 Study page (M1 spec §3): the study's landing page. What it is, where it
@@ -412,6 +413,7 @@ export function StudyPage() {
         </Card>
         <RelatedCard d={d} />
       </div>
+      {(d.kind === 'study' || d.kind === 'member') && <RunThrough studyId={id} />}
       {state && <StudyWorkflowPanels state={state} />}
       <DeleteCard d={d} />
     </Space>

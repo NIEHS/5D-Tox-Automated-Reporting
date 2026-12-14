@@ -114,6 +114,12 @@ STUDY_REFUSALS: dict[str, Refusal] = {
         "No sentence the report prints cites this source in those words. The text may "
         "have changed: open the page again."), None),
     # The check that the sections agree with each other (ui_api.coherence).
+    "run_through_nothing_to_run": Refusal(409, (
+        "No step can be run now. {why}"), None),
+    "run_through_files_have_problems": Refusal(409, (
+        "The run stopped after the check: the check found problems to fix in the files. "
+        "Nothing after the check was run. The problems are listed on the Study files "
+        "page; once they are fixed, the steps can be run again."), "files"),
     "coherence_is_the_reports": Refusal(409, (
         "This is a study of the report {parent}. The sections are checked against each "
         "other for the report as a whole, on the report's page."), "study"),

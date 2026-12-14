@@ -70,6 +70,7 @@ So to change a page: its screen is `ui/src/modules/<id>/`, what it is told is
 | `ui_api.read_model` | **A study's state in one read**: `study_state(id)` gathers the phase, the legal acts, the next step, the pins, every section with its readiness and approval, what publishing waits for, and any damaged record. Served at `GET /api/v2/studies/{id}/state`. Most pages start from this. It reads through a store that cannot write, so reading a study can never change it. |
 | `ui_api.sessions` | Finding the folder a page is asked about, or refusing: `existing_session`, `data_session` (a study with data of its own). |
 | `ui_api.refusals` | The safeguards' refusals in the interface's terms: each refusal's `fix` (a place in the workflow) becomes the id of the page that clears it. |
+| `ui_api.run_through` | "Run the steps through" on a study's page: the file check, combining and Process taken one after another by the guarded steps the pages use. It decides nothing and stops at the first refusal (ADR-0047) |
 | `ui_api.long_acts` | An act that takes minutes (Process, writing the Background), run to its end and reported step by step as it goes, so the page can show progress. `ui_api.runs` records which study such an act is running on. |
 | `ui_api.report_readiness` | The one rule for whether a report is a draft, used by every page that shows or hands out the report. |
 | `ui_api.record_problems` | Records found damaged and read from the version before their last save, in words for the top of the study. |

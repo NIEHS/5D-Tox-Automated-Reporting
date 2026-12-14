@@ -8,6 +8,8 @@ web_routes/v2_data_routes.py — the new interface's "Combined data" and
   GET  /api/v2/studies/{id}/tables/{key}/sources  one table followed back to its files
   GET  /api/v2/studies/{id}/comparisons           computed tables against the laboratory's summaries
   POST /api/v2/studies/{id}/process               run the analysis, write its sections
+  GET  /api/v2/studies/{id}/run-through           which steps a run would take now
+  POST /api/v2/studies/{id}/run-through           the steps one after another, until refused
 
 Thin drivers over ui_api.dataset and ui_api.process_run.  The reads change
 nothing.  The two acts answer as a stream of events, one JSON object per line
@@ -86,6 +88,22 @@ def api_v2_comparisons(dtxsid: str):
     of it among the study's files (ui_api.dataset.comparisons)."""
     from ui_api.dataset import comparisons
     return JSONResponse(comparisons(dtxsid))
+
+
+@router.get("/studies/{dtxsid}/run-through")
+def api_v2_run_through_plan(dtxsid: str):
+    """Which of the study's steps a run would take now, and what is known to
+    stop it (ui_api.run_through.plan)."""
+    from ui_api.run_through import plan
+    return JSONResponse(plan(dtxsid))
+
+
+@router.post("/studies/{dtxsid}/run-through")
+def api_v2_run_through(dtxsid: str):
+    """Take the study's steps one after another until a safeguard refuses
+    (ui_api.run_through.start_run_through); a stream of events."""
+    from ui_api.run_through import start_run_through
+    return StreamingResponse(start_run_through(dtxsid), media_type=NDJSON)
 
 
 @router.post("/studies/{dtxsid}/process")
