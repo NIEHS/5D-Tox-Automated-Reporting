@@ -1,20 +1,22 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AutoComplete, Button, Modal, Select, Space, Typography } from 'antd'
+import { Button, Input, Modal, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { ApiError } from '../../api/errors'
 import { addPerson, type Person } from '../../api/people'
-import { whoIAm } from '../../api/whoIAm'
+import { askLater, whoIAm } from '../../api/whoIAm'
 import { Refusal } from '../../kit/Refusal'
 import { PEOPLE_KEY, usePeople } from './queries'
-import { ASK_ADD, ASK_LEDE, ASK_NAME, ASK_NOT_NOW, ASK_ON_LIST, ASK_TITLE, ASK_USE, NOBODY, PEOPLE_LINK, WORKING_AS } from './words'
+import { ASK_ADD, ASK_FIRST, ASK_LEDE, ASK_NAME, ASK_NEW, ASK_NOT_NOW, ASK_PICK, ASK_PICK_HINT, ASK_TITLE, ASK_USE, NOBODY, PEOPLE_LINK, WORKING_AS } from './words'
 
 /**
  * The header's "Working as": the person this browser acts as. Picking a name re-reads everything,
  * since every answer may say who is acting.
  *
- * On first use (no name picked in this browser) the person is asked who they
- * are: their name is chosen from the list, or typed and added to it.
+ * While no name is picked in this browser the person is asked who they are:
+ * their name is chosen from the list, or typed and added to it. "Not now"
+ * holds for the rest of the day, in every tab, so the question does not come
+ * back with every page.
  */
 
 function same(a: string, b: string): boolean {
@@ -23,8 +25,12 @@ function same(a: string, b: string): boolean {
 
 function Ask({ people, onPicked, onLater }: { people: Person[]; onPicked: (id: string) => void; onLater: () => void }) {
   const client = useQueryClient()
+  // a name picked from the list, or a name typed because it is not there
+  const [chosen, setChosen] = useState<string | null>(null)
   const [name, setName] = useState('')
-  const known = people.find((p) => same(p.name, name))
+  const typed = name.trim()
+  // a typed name that is on the list after all is that person, never a second entry
+  const known = typed ? people.find((p) => same(p.name, name)) : undefined
   const add = useMutation<{ person: Person }, ApiError, string>({
     mutationFn: (n) => addPerson(n),
     onSuccess: async (made) => {
@@ -32,9 +38,9 @@ function Ask({ people, onPicked, onLater }: { people: Person[]; onPicked: (id: s
       onPicked(made.person.id)
     },
   })
-  const typed = name.trim()
+  const who = known?.id ?? (typed ? null : chosen)
   const go = () => {
-    if (known) onPicked(known.id)
+    if (who) onPicked(who)
     else if (typed) add.mutate(typed)
   }
   return (
@@ -48,28 +54,47 @@ function Ask({ people, onPicked, onLater }: { people: Person[]; onPicked: (id: s
           <Button onClick={onLater} data-testid="ask-later">
             {ASK_NOT_NOW}
           </Button>
-          <Button type="primary" disabled={!typed} loading={add.isPending} onClick={go} data-testid="ask-go">
-            {known || !typed ? ASK_USE : ASK_ADD}
+          <Button type="primary" disabled={!who && !typed} loading={add.isPending} onClick={go} data-testid="ask-go">
+            {who || !typed ? ASK_USE : ASK_ADD}
           </Button>
         </Space>
       }
     >
       <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid="ask-who">
         <Typography.Paragraph style={{ margin: 0 }}>{ASK_LEDE}</Typography.Paragraph>
-        <AutoComplete
+        {people.length > 0 && (
+          <>
+            <Typography.Text strong>{ASK_PICK}</Typography.Text>
+            <Select<string>
+              aria-label={ASK_PICK}
+              placeholder={ASK_PICK_HINT}
+              style={{ width: '100%' }}
+              showSearch={{ optionFilterProp: 'label' }}
+              allowClear
+              value={known?.id ?? chosen}
+              onChange={(id) => {
+                setChosen(id ?? null)
+                setName('')
+              }}
+              options={people.map((p) => ({ value: p.id, label: p.name }))}
+              data-testid="ask-pick"
+            />
+          </>
+        )}
+        <Typography.Text strong>{people.length > 0 ? ASK_NEW : ASK_FIRST}</Typography.Text>
+        <Input
           aria-label={ASK_NAME}
           placeholder={ASK_NAME}
-          style={{ width: '100%' }}
           value={name}
-          onChange={setName}
-          // the names already on the list are offered as the person types, so that a name is not added twice
-          options={people.map((p) => ({ value: p.name }))}
-          showSearch={{ filterOption: (typedSoFar, option) => String(option?.value ?? '').toLowerCase().includes(typedSoFar.trim().toLowerCase()) }}
+          onChange={(e) => setName(e.target.value)}
+          onPressEnter={go}
           data-testid="ask-name"
         />
         {typed && (
           <Typography.Text type="secondary" data-testid="ask-says">
-            {known ? ASK_ON_LIST : `“${typed}” is not on the list yet: it is added, and can then be picked by this name from any browser.`}
+            {known
+              ? `${known.name} is already on the list: the name is used as it is, and nothing is added.`
+              : `“${typed}” is not on the list yet: it is added, and can then be picked by this name from any browser.`}
           </Typography.Text>
         )}
         {add.error && <Refusal error={add.error} />}
@@ -82,13 +107,18 @@ export function WhoAmI() {
   const people = usePeople()
   const client = useQueryClient()
   const [picked, setPicked] = useState<string | null>(() => whoIAm.get())
-  const [later, setLater] = useState(false)
+  const [later, setLaterState] = useState(() => askLater.holds())
+  const setLater = (on: boolean) => {
+    askLater.set(on)
+    setLaterState(on)
+  }
   if (!people.data) return null
   const active = people.data.people.filter((p) => p.active !== false)
   // a name that is no longer on the list is nobody
   const value = active.some((p) => p.id === picked) ? picked : null
   const pick = (id: string | null) => {
     whoIAm.set(id)
+    if (id) askLater.set(false)
     setPicked(id)
     void client.invalidateQueries()
   }

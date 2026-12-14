@@ -30,6 +30,8 @@ export interface TourStop {
   digression?: string
   /** true: the page stays usable while the stop is shown: nothing is dimmed, the explanation is docked at the side and the control is outlined */
   handsOn?: boolean
+  /** where a hands-on stop's explanation is docked when the control is at the right of the page (default: the right edge) */
+  dock?: 'left'
   /** why the control may not be on the page */
   whenMissing?: string
   /** "How it works" topics, by slug */
@@ -50,7 +52,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     title: 'A tour of the workflow, in order',
     text: [
       'This tour goes through the steps of making a report in the order they are done: from a study’s files to the finished document. At each stop one control is highlighted and explained.',
-      'Each stop links to a longer explanation of how the software accomplishes that step: what it reads, what it checks, what it writes, and what it refuses. The links open in a new tab, so the tour stays where it is.',
+      'Each stop links to a longer explanation of how the software accomplishes that step: what it reads, what it checks, what it writes, and what it refuses. Each explanation opens in a window over the page, so the tour stays where it is.',
       'The tour only looks. It presses nothing and changes nothing in the study.',
     ],
     route: () => '/',
@@ -316,6 +318,9 @@ export const TOUR_STOPS: readonly TourStop[] = [
     route: study('writing', '?part=methods'),
     needsStudy: true,
     targets: [t('part-sources')],
+    // the list of sources is long once opened: the page is left free to scroll and to use
+    handsOn: true,
+    dock: 'left',
     menu: 'writing',
     whenMissing: 'The sources are on the page of one written part, once the study has been processed.',
     topics: ['citations'],

@@ -22,13 +22,26 @@ function candidates(rows: StudyRow[]): StudyRow[] {
   return rows.filter((r) => r.kind !== 'companion')
 }
 
-/** A hands-on stop: the explanation at the right edge, scrolling in itself, so the page under it can be used. */
+/** A hands-on stop: the explanation at the right edge (or the lower left), scrolling in itself, so the page under it can be used. */
 const DOCKED = `
 .tour-docked.ant-tour { position: fixed !important; inset: 72px 16px auto auto !important; transform: none !important; width: 430px !important; max-width: 430px !important; }
+.tour-docked.tour-docked-left.ant-tour { inset: auto auto 16px 16px !important; }
 .tour-docked .ant-tour-arrow { display: none !important; }
 .tour-docked.ant-tour-mask { pointer-events: none !important; }
 [data-tour-marked] { outline: 3px solid #722ed1; outline-offset: 4px; }
-.tour-docked .ant-tour-description { max-height: calc(100vh - 240px); overflow-y: auto; }
+`
+
+/**
+ * Scrolling during the tour. A long explanation scrolls in itself, whatever
+ * the stop, so it never runs off the window. And the page stays scrollable:
+ * the tour component locks the page's scrolling while a stop is shown, which
+ * leaves a long list on the page (a section's sources) out of reach. At a
+ * stop that dims the page the highlighted control is still kept in view by
+ * the component; a hands-on stop leaves the page entirely free.
+ */
+const SCROLLS = `
+html body { overflow-y: auto !important; width: auto !important; }
+.ant-tour .ant-tour-description { max-height: calc(100vh - 240px); overflow-y: auto; overscroll-behavior: contain; }
 `
 
 export function TourProvider({ children }: { children: ReactNode }) {
@@ -145,9 +158,10 @@ export function TourProvider({ children }: { children: ReactNode }) {
           </Typography.Text>
         </Space>
       </Modal>
+      {running && <style>{SCROLLS}</style>}
       {stop?.handsOn && <style>{DOCKED}</style>}
       <Tour
-        rootClassName={stop?.handsOn ? 'tour-docked' : undefined}
+        rootClassName={stop?.handsOn ? (stop.dock === 'left' ? 'tour-docked tour-docked-left' : 'tour-docked') : undefined}
         open={ready}
         current={index}
         onChange={(next) => {

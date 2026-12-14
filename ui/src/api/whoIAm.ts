@@ -5,6 +5,7 @@
  */
 
 const KEY = 'bmdx-person'
+const LATER = 'bmdx-person-later'
 export const PERSON_HEADER = 'X-Bmdx-Person'
 
 function store(): Storage | null {
@@ -22,5 +23,24 @@ export const whoIAm = {
   set(id: string | null): void {
     if (id) store()?.setItem(KEY, id)
     else store()?.removeItem(KEY)
+  },
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/**
+ * "Not now" to the question of who is working: it holds for the rest of the
+ * day in this browser, in every tab, so that the question is asked once a day
+ * at most and not on every page that is opened.
+ */
+export const askLater = {
+  holds(): boolean {
+    return store()?.getItem(LATER) === today()
+  },
+  set(on: boolean): void {
+    if (on) store()?.setItem(LATER, today())
+    else store()?.removeItem(LATER)
   },
 }

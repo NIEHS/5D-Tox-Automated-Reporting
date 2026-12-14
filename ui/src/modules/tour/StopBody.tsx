@@ -1,9 +1,9 @@
 import { Alert, Button, Space, Tag, Typography } from 'antd'
-import { useHref } from 'react-router'
+import { useState } from 'react'
 import { howTopic } from './how'
 import { type TourStop } from './stops'
 import type { Side } from './digression'
-import { NewTab } from '../../kit/NewTab'
+import { HowWindow } from './HowPages'
 
 export function StopBody({
   stop,
@@ -18,7 +18,8 @@ export function StopBody({
   side?: Side | null
   onSkip?: (to: number) => void
 }) {
-  const base = useHref('/how')
+  // the explanation opened from this stop, in a window over it
+  const [open, setOpen] = useState<string | null>(null)
   return (
     <Space orientation="vertical" size="small" style={{ width: '100%' }} data-testid={`tour-stop-${stop.id}`}>
       {side && (
@@ -60,13 +61,19 @@ export function StopBody({
               const topic = howTopic(slug)
               return topic ? (
                 <li key={slug}>
-                  <NewTab href={`${base}/${slug}`}>
+                  <Button
+                    type="link"
+                    size="small"
+                    style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'start' }}
+                    onClick={() => setOpen(slug)}
+                  >
                     {topic.title}
-                  </NewTab>
+                  </Button>
                 </li>
               ) : null
             })}
           </ul>
+          <HowWindow slug={open} onGo={setOpen} onClose={() => setOpen(null)} />
         </div>
       )}
     </Space>

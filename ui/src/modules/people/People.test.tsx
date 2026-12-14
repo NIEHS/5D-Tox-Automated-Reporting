@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { peopleOn, resetPeopleDb } from '../../api/mocks/people'
-import { whoIAm } from '../../api/whoIAm'
+import { askLater, whoIAm } from '../../api/whoIAm'
 import { renderApp } from '../../test/render'
-import { ASK_NAME, PEOPLE_TITLE, WHO_TITLE, WORKING_AS } from './words'
+import { ASK_NAME, ASK_PICK, PEOPLE_TITLE, WHO_TITLE, WORKING_AS } from './words'
 
 /**
  * People, assignments and who did what (ADR-0044): a person says who they
@@ -17,6 +17,7 @@ const BEN = { id: 'p2', name: 'Ben Okafor' }
 beforeEach(() => {
   resetPeopleDb()
   whoIAm.set(null)
+  askLater.set(false)
 })
 
 describe('people and who does what', () => {
@@ -24,7 +25,7 @@ describe('people and who does what', () => {
     peopleOn({ people: [ANA] })
     const { user } = renderApp('/people')
     const ask = await screen.findByRole('dialog')
-    await user.type(within(ask).getByRole('combobox', { name: ASK_NAME }), 'Cy Tran')
+    await user.type(within(ask).getByRole('textbox', { name: ASK_NAME }), 'Cy Tran')
     expect(within(ask).getByTestId('ask-says')).toHaveTextContent('is not on the list yet')
     expect(within(ask).getByTestId('ask-go')).toHaveTextContent('Add this name and work under it')
     await user.click(within(ask).getByTestId('ask-go'))
@@ -42,15 +43,37 @@ describe('people and who does what', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(await screen.findByTestId('nobody-picked')).toBeInTheDocument()
     expect(whoIAm.get()).toBeNull()
+    // and is not asked again on the next page opened that day
+    expect(askLater.holds()).toBe(true)
   }, 20000)
 
-  it('asks who is working on first use: a name on the list is taken as it is', async () => {
+  it('does not ask again the same day once put off, in any tab', async () => {
+    peopleOn({ people: [ANA] })
+    askLater.set(true)
+    renderApp(`/studies/${ID}/people`)
+    expect(await screen.findByTestId('nobody-picked')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }, 20000)
+
+  it('offers the names on the list to pick from', async () => {
+    peopleOn({ people: [ANA, BEN] })
+    const { user } = renderApp(`/studies/${ID}/people`)
+    const ask = await screen.findByRole('dialog')
+    await user.click(within(ask).getByRole('combobox', { name: ASK_PICK }))
+    await user.click((await screen.findAllByText('Ben Okafor')).at(-1)!)
+    expect(within(ask).getByTestId('ask-go')).toHaveTextContent('Work under this name')
+    await user.click(within(ask).getByTestId('ask-go'))
+    await waitFor(() => expect(whoIAm.get()).toBe('p2'))
+  }, 20000)
+
+  it('asks who is working on first use: a typed name that is on the list is taken as it is, not added again', async () => {
     peopleOn({ people: [ANA, BEN] })
     const { user } = renderApp(`/studies/${ID}/people`)
     const ask = await screen.findByRole('dialog')
     expect(within(ask).getByText('Who is working?')).toBeInTheDocument()
-    await user.type(within(ask).getByRole('combobox', { name: ASK_NAME }), 'ben  okafor')
-    expect(within(ask).getByTestId('ask-says')).toHaveTextContent('This name is on the list.')
+    await user.type(within(ask).getByRole('textbox', { name: ASK_NAME }), 'ben  okafor')
+    expect(within(ask).getByTestId('ask-says')).toHaveTextContent('Ben Okafor is already on the list')
+    expect(within(ask).getByTestId('ask-go')).toHaveTextContent('Work under this name')
     await user.click(within(ask).getByTestId('ask-go'))
     await waitFor(() => expect(whoIAm.get()).toBe('p2'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -112,6 +135,10 @@ describe('people and who does what', () => {
     await user.type(await screen.findByTestId('person-name'), 'Ben Okafor')
     await user.click(screen.getByTestId('person-add'))
     expect(await within(screen.getByTestId('people-list')).findByText('Ben Okafor')).toBeInTheDocument()
+    // a name already there is not sent a second time
+    await user.type(screen.getByTestId('person-name'), 'ana  silva')
+    expect(screen.getByTestId('person-already')).toHaveTextContent('Ana Silva is already on the list below')
+    expect(screen.getByTestId('person-add')).toBeDisabled()
     await user.click(screen.getByTestId('person-toggle-p1'))
     await waitFor(() => expect(screen.getByTestId('person-toggle-p1')).toHaveTextContent('Bring back'))
   }, 20000)

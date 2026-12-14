@@ -23,6 +23,8 @@ export function PeoplePage() {
     onSettled: again,
   })
   const state = read.data
+  const typed = name.trim().replace(/\s+/g, ' ')
+  const already = typed ? state?.people.find((p) => p.name.toLowerCase() === typed.toLowerCase()) : undefined
   const error = add.error ?? active.error
 
   return (
@@ -43,13 +45,20 @@ export function PeoplePage() {
                 placeholder={ADD_NAME}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                onPressEnter={() => name.trim() && add.mutate(name)}
+                onPressEnter={() => typed && !already && add.mutate(name)}
                 data-testid="person-name"
               />
-              <Button type="primary" disabled={!name.trim()} loading={add.isPending} onClick={() => add.mutate(name)} data-testid="person-add">
+              <Button type="primary" disabled={!typed || Boolean(already)} loading={add.isPending} onClick={() => add.mutate(name)} data-testid="person-add">
                 {ADD}
               </Button>
             </Space.Compact>
+            {already && (
+              <div>
+                <Typography.Text type="secondary" data-testid="person-already">
+                  {already.name} is already on the list below{already.active === false ? ', set aside: “Bring back” makes the name available again' : ''}. Nothing is added.
+                </Typography.Text>
+              </div>
+            )}
           </Card>
           {error && <Refusal error={error} />}
           <Table<Person>

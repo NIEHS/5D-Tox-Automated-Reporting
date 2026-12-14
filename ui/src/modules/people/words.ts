@@ -33,12 +33,15 @@ export function whenWords(at: string | null | undefined): string {
 
 export const ASK_TITLE = 'Who is working?'
 export const ASK_LEDE =
-  'This server keeps track of who does what. A name is typed once: one already on the list is offered while typing, and a new one is added. The name is remembered in this browser and recorded with every act.'
+  'This server keeps track of who does what. A name already on the list is picked from it; a name that is not there is typed once and added. The name is remembered in this browser and recorded with every act.'
 export const ASK_NAME = 'First and last name'
 export const ASK_USE = 'Work under this name'
 export const ASK_ADD = 'Add this name and work under it'
 export const ASK_NOT_NOW = 'Not now'
-export const ASK_ON_LIST = 'This name is on the list.'
+export const ASK_PICK = 'A name on the list'
+export const ASK_PICK_HINT = 'Pick a name'
+export const ASK_NEW = 'Not on the list? A new name'
+export const ASK_FIRST = 'Nobody is on the list yet. A name'
 
 /** What an act was about, in words: "file a.txt; section summary". */
 export function aboutWords(about: { kind: string; name: string }[] | undefined): string {

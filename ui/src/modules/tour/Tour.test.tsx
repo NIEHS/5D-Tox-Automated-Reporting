@@ -26,9 +26,13 @@ describe('the tour', () => {
     expect(await screen.findByTestId('tour-stop-welcome')).toBeInTheDocument()
     expect(screen.getByTestId('tour-count')).toHaveTextContent(/^Stop 1 of \d+$/)
     expect(router.state.location.pathname).toBe('/')
-    const more = within(screen.getByTestId('tour-stop-welcome')).getByRole('link', { name: 'How the application knows where a study stands' })
-    expect(more).toHaveAttribute('href', '/how/where-a-study-stands')
-    expect(more).toHaveAttribute('target', '_blank')
+    // an explanation opens in a window over the stop: the page and the tour stay where they are
+    await user.click(within(screen.getByTestId('tour-stop-welcome')).getByRole('button', { name: 'How the application knows where a study stands' }))
+    const explained = await screen.findByTestId('how-window')
+    expect(explained).toHaveTextContent('The stage is read, never set')
+    expect(router.state.location.pathname).toBe('/')
+    await user.click(screen.getByRole('button', { name: 'Back to the tour' }))
+    await waitFor(() => expect(screen.queryByTestId('how-window')).toBeNull())
 
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findByTestId('tour-stop-who')).toBeInTheDocument()
