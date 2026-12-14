@@ -1,5 +1,6 @@
 import { Grid, Layout, Typography } from "antd";
 import { Link, Outlet } from "react-router";
+import { AskButton } from "../modules/chat";
 import { WhoAmI } from "../modules/people";
 import { TourButton, TourProvider } from "../modules/tour";
 
@@ -28,6 +29,7 @@ export function AppFrame() {
           <Link to="/crawl-queries">Knowledge bases</Link>
           <a href="/Bookshelf">Bookshelf</a>
           <span style={{ flex: 1 }} />
+          <AskButton />
           <WhoAmI />
           <Link to="/how">How it works</Link>
           <TourButton />

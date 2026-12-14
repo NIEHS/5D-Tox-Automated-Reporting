@@ -51,7 +51,9 @@ def chat_dir(dtxsid: str) -> Path:
 
 
 def _path(dtxsid: str, thread_id: str) -> Path:
-    return chat_dir(dtxsid) / f"{validate_thread_id(thread_id)}.json"
+    """Where a thread is kept.  Naming the place creates nothing: the folder
+    is made when a thread is written (``new_thread``, ``save_thread``)."""
+    return session_dir(dtxsid) / "chat" / f"{validate_thread_id(thread_id)}.json"
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:
@@ -71,6 +73,7 @@ def new_thread(dtxsid: str, title: str = "") -> dict:
         "messages": [],
         "sources": [],
     }
+    chat_dir(dtxsid)
     _atomic_write_json(_path(dtxsid, thread_id), thread)
     return thread
 
@@ -78,7 +81,9 @@ def new_thread(dtxsid: str, title: str = "") -> dict:
 def list_threads(dtxsid: str) -> list[dict]:
     """Summaries of every thread, newest first."""
     out = []
-    for p in chat_dir(dtxsid).glob("*.json"):
+    # A read creates nothing: a study nobody asked about has no chat folder.
+    folder = session_dir(dtxsid) / "chat"
+    for p in (folder.glob("*.json") if folder.is_dir() else ()):
         try:
             t = json.loads(p.read_text())
         except (OSError, ValueError):
@@ -106,6 +111,7 @@ def load_thread(dtxsid: str, thread_id: str) -> dict | None:
 
 def save_thread(dtxsid: str, thread: dict) -> None:
     thread["updated_at"] = now_iso()
+    chat_dir(dtxsid)
     _atomic_write_json(_path(dtxsid, thread["id"]), thread)
 
 
@@ -117,13 +123,15 @@ def delete_thread(dtxsid: str, thread_id: str) -> bool:
     return True
 
 
-def append_turn(thread: dict, user_message: str, result: dict, sources: list[dict]) -> None:
+def append_turn(thread: dict, user_message: str, result: dict, sources: list[dict],
+                *, asked_by: str | None = None) -> None:
     """Record one completed turn (user question + assistant answer with its
     grounding metadata) and the registry snapshot. Sets the title from the
     first question when the thread has none."""
     now = now_iso()
     thread.setdefault("messages", []).append({
         "role": "user", "content": user_message, "at": now,
+        **({"by": asked_by} if asked_by else {}),
     })
     thread["messages"].append({
         "role": "assistant",

@@ -115,6 +115,14 @@ async def api_chat_message(dtxsid: Dtxsid, thread_id: str, request: Request):
             status_code=400,
         )
     model = str(body.get("model") or "") or None
+    # A study's data go only to a model the study may use (narrative.model_policy):
+    # the chat sends the study's tables and text to the model it asks.
+    from narrative import model_policy
+    from narrative.chat_agent import DEFAULT_CHAT_MODEL
+    try:
+        model_policy.check(dtxsid, [model or DEFAULT_CHAT_MODEL])
+    except model_policy.ModelNotAllowed as e:
+        return JSONResponse({"error": str(e)}, status_code=403)
 
     thread = chat_store.load_thread(dtxsid, thread_id)
     if thread is None:
@@ -127,6 +135,11 @@ async def api_chat_message(dtxsid: Dtxsid, thread_id: str, request: Request):
         dtxsid, registry,
         chemical_name=chemical_name, casrn=identity.get("casrn") or "",
     )
+
+    # Who asks is read now: the turn is answered after the request's own
+    # context is gone.
+    from common.actor import current_name
+    asked_by = current_name()
 
     queue: asyncio.Queue = asyncio.Queue()
 
@@ -146,7 +159,7 @@ async def api_chat_message(dtxsid: Dtxsid, thread_id: str, request: Request):
                 model=model,
                 emit=emit,
             )
-            chat_store.append_turn(thread, message, result, registry.to_json())
+            chat_store.append_turn(thread, message, result, registry.to_json(), asked_by=asked_by)
             chat_store.save_thread(dtxsid, thread)
             await queue.put(("complete", {**result, "thread_id": thread["id"]}))
         except Exception as e:
