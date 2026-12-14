@@ -137,3 +137,35 @@ def test_the_words_address_nobody(store):
     said += " ".join([view["whose_say"], view["not_built"],
                       *(f["help"] for f in view["person_fields"] + view["publication_fields"])])
     assert not re.search(r"\b(you|your|yours)\b", said, re.I)
+
+
+def test_the_people_of_other_reports_are_offered_to_pick_from(store):
+    """Report setup offers the people stated on the other reports of the
+    store, each as the report saved last states them; a study of a report,
+    which states no people, is offered nobody."""
+    import os
+
+    from ui_api.setup import details_view, save_details
+
+    ana = {"name": "A. Silva", "role": "Study Scientist", "affiliation": "NIEHS",
+           "contribution": "Conducted studies and evaluated data"}
+    ben = {"name": "B. Okafor", "role": "", "affiliation": "Contractor",
+           "contribution": "Provided data management"}
+    assert details_view(STUDY)["people_elsewhere"] == []
+    save_details(REPORT, {"authors": [ana], "contributors": [ben]})
+    offered = details_view(STUDY)["people_elsewhere"]
+    assert [(p["roster"], p["name"], p["from"]) for p in offered] == [
+        ("authors", "A. Silva", REPORT), ("contributors", "B. Okafor", REPORT)]
+    assert offered[0]["affiliation"] == "NIEHS"
+    # the report itself is not offered its own people
+    assert details_view(REPORT)["people_elsewhere"] == []
+    # a later report's statement of the same person is the one offered
+    save_details(STUDY, {"authors": [{**ana, "affiliation": "NIEHS/DTT"}], "contributors": []})
+    later = (store / STUDY / "front_matter.json")
+    os.utime(later, (later.stat().st_atime, later.stat().st_mtime + 60))
+    third = "DTXSID0000999"
+    _folder(store, third, identity__json={"name": "Z"})
+    offered = details_view(third)["people_elsewhere"]
+    assert [(p["name"], p["affiliation"], p["from"]) for p in offered if p["roster"] == "authors"] \
+        == [("A. Silva", "NIEHS/DTT", STUDY)]
+    assert details_view(f"{REPORT}_rat")["people_elsewhere"] == []

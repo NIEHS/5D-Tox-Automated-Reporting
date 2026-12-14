@@ -56,6 +56,8 @@ export interface ReportDetailsView {
   missing: { part: Part; say: string }[]
   stated: boolean
   earlier_versions: number
+  /** the people stated on the other reports of this server, to pick from instead of typing them again */
+  people_elsewhere?: (Person & { roster: Roster; from: string })[]
   person_fields: FieldHelp<PersonKey>[]
   publication_fields: FieldHelp<PublicationKey>[]
   acts: { save: { allowed: boolean; say: string | null; counterpart?: string } }

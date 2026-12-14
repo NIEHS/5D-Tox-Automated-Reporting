@@ -1,5 +1,5 @@
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Input, Skeleton, Space, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, Card, Input, Select, Skeleton, Space, Tag, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api/errors'
@@ -22,6 +22,8 @@ import {
   LEDE,
   NOTHING_TO_SAVE,
   NOT_BUILT_TITLE,
+  PICK_PERSON,
+  PICK_PERSON_WHY,
   PRINTED_TITLE,
   PRINTED_WHY,
   PUBLICATION_TITLE,
@@ -98,6 +100,12 @@ function RosterCard({
     next.splice(i + by, 0, row!)
     onChange(next)
   }
+  // the people of other reports who are not on this list yet: this roster's first
+  const listed = new Set(rows.map((r) => r.name.trim().toLowerCase()))
+  const elsewhere = (view.people_elsewhere ?? [])
+    .filter((p) => !listed.has(p.name.trim().toLowerCase()))
+    .sort((a, b) => Number(b.roster === roster) - Number(a.roster === roster))
+    .filter((p, i, all) => all.findIndex((q) => q.name.toLowerCase() === p.name.toLowerCase()) === i)
   return (
     <Card size="small" title={words.title} data-testid={`roster-${roster}`}>
       <Space orientation="vertical" size="small" style={{ width: '100%' }}>
@@ -161,9 +169,33 @@ function RosterCard({
             {p.say}
           </Typography.Text>
         ))}
-        <Button icon={<PlusOutlined />} disabled={disabled} onClick={() => onChange([...rows, { ...BLANK }])}>
-          {words.add}
-        </Button>
+        <Space wrap>
+          <Button icon={<PlusOutlined />} disabled={disabled} onClick={() => onChange([...rows, { ...BLANK }])}>
+            {words.add}
+          </Button>
+          {elsewhere.length > 0 && (
+            <Tooltip title={PICK_PERSON_WHY}>
+              <Select<string>
+                aria-label={`${words.title}: ${PICK_PERSON}`}
+                placeholder={PICK_PERSON}
+                style={{ minWidth: 340 }}
+                disabled={disabled}
+                showSearch={{ optionFilterProp: 'label' }}
+                // a pick adds a row and leaves the control empty for the next
+                value={null}
+                onChange={(name) => {
+                  const p = elsewhere.find((q) => q.name === name)
+                  if (p) onChange([...rows, { name: p.name, role: p.role, affiliation: p.affiliation, contribution: p.contribution }])
+                }}
+                options={elsewhere.map((p) => ({
+                  value: p.name,
+                  label: `${p.name}${p.affiliation ? `, ${p.affiliation}` : ''} (${p.roster === 'authors' ? 'an author' : 'a contributor'} of ${p.from})`,
+                }))}
+                data-testid={`pick-${roster}`}
+              />
+            </Tooltip>
+          )}
+        </Space>
       </Space>
     </Card>
   )

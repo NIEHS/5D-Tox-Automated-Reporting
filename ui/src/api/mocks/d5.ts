@@ -11,6 +11,12 @@ import { refusal } from './respond'
  * a DOI is a DOI), and prints the same lines from it.
  */
 
+/** The people stated on other reports (tests set them; none by default). */
+let peopleElsewhere: NonNullable<ReportDetailsView['people_elsewhere']> = []
+export function setPeopleElsewhere(people: NonNullable<ReportDetailsView['people_elsewhere']>): void {
+  peopleElsewhere = people
+}
+
 const PERSON_FIELDS: ReportDetailsView['person_fields'] = [
   { key: 'name', label: 'Name', help: 'As the report prints it, for example "J.A. Smith".' },
   { key: 'role', label: 'Role', help: 'The person\'s part in the study, for example "Study Scientist". May be left empty.' },
@@ -81,6 +87,7 @@ let db = start()
 
 /** Forget everything saved in the mock; called between tests. */
 export function resetD5Db(): void {
+  peopleElsewhere = []
   db = start()
 }
 
@@ -110,6 +117,7 @@ function viewOf(id: string, k: Kept): ReportDetailsView {
     missing,
     stated: k.versions > 0,
     earlier_versions: Math.max(0, k.versions - 1),
+    people_elsewhere: k.parts.includes('authors') ? peopleElsewhere : [],
     person_fields: PERSON_FIELDS,
     publication_fields: PUBLICATION_FIELDS,
     acts: { save: k.parts.length > 0 ? { allowed: true, say: null } : { allowed: false, say: k.whose_say } },

@@ -142,6 +142,32 @@ def _versions(session) -> int:
     return len(list(kept.glob("*.json"))) if kept.is_dir() else 0
 
 
+def _people_elsewhere(session) -> list[dict]:
+    """The people stated on the other reports of this store, for picking from
+    instead of typing them again: one entry per name and roster, as the report
+    saved most recently states them, with that report.  Read from the reports'
+    own records (``front_matter.json``); nothing is taken from a published
+    book's printed text."""
+    from pipeline import report_details as rd
+
+    found: dict[tuple[str, str], tuple[float, dict]] = {}
+    for other in sorted(session.parent.iterdir()):
+        record = other / rd.FILE
+        if other == session or other.name.startswith("_") or not record.is_file():
+            continue
+        try:
+            details, saved_at = rd.load(other), record.stat().st_mtime
+        except Exception:               # a damaged record offers nobody; it is said elsewhere
+            logger.warning("report details of %s could not be read", other.name)
+            continue
+        for roster in rd.ROSTERS:
+            for person in details[roster]:
+                key = (roster, person["name"].casefold())
+                if person["name"] and (key not in found or found[key][0] < saved_at):
+                    found[key] = (saved_at, {**person, "roster": roster, "from": other.name})
+    return sorted((p for _, p in found.values()), key=lambda p: (p["roster"], p["name"].casefold()))
+
+
 def details_view(dtxsid: str) -> dict:
     """Everything the Report setup page shows."""
     from pipeline import report_details as rd
@@ -170,6 +196,10 @@ def details_view(dtxsid: str) -> dict:
         "missing": missing,
         "stated": stated_file,
         "earlier_versions": _versions(session),
+        # The people of other reports, to pick from; none when this session
+        # states no people.
+        "people_elsewhere": (_people_elsewhere(session)
+                             if any(p in parts for p in rd.ROSTERS) else []),
         "person_fields": [{"key": k, "label": label, "help": text}
                           for k, label, text in PERSON_FIELDS],
         "publication_fields": [{"key": k, "label": label, "help": text}

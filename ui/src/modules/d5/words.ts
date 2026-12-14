@@ -23,6 +23,10 @@ export const ROSTER_WORDS: Record<Roster, { title: string; one: string; add: str
   },
 }
 
+export const PICK_PERSON = 'Add a person stated on another report'
+export const PICK_PERSON_WHY =
+  'The people stated on the other reports of this server, each as the report saved last states them. Picking one adds a row with what that report states; the row can then be changed.'
+
 export const PUBLICATION_TITLE = 'Publication details'
 export const PUBLICATION_WHY =
   'The report number and the DOI are assigned at publication. Until they are stated the report prints "to be assigned upon publication".'

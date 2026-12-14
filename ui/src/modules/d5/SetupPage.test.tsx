@@ -1,8 +1,8 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { SETUP_MEMBER, SETUP_REPORT, SETUP_STUDY } from '../../api/mocks/d5'
+import { SETUP_MEMBER, SETUP_REPORT, SETUP_STUDY, setPeopleElsewhere } from '../../api/mocks/d5'
 import { renderApp } from '../../test/render'
-import { DISCARD, SAVE, UNSAVED } from './words'
+import { DISCARD, PICK_PERSON, SAVE, UNSAVED } from './words'
 
 /** Report setup (D5, first version): who wrote the report and how it is published. */
 
@@ -15,6 +15,30 @@ async function open(id: string) {
 const save = () => screen.getByRole('button', { name: SAVE })
 
 describe('a study that is a report by itself', () => {
+  it('offers the people stated on other reports to pick from, and adds the one picked as a row that can be changed', async () => {
+    setPeopleElsewhere([
+      { name: 'A. Silva', role: 'Study Scientist', affiliation: 'NIEHS', contribution: 'Conducted studies and evaluated data', roster: 'authors', from: 'DTXSID0000001' },
+      { name: 'B. Okafor', role: '', affiliation: 'Contractor', contribution: 'Provided data management', roster: 'contributors', from: 'DTXSID0000001' },
+    ])
+    const { user } = await open(SETUP_STUDY)
+    const authors = within(screen.getByTestId('roster-authors'))
+    await user.click(authors.getByRole('combobox', { name: `Authors: ${PICK_PERSON}` }))
+    await user.click(await screen.findByText('A. Silva, NIEHS (an author of DTXSID0000001)'))
+    expect(screen.getByRole('textbox', { name: 'Authors 1: Name' })).toHaveValue('A. Silva')
+    expect(screen.getByRole('textbox', { name: 'Authors 1: Affiliation' })).toHaveValue('NIEHS')
+    expect(screen.getByRole('textbox', { name: 'Authors 1: Contribution' })).toHaveValue('Conducted studies and evaluated data')
+    expect(screen.getByTestId('unsaved')).toHaveTextContent(UNSAVED)
+    // a person already on the list is not offered again
+    await user.click(authors.getByRole('combobox', { name: `Authors: ${PICK_PERSON}` }))
+    expect(screen.queryByText('A. Silva, NIEHS (an author of DTXSID0000001)')).toBeNull()
+    expect(await screen.findByText('B. Okafor, Contractor (a contributor of DTXSID0000001)')).toBeInTheDocument()
+  }, 20000)
+
+  it('offers no list to pick from when no other report states anybody', async () => {
+    await open(SETUP_STUDY)
+    expect(screen.queryByTestId('pick-authors')).toBeNull()
+  })
+
   it('says what is not stated, and offers nothing to save until something is typed', async () => {
     await open(SETUP_STUDY)
     expect(screen.getByTestId('setup-summary')).toHaveTextContent('No author is stated')
