@@ -27,6 +27,7 @@ Nothing is pushed from the sandbox; pushing is done from the host.
 | run a crawl | `python -m tooling.run_crawl <query> --as <name>` | chapter 6 |
 | give another person their own studies and ports | `tooling/workspace.sh <name>` | |
 | open the notebook | JupyterLab on port 9200 | `notebooks/workflow_walkthrough.ipynb` |
+| make a report again from its files and compare every table and figure | `python -m tooling.reproducibility run <report> --work <empty folder>` | a few minutes; writes `reproducibility.md`. One step per cell: `notebooks/reproducibility.ipynb` (below) |
 
 Python is always `.venv/bin/python` (there is no bare `python`). Packages are
 managed with `uv`. The server picks up a code change only when restarted.
@@ -102,6 +103,34 @@ code wrote will be found in `narrative/` or in a definition's `phrasing`. A
 sentence a model wrote will be found in the study's `narrative_runs/`, with the
 prompt that produced it.
 
+## Is it reproducible?
+
+`tooling/reproducibility.py` answers one question of a report: made again from
+the same files and the same stated choices, does it print the same tables and
+figures?
+
+1. The report and its studies are copied into a work folder; the real store is
+   not touched again.
+2. An empty store is given only what a person brought or stated: the files
+   brought in (not the tables converted from them), the study facts, the method,
+   the definition. And the text a model wrote, because a model does not write
+   the same words twice.
+3. Every step is run again there, by the core steps: check, confirm, combine,
+   the animal report, Process.
+4. Both reports are rendered and every table (caption, cells, footnotes) and
+   figure (caption, image) is read off the page (`rendering.printed_items`) and
+   compared. The combined datasets are compared value by value, and the
+   statistics check is run on the tables made again.
+5. `reproducibility.md` says what it was made from (each file's SHA-256 digest,
+   the method, the code's commit, the library versions) and, item by item,
+   whether it came out the same.
+
+`notebooks/reproducibility.ipynb` runs the same steps one cell at a time and
+shows every table and figure. It shows that the tables and figures follow from
+the files, the stated facts and the method alone. It does not show that a
+number is right: that is the statistics check, the comparison with the
+laboratory's summaries, and the conformance tests.
+
 ## Shared code: use it
 
 A review in December 2026 found a few things written out many times. Each now
@@ -170,6 +199,7 @@ records of one investigation. The ones in regular use:
 | `build_published_reports.py` | every published study, built again |
 | `report_compare.py`, `report_qc.py` | a generated report against the published one |
 | `run_crawl.py` | a crawl |
+| `reproducibility.py` | a report made again from its files, every table and figure compared |
 | `workspace.sh`, `port_alias.py`, `test_instance.sh` | workspaces, ports, the test instance |
 | `bookshelf_harvest.py`, `bookshelf_breakdown.py`, `cebs_to_pool.py` | fetching published books and packages, and turning a package into a study's files |
 | `ntp_stats_conformance.py`, `bmds27_conformance.py` | checking the statistics and the BMDS engine against published values |

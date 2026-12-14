@@ -92,6 +92,9 @@ answer (chapter 5).
 All three call the same step functions. A difference in behavior between them is
 a defect, not a feature.
 
+A second notebook, `notebooks/reproducibility.ipynb`, makes a report again from
+its files and holds every table and figure against the kept report (chapter 7).
+
 ## What takes time, and what calls outside
 
 | | Runs | Notes |
