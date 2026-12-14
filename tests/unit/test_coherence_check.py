@@ -125,6 +125,8 @@ def study(sessions_dir, monkeypatch):
     (folder / "identity.json").write_text(json.dumps({"name": "X"}))
     monkeypatch.setattr("rendering.printed_text.printed_sections", lambda data, tree: SECTIONS)
     monkeypatch.setattr(cc, "_ask", _model([_pair()]))
+    # the study has a report that can be shown (the interface asks before it reads)
+    monkeypatch.setattr("ui_api.studies.has_generated_report", lambda dtxsid: True)
     return folder
 
 
@@ -264,3 +266,15 @@ def test_the_explanation_names_sections_by_heading_and_a_pair_is_listed_once(mon
     found = out["findings"][0]
     assert found["a"]["section"] == "Results › Rats"
     assert found["why"] == "“Results › Rats” says it rose; “Summary” says it fell."
+
+
+def test_a_report_that_cannot_be_shown_yet_is_not_checked(study, client, monkeypatch):
+    """The citation check's rule: the check reads the report as presented, so
+    a report whose studies are not all processed has nothing to read."""
+    monkeypatch.setattr("ui_api.studies.has_generated_report", lambda dtxsid: False)
+    view = client.get(f"/api/v2/studies/{ID}/coherence").json()
+    assert view["act"]["allowed"] is False
+    assert "there is no report to read" in view["act"]["say"]
+    r = client.post(f"/api/v2/studies/{ID}/coherence/check")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "coherence_no_report_yet"
+    assert cc.read_record(ID) is None

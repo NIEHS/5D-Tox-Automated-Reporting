@@ -39,12 +39,26 @@ _STATE_SAY = {
 }
 
 
+def _require_a_report(dtxsid: str) -> None:
+    """The check reads the report as it is presented: there must be one (the
+    citation check's rule: every study of the report processed)."""
+    from ui_api.studies import _bookshelf
+
+    kind = _kind(dtxsid)
+    shelf = _bookshelf(dtxsid, kind["kind"], kind.get("relations") or {})
+    if not shelf["on_shelf"]:
+        raise StudyRefusal("coherence_no_report_yet",
+                           f"{dtxsid} has no report to read: {shelf['say']}", 409,
+                           {"id": dtxsid, "why": shelf["say"]})
+
+
 def _act(dtxsid: str) -> dict:
     from ui_api.demo import require_not_reference
     from ui_api.refusals import explain
 
     try:
         require_not_reference(dtxsid)
+        _require_a_report(dtxsid)
     except Exception as exc:  # noqa: BLE001 — shown as the reason, in plain words
         return {"allowed": False, "say": explain(exc)["error"]["say"]}
     return {"allowed": True, "say": None}
@@ -109,6 +123,7 @@ def run_check(dtxsid: str) -> dict:
     from narrative.model_policy import ModelNotAllowed
 
     _the_reports(dtxsid)
+    _require_a_report(dtxsid)
     try:
         record = cc.check(dtxsid, checked_by=current_name() or "person")
     except cc.CheckUnavailable as unavailable:

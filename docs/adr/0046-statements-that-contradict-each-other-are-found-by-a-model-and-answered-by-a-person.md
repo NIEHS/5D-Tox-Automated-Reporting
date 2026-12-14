@@ -22,7 +22,9 @@ first step toward it, not that effort.
 1. **What is read** (`rendering/printed_text.py`). The report as it prints: the
    rendered text, cut at its headings into sections. Tables and the reference list
    are left out: the tables are held against the data by other checks, and a
-   reference list states nothing.
+   reference list states nothing. A report that cannot be shown yet (a study of it
+   not processed) is not checked, by the citation check's own rule
+   (`coherence_no_report_yet`).
 2. **A model proposes** (`narrative/coherence_check.py`). One call, through the
    model policy (unpublished data go only to the gateway). It is asked for pairs of
    statements that cannot both be true, each with the section it is in and the words

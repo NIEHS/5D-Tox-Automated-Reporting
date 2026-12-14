@@ -123,6 +123,11 @@ STUDY_REFUSALS: dict[str, Refusal] = {
     "coherence_is_the_reports": Refusal(409, (
         "This is a study of the report {parent}. The sections are checked against each "
         "other for the report as a whole, on the report's page."), "study"),
+    "coherence_no_report_yet": Refusal(409, (
+        "The sections can't be checked against each other yet, because there is no "
+        "report to read: the study (or one of the studies of the report) has not been "
+        "processed. The check reads the report as it is presented, so it is made once "
+        "the report can be shown."), None),
     "coherence_unavailable": Refusal(502, (
         "The language model gave no answer that could be used. Nothing was changed; the "
         "check can be run again."), None),
