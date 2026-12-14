@@ -1,0 +1,18 @@
+{
+  "status": 404,
+  "body": {
+    "error": {
+      "code": "table_row_not_found",
+      "status": 404,
+      "message": "DTXSID6020430_rat: table bm2_clinical-chemistry has no row 'No Such Row' for Female",
+      "say": "The table bm2_clinical-chemistry has no row “No Such Row” for Female. The table may have been written again since the page was opened.",
+      "fix": null,
+      "details": {
+        "id": "DTXSID6020430_rat",
+        "key": "bm2_clinical-chemistry",
+        "row": "No Such Row",
+        "sex": "Female"
+      }
+    }
+  }
+}

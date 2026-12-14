@@ -66,6 +66,15 @@ if (stage === 'finished') {
     await save(`sources.finished.${t.key}.json`, `/api/v2/studies/${enc(FINISHED)}/tables/${enc(t.key)}/sources`)
   }
   await save('sources.finished.unknown.json', `/api/v2/studies/${enc(FINISHED)}/tables/bm2_hematology/sources`)
+  // a row's statistic written out, a row that is not followed, a row the table lacks, and the check of every table
+  const calc = (key, sex, row) =>
+    `/api/v2/studies/${enc(FINISHED)}/tables/${enc(key)}/calculation?sex=${enc(sex)}&row=${enc(row)}`
+  await save('calculation.finished.alanine-aminotransferase.json', calc('bm2_clinical-chemistry', 'Female', 'Alanine aminotransferase'))
+  const observations = (await get(`/api/v2/studies/${enc(FINISHED)}/tables/bm2_clinical-observations/sources`)).body
+  const counted = observations.sexes?.[0]?.rows.find((r) => !r.heading && !r.count_row)
+  if (counted) await save('calculation.finished.not-followed.json', calc('bm2_clinical-observations', observations.sexes[0].sex, counted.label))
+  await save('refusal.finished.table_row_not_found.json', calc('bm2_clinical-chemistry', 'Female', 'No Such Row'))
+  await save('statistics-check.finished.json', `/api/v2/studies/${enc(FINISHED)}/statistics-check`)
   // The two reports of the pair: a report has no data of its own.
   await save('state.finished-report.json', '/api/v2/studies/DTXSID6020430/state')
   await save('state.live-report.json', '/api/v2/studies/DTXSID6020430_live/state')

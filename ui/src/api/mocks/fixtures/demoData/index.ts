@@ -1,12 +1,4 @@
-import type {
-  Dataset,
-  IntegrateSummary,
-  KnowledgeBaseUse,
-  ProcessSummary,
-  ResultTables,
-  StudyParameters,
-  TableSources,
-} from '../../../demoData'
+import type { Dataset, IntegrateSummary, KnowledgeBaseUse, ProcessSummary, ResultTables, RowCalculation, StatisticsCheck, StudyParameters, TableSources } from '../../../demoData'
 import type { ErrorEnvelope, ExistingStudyState, RunEvent } from '../../../types'
 import rawDatasetFinished from './dataset.finished.json'
 import rawDatasetLiveReport from './dataset.live-report.json'
@@ -32,6 +24,10 @@ import rawSourcesClinObs from './sources.finished.bm2_clinical-observations.json
 import rawSourcesOrganWeight from './sources.finished.bm2_organ-weight.json'
 import rawSourcesTissue from './sources.finished.bm2_tissue-concentration.json'
 import rawSourcesUnknown from './sources.finished.unknown.json'
+import rawCalculation from './calculation.finished.alanine-aminotransferase.json'
+import rawCalculationNotFollowed from './calculation.finished.not-followed.json'
+import rawRowNotFound from './refusal.finished.table_row_not_found.json'
+import rawStatisticsCheck from './statistics-check.finished.json'
 import rawStateFinishedReport from './state.finished-report.json'
 import rawStateFinished from './state.finished.json'
 import rawStateLiveReport from './state.live-report.json'
@@ -112,6 +108,20 @@ export const SOURCES_FINISHED = byKey([rawSourcesBodyWeight, rawSourcesClinChem,
 export const SOURCES_LIVE = byKey([rawLiveBodyWeight, rawLiveClinChem, rawLiveClinObs, rawLiveOrganWeight, rawLiveTissue])
 /** A table the report does not have: the 404 the backend answers. */
 export const REFUSAL_TABLE_NOT_FOUND = body<ErrorEnvelope>(rawSourcesUnknown)
+
+/**
+ * A row's statistic written out, and the check of every table. These four
+ * answers were given by the backend for the study of the store that has
+ * results tables (DTXSID1020431_rat, a published study), with the id replaced
+ * by the finished side's: the scratch store of the NIEHS-12 pair was not at
+ * hand on 2026-12-14. scripts/fetch-demo-data-fixtures.mjs fetches them from
+ * the finished side itself the next time it is run.
+ */
+export const CALCULATION_ROW = { key: 'bm2_clinical-chemistry', sex: 'Female', row: 'Alanine aminotransferase' } as const
+export const CALCULATION_FINISHED = body<RowCalculation>(rawCalculation)
+export const CALCULATION_NOT_FOLLOWED = body<RowCalculation>(rawCalculationNotFollowed)
+export const REFUSAL_TABLE_ROW_NOT_FOUND = body<ErrorEnvelope>(rawRowNotFound)
+export const STATISTICS_CHECK_FINISHED = body<StatisticsCheck>(rawStatisticsCheck)
 
 export const PARAMETERS_LIVE_VALIDATED = body<StudyParameters>(rawParamsValidated)
 export const PARAMETERS_LIVE_COMBINED = body<StudyParameters>(rawParamsCombined)

@@ -391,6 +391,45 @@ groups:
           - ui_api.dataset.table_sources
           - tables.apical_bmds.apical_bmd_method
 
+      - op: GET /api/v2/studies/{dtxsid}/tables/{key}/calculation
+        title: Write out how one row's statistic was calculated (new interface)
+        does: >
+          For one row of a results table (`sex`, `row`: its label): the
+          endpoint its marks were computed on, the values of each dose group,
+          and the calculation step by step, each step with its formula and
+          the experiment's own values: Jonckheere's trend test, which
+          pairwise test it selects, and that test (Williams, Dunnett, Shirley
+          or Dunn). Each printed cell is given beside the mark and the mean
+          computed now, with whether they agree. The numbers are recorded by
+          the functions that compute the statistics as they run, so the
+          calculation shown is the one that runs. A row no rule follows to an
+          endpoint is said not to be followed, with the reason. Nothing is
+          changed by asking.
+        reads: >
+          the results section, `integrated.json` (through the loader that
+          checks its form), the study's method profile.
+        code:
+          - ui_api.calculation.row_calculation
+          - tables.worked_statistic.work_row
+          - tables.worked_steps.written_steps
+          - bmdx_pipe.ntp_stats.ntp_pairwise
+      - op: GET /api/v2/studies/{dtxsid}/statistics-check
+        title: Check that the statistics computed now are the ones the tables print (new interface)
+        does: >
+          Computes the statistic of every row of every results table again,
+          with the software as it is and under the study's method, and holds
+          each cell against the table as printed: the mark exactly, the mean
+          to the printed precision. Says how many rows and cells were checked
+          and lists each cell that differs. A difference means the data or
+          the method changed after the tables were written, or the software
+          computes differently than it did. Nothing is changed by asking.
+        reads: >
+          every results section, `integrated.json` (through the loader that
+          checks its form), the study's method profile.
+        code:
+          - ui_api.calculation.statistics_check
+          - tables.worked_statistic.check_tables
+
       - op: GET /api/v2/studies/{dtxsid}/data-review
         title: Review the data before anything is computed from it (new interface)
         does: >

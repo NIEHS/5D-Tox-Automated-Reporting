@@ -5,8 +5,11 @@ import type { ResultTable, SourceRow, TableSexSources, TableSources } from '../.
 import { moduleRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { useTableSources, useTables } from './queries'
+import { RowCalculation } from './RowCalculation'
+import { StatisticsCheck } from './StatisticsCheck'
 import {
   BMD_NOT_RECORDED,
+  CALC_OPEN,
   COUNTED_FROM_FILES,
   NO_ENDPOINT_FOR_ROW,
   bmdSourceWords,
@@ -24,6 +27,9 @@ import { NotRecorded } from './common'
  * was taken from, the workbook that file was converted from, and where each
  * benchmark dose comes from. Every link is a record the backend read as
  * written; where a record is missing the page says where the chain stops.
+ * A row's statistic can be shown written out (RowCalculation), and every
+ * table's statistics checked against what the software computes now
+ * (StatisticsCheck).
  */
 
 function tableLabel(t: ResultTable): string {
@@ -67,7 +73,9 @@ function BenchmarkDoseNote({ sources, sex }: { sources: TableSources; sex: Table
   )
 }
 
-function SexSources({ sources, sex }: { sources: TableSources; sex: TableSexSources }) {
+function SexSources({ studyId, sources, sex }: { studyId: string; sources: TableSources; sex: TableSexSources }) {
+  // the row whose calculation is shown in a window
+  const [calculation, setCalculation] = useState<string | null>(null)
   const experiments = sex.experiments.map((e) => e.name ?? '').join(', ')
   const files = sex.files.map((f) => f.filename).join(', ')
   const workbooks = [...new Set(sex.files.map((f) => f.converted_from?.filename).filter((n): n is string => Boolean(n)))].join(', ')
@@ -192,6 +200,16 @@ function SexSources({ sources, sex }: { sources: TableSources; sex: TableSexSour
                 <NotRecorded />
               ),
           },
+          {
+            title: 'The statistic',
+            key: 'calculation',
+            render: (_, r) =>
+              r.heading || r.count_row || sex.counted_from_files || !r.built_from || !r.label ? null : (
+                <Button size="small" onClick={() => setCalculation(r.label)} data-testid={`calc-open-${sex.sex}-${r.index}`}>
+                  {CALC_OPEN}
+                </Button>
+              ),
+          },
           { title: 'File', key: 'file', render: (_, r) => (r.heading ? null : files ? <Mono>{files}</Mono> : <NotRecorded />) },
           { title: 'Workbook', key: 'workbook', render: (_, r) => (r.heading ? null : workbooks ? <Mono>{workbooks}</Mono> : <NotRecorded />) },
           ...(sources.has_benchmark_doses
@@ -216,6 +234,7 @@ function SexSources({ sources, sex }: { sources: TableSources; sex: TableSexSour
             : []),
         ]}
       />
+      <RowCalculation studyId={studyId} tableKey={sources.key} sex={sex.sex} row={calculation} onClose={() => setCalculation(null)} />
     </Space>
   )
 }
@@ -248,7 +267,7 @@ function Sources({ studyId, tableKey }: { studyId: string; tableKey: string }) {
       </div>
       {s.has_benchmark_doses && !s.benchmark_dose_recorded && <Alert type="warning" showIcon title={BMD_NOT_RECORDED} />}
       {s.sexes.map((sex) => (
-        <SexSources key={sex.sex} sources={s} sex={sex} />
+        <SexSources key={sex.sex} studyId={studyId} sources={s} sex={sex} />
       ))}
     </Space>
   )
@@ -308,6 +327,7 @@ export function FollowTable({ studyId }: { studyId: string }) {
         />
       </Space>
       {current && <Sources studyId={studyId} tableKey={current} />}
+      <StatisticsCheck studyId={studyId} />
     </Space>
   )
 }

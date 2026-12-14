@@ -139,6 +139,10 @@ STUDY_REFUSALS: dict[str, Refusal] = {
     "table_not_found": Refusal(404, (
         "This study's report has no results table {key}. The tables are written "
         "when the analysis is run."), "process"),
+    # A row's statistic written out (ui_api.calculation).
+    "table_row_not_found": Refusal(404, (
+        "The table {key} has no row “{row}” for {sex}. The table may have been "
+        "written again since the page was opened."), None),
 }
 register(STUDY_REFUSALS)
 

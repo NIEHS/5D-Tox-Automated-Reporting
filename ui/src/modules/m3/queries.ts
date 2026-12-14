@@ -1,5 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { getDataset, getTableSources, getTables, type Dataset, type ResultTables, type TableSources } from '../../api/demoData'
+import {
+  getDataset,
+  getRowCalculation,
+  getStatisticsCheck,
+  getTableSources,
+  getTables,
+  type Dataset,
+  type ResultTables,
+  type RowCalculation,
+  type StatisticsCheck,
+  type TableSources,
+} from '../../api/demoData'
 import type { ApiError } from '../../api/errors'
 import { studyKey } from '../../kit/useStudyState'
 
@@ -37,5 +48,24 @@ export function useTableSources(id: string, key: string | null) {
     queryKey: [...tablesKey(id), key ?? '', 'sources'],
     queryFn: ({ signal }) => getTableSources(id, key as string, signal),
     enabled: Boolean(key),
+  })
+}
+
+/** One row's statistic written out; asked for when its window is opened. */
+export function useRowCalculation(id: string, key: string, sex: string, row: string | null) {
+  return useQuery<RowCalculation, ApiError>({
+    queryKey: [...tablesKey(id), key, 'calculation', sex, row ?? ''],
+    queryFn: ({ signal }) => getRowCalculation(id, key, sex, row as string, signal),
+    enabled: Boolean(row),
+  })
+}
+
+/** Every table computed again and compared; asked for only when a person runs the check. */
+export function useStatisticsCheck(id: string, asked: boolean) {
+  return useQuery<StatisticsCheck, ApiError>({
+    queryKey: [...tablesKey(id), 'statistics-check'],
+    queryFn: ({ signal }) => getStatisticsCheck(id, signal),
+    enabled: asked,
+    staleTime: 0,
   })
 }

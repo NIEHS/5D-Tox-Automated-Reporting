@@ -136,3 +136,34 @@ export function stopWords(stop: ChainStop | (string & {}), assay: string | null,
 export function isNumberPrinted(text: string | null): boolean {
   return text !== null && text.trim() !== '' && !Number.isNaN(Number(text.replace(/,/g, '')))
 }
+
+// The statistic of a row, written out (RowCalculation), and the check of every table (StatisticsCheck).
+export const CALC_OPEN = 'Show the calculation'
+export const CALC_TITLE = 'The calculation'
+export const CALC_BACK = 'Back to the table'
+export const CALC_LEDE =
+  'The statistic of this row, computed now from the values in the combined dataset by the same functions the analysis uses, under the method chosen for this study. Each step gives its formula, the formula with this experiment’s values, and the result.'
+export const CALC_AGREES = 'What is computed now agrees with the table as printed: every mark, and every mean to the printed precision.'
+export const CALC_DIFFERS =
+  'What is computed now differs from the table as printed. Either the data or the method changed after the table was written, or the software computes differently than it did. The cells that differ are marked below.'
+export const CALC_NOT_FOLLOWED = 'The calculation of this row is not written out.'
+export const CALC_NOT_TESTED = 'This endpoint was not tested: the tests need a control group and at least one treatment group with enough animals.'
+export const CHECK_LEDE =
+  'After an update of the software, or at any time: every statistic of every results table is computed again and held against the table as printed. The check changes nothing.'
+export const CHECK_RUN = 'Check the statistics against the tables'
+export const CHECK_RUN_AGAIN = 'Check again'
+export const CHECK_NOT_FOLLOWED = (n: number) =>
+  `${n} ${n === 1 ? 'row has' : 'rows have'} no statistic of this kind and ${n === 1 ? 'was' : 'were'} not checked, in:`
+
+/** A p-value as a statistician reads it. */
+export function pWords(p: number | null | undefined): string {
+  if (p === null || p === undefined) return ''
+  if (p >= 1) return '1'
+  return p < 0.0001 ? p.toExponential(2) : String(Number(p.toPrecision(4)))
+}
+
+/** What differs between a printed cell and the computation. */
+export function differsWords(differs: string[]): string {
+  const words = differs.map((d) => (d === 'mark' ? 'the mark' : d === 'mean' ? 'the mean' : d))
+  return words.length ? `no: ${words.join(' and ')}` : 'yes'
+}

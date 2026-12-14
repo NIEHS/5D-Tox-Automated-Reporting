@@ -1,0 +1,14 @@
+{
+  "status": 200,
+  "body": {
+    "id": "DTXSID6020430_rat",
+    "key": "bm2_clinical-observations",
+    "title": "Clinical Observations",
+    "label": "Lacrimation (Post Dosing)",
+    "sex": "Female",
+    "assay": "Clinical Observations",
+    "followed": false,
+    "why": "no_experiment",
+    "why_words": "The dataset holds no experiment of this assay and sex: the table is not computed from an endpoint, so it has no statistic of this kind."
+  }
+}

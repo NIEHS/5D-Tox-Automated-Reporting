@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { Dataset, KnowledgeBaseUse, ResultTables, StudyParameters, TableSources } from '../demoData'
+import type { Dataset, KnowledgeBaseUse, ResultTables, StatisticsCheck, StudyParameters, TableSources } from '../demoData'
 import type { ErrorEnvelope, ExistingStudyState, RunEvent } from '../types'
 import { envelope } from './respond'
 import {
@@ -25,7 +25,12 @@ import {
   REFUSAL_LIVE_RUN_IN_FLIGHT,
   REFUSAL_LIVE_VALIDATED_PROCESS,
   REFUSAL_REPORT_HAS_NO_DATA,
+  CALCULATION_FINISHED,
+  CALCULATION_NOT_FOLLOWED,
+  CALCULATION_ROW,
   REFUSAL_TABLE_NOT_FOUND,
+  REFUSAL_TABLE_ROW_NOT_FOUND,
+  STATISTICS_CHECK_FINISHED,
   SOURCES_FINISHED,
   SOURCES_LIVE,
   STATE_FINISHED,
@@ -61,11 +66,18 @@ let stage: DemoStage = 'validated'
 /** Put the live copy back to "files checked, nothing combined"; called between tests. */
 export function resetDemoDataDb(): void {
   stage = 'validated'
+  statisticsCheck = () => STATISTICS_CHECK_FINISHED
 }
 
 /** Put the live copy at a stage (tests; the browser demo walks there through the acts). */
 export function setDemoStage(next: DemoStage): void {
   stage = next
+}
+
+/** What the check of the statistics answers (tests: a table that no longer agrees). */
+let statisticsCheck: () => StatisticsCheck = () => STATISTICS_CHECK_FINISHED
+export function setStatisticsCheck(answer: StatisticsCheck): void {
+  statisticsCheck = () => answer
 }
 
 interface StudyAnswers {
@@ -208,6 +220,34 @@ export function createDemoDataHandlers({ stepDelayMs = 0 }: { stepDelayMs?: numb
           details: { id, key },
         },
       })
+    }),
+
+    // A row's statistic written out: the one row the backend's answer was kept for;
+    // a row the table does not have is refused; any other row is answered as not followed.
+    http.get(`${API_V2}/studies/:id/tables/:key/calculation`, ({ params, request }) => {
+      const id = String(params.id)
+      const key = String(params.key)
+      if (REPORTS[id]) return reportRefusal(id)
+      const a = answersFor(id)
+      if (!a) return undefined
+      const q = new URL(request.url).searchParams
+      const sex = q.get('sex') ?? ''
+      const row = q.get('row') ?? ''
+      const table = a.sources[key]
+      const known = table?.sexes.find((s) => s.sex === sex)?.rows.some((r) => r.label === row && !r.heading && !r.count_row)
+      if (!known) return envelope(REFUSAL_TABLE_ROW_NOT_FOUND)
+      if (key === CALCULATION_ROW.key && sex === CALCULATION_ROW.sex && row === CALCULATION_ROW.row) {
+        return HttpResponse.json({ ...CALCULATION_FINISHED, id })
+      }
+      return HttpResponse.json({ ...CALCULATION_NOT_FOLLOWED, id, key, sex, label: row, title: table?.title ?? null })
+    }),
+
+    http.get(`${API_V2}/studies/:id/statistics-check`, ({ params }) => {
+      const id = String(params.id)
+      if (REPORTS[id]) return reportRefusal(id)
+      const a = answersFor(id)
+      if (!a) return undefined
+      return HttpResponse.json({ ...statisticsCheck(), id })
     }),
 
     // Combining is legal at every stage the live copy stands at here; the phase refusal is never reached.

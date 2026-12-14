@@ -43,7 +43,7 @@ the names the team's documents use.
 | **M4** Study facts | `…/facts` | `ui/src/modules/m4/` | `ui_api.facts` | `web_routes.v2_facts_routes` |
 | **M7** Report definition | `…/definition` | `ui/src/modules/m5/` (`DefinitionChoice`) | `ui_api.pins`, `ui_api.report_format` | `web_routes.v2_pins_routes` |
 | **M2** Study files: bring in, check, say what each is | `…/files` | `ui/src/modules/m2/` | `ui_api.files`, `ui_api.files_acts` | `web_routes.v2_files_routes` |
-| **M3** Combined data | `…/dataset` | `ui/src/modules/m3/` | `ui_api.dataset` | `web_routes.v2_data_routes` |
+| **M3** Combined data | `…/dataset` | `ui/src/modules/m3/` | `ui_api.dataset`; `ui_api.calculation` (a row's statistic written out, the check of every table) | `web_routes.v2_data_routes` |
 | **M5** Analysis method | `…/pins` | `ui/src/modules/m5/` (`MethodChoice`) | `ui_api.pins` | `web_routes.v2_pins_routes` |
 | **M6** Data review | `…/data-review` | `ui/src/modules/m6/` | `ui_api.data_review` | `web_routes.v2_review_data_routes` |
 | **P1** Process | `…/process` | `ui/src/modules/p1/` | `ui_api.process_run`, `ui_api.long_acts`, `ui_api.runs` | `web_routes.v2_data_routes` |

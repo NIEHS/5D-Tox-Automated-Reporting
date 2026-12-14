@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { HttpResponse, delay, http } from 'msw'
 import { describe, expect, it, onTestFinished } from 'vitest'
-import { setDemoStage } from '../../api/mocks/demoData'
+import { setDemoStage, setStatisticsCheck } from '../../api/mocks/demoData'
 import { REFUSAL_RUN_IN_FLIGHT, STATE_UPLOADED } from '../../api/mocks/fixtures'
 import {
   DATASET_FINISHED,
@@ -11,6 +11,7 @@ import {
   DEMO_LIVE_REPORT,
   SOURCES_FINISHED,
   STATE_LIVE_VALIDATED,
+  STATISTICS_CHECK_FINISHED,
 } from '../../api/mocks/fixtures/demoData'
 import { server } from '../../api/mocks/node'
 import { renderApp } from '../../test/render'
@@ -267,6 +268,65 @@ describe('after the files are combined', () => {
 })
 
 describe('follow a table back', () => {
+  it('writes out the statistic of a row, with the formulas and the values of the experiment', async () => {
+    const { user } = await open(DEMO_FINISHED_RAT)
+    await follow(user, 'Clinical Chemistry')
+    const female = within(await screen.findByTestId('sources-Female'))
+    const row = female.getAllByText('Alanine aminotransferase')[0]!.closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: 'Show the calculation' }))
+    const body = within(await screen.findByTestId('calc-body'))
+    // what is computed now agrees with the table as printed
+    expect(screen.getByTestId('calc-agrees')).toHaveTextContent('agrees with the table as printed')
+    const cells = within(screen.getByTestId('calc-cells'))
+    expect(cells.getByText('55.2 ± 1.6*')).toBeInTheDocument()
+    expect(cells.getAllByText("Dunn's test").length).toBeGreaterThan(0)
+    // the steps, each with its formula, the experiment's values and the result
+    expect(body.getByText("2. The trend: Jonckheere's test")).toBeInTheDocument()
+    expect(body.getByText('E[J] = (N² − Σ nᵢ²) / 4')).toBeInTheDocument()
+    expect(body.getByText('= (40² − (10² + 5² + 5² + 5² + 5² + 5² + 5²)) / 4')).toBeInTheDocument()
+    expect(body.getByText('= 337.5')).toBeInTheDocument()
+    expect(body.getByText("4. Each dose against the control: Dunn's test")).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back to the table' }))
+    await waitFor(() => expect(screen.queryByTestId('calc-body')).not.toBeInTheDocument())
+    // a heading and a count row offer no calculation
+    const n = female.getAllByText('n')[0]!.closest('tr') as HTMLElement
+    expect(within(n).queryByRole('button', { name: 'Show the calculation' })).toBeNull()
+  }, 20000)
+
+  it('says why a row is not written out', async () => {
+    const { user } = await open(DEMO_FINISHED_RAT)
+    await follow(user, 'Clinical Chemistry')
+    const female = within(await screen.findByTestId('sources-Female'))
+    const row = female.getAllByText('Cholesterol')[0]!.closest('tr') as HTMLElement
+    await user.click(within(row).getByRole('button', { name: 'Show the calculation' }))
+    expect(await screen.findByTestId('calc-not-followed')).toHaveTextContent('The calculation of this row is not written out.')
+  }, 20000)
+
+  it('checks the statistics of every table against what is computed now, and lists a cell that differs', async () => {
+    const { user } = await open(DEMO_FINISHED_RAT)
+    const check = within(await screen.findByTestId('statistics-check'))
+    expect(screen.queryByTestId('statistics-check-say')).toBeNull() // nothing is computed until it is asked for
+    await user.click(check.getByRole('button', { name: 'Check the statistics against the tables' }))
+    expect(await screen.findByTestId('statistics-check-say')).toHaveTextContent(
+      'The statistics computed now are the ones the tables print: 315 cells of 45 rows',
+    )
+    expect(screen.getByTestId('statistics-check-not-followed')).toHaveTextContent('Clinical Observations')
+
+    setStatisticsCheck({
+      ...STATISTICS_CHECK_FINISHED,
+      agrees: false,
+      say: '1 cell of the tables as printed differs from what the software computes now.',
+      differing: [
+        { key: 'bm2_organ-weight', title: 'Organ Weight', sex: 'Female', label: 'Liver Absolute (g)', dose: 800, printed: '11.50 ± 0.40', printed_mark: '', computed_mark: '**', computed_mean: 11.5, differs: ['mark'] },
+      ],
+    })
+    await user.click(check.getByRole('button', { name: 'Check again' }))
+    const differing = within(await screen.findByTestId('statistics-check-differing'))
+    expect(differing.getByText('Liver Absolute (g)')).toBeInTheDocument()
+    expect(differing.getByText('no: the mark')).toBeInTheDocument()
+    expect(screen.getByTestId('statistics-check-say')).toHaveTextContent('1 cell of the tables as printed differs')
+  }, 20000)
+
   it('follows each row of a table to its experiment, its file and its workbook, and says where the benchmark doses come from', async () => {
     const { user } = await open(DEMO_FINISHED_RAT)
     await follow(user, 'Organ Weight')

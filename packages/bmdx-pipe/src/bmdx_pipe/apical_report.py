@@ -623,6 +623,13 @@ def _is_body_weight_label(label: str) -> bool:
     return "body" in lower and ("weight" in lower or "wt" in lower)
 
 
+def relative_endpoint_name(name: str) -> str:
+    """The name of the relative organ weight derived from the organ weight
+    endpoint `name`: "<organ> Relative"."""
+    organ = name[: -len("Absolute")].strip() if name.lower().endswith("absolute") else name
+    return f"{organ} Relative"
+
+
 def _relative_organ_weights(
     probe_vectors: list[tuple[str, list]],
 ) -> list[tuple[str, list]]:
@@ -640,8 +647,7 @@ def _relative_organ_weights(
     for name, values in probe_vectors:
         if _is_body_weight_label(name) or name.lower().endswith("relative"):
             continue
-        organ = name[: -len("Absolute")].strip() if name.lower().endswith("absolute") else name
-        rel_name = f"{organ} Relative"
+        rel_name = relative_endpoint_name(name)
         if rel_name in names:
             continue
         rel = []
@@ -708,6 +714,82 @@ def _derived_protein_endpoints(
     return out
 
 
+def collect_endpoints(bm2_json: dict, platforms: list[str] | None = None,
+                      stats_method=None, derived_endpoints=None) -> list[dict]:
+    """The endpoints the apical statistics run on, as they are put to the
+    tests: per experiment and endpoint, the values grouped by dose (missing
+    observations dropped; a dose whose every value is missing keeps an empty
+    group), the sex, and the test family of the experiment's platform.
+    Organ-weight experiments also give relative organ weights, and clinical
+    chemistry experiments the derived protein endpoints, as endpoints of
+    their own.  An endpoint without a control group is left out.
+
+    build_table_data computes every table row from this list; a caller that
+    shows how one row's statistic was calculated reads the same list, so it
+    is given the same values."""
+    from . import ntp_stats
+    import math
+
+    method = stats_method or ntp_stats.DEFAULT_METHOD
+    endpoint_meta: list[dict] = []
+
+    for exp in bm2_json.get("doseResponseExperiments", []):
+        exp_name = exp.get("name", "")
+        desc = exp.get("experimentDescription")
+        exp_platform = desc.get("platform") if isinstance(desc, dict) else None
+
+        # --- Platform filter: skip experiments not in the requested platforms ---
+        if platforms is not None and exp_platform not in platforms:
+            continue
+
+        family = _stats_family(exp_platform, exp_name, method)
+        treatments = exp.get("treatments", [])
+        treat_doses = {i: t["dose"] for i, t in enumerate(treatments)}
+
+        # Determine sex from experiment name
+        exp_name_lower = exp_name.lower()
+        if "female" in exp_name_lower:
+            sex = "Female"
+        elif "male" in exp_name_lower:
+            sex = "Male"
+        else:
+            sex = "Unknown"
+
+        probe_vectors = [(pr["probe"]["id"], pr["responses"])
+                         for pr in exp.get("probeResponses", [])]
+        if _is_organ_weight(exp_platform, exp_name):
+            probe_vectors += _relative_organ_weights(probe_vectors)
+        elif _is_clinical_chemistry(exp_platform, exp_name):
+            probe_vectors += _derived_protein_endpoints(
+                probe_vectors, tuple(DERIVED_ENDPOINTS) if derived_endpoints is None
+                else tuple(derived_endpoints))
+
+        for probe_name, responses in probe_vectors:
+            # Group by dose, dropping missing observations (None/NaN).  A dose
+            # whose every value is missing keeps an empty group so the table
+            # still shows the column.
+            groups_by_dose: dict[float, list[float]] = {}
+            for i, val in enumerate(responses):
+                dose = treat_doses[i]
+                group = groups_by_dose.setdefault(dose, [])
+                if val is not None and not (isinstance(val, float) and math.isnan(val)):
+                    group.append(val)
+
+            # Skip endpoints without control
+            if 0.0 not in groups_by_dose:
+                continue
+
+            endpoint_meta.append({
+                "exp_name": exp_name,
+                "probe_name": probe_name,
+                "sex": sex,
+                "family": family,
+                "groups_by_dose": groups_by_dose,
+                "sorted_doses": sorted(groups_by_dose.keys()),
+            })
+    return endpoint_meta
+
+
 def build_table_data(
     bm2_json: dict,
     category_lookup: dict,
@@ -768,63 +850,7 @@ def build_table_data(
     # analysis (category_lookup) is the fallback for genomics endpoints.
     bmd_result_lookup = _build_bmd_result_lookup(bm2_json, criteria)
 
-    # ---- Collect endpoints ----
-    endpoint_meta: list[dict] = []
-
-    for exp in bm2_json.get("doseResponseExperiments", []):
-        exp_name = exp.get("name", "")
-        desc = exp.get("experimentDescription")
-        exp_platform = desc.get("platform") if isinstance(desc, dict) else None
-
-        # --- Platform filter: skip experiments not in the requested platforms ---
-        if platforms is not None and exp_platform not in platforms:
-            continue
-
-        family = _stats_family(exp_platform, exp_name, method)
-        treatments = exp.get("treatments", [])
-        treat_doses = {i: t["dose"] for i, t in enumerate(treatments)}
-
-        # Determine sex from experiment name
-        exp_name_lower = exp_name.lower()
-        if "female" in exp_name_lower:
-            sex = "Female"
-        elif "male" in exp_name_lower:
-            sex = "Male"
-        else:
-            sex = "Unknown"
-
-        probe_vectors = [(pr["probe"]["id"], pr["responses"])
-                         for pr in exp.get("probeResponses", [])]
-        if _is_organ_weight(exp_platform, exp_name):
-            probe_vectors += _relative_organ_weights(probe_vectors)
-        elif _is_clinical_chemistry(exp_platform, exp_name):
-            probe_vectors += _derived_protein_endpoints(
-                probe_vectors, tuple(DERIVED_ENDPOINTS) if derived_endpoints is None
-                else tuple(derived_endpoints))
-
-        for probe_name, responses in probe_vectors:
-            # Group by dose, dropping missing observations (None/NaN).  A dose
-            # whose every value is missing keeps an empty group so the table
-            # still shows the column.
-            groups_by_dose: dict[float, list[float]] = {}
-            for i, val in enumerate(responses):
-                dose = treat_doses[i]
-                group = groups_by_dose.setdefault(dose, [])
-                if val is not None and not (isinstance(val, float) and math.isnan(val)):
-                    group.append(val)
-
-            # Skip endpoints without control
-            if 0.0 not in groups_by_dose:
-                continue
-
-            endpoint_meta.append({
-                "exp_name": exp_name,
-                "probe_name": probe_name,
-                "sex": sex,
-                "family": family,
-                "groups_by_dose": groups_by_dose,
-                "sorted_doses": sorted(groups_by_dose.keys()),
-            })
+    endpoint_meta = collect_endpoints(bm2_json, platforms, method, derived_endpoints)
 
     # ---- Per endpoint: NTP statistics, BMD lookup, table row ----
     tables: dict[str, list[TableRow]] = {}

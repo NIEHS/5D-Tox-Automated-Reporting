@@ -1,0 +1,320 @@
+{
+  "status": 200,
+  "body": {
+    "id": "DTXSID6020430_rat",
+    "key": "bm2_clinical-chemistry",
+    "title": "Clinical Chemistry",
+    "label": "Alanine aminotransferase",
+    "sex": "Female",
+    "assay": "Clinical Chemistry",
+    "followed": true,
+    "experiment": "clin_chem_truth_female",
+    "endpoint": "Alanine aminotransferase",
+    "tested": true,
+    "trend_p": 0.07301252169363336,
+    "direction": "UP",
+    "test": "Dunn's test",
+    "cells": [
+      {
+        "dose": 0.0,
+        "printed": "45.1 ± 1.8",
+        "printed_mark": "",
+        "computed_mark": "",
+        "computed_mean": 45.1,
+        "p": 0.07301252169363336,
+        "test": "Jonckheere's test",
+        "differs": []
+      },
+      {
+        "dose": 1.0,
+        "printed": "48.8 ± 1.7",
+        "printed_mark": "",
+        "computed_mark": "",
+        "computed_mean": 48.8,
+        "p": 0.8083204987634842,
+        "test": "Dunn's test",
+        "differs": []
+      },
+      {
+        "dose": 10.0,
+        "printed": "45.6 ± 1.0",
+        "printed_mark": "",
+        "computed_mark": "",
+        "computed_mean": 45.6,
+        "p": 1.0,
+        "test": "Dunn's test",
+        "differs": []
+      },
+      {
+        "dose": 50.0,
+        "printed": "44.2 ± 1.5",
+        "printed_mark": "",
+        "computed_mark": "",
+        "computed_mean": 44.2,
+        "p": 1.0,
+        "test": "Dunn's test",
+        "differs": []
+      },
+      {
+        "dose": 150.0,
+        "printed": "46.6 ± 0.5",
+        "printed_mark": "",
+        "computed_mark": "",
+        "computed_mean": 46.6,
+        "p": 1.0,
+        "test": "Dunn's test",
+        "differs": []
+      },
+      {
+        "dose": 400.0,
+        "printed": "64.2 ± 21.3",
+        "printed_mark": "",
+        "computed_mark": "",
+        "computed_mean": 64.2,
+        "p": 1.0,
+        "test": "Dunn's test",
+        "differs": []
+      },
+      {
+        "dose": 800.0,
+        "printed": "55.2 ± 1.6*",
+        "printed_mark": "*",
+        "computed_mark": "*",
+        "computed_mean": 55.2,
+        "p": 0.015419586389558877,
+        "test": "Dunn's test",
+        "differs": []
+      }
+    ],
+    "agrees": true,
+    "steps": [
+      {
+        "heading": "The values that entered the tests",
+        "words": "One value per animal, by dose group. A missing value is not entered. A treatment group with too few animals is shown in the table and left out of the tests.",
+        "lines": [
+          {
+            "label": "0: 10 animals",
+            "formula": null,
+            "values": "40, 57, 43, 49, 46, 45, 48, 42, 45, 36",
+            "result": null
+          },
+          {
+            "label": "1: 5 animals",
+            "formula": null,
+            "values": "53, 48, 51, 49, 43",
+            "result": null
+          },
+          {
+            "label": "10: 5 animals",
+            "formula": null,
+            "values": "44, 45, 48, 48, 43",
+            "result": null
+          },
+          {
+            "label": "50: 5 animals",
+            "formula": null,
+            "values": "43, 46, 49, 41, 42",
+            "result": null
+          },
+          {
+            "label": "150: 5 animals",
+            "formula": null,
+            "values": "45, 48, 46, 47, 47",
+            "result": null
+          },
+          {
+            "label": "400: 5 animals",
+            "formula": null,
+            "values": "148, 32, 40, 45, 56",
+            "result": null
+          },
+          {
+            "label": "800: 5 animals",
+            "formula": null,
+            "values": "55, 54, 59, 58, 50",
+            "result": null
+          }
+        ]
+      },
+      {
+        "heading": "The trend: Jonckheere's test",
+        "words": "Every tested endpoint gets this test. Its p-value marks the control cell of the table and decides which pairwise test is used.",
+        "lines": [
+          {
+            "label": "For each pair of groups, lower dose first: the number of pairs of animals in which the animal of the higher dose has the larger value; a tie counts one half",
+            "formula": null,
+            "values": "0 and 1: 37.5; 0 and 10: 27.5; 0 and 50: 23; 0 and 150: 33; 0 and 400: 25.5; 0 and 800: 47; 1 and 10: 5.5; 1 and 50: 4; 1 and 150: 5.5; 1 and 400: 11; 1 and 800: 23; 10 and 50: 8.5; 10 and 150: 15.5; 10 and 400: 12.5; 10 and 800: 25; 50 and 150: 18.5; 50 and 400: 13; 50 and 800: 25; 150 and 400: 10.5; 150 and 800: 25; 400 and 800: 17",
+            "result": null
+          },
+          {
+            "label": "The statistic: the sum of those counts",
+            "formula": "J = Σ counts",
+            "values": "37.5 + 27.5 + 23 + 33 + 25.5 + 47 + 5.5 + 4 + 5.5 + 11 + 23 + 8.5 + 15.5 + 12.5 + 25 + 18.5 + 13 + 25 + 10.5 + 25 + 17",
+            "result": "413"
+          },
+          {
+            "label": "Its mean when there is no trend",
+            "formula": "E[J] = (N² − Σ nᵢ²) / 4",
+            "values": "(40² − (10² + 5² + 5² + 5² + 5² + 5² + 5²)) / 4",
+            "result": "337.5"
+          },
+          {
+            "label": "Values shared by more than one animal (ties)",
+            "formula": null,
+            "values": "sets of 2, 2, 4, 5, 3, 2, 5, 3 animals",
+            "result": null
+          },
+          {
+            "label": "First term of the variance",
+            "formula": "A = [N(N−1)(2N+5) − Σ nᵢ(nᵢ−1)(2nᵢ+5) − Σ t(t−1)(2t+5)] / 72",
+            "values": "[132600 − 4050 − 942] / 72",
+            "result": "1772.33"
+          },
+          {
+            "label": "Second term (zero when N ≤ 2)",
+            "formula": "B = [Σ nᵢ(nᵢ−1)(nᵢ−2)] · [Σ t(t−1)(t−2)] / [36 N(N−1)(N−2)]",
+            "values": "[1080] · [156] / [36 · 40 · 39 · 38]",
+            "result": "0.0789474"
+          },
+          {
+            "label": "Third term",
+            "formula": "C = [Σ nᵢ(nᵢ−1)] · [Σ t(t−1)] / [8 N(N−1)]",
+            "values": "[210] · [70] / [8 · 40 · 39]",
+            "result": "1.17788"
+          },
+          {
+            "label": "The variance, corrected for ties",
+            "formula": "Var[J] = A + B + C",
+            "values": "1772.33 + 0.0789474 + 1.17788",
+            "result": "1773.59"
+          },
+          {
+            "label": "The standardized statistic",
+            "formula": "z = (J − E[J]) / √Var[J]",
+            "values": "(413 − 337.5) / √1773.59",
+            "result": "1.79275"
+          },
+          {
+            "label": "Its two-sided p-value",
+            "formula": "p = 2 · (1 − Φ(|z|))",
+            "values": "2 · (1 − Φ(1.79275))",
+            "result": "0.07301"
+          },
+          {
+            "label": "The direction of the trend",
+            "formula": "UP when z > 0, DOWN when z < 0",
+            "values": null,
+            "result": "UP"
+          }
+        ]
+      },
+      {
+        "heading": "Which pairwise test is used",
+        "words": "The family of tests comes from the kind of endpoint: nonparametric (Shirley or Dunn): clinical pathology. Within the family, the test that is sensitive to a trend (Shirley's test) is used when Jonckheere's p-value is at most 0.01; otherwise Dunn's test.",
+        "lines": [
+          {
+            "label": "The trend test's p-value against the limit",
+            "formula": null,
+            "values": "p = 0.07301 > 0.01",
+            "result": "Dunn's test"
+          }
+        ]
+      },
+      {
+        "heading": "Each dose against the control: Dunn's test",
+        "words": "A rank test of each treatment group against the control.",
+        "lines": [
+          {
+            "label": "All groups are ranked together once (40 animals; animals with the same value share the average of their ranks). The mean rank of each group",
+            "formula": "R̄ᵢ",
+            "values": "0: 16.15; 1: 25.7; 10: 17.3; 50: 13.8; 150: 20.4; 400: 19.1; 800: 35.4",
+            "result": null
+          },
+          {
+            "label": "The variance of a rank, corrected for ties",
+            "formula": "V = N(N+1)/12 − Σ(t³ − t) / (12 (N − 1))",
+            "values": "40 · 41 / 12 − 366 / (12 · 39)",
+            "result": "135.885"
+          },
+          {
+            "label": "1 against the control: the statistic",
+            "formula": "zᵢ = (R̄ᵢ − R̄₀) / √(V (1/nᵢ + 1/n₀))",
+            "values": "(25.7 − 16.15) / √(135.885 · (1/5 + 1/10))",
+            "result": "1.49575"
+          },
+          {
+            "label": "1 against the control: the p-value, two-sided and multiplied by the number of treatment groups (Bonferroni)",
+            "formula": "pᵢ = min(1, k · 2 · (1 − Φ(|zᵢ|)))",
+            "values": "min(1, 6 · 0.1347)",
+            "result": "0.8083"
+          },
+          {
+            "label": "10 against the control: the statistic",
+            "formula": "zᵢ = (R̄ᵢ − R̄₀) / √(V (1/nᵢ + 1/n₀))",
+            "values": "(17.3 − 16.15) / √(135.885 · (1/5 + 1/10))",
+            "result": "0.180116"
+          },
+          {
+            "label": "10 against the control: the p-value, two-sided and multiplied by the number of treatment groups (Bonferroni)",
+            "formula": "pᵢ = min(1, k · 2 · (1 − Φ(|zᵢ|)))",
+            "values": "min(1, 6 · 0.8571)",
+            "result": "1"
+          },
+          {
+            "label": "50 against the control: the statistic",
+            "formula": "zᵢ = (R̄ᵢ − R̄₀) / √(V (1/nᵢ + 1/n₀))",
+            "values": "(13.8 − 16.15) / √(135.885 · (1/5 + 1/10))",
+            "result": "-0.368063"
+          },
+          {
+            "label": "50 against the control: the p-value, two-sided and multiplied by the number of treatment groups (Bonferroni)",
+            "formula": "pᵢ = min(1, k · 2 · (1 − Φ(|zᵢ|)))",
+            "values": "min(1, 6 · 0.7128)",
+            "result": "1"
+          },
+          {
+            "label": "150 against the control: the statistic",
+            "formula": "zᵢ = (R̄ᵢ − R̄₀) / √(V (1/nᵢ + 1/n₀))",
+            "values": "(20.4 − 16.15) / √(135.885 · (1/5 + 1/10))",
+            "result": "0.665646"
+          },
+          {
+            "label": "150 against the control: the p-value, two-sided and multiplied by the number of treatment groups (Bonferroni)",
+            "formula": "pᵢ = min(1, k · 2 · (1 − Φ(|zᵢ|)))",
+            "values": "min(1, 6 · 0.5056)",
+            "result": "1"
+          },
+          {
+            "label": "400 against the control: the statistic",
+            "formula": "zᵢ = (R̄ᵢ − R̄₀) / √(V (1/nᵢ + 1/n₀))",
+            "values": "(19.1 − 16.15) / √(135.885 · (1/5 + 1/10))",
+            "result": "0.462036"
+          },
+          {
+            "label": "400 against the control: the p-value, two-sided and multiplied by the number of treatment groups (Bonferroni)",
+            "formula": "pᵢ = min(1, k · 2 · (1 − Φ(|zᵢ|)))",
+            "values": "min(1, 6 · 0.6441)",
+            "result": "1"
+          },
+          {
+            "label": "800 against the control: the statistic",
+            "formula": "zᵢ = (R̄ᵢ − R̄₀) / √(V (1/nᵢ + 1/n₀))",
+            "values": "(35.4 − 16.15) / √(135.885 · (1/5 + 1/10))",
+            "result": "3.01498"
+          },
+          {
+            "label": "800 against the control: the p-value, two-sided and multiplied by the number of treatment groups (Bonferroni)",
+            "formula": "pᵢ = min(1, k · 2 · (1 − Φ(|zᵢ|)))",
+            "values": "min(1, 6 · 0.00257)",
+            "result": "0.01542"
+          }
+        ]
+      },
+      {
+        "heading": "What the table marks",
+        "words": "The control cell carries the mark of the trend test; each dose cell the mark of its pairwise test: * marks p ≤ 0.05 and ** marks p ≤ 0.01.",
+        "lines": []
+      }
+    ]
+  }
+}

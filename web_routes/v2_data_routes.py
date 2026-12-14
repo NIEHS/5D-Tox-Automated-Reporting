@@ -64,6 +64,22 @@ def api_v2_table_sources(dtxsid: str, key: str):
     return JSONResponse(table_sources(dtxsid, key))
 
 
+@router.get("/studies/{dtxsid}/tables/{key}/calculation")
+def api_v2_row_calculation(dtxsid: str, key: str, sex: str, row: str):
+    """One row's statistic, computed now and written out step by step with
+    the experiment's values (ui_api.calculation.row_calculation)."""
+    from ui_api.calculation import row_calculation
+    return JSONResponse(row_calculation(dtxsid, key, sex, row))
+
+
+@router.get("/studies/{dtxsid}/statistics-check")
+def api_v2_statistics_check(dtxsid: str):
+    """Every row of every results table computed now, against the tables as
+    printed (ui_api.calculation.statistics_check)."""
+    from ui_api.calculation import statistics_check
+    return JSONResponse(statistics_check(dtxsid))
+
+
 @router.get("/studies/{dtxsid}/comparisons")
 def api_v2_comparisons(dtxsid: str):
     """What the analysis computed, held against the laboratory's own summary

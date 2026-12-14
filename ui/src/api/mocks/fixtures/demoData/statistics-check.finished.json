@@ -1,0 +1,46 @@
+{
+  "status": 200,
+  "body": {
+    "id": "DTXSID6020430_rat",
+    "tables": 5,
+    "say": "The statistics computed now are the ones the tables print: 315 cells of 45 rows, every mark and every mean.",
+    "rows_checked": 45,
+    "cells_checked": 315,
+    "differing": [],
+    "not_followed": [
+      {
+        "key": "bm2_clinical-observations",
+        "title": "Clinical Observations",
+        "sex": "Female",
+        "label": "Lacrimation (Post Dosing)",
+        "why": "no_experiment",
+        "why_words": "The dataset holds no experiment of this assay and sex: the table is not computed from an endpoint, so it has no statistic of this kind."
+      },
+      {
+        "key": "bm2_clinical-observations",
+        "title": "Clinical Observations",
+        "sex": "Female",
+        "label": "Piloerection",
+        "why": "no_experiment",
+        "why_words": "The dataset holds no experiment of this assay and sex: the table is not computed from an endpoint, so it has no statistic of this kind."
+      },
+      {
+        "key": "bm2_clinical-observations",
+        "title": "Clinical Observations",
+        "sex": "Female",
+        "label": "Pupil Dilated — Eye, Bilateral",
+        "why": "no_experiment",
+        "why_words": "The dataset holds no experiment of this assay and sex: the table is not computed from an endpoint, so it has no statistic of this kind."
+      },
+      {
+        "key": "bm2_clinical-observations",
+        "title": "Clinical Observations",
+        "sex": "Female",
+        "label": "Tremors (Moderate)",
+        "why": "no_experiment",
+        "why_words": "The dataset holds no experiment of this assay and sex: the table is not computed from an endpoint, so it has no statistic of this kind."
+      }
+    ],
+    "agrees": true
+  }
+}

@@ -459,6 +459,35 @@ $$
 \tilde{p}_{(r)} = \min_{s \ge r} \; \min\left(1,\; \frac{m}{s}\,p_{(s)}\right)
 $$
 
+## The same formulas with a study's own values
+
+The formulas of sections 3 to 7 are general. For any row of a study's results
+tables the application also writes the calculation out with that experiment's
+values: on the Combined data page, under "Follow a table back", each row has
+**Show the calculation**. It lists the values of each dose group, then every
+step of the trend test, the choice of the pairwise test and that test, each
+step as its formula, the formula with the values, and the result. Beside it,
+each cell of the row as printed is held against the mark and the mean computed
+now.
+
+How it is made, so that it cannot say something other than what ran:
+
+- Each test in `bmdx_pipe.ntp_stats` takes an optional `trace` and fills it,
+  as it computes, with its intermediate values. There is one implementation;
+  the trace is written by it, not by a second copy
+  (`packages/bmdx-pipe/tests/test_ntp_stats_trace.py` holds that asking for
+  the trace changes no result).
+- `bmdx_pipe.apical_report.collect_endpoints` is the one place that turns the
+  dataset into the groups the tests take. Process and the written-out
+  calculation both read it.
+- `tables.worked_statistic.work_row` finds the endpoint of a row and runs the
+  test with a trace; `tables.worked_steps.written_steps` turns the trace into
+  the steps. `ui_api.calculation` serves both.
+
+Not written out this way: the internal concentration table, which computes
+its statistics from each sample and its limit inside the table builder
+(section 13), and the benchmark doses, which are BMDExpress's.
+
 ## How these are kept from changing unnoticed
 
 - **Pinned settings.** The significance levels, the test per platform, the
@@ -477,5 +506,12 @@ $$
   (`tests/integration/test_process_integrated_golden.py`) is compared byte for
   byte on every test run, so a change to any of these calculations fails a test
   rather than passing silently.
+- **A check a person can run on any study.** On the Combined data page, "Check
+  the statistics against the tables" computes the statistic of every row of
+  every results table again, with the software as it is, and holds each cell
+  against the table as printed: the mark exactly, the mean to the printed
+  precision (`tables.worked_statistic.check_tables`). After an update of the
+  software it says whether the tables of a finished study would still come out
+  the same, and lists each cell that would not.
 - **Reproducible simulation.** The seeds are derived from the design, so there
   is no run-to-run variation to hide a change behind.

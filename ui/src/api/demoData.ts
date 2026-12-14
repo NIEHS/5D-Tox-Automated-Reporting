@@ -16,6 +16,9 @@ export const demoDataPaths = {
   integrate: (id: string) => `${API_V2}/studies/${enc(id)}/integrate`,
   tables: (id: string) => `${API_V2}/studies/${enc(id)}/tables`,
   tableSources: (id: string, key: string) => `${API_V2}/studies/${enc(id)}/tables/${enc(key)}/sources`,
+  rowCalculation: (id: string, key: string, sex: string, row: string) =>
+    `${API_V2}/studies/${enc(id)}/tables/${enc(key)}/calculation?sex=${enc(sex)}&row=${enc(row)}`,
+  statisticsCheck: (id: string) => `${API_V2}/studies/${enc(id)}/statistics-check`,
   comparisons: (id: string) => `${API_V2}/studies/${enc(id)}/comparisons`,
   process: (id: string) => `${API_V2}/studies/${enc(id)}/process`,
   studyParameters: (id: string) => `/api/workflow/${enc(id)}/study-parameters`,
@@ -297,6 +300,92 @@ export interface TableSources {
 
 export function getTableSources(id: string, key: string, signal?: AbortSignal): Promise<TableSources> {
   return getJson<TableSources>(demoDataPaths.tableSources(id, key), signal)
+}
+
+// ---------------------------------------------------------------------------
+// GET …/tables/{key}/calculation, …/statistics-check
+// ---------------------------------------------------------------------------
+
+/** One line of a written-out step: what is computed, its formula, the formula with the experiment's values, the result. */
+export interface CalculationLine {
+  label: string
+  formula: string | null
+  values: string | null
+  result: string | null
+}
+
+export interface CalculationStep {
+  heading: string
+  words: string
+  lines: CalculationLine[]
+}
+
+/** One cell of the row: what the table prints beside what is computed now. */
+export interface CalculationCell {
+  dose: number
+  printed: string
+  printed_mark: string
+  computed_mark: string
+  computed_mean: number | null
+  p: number | null
+  test: string | null
+  /** what differs between the printed cell and the computation: 'mark', 'mean' */
+  differs: string[]
+}
+
+export interface RowCalculation {
+  id: string
+  key: string
+  title: string | null
+  label: string
+  sex: string
+  assay: string | null
+  /** false: no rule follows the row to an endpoint; `why_words` says why */
+  followed: boolean
+  why?: string
+  why_words?: string
+  experiment?: string
+  endpoint?: string
+  /** false: the endpoint has no control group or no treatment group large enough */
+  tested?: boolean
+  trend_p?: number | null
+  direction?: string | null
+  test?: string | null
+  cells?: CalculationCell[]
+  agrees?: boolean
+  steps?: CalculationStep[]
+}
+
+export function getRowCalculation(id: string, key: string, sex: string, row: string, signal?: AbortSignal): Promise<RowCalculation> {
+  return getJson<RowCalculation>(demoDataPaths.rowCalculation(id, key, sex, row), signal)
+}
+
+export interface DifferingCell {
+  key: string
+  title: string | null
+  sex: string
+  label: string
+  dose: number
+  printed: string
+  printed_mark: string
+  computed_mark: string
+  computed_mean: number | null
+  differs: string[]
+}
+
+export interface StatisticsCheck {
+  id: string
+  tables: number
+  say: string
+  rows_checked: number
+  cells_checked: number
+  agrees: boolean
+  differing: DifferingCell[]
+  not_followed: { key: string; title: string | null; sex: string; label: string; why: string; why_words: string }[]
+}
+
+export function getStatisticsCheck(id: string, signal?: AbortSignal): Promise<StatisticsCheck> {
+  return getJson<StatisticsCheck>(demoDataPaths.statisticsCheck(id), signal)
 }
 
 // ---------------------------------------------------------------------------
