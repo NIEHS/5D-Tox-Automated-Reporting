@@ -457,6 +457,22 @@ def citation_blockers(store, dtxsid: str) -> list[dict]:
                      flagged(session_folder(dtxsid), record))
 
 
+def coherence_blockers(store, dtxsid: str) -> list[dict]:
+    """The contradictions a check of the report's coherence found, on the
+    report as it stands, that no person has answered
+    (narrative.coherence_check).  The check is run by a person: a report it
+    was never run on, or changed since, has no finding that stands, and
+    nothing waits.  A published book's content has none."""
+    from narrative.coherence_check import ANSWERS_FILE, RECORD_FILE, unanswered
+
+    if role_of(store, dtxsid) == COMPANION:
+        return []
+    record = store.read_json(dtxsid, RECORD_FILE)
+    if not isinstance(record, dict):
+        return []
+    return unanswered(dtxsid, record, store.read_json(dtxsid, ANSWERS_FILE) or {})
+
+
 def comparison_blockers(store, dtxsid: str, sessions: list[str]) -> list[dict]:
     """What the application computed is held against what a package's PDF
     states of the same thing (pipeline.pdf_compare, ADR-0041): a real

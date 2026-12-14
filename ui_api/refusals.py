@@ -113,6 +113,20 @@ STUDY_REFUSALS: dict[str, Refusal] = {
     "verdict_sentence_unknown": Refusal(422, (
         "No sentence the report prints cites this source in those words. The text may "
         "have changed: open the page again."), None),
+    # The check that the sections agree with each other (ui_api.coherence).
+    "coherence_is_the_reports": Refusal(409, (
+        "This is a study of the report {parent}. The sections are checked against each "
+        "other for the report as a whole, on the report's page."), "study"),
+    "coherence_unavailable": Refusal(502, (
+        "The language model gave no answer that could be used. Nothing was changed; the "
+        "check can be run again."), None),
+    "coherence_answer_needs_reason": Refusal(422, (
+        "The answer says why the two statements stand as written."), None),
+    "coherence_finding_unknown": Refusal(422, (
+        "The last check has no such finding. The check may have been run again: open the "
+        "page again."), None),
+    "coherence_answer_not_given": Refusal(404, (
+        "There is no answer to take back. It may already have been taken back."), None),
     "verdict_not_asked": Refusal(422, (
         "This question is asked only of a source that does not name the test article."),
         None),

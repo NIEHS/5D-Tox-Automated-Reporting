@@ -163,6 +163,41 @@ def api_v2_take_back_reference_verdict(dtxsid: str, slug: str, sentence: str | N
     return JSONResponse(take_back_verdict(dtxsid, slug, sentence=sentence, question=question))
 
 
+@router.get("/studies/{dtxsid}/coherence")
+def api_v2_coherence(dtxsid: str):
+    """Where the check that the report's sections agree with each other stands,
+    and what it found."""
+    from ui_api.coherence import coherence
+    return JSONResponse(coherence(dtxsid))
+
+
+@router.post("/studies/{dtxsid}/coherence/check")
+def api_v2_check_coherence(dtxsid: str):
+    """Have a model read the report as printed and list the statements that
+    contradict each other."""
+    from ui_api.coherence import run_check
+    return JSONResponse(run_check(dtxsid))
+
+
+class CoherenceAnswer(BaseModel):
+    """Why the two statements of a finding stand as written."""
+    note: str | None = None
+
+
+@router.put("/studies/{dtxsid}/coherence/findings/{finding}/answer")
+def api_v2_answer_coherence(dtxsid: str, finding: str, body: CoherenceAnswer):
+    """Record a person's answer to a finding of the coherence check."""
+    from ui_api.coherence import give_answer
+    return JSONResponse(give_answer(dtxsid, finding, body.note))
+
+
+@router.delete("/studies/{dtxsid}/coherence/findings/{finding}/answer")
+def api_v2_take_back_coherence_answer(dtxsid: str, finding: str):
+    """Take back an answer to a finding of the coherence check."""
+    from ui_api.coherence import take_back_answer
+    return JSONResponse(take_back_answer(dtxsid, finding))
+
+
 @router.post("/studies/{dtxsid}/references/{slug}/reading")
 def api_v2_ask_reference_reading(dtxsid: str, slug: str):
     """Ask a language model to read the sentences citing one reference against

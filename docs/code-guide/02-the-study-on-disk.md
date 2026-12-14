@@ -73,6 +73,7 @@ gets a store of its own.
 | `citations_check.json` | the record of the last citation check | step 12 |
 | `reference_verdicts.json` | a person's verdict on each reference and each citing sentence, and on the use for this chemical of a source that does not name it | step 13 |
 | `reference_readings.json` | a model's reading of citing sentences against their source: a suggestion shown to the person validating, no verdict | step 13, when a person asks |
+| `coherence_check.json`, `coherence_answers.json` | the last check of the report's sections against each other (what a model found, and the text it read), and a person's answer to each finding | Review, when a person asks |
 | `narrative_runs/` | each run of a language model for a section: what it was given and what it wrote | steps 9, 10 |
 | `session.duckdb`, `session_parquet/` | the study as database tables, for read-only questions in SQL | step 9 |
 

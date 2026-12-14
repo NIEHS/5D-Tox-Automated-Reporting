@@ -11,6 +11,7 @@ import { PublishReadiness } from '../../kit/PublishReadiness'
 import { Refusal } from '../../kit/Refusal'
 import { useInvalidateStudy } from '../../kit/useStudyState'
 import { Book, type BookHandle } from './Book'
+import { Coherence } from './Coherence'
 import { Downloads } from './Downloads'
 import { HistoryDrawer } from './HistoryDrawer'
 import { useReview } from './queries'
@@ -304,6 +305,8 @@ function ReviewBody({ pageId, review }: { pageId: string; review: Review }) {
               }}
             />
           </div>
+
+          <Coherence studyId={pageId} />
 
           <Card size="small" title={PUBLISH_TITLE} data-testid="publishing">
             <Collapse

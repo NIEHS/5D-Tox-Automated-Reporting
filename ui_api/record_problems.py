@@ -21,6 +21,8 @@ from pathlib import Path
 HOLDS = {
     "reference_verdicts.json": "the verdicts on the references",
     "reference_readings.json": "a model's readings of the citing sentences",
+    "coherence_check.json": "the check that the sections agree with each other",
+    "coherence_answers.json": "the answers to what that check found",
     "responsibilities.json": "who is assigned each step",
     "classifications.json": "what each file was said to be",
     "classification_guesses.json": "the model's reading of what each file is",

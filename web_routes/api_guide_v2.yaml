@@ -938,6 +938,56 @@ groups:
           - ui_api.reference_validation.ask_model
           - narrative.citation_reading.ask
           - rendering.reference_chemical.flags
+      - op: GET /api/v2/studies/{dtxsid}/coherence
+        title: See whether the report's sections agree with each other
+        does: >
+          Where the check stands (never made, made on an earlier state of the
+          report, found nothing, found contradictions) and what it found: each
+          pair of statements with the section each is in, why they cannot both
+          be true, and the answer a person gave. A study of a report is
+          pointed at its report. Nothing is changed by asking.
+        reads: "`coherence_check.json` and `coherence_answers.json` in the session."
+        code:
+          - ui_api.coherence.coherence
+          - narrative.coherence_check.status
+      - op: POST /api/v2/studies/{dtxsid}/coherence/check
+        title: Check that the report's sections agree with each other
+        does: >
+          A language model is given the report's prose as printed, section by
+          section (tables left out), and lists the pairs of statements that
+          cannot both be true as written: one finding with two directions,
+          doses, sexes or organs; an effect significant in one place and not
+          in another; a conclusion opposite to a result. Each statement must
+          be found word for word in its section, or the finding is dropped.
+          The result is recorded with the state of the report it was made on,
+          so a later change shows it out of date. Publishing waits for each
+          finding that no person has answered. Sent only to a model the
+          study's data may go to. It takes a minute or so.
+        writes: "`coherence_check.json` in the session."
+        code:
+          - ui_api.coherence.run_check
+          - narrative.coherence_check.check
+          - rendering.printed_text.printed_sections
+      - op: PUT /api/v2/studies/{dtxsid}/coherence/findings/{finding}/answer
+        title: Answer a contradiction the coherence check found
+        does: >
+          Records that the two statements of a finding stand as written, with
+          the reason. The other way to settle a finding is to change the text
+          and run the check again. An answer is kept by the two statements it
+          is about, so it stays when a later check finds the same pair.
+        writes: "`coherence_answers.json` in the session."
+        code:
+          - ui_api.coherence.give_answer
+          - narrative.coherence_check.answer
+      - op: DELETE /api/v2/studies/{dtxsid}/coherence/findings/{finding}/answer
+        title: Take back an answer to a contradiction
+        does: >
+          Withdraws the answer; the finding then has none, and publishing
+          waits for it again.
+        writes: "`coherence_answers.json` in the session."
+        code:
+          - ui_api.coherence.take_back_answer
+          - narrative.coherence_check.take_back
       - op: POST /api/v2/studies/{dtxsid}/citations/check
         title: Check the report's citations and record the result
         does: >

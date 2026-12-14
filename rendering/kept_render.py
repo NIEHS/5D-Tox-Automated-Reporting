@@ -55,6 +55,9 @@ _NOT_RENDERED_FROM = {"history", "preview", "narrative_runs", "_originals"}
 # not part of the report either.
 _NOT_RENDERED_FROM_FILES = {"citations_check.json", "reference_verdicts.json",
                             "reference_readings.json",
+                            # the record of a check of the report's coherence and
+                            # the answers to its findings (narrative.coherence_check)
+                            "coherence_check.json", "coherence_answers.json",
                             "responsibilities.json", "acts.jsonl"}
 # Beside a record, the version before its last save and the text of a save
 # under way (common.session_files): the record itself is what is read, and its

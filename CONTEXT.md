@@ -267,6 +267,7 @@ contradicts one, surface it explicitly rather than silently overriding.
 | [0043](docs/adr/0043-a-person-validates-each-reference-and-each-sentence-that-cites-it.md) | A person validates each reference and each sentence that cites it; the verdicts are records, and publishing waits for them. |
 | [0044](docs/adr/0044-people-are-named-steps-are-assigned-acts-are-recorded.md) | People are named, steps are assigned, acts are recorded; nobody is refused. There is no access control: a name is picked, and the record says who did what. |
 | [0045](docs/adr/0045-a-source-that-does-not-name-the-test-article-is-asked-about.md) | A source gathered for the Background, or added by a person, that names the test article nowhere carries a third verdict (rightly cited for this chemical, with the reason); a model's reading of the citing sentences against the source is a suggestion, never a verdict. |
+| [0046](docs/adr/0046-statements-that-contradict-each-other-are-found-by-a-model-and-answered-by-a-person.md) | Statements of a report that contradict each other across sections are found by a model, shown only when quoted word for word, and answered by a person (changed, or standing as written with the reason); publishing waits for an unanswered finding. |
 
 > **Note (2026-05):** the report's output pivoted from Typst/PDF to
 > **LaTeX/Overleaf** + the HTML preview; Typst/PDF is no longer a surface. A

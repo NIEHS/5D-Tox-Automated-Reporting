@@ -129,7 +129,9 @@ export function Citations({ studyId }: { studyId: string }) {
                 key: g.key,
                 label: (
                   <span data-testid={`recorded-${g.key}`}>
-                    {g.entries.length === 0
+                    {g.written === false
+                      ? `${g.title}: not written yet`
+                      : g.entries.length === 0
                       ? `${g.title}: no source is cited in this section`
                       : `${g.title}: ${plural(g.entries.length, 'source', 'sources')}, ${g.cited} cited. Show them`}
                   </span>

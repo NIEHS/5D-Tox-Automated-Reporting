@@ -8,7 +8,8 @@ read; no computed table differs from the laboratory's own summary of it
 change regenerated has been read and accepted again; every section approved
 one by one is approved; every flagged apical BMD is reviewed; and its
 citations, checked on the report as it stands, passed
-(rendering.citations_validate; the last act before publishing).
+(rendering.citations_validate); and every pair of statements the coherence
+check found has a person's answer (narrative.coherence_check).
 
 Readiness is derived state (workflow.engine.WorkflowEngine.publish_readiness);
 refusing to ship on it is the safeguard. Every route that ships the report
@@ -34,7 +35,10 @@ data outward, because settling an earlier one redoes the later ones:
   7. apical BMDs awaiting review (``bmd_review_required``);
   8. the citations (``citations_*``): checked on the report as it stands;
   9. the references (``references_*``): a person's validation of what that
-     check lists, so last.
+     check lists;
+ 10. statements that contradict each other across sections and have no
+     answer (``contradictions_unanswered``): found by a model on the text as
+     it stands, answered by a person (ADR-0046), so last.
 """
 
 from __future__ import annotations
@@ -55,6 +59,10 @@ _CITATIONS = {
 _REFERENCES = {
     "references_rejected": "a person rejected a reference or a sentence that cites one",
     "references_not_validated": "its references have not all been validated",
+}
+
+_COHERENCE = {
+    "contradictions_unanswered": "statements of it that contradict each other have no answer",
 }
 
 _STUDY_SAY = {
@@ -157,6 +165,15 @@ def require_publishable(dtxsid: str, store=None, *, draft: bool = False) -> dict
         raise Refused(first["reason"],
                       f"Report is not publishable: {_REFERENCES[first['reason']]}",
                       status_code=409, details={"keys": "references", "count": first["count"],
+                                                "blocking": blocking})
+    contradictions = _of_check(blocking, "coherence")
+    if contradictions and len(contradictions) == len(blocking):
+        # Everything else is settled: what the coherence check found still
+        # waits for a person's answer.
+        first = contradictions[0]
+        raise Refused(first["reason"],
+                      f"Report is not publishable: {_COHERENCE[first['reason']]}",
+                      status_code=409, details={"keys": "coherence", "count": first["count"],
                                                 "blocking": blocking})
     sections = _of_check(blocking, "stale_llm_sections")
     unapproved = _of_check(blocking, "approvals")

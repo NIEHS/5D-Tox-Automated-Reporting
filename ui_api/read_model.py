@@ -663,6 +663,14 @@ def _publish_item(b: dict) -> dict:
                 "fix": fix}
     elif check == "references":
         item = _references_item(b)
+    elif check == "coherence":
+        n = b.get("count") or 0
+        item = {"id": "coherence.unanswered", "fix": "D1", "count": n,
+                "say": (f"{n} pair{'s' if n != 1 else ''} of statements that contradict each "
+                        "other, found by the check that the sections agree, "
+                        f"{'have' if n != 1 else 'has'} no answer. On the Review page, "
+                        "change the text and check again, or say why the two stand as "
+                        "written.")}
     elif check == "citations":
         item = {"id": "citations.check", "fix": "D2",
                 "say": _CITATIONS_SAY.get(reason, _CITATIONS_SAY["citations_not_checked"])}

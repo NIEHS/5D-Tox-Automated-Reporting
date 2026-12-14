@@ -36,6 +36,7 @@ _STEP_OF_PATH: tuple[tuple[str, str], ...] = (
     (r"^(writing|sources|citations/placed)\b", "writing"),
     (r"^report-details\b", "setup"),
     (r"^references/", "references"),
+    (r"^coherence\b", "sections"),
     (r"^sections/", "sections"),
     (r"^handoff/", "release"),
 )

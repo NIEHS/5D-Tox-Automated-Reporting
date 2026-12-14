@@ -117,3 +117,15 @@ export function actorWords(actor: string | null | undefined): string {
 export function whenWords(ts: string | null | undefined): string {
   return formatWhen(ts, { absent: 'time not recorded' })
 }
+
+// The check that the sections agree with each other (Coherence).
+export const COHERENCE_TITLE = 'Do the sections agree with each other?'
+export const COHERENCE_CHECK = 'Check the sections against each other'
+export const COHERENCE_CHECK_AGAIN = 'Check again'
+export const COHERENCE_TAKES = 'A model is reading the report. This takes a minute or so.'
+export const COHERENCE_OR_CHANGE = 'Change the text and check again, or:'
+export const COHERENCE_ANSWER = 'They stand as written'
+export const COHERENCE_ANSWER_WHY = 'Why the two statements stand as written'
+export const COHERENCE_ANSWER_RECORD = 'Record the answer'
+export const COHERENCE_TAKE_BACK = 'Take back'
+export const COHERENCE_TO_REPORT = "Go to the report's review"

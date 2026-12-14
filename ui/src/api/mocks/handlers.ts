@@ -24,6 +24,7 @@ import { createP2Handlers } from './p2'
 import { createD3Handlers, resetD3Db } from './d3'
 import { createD4Handlers, resetD4Db } from './d4'
 import { createD7Handlers, resetD7Db } from './d7'
+import { createCoherenceHandlers, resetCoherenceDb } from './coherence'
 import { createPeopleHandlers, resetPeopleDb } from './people'
 import { createD6Handlers } from './d6'
 import { createCrawlHandlers, resetCrawlDb } from './crawl'
@@ -58,6 +59,7 @@ export function resetMockDb(): void {
   resetD3Db()
   resetD4Db()
   resetD7Db()
+  resetCoherenceDb()
   resetPeopleDb()
   resetDemoDataDb()
   resetDemoReviewDb()
@@ -89,6 +91,7 @@ export function createHandlers({ stepDelayMs = 0, lookupDelayMs = 0 }: MockOptio
     ...createD3Handlers(),
     ...createD4Handlers(),
     ...createD7Handlers(),
+    ...createCoherenceHandlers(),
     ...createPeopleHandlers(),
     ...createD6Handlers(),
     // Before the crawl mock: /knowledge-bases/:name/overview and its neighbors are read-only.

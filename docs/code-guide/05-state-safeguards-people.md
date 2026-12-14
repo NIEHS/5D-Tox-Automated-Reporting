@@ -45,6 +45,7 @@ the order they are cleared, each with the question it asks:
 | `bmd_review` | has every flagged benchmark dose a reviewer's decision, applied by Process? |
 | `citations` | were the citations checked on the report as it stands, without error? |
 | `references` | has a person validated every reference and every citing sentence, rejecting none? |
+| `coherence` | has every pair of statements a model found to contradict each other a person's answer? (Only of a check made on the text as it stands; publishing does not wait for the check to be run, ADR-0046) |
 
 A report with no blockers is final. With blockers it can still be rendered, but
 only marked as a draft (`safeguards.publish`).

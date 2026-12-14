@@ -258,6 +258,10 @@ class WorkflowEngine:
         person has validated each listed reference and each sentence citing
         it: ``references_rejected``, ``references_not_validated``.
 
+        And a contradiction between two statements of the report, found by a
+        check that its sections agree with each other and not answered by a
+        person, blocks, as ``coherence``: ``contradictions_unanswered``.
+
         And a table that differs from the laboratory's own summary of it among
         the study's files blocks, as ``comparison:<what>`` (a member study's:
         ``comparison:<member session>:<what>``), ``comparison_differs``.
@@ -284,6 +288,7 @@ class WorkflowEngine:
         blocking = gate.stale_blockers(sections)
         blocking += gate.bmd_review_blockers(store, dtxsid, sessions)
         blocking += gate.citation_blockers(store, dtxsid)
+        blocking += gate.coherence_blockers(store, dtxsid)
         blocking += gate.comparison_blockers(store, dtxsid, sessions)
         own_stale = frozenset(b["section_key"] for b in blocking
                               if b["section_key"] in sections)

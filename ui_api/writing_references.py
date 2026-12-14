@@ -200,7 +200,8 @@ RECORDED_SAY = ("The sources recorded with the written parts, whether or not the
                 "citations were checked: the sources gathered for the Background, the "
                 "papers of the knowledge base offered to each gene-level interpretation, "
                 "and, for every other section, the sources its text cites (a section that "
-                "cites none is listed with none). "
+                "cites none is listed with none; one that was never written is listed "
+                "as not written yet). "
                 "Each shows the sentences that cite it, as the writer wrote them, and for a "
                 "paper the statements the knowledge base extracted from it. They carry no "
                 "numbers: the report's numbers follow from what it prints, at the check.")
@@ -546,6 +547,8 @@ def _recorded(dtxsid: str, session: Path, kind: dict) -> dict:
             groups.append({
                 "key": f"{part}-{sid}",
                 "title": (answer.get("title") or part) + (f", {key} study" if key else ""),
+                # A section never written cites nothing because it says nothing.
+                "written": bool(answer.get("exists")),
                 "entries": [e for e in own if e["cited"]]})
     can_be_cited = [e for slug, e in idle.items() if slug not in cited_slugs]
     if can_be_cited:

@@ -39,6 +39,10 @@ CHECKS: dict[str, str] = {
     "references": ("Whether a person has validated every reference the report lists (it is "
                    "the work its entry describes) and every sentence that cites it (the "
                    "source supports the sentence), and rejected none."),
+    "coherence": ("Whether every contradiction between two statements of the report, "
+                  "found by a check that sections agree with each other, has a person's "
+                  "answer. The check is run by a person; a report it was not run on has "
+                  "none to answer."),
 }
 
 #: {check: the reasons its blockers carry}. A stale section's reason is the one
@@ -55,6 +59,7 @@ REASONS: dict[str, tuple[str, ...]] = {
     "bmd_review": ("bmd_review_pending", "bmd_review_not_applied"),
     "citations": ("citations_not_checked", "citations_out_of_date", "citations_failed"),
     "references": ("references_rejected", "references_not_validated"),
+    "coherence": ("contradictions_unanswered",),
 }
 
 

@@ -593,6 +593,14 @@ def test_the_recorded_sources_are_served_before_any_check(store, kb):
     assert f"methods-{STUDY}" in keys and f"summary-{STUDY}" in keys
     assert keys[-1] == "can-be-cited"
     assert all(e["cited"] == 0 for e in recorded["groups"][-1]["entries"])
+    # A section that has text is said to be written; one that was never
+    # written is not said to cite nothing (the demo of 2026-12-09).
+    by_key = {g["key"]: g for g in recorded["groups"]}
+    assert by_key[f"methods-{STUDY}"]["written"] is True
+    (store / STUDY / "_cache_methods_h1.json").unlink()
+    again = {g["key"]: g for g in references(REPORT)["recorded"]["groups"]}
+    assert again[f"methods-{STUDY}"]["written"] is False
+    assert again[f"methods-{STUDY}"]["entries"] == []
     one, two = background["entries"]
     assert one["entry"].startswith("PubChem Compound 1") and one["n"] is None
     assert one["cited_in"][0]["part"] == "background"

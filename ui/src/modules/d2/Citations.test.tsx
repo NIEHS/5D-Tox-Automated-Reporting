@@ -139,6 +139,8 @@ describe('the Citations tab', () => {
             },
           ],
         },
+        { key: 'methods-m', title: 'Materials and Methods, mouse study', cited: 0, written: false, entries: [] },
+        { key: 'summary-r', title: 'Summary, rat study', cited: 0, written: true, entries: [] },
         {
           key: 'papers-x',
           title: 'The papers offered to the gene-level interpretations, rat study',
@@ -160,6 +162,9 @@ describe('the Citations tab', () => {
     )
     const { user } = await openWriting(DEMO_LIVE, '?tab=citations')
     const card = within(await screen.findByTestId('recorded-sources'))
+    // a section never written is not said to cite nothing
+    expect(card.getByTestId('recorded-methods-m')).toHaveTextContent('Materials and Methods, mouse study: not written yet')
+    expect(card.getByTestId('recorded-summary-r')).toHaveTextContent('Summary, rat study: no source is cited in this section')
     // nothing is listed until the control is opened
     expect(card.queryByText('Nrf2 in the liver')).toBeNull()
     await user.click(card.getByTestId('recorded-papers-x'))

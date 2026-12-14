@@ -318,7 +318,8 @@ export interface References {
   recorded?: {
     say: string
     count: number
-    groups: { key: string; title: string; cited: number; entries: ReferenceEntry[] }[]
+    /** `written` false: a section that was never written (it is not said to cite nothing). */
+    groups: { key: string; title: string; cited: number; written?: boolean; entries: ReferenceEntry[] }[]
   }
 }
 

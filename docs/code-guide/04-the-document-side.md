@@ -150,6 +150,13 @@ verdict, whether it is rightly cited for this chemical. A model can be asked to
 read the citing sentences against the source (`narrative.citation_reading`);
 what it says is shown as its reading and is no verdict (ADR-0045).
 
+Last, the sections against each other. `narrative.coherence_check` gives a model
+the report as it prints (`rendering.printed_text`: the text cut at its headings,
+tables and references left out) and asks for pairs of statements that cannot
+both be true. A pair is kept only when both quotes are in the text word for
+word. A person answers each: the text is changed and the check run again, or
+the statements stand as written, with the reason (ADR-0046).
+
 ## Rendering
 
 ```
