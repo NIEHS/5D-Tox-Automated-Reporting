@@ -65,6 +65,27 @@ def _inputs(dtxsid: str):
     return made
 
 
+def _concentrations(dtxsid: str) -> dict | None:
+    """The study's concentration samples as the table takes them, per sex:
+    ``{sex: {"endpoints", "rules"}}``; None when the study has none in the
+    study-day layout.  Read where Process reads them: the sidecars of the
+    converted concentration tables, under the study's method."""
+    from pipeline.method_profile import session_method
+    from tables.blood_tissue_concentration_table import (
+        Rules, concentration_endpoints, is_day_layout,
+    )
+    from tables.table_builder_common import find_sidecar_paths, load_sidecar
+
+    paths = find_sidecar_paths(str(data_session(dtxsid)), platform="Tissue Concentration")
+    sidecars = {sex: load_sidecar(path) for sex, path in (paths or {}).items()}
+    sidecars = {sex: sc for sex, sc in sidecars.items() if sc}
+    if not sidecars or not is_day_layout(sidecars.values()):
+        return None
+    rules = Rules.from_method(session_method(dtxsid))
+    return {sex: {"endpoints": concentration_endpoints(sc, rules), "rules": rules}
+            for sex, sc in sidecars.items()}
+
+
 def _table(dtxsid: str, key: str) -> dict:
     data = _read(data_session(dtxsid) / f"{key}.json") if key.startswith(RESULT_PREFIX) else None
     if not isinstance(data, dict):
@@ -73,14 +94,19 @@ def _table(dtxsid: str, key: str) -> dict:
     return data
 
 
-def row_calculation(dtxsid: str, key: str, sex: str, label: str) -> dict:
-    """One row's statistic, computed now and written out."""
+def row_calculation(dtxsid: str, key: str, sex: str, label: str,
+                    index: int | None = None) -> dict:
+    """One row's statistic, computed now and written out.  ``index``: the
+    row's place among the sex's rows, for a table with rows of one label."""
     from tables.worked_statistic import work_row
 
     table = _table(dtxsid, key)
     endpoints, apical, stats = _inputs(dtxsid)
+    concentrations = (_concentrations(dtxsid)
+                      if table.get("platform") == "Tissue Concentration" else None)
     try:
-        worked = work_row(endpoints, apical, stats, table, sex, label)
+        worked = work_row(endpoints, apical, stats, table, sex, label, index=index,
+                          concentrations=concentrations)
     except KeyError:
         raise StudyRefusal("table_row_not_found",
                            f"{dtxsid}: table {key} has no row {label!r} for {sex}", 404,
@@ -100,7 +126,10 @@ def statistics_check(dtxsid: str) -> dict:
         if isinstance(data, dict) and isinstance(data.get("tables_json"), dict):
             tables[path.stem] = data
     endpoints, apical, stats = _inputs(dtxsid)
-    result = check_tables(endpoints, apical, stats, tables)
+    concentrations = (_concentrations(dtxsid)
+                      if any(t.get("platform") == "Tissue Concentration" for t in tables.values())
+                      else None)
+    result = check_tables(endpoints, apical, stats, tables, concentrations)
     n = len(result["differing"])
     if not tables:
         say = "The study has no results tables yet: they are written when the analysis is run."

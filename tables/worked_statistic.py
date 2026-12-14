@@ -12,6 +12,13 @@ the calculation, and returns:
   * each cell of the row as printed beside the mark and the mean computed
     now, and whether they agree.
 
+The internal concentration table is computed from each sample and its limit
+of detection, not from the dataset's endpoints.  Its rows are followed
+through tables.blood_tissue_concentration_table.concentration_endpoints, the
+one account of how its groups are prepared, and the written-out calculation
+starts with that preparation: the values below the limit, the outlier test,
+the groups below detection.
+
 ``check_tables`` does the second for every row of every table: after a
 change to the software, it says whether the statistics the software computes
 now are the ones the tables print, and names each cell that differs.
@@ -24,9 +31,10 @@ as not followed, with the reason: nothing is guessed.
 
 from __future__ import annotations
 
+import math
 import re
 
-from tables.worked_steps import TEST_NAMES, written_steps
+from tables.worked_steps import TEST_NAMES, not_tested_step, preparation_steps, written_steps
 
 # Why a row's statistic is not written out, in words.
 NOT_FOLLOWED = {
@@ -39,8 +47,11 @@ NOT_FOLLOWED = {
                    "statistics ran on (an endpoint without a control group is not tested).",
     "several": "More than one experiment of this assay and sex holds an endpoint of this "
                "name, so the one the row was computed from cannot be told.",
-    "own_statistics": "This table computes its statistics from each sample and its limit of "
-                      "detection, in the table itself; that calculation is not written out here.",
+    "no_concentrations": "The study's concentration samples could not be read, so the "
+                         "calculation of this row cannot be shown.",
+    "no_test_in_table": "This table prints means only: no test is run on its rows.",
+    "normalized": "A normalized row is each animal's concentration divided by its group's "
+                  "exposure. It carries no statistic of its own; the row above it does.",
 }
 
 _MARK = re.compile(r"(\*{1,2})\s*$")
@@ -148,8 +159,6 @@ def find_endpoint(endpoints: list[dict], integrated: dict, platform: str | None,
     """(the tested endpoint of the row, None) or (None, why it is not followed)."""
     if row.get("is_heading") or row.get("is_n_row"):
         return None, "heading"
-    if platform == "Tissue Concentration":
-        return None, "own_statistics"
     experiments = experiments_of(integrated, platform, sex)
     if not experiments:
         return None, "no_experiment"
@@ -167,23 +176,149 @@ def find_endpoint(endpoints: list[dict], integrated: dict, platform: str | None,
     return found[0], None
 
 
+def _row_at(table: dict, sex: str, label: str, index: int | None) -> tuple[list, int]:
+    """(the rows of the sex, the place of the row): the row at `index` when it
+    carries `label`, else the first row of that label.  KeyError when the
+    table has no such row (it was written again since the page was read)."""
+    rows = (table.get("tables_json") or {}).get(sex)
+    rows = rows if isinstance(rows, list) else []
+
+    def is_it(r) -> bool:
+        return (isinstance(r, dict) and r.get("label") == label
+                and not r.get("is_heading") and not r.get("is_n_row"))
+    if index is not None:
+        if 0 <= index < len(rows) and is_it(rows[index]):
+            return rows, index
+        raise KeyError(label)
+    place = next((i for i, r in enumerate(rows) if is_it(r)), None)
+    if place is None:
+        raise KeyError(label)
+    return rows, place
+
+
+def _concentration_endpoint(concentrations: dict | None, sex: str, rows: list,
+                            place: int) -> tuple[dict | None, str | None]:
+    """(the concentration endpoint of the row at `place`, None) or (None, why
+    not).  The row's study day and matrix are the headings above it, as the
+    table builder lays them out."""
+    from tables.blood_tissue_concentration_table import _day_number
+
+    label = str(rows[place].get("label") or "")
+    if label.startswith("Normalized"):
+        return None, "normalized"
+    headings = [str(r.get("label") or "") for r in rows[:place]
+                if isinstance(r, dict) and r.get("is_heading")]
+    day = next((h for h in reversed(headings) if h.startswith("Study Day")), None)
+    if day is None:
+        return None, "no_test_in_table"          # the layout by hours: means only
+    if not concentrations or sex not in concentrations:
+        return None, "no_concentrations"
+    matrix = headings[-1]
+    found = [e for e in concentrations[sex]["endpoints"]
+             if e["day_number"] == _day_number(day) and e["matrix"] == matrix]
+    return (found[0], None) if len(found) == 1 else (None, "no_endpoint")
+
+
+def _printed_value(text: str) -> float | None:
+    return _printed(text)["mean"]
+
+
+def _work_concentration(out: dict, concentrations: dict | None, sex: str, rows: list,
+                        place: int, steps: bool) -> dict:
+    """A row of the internal concentration table: its samples prepared by the
+    method's rules, tested, and held against the row as printed."""
+    from tables.blood_tissue_concentration_table import BD, NOT_SAMPLED, test_endpoint
+
+    endpoint, why = _concentration_endpoint(concentrations, sex, rows, place)
+    if endpoint is None:
+        return {**out, "followed": False, "why": why, "why_words": NOT_FOLLOWED[why]}
+    rules = concentrations[sex]["rules"]
+    row = rows[place]
+    trace: dict = {}
+    result = test_endpoint(endpoint, rules, trace)
+    values = row.get("values") if isinstance(row.get("values"), dict) else {}
+    sig = row.get("sig_figs") or rules.sig_figs
+    cells = []
+    for d in endpoint["doses"]:
+        group = endpoint["groups"][d]
+        printed = _printed(values.get(_dose_key(d)))
+        text = printed["text"].strip()
+        mark = ""
+        if result is not None:
+            mark = rules.stats.marker(result.jonckheere_p if d == endpoint["control"]
+                                      else result.pairwise_p.get(d))
+        differs = []
+        if group is None or group.below_detection:
+            mean, expected = None, (NOT_SAMPLED if group is None else BD)
+            if text != expected:
+                differs.append("mean")
+            if printed["mark"]:
+                differs.append("mark")
+        else:
+            mean = sum(group.values) / len(group.values)
+            if printed["mark"] != mark:
+                differs.append("mark")
+            # equal to the significant figures the table prints
+            unit = 10 ** (math.floor(math.log10(abs(mean))) - sig + 1) if mean else 0.0
+            if printed["mean"] is None or abs(printed["mean"] - mean) > 0.5 * unit + 1e-12:
+                differs.append("mean")
+        tested = result is not None and group is not None and not group.below_detection
+        cells.append({
+            "dose": d, "printed": printed["text"], "printed_mark": printed["mark"],
+            "computed_mark": mark, "computed_mean": mean,
+            "computed_text": None if mean is not None else expected,
+            "p": (None if not tested else result.jonckheere_p if d == endpoint["control"]
+                  else result.pairwise_p.get(d)),
+            "test": (None if not tested else "Jonckheere's test" if d == endpoint["control"]
+                     else TEST_NAMES.get(result.method)),
+            "differs": differs,
+        })
+    out.update({
+        "followed": True,
+        "experiment": f"Study day {endpoint['day_number']}", "endpoint": endpoint["endpoint"],
+        "tested": result is not None,
+        "trend_p": result.jonckheere_p if result is not None else None,
+        "direction": (result.direction or None) if result is not None else None,
+        "test": TEST_NAMES.get(result.method) if result is not None else None,
+        "cells": cells, "agrees": not any(c["differs"] for c in cells),
+    })
+    if steps:
+        written = preparation_steps(endpoint)
+        if result is None:
+            control = endpoint["groups"].get(endpoint["control"]) if endpoint["control"] is not None else None
+            written.append(not_tested_step(
+                "The method names no test for the internal concentrations." if not endpoint["family"]
+                else "The study has no control group for this matrix on this day."
+                if control is None
+                else "The control group is below detection, so it has no mean: neither the "
+                     "trend nor a pairwise test is run, and the row carries no marks."))
+        else:
+            written += written_steps(trace)
+        out["steps"] = written
+    return out
+
+
 def work_row(endpoints: list[dict], integrated: dict, stats_method, table: dict, sex: str,
-             label: str, *, steps: bool = True) -> dict:
+             label: str, *, index: int | None = None, concentrations: dict | None = None,
+             steps: bool = True) -> dict:
     """The statistic of the row `label` of `table` for `sex`, computed now.
 
     ``endpoints``: bmdx_pipe.apical_report.collect_endpoints of the dataset
     as Process gives it to the statistics; ``stats_method``: the study's
-    bmdx_pipe.ntp_stats.StatsMethod."""
+    bmdx_pipe.ntp_stats.StatsMethod.  ``index``: the row's place among the
+    sex's rows, where a label is not enough to tell it (the concentration
+    table has a row of the same label under each study day).
+    ``concentrations``: for the internal concentration table,
+    ``{sex: {"endpoints": concentration_endpoints(...), "rules": Rules}}``."""
     from bmdx_pipe.ntp_stats import ntp_pairwise
 
     platform = table.get("platform")
-    rows = (table.get("tables_json") or {}).get(sex)
-    row = next((r for r in rows or [] if isinstance(r, dict) and r.get("label") == label
-                and not r.get("is_heading") and not r.get("is_n_row")), None)
-    if row is None:
-        raise KeyError(label)
+    rows, place = _row_at(table, sex, label, index)
+    row = rows[place]
+    out = {"label": label, "sex": sex, "assay": platform, "index": place}
+    if platform == "Tissue Concentration":
+        return _work_concentration(out, concentrations, sex, rows, place, steps)
     endpoint, why = find_endpoint(endpoints, integrated, platform, sex, row)
-    out = {"label": label, "sex": sex, "assay": platform}
     if endpoint is None:
         return {**out, "followed": False, "why": why, "why_words": NOT_FOLLOWED[why]}
     trace: dict = {}
@@ -206,7 +341,7 @@ def work_row(endpoints: list[dict], integrated: dict, stats_method, table: dict,
 
 
 def check_tables(endpoints: list[dict], integrated: dict, stats_method,
-                 tables: dict[str, dict]) -> dict:
+                 tables: dict[str, dict], concentrations: dict | None = None) -> dict:
     """Every row of every results table, computed now and held against the
     table as printed.  ``tables``: {section key: the stored section}."""
     checked = cells = 0
@@ -214,13 +349,16 @@ def check_tables(endpoints: list[dict], integrated: dict, stats_method,
     for key, table in tables.items():
         by_sex = table.get("tables_json") if isinstance(table.get("tables_json"), dict) else {}
         for sex, rows in by_sex.items():
-            for row in rows if isinstance(rows, list) else []:
+            for place, row in enumerate(rows if isinstance(rows, list) else []):
                 if not isinstance(row, dict) or row.get("is_heading") or row.get("is_n_row"):
                     continue
                 worked = work_row(endpoints, integrated, stats_method, table, sex,
-                                  row.get("label"), steps=False)
+                                  row.get("label"), index=place,
+                                  concentrations=concentrations, steps=False)
                 where = {"key": key, "title": table.get("title"), "sex": sex,
                          "label": row.get("label")}
+                if not worked["followed"] and worked["why"] == "normalized":
+                    continue        # no statistic of its own: the row above carries it
                 if not worked["followed"]:
                     not_followed.append({**where, "why": worked["why"],
                                          "why_words": worked["why_words"]})

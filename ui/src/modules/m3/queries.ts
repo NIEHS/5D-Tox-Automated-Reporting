@@ -52,10 +52,10 @@ export function useTableSources(id: string, key: string | null) {
 }
 
 /** One row's statistic written out; asked for when its window is opened. */
-export function useRowCalculation(id: string, key: string, sex: string, row: string | null) {
+export function useRowCalculation(id: string, key: string, sex: string, row: string | null, index?: number) {
   return useQuery<RowCalculation, ApiError>({
-    queryKey: [...tablesKey(id), key, 'calculation', sex, row ?? ''],
-    queryFn: ({ signal }) => getRowCalculation(id, key, sex, row as string, signal),
+    queryKey: [...tablesKey(id), key, 'calculation', sex, row ?? '', index ?? -1],
+    queryFn: ({ signal }) => getRowCalculation(id, key, sex, row as string, index, signal),
     enabled: Boolean(row),
   })
 }

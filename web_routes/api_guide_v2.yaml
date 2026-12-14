@@ -394,12 +394,18 @@ groups:
       - op: GET /api/v2/studies/{dtxsid}/tables/{key}/calculation
         title: Write out how one row's statistic was calculated (new interface)
         does: >
-          For one row of a results table (`sex`, `row`: its label): the
+          For one row of a results table (`sex`, `row`: its label, and
+          `index`: its place among the sex's rows where two rows share a
+          label): the
           endpoint its marks were computed on, the values of each dose group,
           and the calculation step by step, each step with its formula and
           the experiment's own values: Jonckheere's trend test, which
           pairwise test it selects, and that test (Williams, Dunnett, Shirley
-          or Dunn). Each printed cell is given beside the mark and the mean
+          or Dunn). For the internal concentration table the steps start with
+          how its samples are prepared: a value below the limit of detection
+          at half the limit, Dixon's outlier test with its ratios, and the
+          groups printed as below detection. Each printed cell is given
+          beside the mark and the mean
           computed now, with whether they agree. The numbers are recorded by
           the functions that compute the statistics as they run, so the
           calculation shown is the one that runs. A row no rule follows to an
@@ -407,9 +413,11 @@ groups:
           changed by asking.
         reads: >
           the results section, `integrated.json` (through the loader that
-          checks its form), the study's method profile.
+          checks its form), the study's method profile; for the internal
+          concentration table, the sidecars of its converted tables.
         code:
           - ui_api.calculation.row_calculation
+          - tables.blood_tissue_concentration_table.concentration_endpoints
           - tables.worked_statistic.work_row
           - tables.worked_steps.written_steps
           - bmdx_pipe.ntp_stats.ntp_pairwise

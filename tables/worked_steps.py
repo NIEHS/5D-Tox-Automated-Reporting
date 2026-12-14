@@ -351,6 +351,73 @@ def _selection(trace: dict) -> dict:
             "lines": [_line("The trend test's p-value against the limit", None, because, chosen)]}
 
 
+def _sample_words(value, limit) -> str:
+    return num(value) if value is not None else f"below the limit ({limit})"
+
+
+def preparation_steps(endpoint: dict) -> list[dict]:
+    """How the samples of a concentration endpoint become the groups of the
+    table (tables.blood_tissue_concentration_table.concentration_endpoints):
+    the values below the limit, the outlier test, and the groups below
+    detection.  One step each, a line or more per dose group."""
+    groups = [(d, g) for d, g in endpoint["groups"].items()]
+    recorded, outliers, detection = [], [], []
+    for d, g in groups:
+        if g is None:
+            recorded.append(_line(f"{dose(d)}: not sampled", None, "no sample of this matrix"))
+            continue
+        recorded.append(_line(
+            f"{dose(d)}: {len(g.samples)} sample{'s' if len(g.samples) != 1 else ''}",
+            "x = LOD / 2 for a sample below its limit of detection (LOD)" if not all(g.detected)
+            else None,
+            ", ".join(_sample_words(v, lim) for v, lim in g.samples),
+            None if all(g.detected) else ", ".join(num(v) for v in g.filled)))
+        x = g.dixon
+        if not x.get("tested"):
+            why = ("every value is the same" if x.get("critical") is not None
+                   else f"a group of {x.get('n')} is not tested (the test is for 3 to 7 values)")
+            outliers.append(_line(f"{dose(d)}: no outlier test", None, why))
+        else:
+            outliers.append(_line(
+                f"{dose(d)}: the gap at each end over the range",
+                "r(high) = (x₍ₙ₎ − x₍ₙ₋₁₎) / (x₍ₙ₎ − x₍₁₎),   r(low) = (x₍₂₎ − x₍₁₎) / (x₍ₙ₎ − x₍₁₎)",
+                f"r(high) = ({num(x['highest'])} − {num(x['next_highest'])}) / {num(x['spread'])} "
+                f"= {num(x['high'], 4)};   r(low) = ({num(x['next_lowest'])} − {num(x['lowest'])}) "
+                f"/ {num(x['spread'])} = {num(x['low'], 4)}",
+                (f"{num(g.filled[g.outlier])} is left out: its ratio exceeds the critical value "
+                 f"{num(x['critical'])} for {x['n']} values" if g.outlier is not None else
+                 f"nothing is left out: neither ratio exceeds the critical value "
+                 f"{num(x['critical'])} for {x['n']} values")))
+        if g.bd_share is None:
+            continue
+        limit = f"{g.bd_share:.0%}"
+        detection.append(_line(
+            f"{dose(d)}: the share of the values above the limit, the outlier aside",
+            f"below detection (BD) unless more than {limit} are above the limit",
+            f"{g.detected_kept} of {g.kept}",
+            ("BD: the group has no mean and does not enter the tests" if g.below_detection
+             else "enters with its values")))
+    steps = [{"heading": "The samples as recorded, and the values below the limit",
+              "words": "One sample per animal. A sample below its limit of detection enters "
+                       "as half the limit.",
+              "lines": recorded},
+             {"heading": "Outliers: Dixon's test",
+              "words": "In a group of 3 to 7 values, the value at the end with the larger "
+                       "ratio is left out when that ratio exceeds the critical value of Dixon "
+                       "and Massey. At most one value per group is left out.",
+              "lines": outliers}]
+    if detection:
+        steps.append({"heading": "Groups below detection",
+                      "words": "After the outlier test, a group is printed as BD when too few "
+                               "of its values are above the limit.",
+                      "lines": detection})
+    return steps
+
+
+def not_tested_step(why: str) -> dict:
+    return {"heading": "Not tested", "words": why, "lines": []}
+
+
 def written_steps(trace: dict) -> list[dict]:
     """The calculation of one endpoint's statistics as steps: each a heading,
     a sentence or two, and lines of {label, formula, values, result}."""

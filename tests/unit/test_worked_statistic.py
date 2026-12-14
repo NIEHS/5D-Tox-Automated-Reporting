@@ -171,8 +171,9 @@ def test_a_row_that_cannot_be_followed_says_why():
     endpoints, method = _inputs()
     tissue = {"platform": "Tissue Concentration",
               "tables_json": {"Male": [{"label": "Plasma (ng/mL)", "values": {}}]}}
+    # a concentration table laid out by hours prints means only
     assert work_row(endpoints, INTEGRATED, method, tissue, "Male",
-                    "Plasma (ng/mL)")["why"] == "own_statistics"
+                    "Plasma (ng/mL)")["why"] == "no_test_in_table"
     counted = {"platform": "Clinical Observations",
                "tables_json": {"Male": [{"label": "Lethargic", "values": {}}]}}
     assert work_row(endpoints, INTEGRATED, method, counted, "Male",

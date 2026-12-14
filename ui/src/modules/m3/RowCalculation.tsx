@@ -62,6 +62,7 @@ function Cells({ calc }: { calc: Calculation }) {
         { title: 'Test', key: 'test', render: (_, c) => c.test ?? <Typography.Text type="secondary">not tested</Typography.Text> },
         { title: 'p-value computed now', key: 'p', align: 'right', render: (_, c) => pWords(c.p) },
         { title: 'Mark computed now', key: 'mark', render: (_, c) => c.computed_mark || <Typography.Text type="secondary">none</Typography.Text> },
+        { title: 'Computed now', key: 'computed', render: (_, c) => c.computed_text ?? (c.computed_mean === null ? '' : `mean ${Number(c.computed_mean.toPrecision(6))}`) },
         {
           title: 'Agrees',
           key: 'agrees',
@@ -103,6 +104,7 @@ export function RowCalculation({
   tableKey,
   sex,
   row,
+  index,
   onClose,
 }: {
   studyId: string
@@ -110,9 +112,11 @@ export function RowCalculation({
   sex: string
   /** the row's label; null while the window is closed */
   row: string | null
+  /** the row's place in the table, for a table with several rows of one label */
+  index?: number
   onClose: () => void
 }) {
-  const q = useRowCalculation(studyId, tableKey, sex, row)
+  const q = useRowCalculation(studyId, tableKey, sex, row, index)
   return (
     <Modal
       open={Boolean(row)}

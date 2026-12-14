@@ -190,29 +190,130 @@ def _samples(sidecar: dict) -> tuple[dict, dict, list[str], dict]:
     return by_day, n, matrices, endpoint_of
 
 
-def _dixon_outlier(values: list[float], critical: dict | None) -> int | None:
-    """Index of the value Dixon's r10 test flags at either end, or None."""
+def _dixon_outlier(values: list[float], critical: dict | None,
+                   said: dict | None = None) -> int | None:
+    """Index of the value Dixon's r10 test flags at either end, or None.
+    ``said`` receives what the test computed: whether a group of this size is
+    tested, the two ratios and the critical value."""
     crit = (critical or {}).get(len(values))
     order = sorted(range(len(values)), key=values.__getitem__)
-    spread = values[order[-1]] - values[order[0]]
+    spread = values[order[-1]] - values[order[0]] if values else 0.0
+    if said is not None:
+        said.update({"n": len(values), "critical": crit, "spread": spread,
+                     "tested": crit is not None and spread > 0})
     if crit is None or spread <= 0:
         return None
     high = (values[order[-1]] - values[order[-2]]) / spread
     low = (values[order[1]] - values[order[0]]) / spread
+    if said is not None:
+        said.update({"high": high, "low": low, "highest": values[order[-1]],
+                     "next_highest": values[order[-2]], "lowest": values[order[0]],
+                     "next_lowest": values[order[1]]})
     if max(high, low) <= crit:
         return None
     return order[-1] if high >= low else order[0]
 
 
+@dataclass
+class PreparedGroup:
+    """One dose group's samples of a matrix on a day, made ready for the mean
+    and the tests by the method's internal-dose rules, with everything the
+    rules computed on the way: the one account of the preparation, read by
+    the table and by the calculation written out for a statistician."""
+    samples: list[tuple]              # (value, or None below the limit; the limit as recorded)
+    filled: list[float]               # each sample's value, one below the limit at half of it
+    detected: list[bool]              # whether each sample is above its limit
+    dixon: dict                       # what the outlier test computed (_dixon_outlier's `said`)
+    outlier: int | None               # the index of the sample left out, or None
+    detected_kept: int                # samples above the limit, the outlier aside
+    kept: int                         # samples, the outlier aside
+    bd_share: float | None            # the rule: BD unless more than this share is detected
+    values: list[float] | None        # what the mean is computed from; None: the group is BD
+
+    @property
+    def outliers(self) -> int:
+        return int(self.outlier is not None)
+
+    @property
+    def below_detection(self) -> bool:
+        return self.values is None
+
+
+def prepare_group(samples: list[tuple], rules: Rules) -> PreparedGroup:
+    """A group's samples by the rules: a value below the limit at half the
+    limit; at most one outlier left out (Dixon's test); the group BD when no
+    more than the rule's share of what is left is above the limit."""
+    filled = [(v if v is not None else float(lim) / 2, v is not None) for v, lim in samples]
+    said: dict = {}
+    out = _dixon_outlier([v for v, _ in filled], rules.dixon, said)
+    kept = [x for i, x in enumerate(filled) if i != out]
+    detected_kept = sum(det for _, det in kept)
+    below = rules.bd_share is not None and detected_kept <= rules.bd_share * len(kept)
+    return PreparedGroup(
+        samples=list(samples), filled=[v for v, _ in filled], detected=[d for _, d in filled],
+        dixon=said, outlier=out, detected_kept=detected_kept, kept=len(kept),
+        bd_share=rules.bd_share, values=None if below else [v for v, _ in kept])
+
+
 def _group_values(samples: list[tuple], rules: Rules) -> tuple[list[float] | None, int]:
     """(the values a group's mean is computed from, or None when it is BD;
     the number of outliers left out)."""
-    filled = [(v if v is not None else float(lim) / 2, v is not None) for v, lim in samples]
-    out = _dixon_outlier([v for v, _ in filled], rules.dixon)
-    kept = [x for i, x in enumerate(filled) if i != out]
-    if rules.bd_share is not None and sum(det for _, det in kept) <= rules.bd_share * len(kept):
-        return None, int(out is not None)
-    return [v for v, _ in kept], int(out is not None)
+    group = prepare_group(samples, rules)
+    return group.values, group.outliers
+
+
+def concentration_endpoints(sidecar: dict, rules: Rules) -> list[dict]:
+    """The concentration endpoints of one sex's sidecar as the table and its
+    statistics take them, in the table's order (study day, then blood and the
+    tissues alphabetically): per day and matrix
+
+        {"day", "day_number", "matrix", "endpoint", "doses", "control",
+         "animals": {dose: animals sampled on the day},
+         "groups": {dose: PreparedGroup, or None where the matrix was not sampled},
+         "tested": {dose: values} of the groups with a mean, or None when the
+                   endpoint is not tested (no test in the method, no control
+                   group, or the control without a mean)}
+
+    The one place a sidecar's samples become the groups of the table: the
+    table builder and the written-out calculation both read it."""
+    from pipeline.method_profile import family_of
+
+    family = family_of(rules.pairwise)
+    by_day, n_by_day, matrices, endpoint_of = _samples(sidecar)
+    doses = sorted({float(a["dose"]) for a in sidecar["animals"].values()})
+    control = doses[0] if doses and doses[0] == 0 else None
+    out = []
+    for day in sorted(by_day, key=_day_number):
+        for matrix in sorted(matrices, key=_matrix_order):
+            groups = {}
+            for d in doses:
+                samples = by_day[day].get(d, {}).get(matrix, [])
+                groups[d] = prepare_group(samples, rules) if samples else None
+            control_group = groups.get(control) if control is not None else None
+            tested = None
+            if family and control_group is not None and control_group.values:
+                tested = {d: g.values for d, g in groups.items() if g is not None and g.values}
+            out.append({
+                "day": day, "day_number": _day_number(day), "matrix": matrix,
+                "endpoint": endpoint_of[matrix], "doses": doses, "control": control,
+                "animals": dict(n_by_day[day]), "groups": groups, "family": family,
+                "tested": tested,
+            })
+    return out
+
+
+def test_endpoint(endpoint: dict, rules: Rules, trace: dict | None = None):
+    """The trend and pairwise tests of a concentration endpoint
+    (bmdx_pipe.ntp_stats.PairwiseResult), or None when it is not tested."""
+    from bmdx_pipe.ntp_stats import ntp_pairwise
+
+    if endpoint["tested"] is None:
+        return None
+    return ntp_pairwise(endpoint["tested"], endpoint["family"],
+                        control_dose=endpoint["control"], method=rules.stats, trace=trace)
+
+
+test_endpoint.__test__ = False      # a function of the table, not a test to collect
 
 
 def _fmt(values: list[float], sig_figs: int) -> str:
@@ -260,11 +361,9 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
     ``inhaled_dose``: the study's theoretical inhaled dose —
     ``{"unit": "mg/kg/day", "doses": {group: dose}, "printed": {group: "1.64"}}``
     (pipeline.pdf_data) — or None."""
-    from bmdx_pipe.ntp_stats import ntp_pairwise
-    from pipeline.method_profile import family_of, marker_legend, statistics_sentence
+    from pipeline.method_profile import marker_legend, statistics_sentence
 
     rules = Rules.from_method(method)
-    family = family_of(rules.pairwise)
 
     units = recorded_units(sidecar_data.values(), lambda ep: bool(_CONC.match(ep)))
     serialized: dict[str, list[dict]] = {}
@@ -290,44 +389,45 @@ def build_day_layout_table(sidecar_data: dict[str, dict], compound_name: str,
         sc = sidecar_data.get(sex)
         if not sc:
             continue
-        by_day, n_by_day, matrices, endpoint_of = _samples(sc)
-        if not by_day:
+        endpoints = concentration_endpoints(sc, rules)
+        if not endpoints:
             continue
-        all_matrices += [m for m in matrices if m not in all_matrices]
-        doses = sorted({float(a["dose"]) for a in sc["animals"].values()})
-        control = doses[0] if doses and doses[0] == 0 else None
+        all_matrices += [m for m in dict.fromkeys(_samples(sc)[2]) if m not in all_matrices]
+        doses, control = endpoints[0]["doses"], endpoints[0]["control"]
+        days = list(dict.fromkeys(e["day"] for e in endpoints))
+        n_by_day = {e["day"]: e["animals"] for e in endpoints}
         rows: list[dict] = []
 
         def row(label, values=None, **flags):
             rows.append({"label": label, "doses": doses, "values": values or {}, **flags})
 
-        for day in sorted(by_day, key=_day_number):
-            groups = by_day[day]
+        for day in days:
             row(f"Study Day {_day_number(day)}", is_heading=True)
             row("n", {js_dose_key(d): str(n_by_day[day].get(d) or NOT_SAMPLED) for d in doses},
                 is_n_row=True)
             n_row = rows[-1]
             short_by_dose: dict[float, list[tuple[str, int, int]]] = {}
-            for matrix in sorted(matrices, key=_matrix_order):
-                unit = units.get(endpoint_of[matrix]) or UNIT_NOT_RECORDED.format(what="concentration")
+            for endpoint in (e for e in endpoints if e["day"] == day):
+                matrix = endpoint["matrix"]
+                unit = (units.get(endpoint["endpoint"])
+                        or UNIT_NOT_RECORDED.format(what="concentration"))
                 matrix_units[matrix] = unit
                 values_by_dose = {}
                 for d in doses:
-                    samples = groups.get(d, {}).get(matrix, [])
-                    for _, lim in samples:
+                    group = endpoint["groups"][d]
+                    for _, lim in (group.samples if group else []):
                         limits.setdefault(matrix, set()).add(lim)
-                    values_by_dose[d], outliers = (_group_values(samples, rules) if samples
-                                                   else ([], 0))
-                    short = len(samples) - outliers
+                    values_by_dose[d] = group.values if group else []
+                    outliers = group.outliers if group else 0
+                    short = (len(group.samples) if group else 0) - outliers
                     any_outlier = any_outlier or bool(outliers)
                     if short < n_by_day[day].get(d, 0):
                         short_by_dose.setdefault(d, []).append(
                             (matrix.lower(), short, outliers))
 
                 markers: dict[float, str] = {}
-                if family and control is not None and values_by_dose.get(control):
-                    tested = {d: v for d, v in values_by_dose.items() if v}
-                    result = ntp_pairwise(tested, family, control_dose=control, method=rules.stats)
+                result = test_endpoint(endpoint, rules)
+                if result is not None:
                     any_stats = True
                     markers[control] = rules.stats.marker(result.jonckheere_p)
                     markers.update({d: rules.stats.marker(p) for d, p in result.pairwise_p.items()})

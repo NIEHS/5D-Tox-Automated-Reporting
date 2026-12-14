@@ -65,11 +65,11 @@ def api_v2_table_sources(dtxsid: str, key: str):
 
 
 @router.get("/studies/{dtxsid}/tables/{key}/calculation")
-def api_v2_row_calculation(dtxsid: str, key: str, sex: str, row: str):
+def api_v2_row_calculation(dtxsid: str, key: str, sex: str, row: str, index: int | None = None):
     """One row's statistic, computed now and written out step by step with
     the experiment's values (ui_api.calculation.row_calculation)."""
     from ui_api.calculation import row_calculation
-    return JSONResponse(row_calculation(dtxsid, key, sex, row))
+    return JSONResponse(row_calculation(dtxsid, key, sex, row, index))
 
 
 @router.get("/studies/{dtxsid}/statistics-check")

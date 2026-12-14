@@ -429,7 +429,7 @@ export const HOW_TOPICS: readonly HowTopic[] = [
         heading: 'What is not written out',
         points: [
           'the benchmark doses: they are computed by BMDExpress, and documented with it;',
-          'the table of internal concentrations, which computes its statistics from each sample and its limit of detection;',
+          'the normalized rows of the internal concentration table, which are a division and carry no test; the concentration rows above them are written out, starting with the values below the limit, the outlier test and the groups below detection;',
           'a table that counts what the files record, such as the clinical observations: it has no test.',
         ],
       },

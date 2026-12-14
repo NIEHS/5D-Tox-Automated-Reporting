@@ -484,9 +484,17 @@ How it is made, so that it cannot say something other than what ran:
   test with a trace; `tables.worked_steps.written_steps` turns the trace into
   the steps. `ui_api.calculation` serves both.
 
-Not written out this way: the internal concentration table, which computes
-its statistics from each sample and its limit inside the table builder
-(section 13), and the benchmark doses, which are BMDExpress's.
+The internal concentration table (section 13) is written out the same way,
+with three steps before the tests: the samples as recorded and the values
+below the limit, Dixon's test with both ratios and the critical value, and the
+groups below detection. Its groups come from the samples, not from the
+dataset's endpoints, so it has an account of its own that the table builder
+and the written-out calculation both read:
+`tables.blood_tissue_concentration_table.concentration_endpoints`, with
+`prepare_group` for one dose group. A normalized row carries no statistic; the
+concentration table laid out by hours prints means only.
+
+Not written out: the benchmark doses, which are BMDExpress's.
 
 ## How these are kept from changing unnoticed
 

@@ -75,7 +75,7 @@ function BenchmarkDoseNote({ sources, sex }: { sources: TableSources; sex: Table
 
 function SexSources({ studyId, sources, sex }: { studyId: string; sources: TableSources; sex: TableSexSources }) {
   // the row whose calculation is shown in a window
-  const [calculation, setCalculation] = useState<string | null>(null)
+  const [calculation, setCalculation] = useState<{ label: string; index: number } | null>(null)
   const experiments = sex.experiments.map((e) => e.name ?? '').join(', ')
   const files = sex.files.map((f) => f.filename).join(', ')
   const workbooks = [...new Set(sex.files.map((f) => f.converted_from?.filename).filter((n): n is string => Boolean(n)))].join(', ')
@@ -205,7 +205,7 @@ function SexSources({ studyId, sources, sex }: { studyId: string; sources: Table
             key: 'calculation',
             render: (_, r) =>
               r.heading || r.count_row || sex.counted_from_files || !r.built_from || !r.label ? null : (
-                <Button size="small" onClick={() => setCalculation(r.label)} data-testid={`calc-open-${sex.sex}-${r.index}`}>
+                <Button size="small" onClick={() => setCalculation({ label: r.label as string, index: r.index })} data-testid={`calc-open-${sex.sex}-${r.index}`}>
                   {CALC_OPEN}
                 </Button>
               ),
@@ -234,7 +234,7 @@ function SexSources({ studyId, sources, sex }: { studyId: string; sources: Table
             : []),
         ]}
       />
-      <RowCalculation studyId={studyId} tableKey={sources.key} sex={sex.sex} row={calculation} onClose={() => setCalculation(null)} />
+      <RowCalculation studyId={studyId} tableKey={sources.key} sex={sex.sex} row={calculation?.label ?? null} index={calculation?.index} onClose={() => setCalculation(null)} />
     </Space>
   )
 }

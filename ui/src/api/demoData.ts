@@ -16,8 +16,8 @@ export const demoDataPaths = {
   integrate: (id: string) => `${API_V2}/studies/${enc(id)}/integrate`,
   tables: (id: string) => `${API_V2}/studies/${enc(id)}/tables`,
   tableSources: (id: string, key: string) => `${API_V2}/studies/${enc(id)}/tables/${enc(key)}/sources`,
-  rowCalculation: (id: string, key: string, sex: string, row: string) =>
-    `${API_V2}/studies/${enc(id)}/tables/${enc(key)}/calculation?sex=${enc(sex)}&row=${enc(row)}`,
+  rowCalculation: (id: string, key: string, sex: string, row: string, index?: number) =>
+    `${API_V2}/studies/${enc(id)}/tables/${enc(key)}/calculation?sex=${enc(sex)}&row=${enc(row)}${index === undefined ? '' : `&index=${index}`}`,
   statisticsCheck: (id: string) => `${API_V2}/studies/${enc(id)}/statistics-check`,
   comparisons: (id: string) => `${API_V2}/studies/${enc(id)}/comparisons`,
   process: (id: string) => `${API_V2}/studies/${enc(id)}/process`,
@@ -327,6 +327,8 @@ export interface CalculationCell {
   printed_mark: string
   computed_mark: string
   computed_mean: number | null
+  /** what the cell prints when the group has no mean: BD, or the mark of a group not sampled */
+  computed_text?: string | null
   p: number | null
   test: string | null
   /** what differs between the printed cell and the computation: 'mark', 'mean' */
@@ -356,8 +358,8 @@ export interface RowCalculation {
   steps?: CalculationStep[]
 }
 
-export function getRowCalculation(id: string, key: string, sex: string, row: string, signal?: AbortSignal): Promise<RowCalculation> {
-  return getJson<RowCalculation>(demoDataPaths.rowCalculation(id, key, sex, row), signal)
+export function getRowCalculation(id: string, key: string, sex: string, row: string, index: number | undefined, signal?: AbortSignal): Promise<RowCalculation> {
+  return getJson<RowCalculation>(demoDataPaths.rowCalculation(id, key, sex, row, index), signal)
 }
 
 export interface DifferingCell {
