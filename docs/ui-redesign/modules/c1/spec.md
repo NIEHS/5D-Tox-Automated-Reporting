@@ -538,6 +538,8 @@ The `.keep` file is not a data file: fingerprinting skips it (`pool_fingerprints
 3. **The characterization oracle** (D2) was generated from the walled JavaScript
    (`tests/tools/gen_phase_oracle.mjs:27`). It cannot be regenerated. Editing it
    by hand ends "the old screen is the contract" for `derive_phase`.
+   *(2026-12-11: the earlier interface is retired; the oracle is now regenerated
+   from `workflow/phases.py` by `tests/tools/gen_phase_oracle.py`.)*
 4. **The basis is a new input to the phase.** A bug there could flip new
    integrations to VALIDATED. Limits on the damage:
    - every legacy session counts as "unrecorded", so none can flip;

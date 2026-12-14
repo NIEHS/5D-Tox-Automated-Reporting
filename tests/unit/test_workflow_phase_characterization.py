@@ -14,7 +14,7 @@ Two layers, one file:
    values in workflow_phase_cases.json. If the JS logic changes and someone
    regenerates the oracle without updating the table (or vice versa), this fails —
    the contract can't silently drift. Regenerate with:
-       node tests/tools/gen_phase_oracle.mjs
+       .venv/bin/python tests/tools/gen_phase_oracle.py
 
 2. Port comparison (auto-arms when the port exists). Drives the SAME cases
    through workflow.phases and asserts equality with the oracle. Until
@@ -80,7 +80,7 @@ def test_oracle_matches_case_table(group):
     cases = _CASES[group]
     assert len(cases) == len(oracle), (
         f"{group}: case table has {len(cases)} cases but oracle has {len(oracle)} — "
-        "regenerate with `node tests/tools/gen_phase_oracle.mjs`"
+        "regenerate with `.venv/bin/python tests/tools/gen_phase_oracle.py`"
     )
     for case in cases:
         rec = oracle.get(case["name"])

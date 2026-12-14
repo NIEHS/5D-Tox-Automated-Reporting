@@ -408,6 +408,8 @@ change needs its own route/integration-level test; these cases won't catch it.
   Node generator has nothing to read; Python is the source of truth, so oracle
   regeneration (needed for legitimate future requirement changes) must run off the
   port. Until then, keep the Node generator — it is correct for the port window.
+  *(Done 2026-12-11: the earlier interface was retired; `tests/tools/gen_phase_oracle.py`
+  replaces the Node generator and reproduces the saved oracle exactly.)*
 - Add a route/integration-level test for the `hasIntegrated`/`hasAnimalReport`
   de-conflation (the one intended behavior change), which the unit-level
   characterization contract deliberately does not cover.
