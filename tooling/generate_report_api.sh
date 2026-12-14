@@ -89,7 +89,7 @@ fi
 # Review the detected (platform, data_type) per file. To override one, send
 # {"metadata": {"<file_id>": {"platform": "…", "data_type": "…"}}} instead of {}.
 step "confirm metadata"
-curl -sSf "$BASE$(q "/api/wizard/$ID/fingerprints")" \
+curl -sSf "$BASE$(q "/api/study/$ID/fingerprints")" \
   | jq -r '.fingerprints[] | "    \(.filename)\t\(.platform)\t\(.data_type)"'
 post "/api/pool/confirm-metadata/$ID" '{"metadata": {}}' >/dev/null
 

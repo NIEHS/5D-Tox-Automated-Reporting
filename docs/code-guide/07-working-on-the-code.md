@@ -11,8 +11,8 @@ its backend. The app on port 9000 runs from there.
 Until 2026-12-11 the interface was built on a branch of its own
 (`ui-redesign`, in a second folder, `/workspace/rlm-bmdx-ui`), kept apart from
 an earlier interface it was not to be modeled on. That branch was merged into
-`main` and the earlier interface retired. The second folder still exists
-because the test instance's script reads its layout; no work is done there.
+`main` and the earlier interface retired; the second folder was removed three
+days later.
 
 Nothing is pushed from the sandbox; pushing is done from the host.
 

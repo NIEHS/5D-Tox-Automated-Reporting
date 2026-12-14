@@ -461,7 +461,7 @@ post() { curl -sS -X POST -H 'Content-Type: application/json' --data "${2:-{\}}"
 curl -sS -F files=@PFHxSAm_Gene_Expression.bm2 "$B/api/upload-bm2?dtxsid=$ID"
 curl -sS -F files=@body_weight_truth_male.csv -F files=@organ_weights_truth_male.csv \
      "$B/api/upload-csv?dtxsid=$ID"
-curl -sS "$B/api/wizard/$ID/files" | jq      # what is in the pool now
+curl -sS "$B/api/study/$ID/files" | jq      # what is in the pool now
 ```
 
 `POST /api/upload-zip` (field `file`) accepts a single archive instead. To
@@ -491,7 +491,7 @@ post /api/pool/resolve '{"dtxsid":"'$ID'","issue_index":3,"chosen_file_id":"<fil
 unchanged):
 
 ```bash
-curl -sS "$B/api/wizard/$ID/fingerprints" | jq -r '.fingerprints[] | [.file_id,.filename,.platform,.data_type] | @tsv'
+curl -sS "$B/api/study/$ID/fingerprints" | jq -r '.fingerprints[] | [.file_id,.filename,.platform,.data_type] | @tsv'
 post /api/pool/confirm-metadata/$ID '{"metadata": {}}'
 # override one file:
 post /api/pool/confirm-metadata/$ID '{"metadata": {"<file_id>": {"platform": "Organ Weight", "data_type": "tox_study"}}}'

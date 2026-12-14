@@ -1,25 +1,22 @@
 """
-Read-only convenience routes over a study's files (thin transport layer).
+web_routes/study_read_routes.py — read-only convenience routes over a study
+(thin transport layer).
 
-They were written for the earlier front end (retired 2026-12-11), which is why
-their addresses begin /api/wizard; the command-line manual
-(docs/headless-report-generation.md) uses them, so they are kept under that
-address.  Every real step (validate / resolve / confirm-metadata / integrate /
-approve / process / state / reset / upload) has a thin route elsewhere.
+  GET /api/study/{dtxsid}/files          the raw study files in sessions/{dtxsid}/files/
+  GET /api/study/{dtxsid}/processed      whether the study has been processed
+  GET /api/study/{dtxsid}/identity       the test article's identifiers (identity.json)
+  GET /api/study/{dtxsid}/fingerprints   each file's detected classification
+                                         (filename, file_type, platform, data_type, sexes),
+                                         backed by store.ensure_fingerprints
+  GET, POST /api/document/{dtxsid}/front-matter   the report's authors and publication details
 
-This module adds only the read-only helpers that aren't already a single clean
-call:
+Every real step (validate / resolve / confirm-metadata / integrate / approve /
+process / state / reset / upload) has a thin route elsewhere; these are the
+reads that are not already a single clean call.
 
-  GET /api/wizard/{dtxsid}/files
-      List the raw study files uploaded into sessions/{dtxsid}/files/.
-      (There is no existing "list files" route.)
-
-  GET /api/wizard/{dtxsid}/fingerprints
-      The detected per-file classification for the confirm-metadata screen
-      (filename, file_type, platform, data_type, sexes). This is the notebook's
-      Cell 4 review table as JSON. Backed by store.ensure_fingerprints so it is
-      correct even on a cold process (re-derives from disk when the in-memory
-      fingerprint pool is empty).
+The four study reads were first served under /api/wizard/…, for an earlier
+interface (retired 2026-12-11).  Those addresses still answer, unlisted, so a
+script written against them keeps working; new code uses /api/study/….
 """
 
 import logging
@@ -45,8 +42,9 @@ def _fp_get(fp, key, default=""):
     return default if val is None else val
 
 
-@router.get("/api/wizard/{dtxsid}/files")
-async def api_wizard_files(dtxsid: Dtxsid):
+@router.get("/api/study/{dtxsid}/files")
+@router.get("/api/wizard/{dtxsid}/files", include_in_schema=False)   # the earlier address
+async def api_study_files(dtxsid: Dtxsid):
     """List uploaded study files in the session's files/ directory."""
     store = DiskPoolStore()
     files_dir = store.session_dir(dtxsid) / "files"
@@ -58,11 +56,12 @@ async def api_wizard_files(dtxsid: Dtxsid):
     return JSONResponse({"files": files, "count": len(files)})
 
 
-@router.get("/api/wizard/{dtxsid}/processed")
-async def api_wizard_processed(dtxsid: Dtxsid):
+@router.get("/api/study/{dtxsid}/processed")
+@router.get("/api/wizard/{dtxsid}/processed", include_in_schema=False)   # the earlier address
+async def api_study_processed(dtxsid: Dtxsid):
     """Whether this session has already been processed (its compute caches exist).
 
-    The wizard uses this to decide if it can REHYDRATE the Results payload from
+    A front end uses this to decide if it can REHYDRATE the Results payload from
     the cache on load (a ~2s cache-hit re-call of process-integrated) rather than
     forcing the user to re-run the multi-minute processing after a page refresh.
     Gated on the NTP cache — the first process stage — so we never auto-trigger a
@@ -74,8 +73,9 @@ async def api_wizard_processed(dtxsid: Dtxsid):
     return JSONResponse({"processed": processed})
 
 
-@router.get("/api/wizard/{dtxsid}/identity")
-async def api_wizard_identity(dtxsid: Dtxsid):
+@router.get("/api/study/{dtxsid}/identity")
+@router.get("/api/wizard/{dtxsid}/identity", include_in_schema=False)   # the earlier address
+async def api_study_identity(dtxsid: Dtxsid):
     """The compound's cross-identifiers from identity.json (name, CASRN, DTXSID,
     PubChem CID, EC number, IUPAC name — whichever are present).
 
@@ -125,8 +125,9 @@ async def api_save_front_matter(dtxsid: Dtxsid, request: Request):
     return JSONResponse({"ok": True, "front_matter": clean})
 
 
-@router.get("/api/wizard/{dtxsid}/fingerprints")
-async def api_wizard_fingerprints(dtxsid: Dtxsid):
+@router.get("/api/study/{dtxsid}/fingerprints")
+@router.get("/api/wizard/{dtxsid}/fingerprints", include_in_schema=False)   # the earlier address
+async def api_study_fingerprints(dtxsid: Dtxsid):
     """Detected per-file classification for the confirm-metadata screen.
 
     Uses ensure_fingerprints (disk-safe): re-derives from files/ when the

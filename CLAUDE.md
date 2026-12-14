@@ -15,8 +15,9 @@ its own (`ui-redesign`, in `/workspace/rlm-bmdx-ui`) behind a wall around an
 earlier interface. On that day the maintainer merged the branch into `main` and
 retired the earlier interface (`docs/ui-redesign/WALL.md` is the record; the tag
 `before-ui-merge-2026-12-11` marks where `main` stood). Nothing in the repository
-is off limits now. `/workspace/rlm-bmdx-ui` still exists because the test
-instance's script (`tooling/test_instance.sh`) reads its layout; do no work there.
+is off limits now. The second checkout, its branch and the build team's worktrees
+were removed on 2026-12-14; the test instance (`tooling/test_instance.sh`) is
+promoted from `main`.
 
 Two things were always in scope and still are: the **Bookshelf**, which is kept,
 and the **Jupyter notebook** (`notebooks/`), the direct view of the workflow and

@@ -325,9 +325,9 @@ app.include_router(chat_routes.router)
 import web_routes.prompt_routes as prompt_routes
 app.include_router(prompt_routes.router)
 
-# Wizard UI convenience routes: /api/wizard/{dtxsid}/files, /fingerprints
-import web_routes.wizard_routes as wizard_routes
-app.include_router(wizard_routes.router)
+# Read-only convenience routes over a study: /api/study/{dtxsid}/files, /fingerprints, …
+import web_routes.study_read_routes as study_read_routes
+app.include_router(study_read_routes.router)
 
 # Query substrate (ADR-0016 Phase B): read-only SQL over sessions/<dtxsid>/session.duckdb
 # POST /api/query/{dtxsid}, GET /api/query/{dtxsid}/schema

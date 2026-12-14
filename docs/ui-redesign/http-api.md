@@ -235,13 +235,13 @@ is set; it is unset here (open mode). There is no real authentication.
 | POST | `/api/process-genomics` | Process an uploaded gene-level BMD CSV to produce the data for the |
 | GET | `/api/preview/{file_id}` | Return preview-ready content for an uploaded file. |
 
-## `web_routes/wizard_routes.py`
+## `web_routes/study_read_routes.py` (was `wizard_routes.py`; `/api/wizard/…` still answers, unlisted)
 
 | method | path | what it does |
 |---|---|---|
-| GET | `/api/wizard/{dtxsid}/files` | List uploaded study files in the session's files/ directory. |
-| GET | `/api/wizard/{dtxsid}/processed` | Whether this session has already been processed (its compute caches exist). |
-| GET | `/api/wizard/{dtxsid}/identity` | The compound's cross-identifiers from identity.json (name, CASRN, DTXSID, |
+| GET | `/api/study/{dtxsid}/files` | List uploaded study files in the session's files/ directory. |
+| GET | `/api/study/{dtxsid}/processed` | Whether this session has already been processed (its compute caches exist). |
+| GET | `/api/study/{dtxsid}/identity` | The compound's cross-identifiers from identity.json (name, CASRN, DTXSID, |
 | GET | `/api/document/{dtxsid}/front-matter` | Read the session's human-set front-matter (authors, contributors, publication |
 | POST | `/api/document/{dtxsid}/front-matter` | Persist the session's front-matter. Validates the top-level shape (authors / |
-| GET | `/api/wizard/{dtxsid}/fingerprints` | Detected per-file classification for the confirm-metadata screen. |
+| GET | `/api/study/{dtxsid}/fingerprints` | Detected per-file classification for the confirm-metadata screen. |

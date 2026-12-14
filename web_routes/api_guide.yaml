@@ -75,7 +75,7 @@ groups:
         title: Add loose table files (.csv, .txt)
         writes: the study's `files/` folder, when the request names the study.
         notebook: 4. Import
-      - op: GET /api/wizard/{dtxsid}/files
+      - op: GET /api/study/{dtxsid}/files
         title: List the study's files
         reads: the study's `files/` folder.
       - op: GET /api/preview/{file_id}
@@ -96,7 +96,7 @@ groups:
           `_originals/` (the files as they arrived, where one was converted).
         code: workflow.steps.validate_step
         notebook: 5. Validate
-      - op: GET /api/wizard/{dtxsid}/fingerprints
+      - op: GET /api/study/{dtxsid}/fingerprints
         title: Show what each file was recognized as
         does: For each file, the assay, the kind of data and the sexes found in it.
         reads: "`_fingerprints.json`, or the files themselves when it is absent."
@@ -226,7 +226,7 @@ groups:
         writes: "`integrated.json`, `integrated.bm2`, `metadata_approved.json`."
         code: safeguards.guarded.approve_experiment_metadata
         notebook: 9. State what the data doesn't record
-      - op: GET /api/wizard/{dtxsid}/identity
+      - op: GET /api/study/{dtxsid}/identity
         title: Show the test article's identifiers
         does: Name, CASRN, DTXSID, PubChem CID and the others on record.
         reads: "`identity.json`."
@@ -291,7 +291,7 @@ groups:
         writes: "`bm2_<assay>.json`, one section per assay."
         code: workflow.steps.materialize_result_sections
         notebook: 12. Process
-      - op: GET /api/wizard/{dtxsid}/processed
+      - op: GET /api/study/{dtxsid}/processed
         title: Tell whether the study has been processed
       - op: GET /api/bmd-review/{dtxsid}
         title: List the benchmark doses flagged for a reviewer

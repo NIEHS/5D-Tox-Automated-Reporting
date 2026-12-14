@@ -1,25 +1,24 @@
 """
-Integration tests for the wizard convenience routes (web_routes/wizard_routes.py).
+Integration tests for the read-only convenience routes over a study
+(web_routes/study_read_routes.py): listing the files brought into a study, and
+each file's detected classification.
 
-These are the two read-only helpers the from-scratch wizard UI needs that no
-existing route provides: listing the uploaded files in a session, and returning
-the detected per-file fingerprint classification for the confirm-metadata screen.
-
-Everything else the wizard drives (validate/integrate/confirm/process/state) is
-an existing route covered by other tests; this only pins the new surface.
+They were first served under /api/wizard/…, for an earlier interface (retired
+2026-12-11); those addresses still answer, unlisted, and the last test here
+holds that.
 """
 
 import pytest
 
 
 @pytest.mark.integration
-class TestWizardRoutes:
+class TestStudyReadRoutes:
     def test_files_lists_uploaded_study_files(self, niehs10):
         from fastapi.testclient import TestClient
         from web_routes.background_server import app
 
         client = TestClient(app)
-        resp = client.get("/api/wizard/DTXSID50469320/files")
+        resp = client.get("/api/study/DTXSID50469320/files")
         assert resp.status_code == 200, resp.text
         body = resp.json()
 
@@ -38,7 +37,7 @@ class TestWizardRoutes:
         from web_routes.background_server import app
 
         client = TestClient(app)
-        resp = client.get("/api/wizard/DTXSID_DOES_NOT_EXIST/files")
+        resp = client.get("/api/study/DTXSID_DOES_NOT_EXIST/files")
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body == {"files": [], "count": 0}
@@ -107,7 +106,7 @@ class TestWizardRoutes:
         from web_routes.background_server import app
 
         client = TestClient(app)
-        resp = client.get("/api/wizard/DTXSID50469320/fingerprints")
+        resp = client.get("/api/study/DTXSID50469320/fingerprints")
         assert resp.status_code == 200, resp.text
         body = resp.json()
 
@@ -127,3 +126,19 @@ class TestWizardRoutes:
         # Rows are sorted by filename for a stable table.
         names = [r["filename"] for r in body["fingerprints"]]
         assert names == sorted(names)
+
+    def test_the_earlier_addresses_still_answer_and_are_not_listed(self, sessions_dir):
+        """A script written against /api/wizard/… keeps working; the API page
+        lists only /api/study/…."""
+        from fastapi.testclient import TestClient
+        from web_routes.background_server import app
+
+        client = TestClient(app)
+        for name in ("files", "processed", "identity", "fingerprints"):
+            new = client.get(f"/api/study/DTXSID_DOES_NOT_EXIST/{name}")
+            old = client.get(f"/api/wizard/DTXSID_DOES_NOT_EXIST/{name}")
+            assert old.status_code == new.status_code, name
+            assert old.json() == new.json(), name
+        listed = app.openapi()["paths"]
+        assert "/api/study/{dtxsid}/files" in listed
+        assert not [path for path in listed if path.startswith("/api/wizard/")]
