@@ -63,12 +63,14 @@ draft Word file in about four minutes.
 
 ## Open
 
-- **Found while building it:** the Files page's "confirm all" is refused on the
-  NIEHS-13 package. The check reads the BMDExpress genomic text exports as gene
-  expression; the rule on what a person may state (`pipeline.classifications`)
-  says a table cannot be gene expression. Which of the two is wrong is a question
-  of the domain. Nothing waits for the confirmation, so studies are processed with
-  every file unconfirmed.
+- **Found while building it, and settled 2026-12-15 (the maintainer):** the Files
+  page's "confirm all" was refused on the NIEHS-13 package. The check reads the
+  thirteen BMDExpress genomic text exports as gene expression from their names;
+  the rule on what a person may state (`pipeline.classifications`) says a table
+  cannot be gene expression; combining never reads them (gene expression is taken
+  from the project file). They are documents made from the data: on the Files page
+  such a file is read as a document, not read, and nobody confirms it
+  (`pipeline.classifications.read_as`). The check's own fingerprint is unchanged.
 
 ## Consequences
 

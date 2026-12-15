@@ -180,14 +180,19 @@ def _classification(session: Path, name: str, fp: dict, kind: str,
     that statement stands (pipeline.classifications). Nothing passes as
     confirmed by default.
     """
-    from pipeline.classifications import DATA_TYPES, READ_FOR_ITSELF, changed_since
+    from pipeline.classifications import (DATA_TYPES, EXPORT_SAY, READ_FOR_ITSELF,
+                                          changed_since, read_as)
 
     said = stated.get(name)
     # What the check read, which a person's statement does not overwrite. The
     # current values are the fallback, for a file fingerprinted before the
     # check kept the two apart.
     detected_platform = fp.get("detected_platform") or fp.get("platform")
-    detected_type = fp.get("detected_data_type") or fp.get("data_type")
+    read_type = fp.get("detected_data_type") or fp.get("data_type")
+    # A text export of the genomic project is a document, not read: nobody
+    # confirms it (pipeline.classifications.read_as).
+    detected_type = read_as(kind, read_type)
+    export = detected_type != read_type
     platform = said["platform"] if said else detected_platform
     data_type = said["data_type"] if said else detected_type
 
@@ -219,9 +224,11 @@ def _classification(session: Path, name: str, fp: dict, kind: str,
         "say": say_of(platform, data_type),
         "detected": {
             "platform": detected_platform, "data_type": detected_type,
-            "basis": ("content" if detected_type in READ_FOR_ITSELF else
+            "basis": ("file_name" if export else
+                      "content" if detected_type in READ_FOR_ITSELF else
                       "file_name" if detected_type else "none"),
-            "say": ("From what the file holds" if detected_type in READ_FOR_ITSELF else
+            "say": (EXPORT_SAY if export else
+                    "From what the file holds" if detected_type in READ_FOR_ITSELF else
                     "From the file's name" if detected_type else
                     "The check could not tell what this file is from its name."),
             "say_full": say_of(detected_platform, detected_type),

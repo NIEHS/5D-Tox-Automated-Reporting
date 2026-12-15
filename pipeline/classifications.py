@@ -74,6 +74,26 @@ BY_KIND: dict[str, tuple[str, ...]] = {
 }
 
 
+#: Gene expression exported as text from a BMDExpress project (the expression
+#: data, the gene and gene-set results): the check reads it as gene expression
+#: from its name, and combining never reads it (bmdx_pipe.pool_integrator:
+#: gene expression is taken from the project file).  It is a document made
+#: from the data, so nobody confirms it (the maintainer's decision,
+#: 2026-12-15): confirming it stated what ``BY_KIND`` forbids, and "confirm
+#: all" was refused on every package that carries such exports.
+EXPORT_SAY = ("Gene expression exported as text from the BMDExpress project. It is not "
+              "read: gene expression is taken from the project file itself.")
+
+
+def read_as(kind: str, data_type: str | None) -> str | None:
+    """What the check's reading of a file comes to, for a file of ``kind``
+    (``kind_of``): a text table read as gene expression is a document, not
+    read (``EXPORT_SAY``); everything else is as the check read it."""
+    if kind == "table" and data_type == "gene_expression":
+        return "document"
+    return data_type
+
+
 def kind_of(file_type: str) -> str:
     """The kind of file a fingerprint's ``file_type`` is."""
     if file_type == "xlsx":
