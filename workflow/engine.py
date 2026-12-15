@@ -258,9 +258,10 @@ class WorkflowEngine:
         person has validated each listed reference and each sentence citing
         it: ``references_rejected``, ``references_not_validated``.
 
-        And a contradiction between two statements of the report, found by a
-        check that its sections agree with each other and not answered by a
-        person, blocks, as ``coherence``: ``contradictions_unanswered``.
+        And the report's sections are checked against each other on the
+        report as it stands, as ``coherence``: ``coherence_not_checked``,
+        ``coherence_out_of_date``; a contradiction that check found and no
+        person answered blocks too: ``contradictions_unanswered``.
 
         And a table that differs from the laboratory's own summary of it among
         the study's files blocks, as ``comparison:<what>`` (a member study's:

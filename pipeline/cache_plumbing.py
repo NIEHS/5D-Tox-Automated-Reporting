@@ -208,26 +208,50 @@ def _hash_ntp(integrated: dict, bmd_stat: str, method_sig: str = "") -> str:
 _SECTIONS_CACHE_SCHEMA_VERSION = 35  # bumped: each table's BMD column definition names the benchmark response(s) its BMDs were fit at and carries them for the header (bmd_definition_footnote). Was 34: a concentration n-note naming an outlier carries its words without them (table_notes). Was 33: whole-group attrition on the clinical and organ tables from the study roster; organ weights count the scheduled necropsy only. Was 32: a BMD the reviewer rejected prints its reviewed value with the books' lettered note in the data tables (UREP stays in the BMD summary). Was 31: the organ-weight table's Terminal Body Weight row carries its statistics (markers, BMD/NVM; ND when not modeled). Was 30: footnote marks placed as the books place them (header, caption, row label, a removal's later cells; a cell may carry several); a group of one prints no SE. Was 29: the plasma table applies the BD rule, leaves out unreceived samples, labels rows "2 Hours Postdose (unit)". Was 28: blood/tissue concentration by study day (G3 table). Was 27: body weight table keeps every animal of a study that marks no Core cohort. Was 26: body weight rows = first + responsive intermediate + last day, per-sex markers/BMDs; a rounded zero prints unsigned. Was 25: Body Weight Gain row
 
 
+def content_digest(path) -> str:
+    """A file by what it holds: the first 16 hex digits of its SHA-256.
+    A cache keyed by it is found again when the same content is written
+    again (a study combined a second time from the same files), which a key
+    made of the time of writing never is."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()[:16]
+
+
 def _fingerprint_files(paths) -> list[list]:
     """
-    Fingerprint a set of files by (basename, size, mtime_ns) for cache keying.
+    Fingerprint a set of files by (basename, size, content) for cache keying.
 
     Used to detect edits to inputs the sections stage reads straight off disk
     (sidecar JSONs, clinical-obs CSVs) but that are NOT reflected in the
     integrated dict — so a content change wouldn't otherwise move any hash.
-    Cheap (one stat() per file, no read) and order-independent (sorted).
-    Missing/unstattable files are skipped, so deleting an input also moves the
-    fingerprint.  Returns a JSON-serializable list of [name, size, mtime_ns].
+    By content, not by the time of writing (until 2026-12-15): the check
+    writes these files again every time it runs, and the same files written
+    again are the same input.  Order-independent (sorted).  Missing or
+    unreadable files are skipped, so deleting an input also moves the
+    fingerprint.  Returns a JSON-serializable list of [name, size, digest].
     """
     fp = []
     for p in paths:
         try:
-            st = os.stat(p)
+            fp.append([os.path.basename(p), os.stat(p).st_size, content_digest(p)])
         except OSError:
             continue
-        fp.append([os.path.basename(p), st.st_size, st.st_mtime_ns])
     fp.sort()
     return fp
+
+
+def clinical_obs_paths(integrated: dict, session_dir) -> list[str]:
+    """Where the study's clinical-observation tables are now: the dataset
+    records them by name (``_meta.clinical_obs_files``) and they are in the
+    study's own ``files/`` folder.  A dataset combined before 2026-12-15
+    recorded the whole path as it was then; only its file name is used, so
+    such a study still reads its files after it was copied or its store
+    moved."""
+    recorded = (integrated.get("_meta") or {}).get("clinical_obs_files") or []
+    return [os.path.join(str(session_dir), "files", os.path.basename(str(p))) for p in recorded]
 
 
 def _hash_sidecars(session_dir: str, extra_paths=None) -> str:
@@ -242,7 +266,7 @@ def _hash_sidecars(session_dir: str, extra_paths=None) -> str:
     (bug: stale-sidecar cache key).
 
     Hashes every *.sidecar.json under files/ plus any extra_paths (the
-    clinical-obs CSVs) by (name, size, mtime).  Returns 16-char hex.
+    clinical-obs CSVs) by (name, size, content).  Returns 16-char hex.
     """
     paths = []
     files_dir = os.path.join(session_dir, "files")
@@ -368,7 +392,7 @@ def _hash_genomics(
 
     SIDECAR-SOURCED (ADR-0016 Phase D): extraction now reads the genomics sidecar
     (raw ExportGenomics JSON persisted at integration) rather than re-running Java
-    on the raw .bm2.  ``sidecar_sig`` is a signature of that sidecar (its mtime) so
+    on the raw .bm2.  ``sidecar_sig`` is a signature of that sidecar (its content) so
     a re-extracted sidecar invalidates the cache — the old key (filename only) was
     content-blind and would serve stale data if the .bm2 were swapped in place.
     Empty when there is no sidecar (legacy .bm2 fallback), in which case the key

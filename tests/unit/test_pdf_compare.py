@@ -204,6 +204,8 @@ def test_the_publish_verdict_is_held_by_a_difference_in_a_study_of_the_report(mo
     from workflow.engine import WorkflowEngine
 
     monkeypatch.setattr(citations_validate, "status", lambda *a, **k: {"state": citations_validate.PASSED})
+    from narrative import coherence_check
+    monkeypatch.setattr(coherence_check, "status", lambda *a, **k: {"state": coherence_check.AGREES})
     differs = _record(_change(_table(), 3, "1", "153 ± 11.0*"))
     # Everything else the gate waits for is settled (tests/unit/publishable.py):
     # the report's authors and test article, the study's method.

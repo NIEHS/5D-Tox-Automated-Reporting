@@ -36,9 +36,10 @@ data outward, because settling an earlier one redoes the later ones:
   8. the citations (``citations_*``): checked on the report as it stands;
   9. the references (``references_*``): a person's validation of what that
      check lists;
- 10. statements that contradict each other across sections and have no
-     answer (``contradictions_unanswered``): found by a model on the text as
-     it stands, answered by a person (ADR-0046), so last.
+ 10. the check that the sections agree with each other (``coherence_*``),
+     made on the text as it stands, and the statements it found to
+     contradict each other that have no answer
+     (``contradictions_unanswered``): answered by a person (ADR-0046), so last.
 """
 
 from __future__ import annotations
@@ -62,6 +63,8 @@ _REFERENCES = {
 }
 
 _COHERENCE = {
+    "coherence_not_checked": "its sections have not been checked against each other",
+    "coherence_out_of_date": "it changed after its sections were checked against each other",
     "contradictions_unanswered": "statements of it that contradict each other have no answer",
 }
 
@@ -152,14 +155,17 @@ def require_publishable(dtxsid: str, store=None, *, draft: bool = False) -> dict
             f"pending ({what})",
             status_code=409, details={"keys": what, "count": len(pending),
                                       "blocking": blocking})
+    # The check that the sections agree is cleared after the citations and the
+    # references (the order of the module docstring): it does not hide them.
+    before_coherence = [b for b in blocking if b.get("section_key") != "coherence"]
     citations = [b for b in blocking if b.get("section_key") == "citations"]
-    if citations and len(citations) == len(blocking):
+    if citations and len(citations) == len(before_coherence):
         # Everything else is settled: the citation check is the last act.
         reason = citations[0].get("reason", "citations_not_checked")
         raise Refused(reason, f"Report is not publishable: {_CITATIONS[reason]}",
                       status_code=409, details={"keys": "citations", "blocking": blocking})
     references = _of_check(blocking, "references")
-    if references and len(references) == len(blocking):
+    if references and len(references) == len(before_coherence):
         # The check holds; what it does not judge is still a person's to say.
         first = references[0]
         raise Refused(first["reason"],
@@ -173,7 +179,8 @@ def require_publishable(dtxsid: str, store=None, *, draft: bool = False) -> dict
         first = contradictions[0]
         raise Refused(first["reason"],
                       f"Report is not publishable: {_COHERENCE[first['reason']]}",
-                      status_code=409, details={"keys": "coherence", "count": first["count"],
+                      status_code=409, details={"keys": "coherence",
+                                                "count": first.get("count", 0),
                                                 "blocking": blocking})
     sections = _of_check(blocking, "stale_llm_sections")
     unapproved = _of_check(blocking, "approvals")

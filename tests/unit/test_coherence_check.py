@@ -143,7 +143,11 @@ def test_the_check_is_recorded_with_the_state_of_the_report_it_was_made_on(study
     # the report changes: what was found may no longer hold
     (study / "background.json").write_text(json.dumps({"paragraphs": ["new text"]}))
     assert cc.status(ID)["state"] == "out_of_date"
-    assert cc.unanswered(ID, cc.read_record(ID), {}) == []
+    # publishing waits for a check of the report as it stands
+    assert cc.unanswered(ID, cc.read_record(ID), {}) == [
+        {"section_key": "coherence", "reason": "coherence_out_of_date"}]
+    assert cc.unanswered(ID, None, {}) == [
+        {"section_key": "coherence", "reason": "coherence_not_checked"}]
 
 
 def test_publishing_waits_for_a_finding_until_a_person_answers_it(study):

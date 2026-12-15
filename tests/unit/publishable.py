@@ -85,3 +85,17 @@ def record_citation_check(session_dir, passed: bool = True) -> None:
     d = Path(session_dir)
     (d / RECORD_FILE).write_text(json.dumps(
         {"passed": passed, "content_fingerprint": content_fingerprint(d.name)}))
+    record_coherence_check(d)
+
+
+def record_coherence_check(session_dir) -> None:
+    """The record of a check that the sections agree with each other, made on
+    the session as it stands, that found nothing (narrative.coherence_check).
+    Recorded with the citation check: both are made last, on the report as it
+    stands, and publishing waits for both."""
+    from narrative.coherence_check import RECORD_FILE
+    from rendering.kept_render import content_fingerprint
+
+    d = Path(session_dir)
+    (d / RECORD_FILE).write_text(json.dumps(
+        {"findings": [], "content_fingerprint": content_fingerprint(d.name)}))

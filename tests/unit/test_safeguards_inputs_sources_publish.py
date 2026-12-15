@@ -217,6 +217,9 @@ def _citations_checked(sessions_dir, passed=True):
     d.mkdir(exist_ok=True)
     (d / RECORD_FILE).write_text(json.dumps(
         {"passed": passed, "content_fingerprint": content_fingerprint(ID)}))
+    # and the sections against each other: the other check made last
+    from tests.unit.publishable import record_coherence_check
+    record_coherence_check(d)
 
 
 def test_the_publish_gate_refuses_and_draft_overrides(sessions_dir, caplog):
@@ -269,5 +272,6 @@ def test_the_download_is_gated_with_an_explanation(client, sessions_dir):
     assert body["code"] == "publish_blocked" and body["say"]
     assert body["blocking"] == [
         {"section_key": "genomics_liver_male", "reason": "data_changed"},
-        {"section_key": "citations", "reason": "citations_not_checked"}]
+        {"section_key": "citations", "reason": "citations_not_checked"},
+        {"section_key": "coherence", "reason": "coherence_not_checked"}]
     assert body["error"].startswith("Report is not publishable")

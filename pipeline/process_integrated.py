@@ -71,6 +71,8 @@ from pipeline.cache_plumbing import (
     _hash_ntp,
     _hash_sections,
     _hash_sidecars,
+    clinical_obs_paths,
+    content_digest,
     _hash_bmds,
     _hash_genomics,
     _hash_bmd_summary,
@@ -808,7 +810,8 @@ async def _get_sections(ctx):
         )
         # Clinical obs tables bypass Java integration (categorical data).
         # Built separately and appended as an incidence section card (superset).
-        clin_obs = _build_clinical_obs_section(integrated, compound_name, dose_unit)
+        clin_obs = _build_clinical_obs_section(integrated, compound_name, dose_unit,
+                                               session_dir=_session_dir(dtxsid))
         if clin_obs and clin_obs.get("tables_json"):
             sections.append(clin_obs)
 
@@ -934,8 +937,7 @@ async def _get_sections(ctx):
         if sidecar_paths else None)
 
     # 2. Load clinical obs incidence for the animal condition paragraph
-    meta = integrated.get("_meta", {})
-    csv_paths = meta.get("clinical_obs_files", [])
+    csv_paths = clinical_obs_paths(integrated, session_dir)
     clin_obs_incidence = None
     if csv_paths:
         clin_obs_incidence = build_clinical_obs_tables(csv_paths)
@@ -1357,7 +1359,7 @@ async def run_data(ctx) -> None:
     _meta = integrated.get("_meta", {})
     sections_sidecar_hash = _hash_sidecars(
         str(_session_dir(dtxsid)),
-        extra_paths=_meta.get("clinical_obs_files", []),
+        extra_paths=clinical_obs_paths(integrated, _session_dir(dtxsid)),
     )
     # Phase 2: filter-agnostic sections cache — no allowlists in the key.
     ctx.bmds_hash = (_hash_bmds(ctx.bmds_inputs, _method(ctx).signature())
@@ -1378,12 +1380,12 @@ async def run_data(ctx) -> None:
     ge_filename = ge_source.get("filename", "") if ge_source else ""
     # Cutoff-agnostic key (phase 4): the GO cutoffs are applied after the
     # cache read (apply_genomics_cutoffs), so they no longer key the cache.
-    # Phase D: fold in the genomics sidecar's mtime (the actual extraction
+    # Phase D: fold in the genomics sidecar's content (the actual extraction
     # source now), so a re-extracted sidecar invalidates the cache — the old
     # filename-only key was content-blind.
     from pipeline.processing_helpers import GENOMICS_SIDECAR_NAME
     _sidecar = _session_dir(dtxsid) / GENOMICS_SIDECAR_NAME
-    _sidecar_sig = str(_sidecar.stat().st_mtime_ns) if _sidecar.exists() else ""
+    _sidecar_sig = content_digest(_sidecar) if _sidecar.exists() else ""
     # The method's gene fold-change floor shapes the cached top genes.
     ctx.genomics_hash = _hash_genomics(
         bmd_stats, ge_filename,
@@ -1544,8 +1546,8 @@ def _content_fingerprint(ctx) -> str:
     for name in ("identity.json", "genomics_narrative_overrides.json", "knowledge_base.json"):
         p = session / name
         try:
-            st = p.stat()
-            user_files.append([name, st.st_size, st.st_mtime_ns])
+            # by content: a record saved again with the same words is the same
+            user_files.append([name, p.stat().st_size, content_digest(p)])
         except OSError:
             user_files.append([name, None, None])
     payload = {

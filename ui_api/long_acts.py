@@ -42,25 +42,28 @@ logger = logging.getLogger(__name__)
 Report = Callable[..., None]
 
 
-def start(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str) -> Iterator[str]:
+def start(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str,
+          also: tuple[str, ...] = ()) -> Iterator[str]:
     """``events`` as the lines of the answer: one event of JSON per line."""
     return (json.dumps(event, default=str) + "\n"
-            for event in events(dtxsid, what, work, path=path))
+            for event in events(dtxsid, what, work, path=path, also=also))
 
 
-def events(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str) -> Iterator[dict]:
+def events(dtxsid: str, what: str, work: Callable[[Report], dict], *, path: str,
+           also: tuple[str, ...] = ()) -> Iterator[dict]:
     """Hold ``dtxsid`` for the act ``what`` and run ``work(report)`` on its own
     thread; the events of the act, as they happen.  ``work`` returns the result's
     summary or raises; a raise becomes the stream's ``error`` (the envelope's
     body).  Refused ``run_in_flight`` here, before a line is answered, when
     the study is already held.  ``path``: the request's, for the provenance
-    record (sessions/<id>/.provenance.jsonl)."""
+    record (sessions/<id>/.provenance.jsonl).  ``also``: other sessions the
+    act writes (a report's studies), held with it."""
     from common import provenance
     from ui_api import runs
     from ui_api.refusals import explain
 
     held = ExitStack()
-    held.enter_context(runs.running(dtxsid, what))
+    held.enter_context(runs.running(dtxsid, what, *also))
     told: queue.Queue = queue.Queue()
 
     def report(unit: str, status: str, say: str, ms: float | None = None) -> None:

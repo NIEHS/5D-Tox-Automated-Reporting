@@ -54,7 +54,9 @@ class TestStudyState:
         blocks = [(i["id"], i["reason"], i["fix"]) for i in state["readiness"]["publish"]["items"]]
         assert blocks[0] == ("studies.study_not_processed", "study_not_processed", "P1")
         assert ("method.method_not_chosen", "method_not_chosen", "M5") in blocks
-        assert blocks[-1] == ("citations.check", "citations_not_checked", "D2")
+        assert blocks[-2] == ("citations.check", "citations_not_checked", "D2")
+        # and the check that the sections agree with each other (ADR-0046)
+        assert blocks[-1] == ("coherence.check", "coherence_not_checked", "D1")
         assert "section.stale" not in [b[0] for b in blocks]
         assert "data_approval" not in state["readiness"]
         # No long act is under way (ui_api.runs), and the study is no demo pair's.

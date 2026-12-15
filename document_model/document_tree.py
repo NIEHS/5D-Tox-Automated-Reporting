@@ -297,18 +297,26 @@ def dose_term_values(facts: dict | None) -> dict:
     """The heading fields ``${dose_term}`` / ``${internal_dose_term}``: the words
     the definition names the dose by (its ``dose_terms``) for the study's route
     — "Dose" / "Internal Dose" by gavage, "Exposure Concentration" / "Internal
-    Concentration" by inhalation.  A route the definition names no words for
-    gets a visible placeholder, never another route's words; {} when the
-    definition states none."""
+    Concentration" by inhalation.  A route the definition names no words for,
+    and a study or report with no one route, get a visible placeholder that
+    says which, never another route's words; {} when the definition states
+    none."""
     facts = facts or {}
     terms = facts.get("dose_terms")
     if not terms:
         return {}
     route = (facts.get("study_design") or {}).get("route")
     words = terms.get(route)
+    if not words and not route:
+        # No route: a study that states none, or a report whose studies do not
+        # state the same one (rendering.report_compose.composed_design), as
+        # while one of them is not yet processed.
+        gap = ("[Placeholder: the dose has no name here until the route of administration "
+               "is stated, and is the same for every study of the report]")
+        return {"dose_term": gap, "internal_dose_term": gap}
     if not words:
         gap = (f"[Placeholder: the document definition names the dose for no route "
-               f"{route or '(none recorded)'}]")
+               f"{route}]")
         return {"dose_term": gap, "internal_dose_term": gap}
     return {"dose_term": words["dose"], "internal_dose_term": words["internal_dose"]}
 

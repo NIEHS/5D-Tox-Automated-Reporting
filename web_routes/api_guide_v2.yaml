@@ -512,8 +512,11 @@ groups:
       - op: GET /api/v2/studies/{dtxsid}/run-through
         title: Which of the study's steps a run would take now (new interface)
         does: >
-          For the study as it stands: each step from the file check to
-          Process as done, to be run, or known now to stop a run (problems
+          For the study as it stands: each step from the file check to the
+          Word file (a study's own steps, then its report's: the Background,
+          the two checks made last, the Word file; on a report over several
+          studies, one step for each study) as done, to be run, or known now
+          to stop a run (problems
           the check found, a method no person chose), with the page that
           clears it, and how many files are not confirmed. Derived on every
           read; nothing is stored.
@@ -528,7 +531,11 @@ groups:
           Runs each next step in turn by the same guarded steps the pages
           use: the file check, combining the files and accounting for
           every animal, then the analysis with the results sections and the
-          Summary. It does not confirm what each file was read as (a
+          Summary; then, for the report, the Background where none is
+          written, the citation check and the check of the sections against
+          each other where neither holds, and the Word file, kept as a
+          draft. A report over several studies runs each study first. It
+          does not confirm what each file was read as (a
           person's word; combining does not wait for it). It decides
           nothing: the first refusal ends the run, as that refusal; what
           ran before it stays done, and a step already done is not done

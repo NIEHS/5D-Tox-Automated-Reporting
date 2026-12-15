@@ -6,7 +6,7 @@ import { Link } from 'react-router'
 import type { ApiError } from '../../api/errors'
 import { getRunThroughPlan, runThrough, type RunThroughPlan, type RunThroughStep } from '../../api/runThrough'
 import { ItemList } from '../../kit/ItemList'
-import { MODULES, moduleRoute } from '../../kit/modules'
+import { MODULES, moduleRoute, studyRoute } from '../../kit/modules'
 import { Refusal } from '../../kit/Refusal'
 import { studyKey } from '../../kit/useStudyState'
 import { Wait } from '../../kit/Wait'
@@ -22,7 +22,7 @@ import { Wait } from '../../kit/Wait'
 export const RUN_THROUGH_TITLE = 'Run the steps through'
 export const RUN_THROUGH_BUTTON = 'Run the steps through'
 export const RUN_THROUGH_WHAT =
-  'For a study whose files and study facts are complete: every step from the file check to Process is taken in turn, with no page in between. The run decides nothing, and it speaks for nobody. It stops at the first step that is refused, and says why and where that is settled.'
+  'For a study whose files and study facts are complete: every step from the file check to the Word file is taken in turn, with no page in between. The run decides nothing, and it speaks for nobody. It stops at the first step that is refused, and says why and where that is settled.'
 export const RUN_THROUGH_DONE = 'The steps were run through.'
 
 const STATE_WORDS: Record<RunThroughStep['state'], string> = {
@@ -49,8 +49,9 @@ function StateIcon({ state }: { state: RunThroughStep['state'] }) {
 }
 
 function Step({ studyId, s }: { studyId: string; s: RunThroughStep }) {
-  const to = s.fix ? moduleRoute(s.fix, studyId) : undefined
-  const page = s.fix ? MODULES.find((m) => m.id === s.fix)?.title : undefined
+  // a study's step on a report's page leads to that study's pages
+  const to = s.fix ? moduleRoute(s.fix, s.study ?? studyId) : s.study ? studyRoute(s.study) : undefined
+  const page = s.fix ? MODULES.find((m) => m.id === s.fix)?.title : s.study ? 'the study' : undefined
   return (
     <Space orientation="vertical" size={0} data-testid={`run-step-${s.step}`} data-state={s.state}>
       <Space wrap>
@@ -59,7 +60,7 @@ function Step({ studyId, s }: { studyId: string; s: RunThroughStep }) {
         <Typography.Text type="secondary">{STATE_WORDS[s.state]}</Typography.Text>
       </Space>
       <Typography.Text type={s.state === 'done' ? 'secondary' : undefined}>{s.say}</Typography.Text>
-      {(s.state === 'waits' || s.state === 'not_run') && to && page && <Link to={to}>Go to {page}</Link>}
+      {(s.state === 'waits' || s.state === 'not_run' || (s.state === 'done' && s.fix)) && to && page && <Link to={to}>Go to {page}</Link>}
     </Space>
   )
 }
@@ -71,16 +72,14 @@ export function RunThrough({ studyId }: { studyId: string }) {
     queryKey: [...studyKey(studyId), 'run-through'],
     queryFn: ({ signal }) => getRunThroughPlan(studyId, signal),
   })
-  // a report over several studies, or a published book's content: the steps are its studies'
-  if (plan.error?.code === 'report_has_no_data') return null
   const p = plan.data
   return (
     <>
       {running && (
         <Wait
           studyId={studyId}
-          title="Running the study's steps, one after another"
-          note="This takes minutes; the analysis is most of it. If a step is refused, the run stops there and says why."
+          title="Running the steps, one after another"
+          note="This takes minutes; the analysis is most of it, and a language model is asked where text is to be written or read. If a step is refused, the run stops there and says why."
           start={() => runThrough(studyId)}
           onFinish={(outcome) => setEnded(outcome.ok ? 'done' : null)}
           onClose={() => setRunning(false)}
@@ -92,8 +91,26 @@ export function RunThrough({ studyId }: { studyId: string }) {
           {plan.error && <Refusal error={plan.error} studyId={studyId} title="The steps could not be read" />}
           {p && (
             <>
+              {p.member_say && (
+                <Typography.Text type="secondary" data-testid="run-through-member">
+                  {p.member_say}
+                </Typography.Text>
+              )}
               <ItemList dense aria-label="The steps of a run" items={p.steps} rowKey={(s) => s.step} render={(s) => <Step studyId={studyId} s={s} />} />
-              {ended === 'done' && <Alert type="success" showIcon title={RUN_THROUGH_DONE} description={p.after_say} data-testid="run-through-done" />}
+              {ended === 'done' && (
+                <Alert
+                  type="success"
+                  showIcon
+                  title={RUN_THROUGH_DONE}
+                  description={
+                    <Space orientation="vertical" size={4}>
+                      <span>{p.after_say}</span>
+                      {p.kind !== 'member' && <Link to={moduleRoute('D3', studyId) ?? '.'}>Go to Preview and downloads for the Word file</Link>}
+                    </Space>
+                  }
+                  data-testid="run-through-done"
+                />
+              )}
               {!p.act.allowed && p.act.say && ended !== 'done' && (
                 <Typography.Text type="secondary" data-testid="run-through-why-not">
                   {p.act.say}

@@ -1207,7 +1207,10 @@ def integrate_pool(
         # Clinical observation CSV paths — bypassed Java integration because
         # they contain categorical findings, not numeric endpoints.  Processed
         # into incidence tables at report time by build_clinical_obs_tables().
-        "clinical_obs_files": clinical_obs_files,
+        # Recorded by NAME: the files are in the study's files/ folder, and a
+        # dataset that named where that folder was when it was combined would
+        # stop reading them once the study is copied or its store moved.
+        "clinical_obs_files": [os.path.basename(p) for p in clinical_obs_files],
         # The study the workbooks describe (study_structure): its roster,
         # doses, design.  Empty when the pool has no study workbook.
         "study_structure": study_structure or {},

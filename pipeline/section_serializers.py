@@ -155,9 +155,12 @@ def _build_clinical_obs_section(
     integrated: dict,
     compound_name: str,
     dose_unit: str,
+    session_dir=None,
 ) -> dict | None:
     """
-    Build the Clinical Observations section card from stored CSV paths.
+    Build the Clinical Observations section card from the study's CSVs
+    (``session_dir``: the study's folder, where they are read;
+    pipeline.cache_plumbing.clinical_obs_paths).
 
     Reads the CSV paths from integrated._meta.clinical_obs_files, calls
     build_clinical_obs_tables() to produce incidence data, then serializes
@@ -172,8 +175,9 @@ def _build_clinical_obs_section(
     Returns:
         Section card dict, or None if no clinical obs files or no findings.
     """
-    meta = integrated.get("_meta", {})
-    csv_paths = meta.get("clinical_obs_files", [])
+    from pipeline.cache_plumbing import clinical_obs_paths
+    csv_paths = (clinical_obs_paths(integrated, session_dir) if session_dir is not None
+                 else integrated.get("_meta", {}).get("clinical_obs_files", []))
     if not csv_paths:
         return None
 

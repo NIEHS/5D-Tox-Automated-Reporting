@@ -102,4 +102,6 @@ class TestWorkflowStateRoute:
             {"section_key": "genomics_liver_male", "reason": "data_changed"},
             # And the citations have not been checked (ADR-0038).
             {"section_key": "citations", "reason": "citations_not_checked"},
+            # Nor the sections against each other (ADR-0046).
+            {"section_key": "coherence", "reason": "coherence_not_checked"},
         ]

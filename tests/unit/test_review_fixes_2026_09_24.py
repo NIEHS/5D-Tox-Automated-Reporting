@@ -147,7 +147,7 @@ def test_preview_download_refuses_stale_report(client, sessions_dir):
     assert resp.status_code == 409
     body = resp.json()
     assert "not publishable" in body["error"]
-    assert [b["section_key"] for b in body["blocking"]] == ["summary", "citations"]
+    assert [b["section_key"] for b in body["blocking"]] == ["summary", "citations", "coherence"]
     # Re-accept (clears stale), then the citation check on the report as it now
     # stands (ADR-0038) ⇒ the gate opens; the next failure is the honest
     # "no preview materialized" 404, proving the gate runs before the file check.
@@ -158,6 +158,11 @@ def test_preview_download_refuses_stale_report(client, sessions_dir):
     from rendering.kept_render import content_fingerprint
     (d / RECORD_FILE).write_text(json.dumps(
         {"passed": True, "content_fingerprint": content_fingerprint("DTXSID_GATE")}))
+    # then the sections against each other (ADR-0046), the other check made last
+    resp = client.get("/api/preview/DTXSID_GATE/download?surface=docx")
+    assert resp.status_code == 409 and resp.json()["code"] == "coherence_not_checked"
+    from tests.unit.publishable import record_coherence_check
+    record_coherence_check(d)
     resp = client.get("/api/preview/DTXSID_GATE/download?surface=docx")
     assert resp.status_code == 404
     assert d.exists()

@@ -256,10 +256,14 @@ def status(dtxsid: str, record: dict | None | bool = False, given: dict | None =
 
 
 def unanswered(dtxsid: str, record: dict | None, given: dict | None) -> list[dict]:
-    """What publishing waits for: the findings of a check that holds which no
-    person has answered.  A check never made, or out of date, asks nothing
-    here: it found nothing that stands."""
+    """What publishing waits for (the maintainer's decision, 2026-12-15): a
+    check that holds, and a person's answer to each of its findings.  A check
+    never made (``coherence_not_checked``) or made on a report that has
+    changed since (``coherence_out_of_date``) blocks as the citation check
+    does; a check that holds blocks while a finding has no answer."""
     stand = status(dtxsid, record, given)
+    if stand["state"] in (NOT_CHECKED, OUT_OF_DATE):
+        return [{"section_key": "coherence", "reason": f"coherence_{stand['state']}"}]
     if stand["state"] != DISAGREES or not stand["unanswered"]:
         return []
     return [{"section_key": "coherence", "reason": "contradictions_unanswered",

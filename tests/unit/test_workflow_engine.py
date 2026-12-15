@@ -72,6 +72,10 @@ class FakeStore:
         if found is None and name == "citations_check.json" and self._citations_checked:
             from rendering.kept_render import content_fingerprint
             return {"passed": True, "content_fingerprint": content_fingerprint(dtxsid)}
+        if found is None and name == "coherence_check.json":
+            # the sections were checked against each other, and agree
+            from rendering.kept_render import content_fingerprint
+            return {"findings": [], "content_fingerprint": content_fingerprint(dtxsid)}
         return found
 
     def read_section_states(self, dtxsid):

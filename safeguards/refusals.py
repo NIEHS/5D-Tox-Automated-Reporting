@@ -339,6 +339,13 @@ REFUSALS: dict[str, Refusal] = {
         "The report can't be published yet: {count} verdicts on its references are still "
         "to give. A person validates each reference (it is the work its entry describes) "
         "and each sentence that cites it (the source supports the sentence)."), "citations"),
+    "coherence_not_checked": Refusal(409, (
+        "The report can't be published yet: its sections have not been checked against "
+        "each other. Run the check on the Review page, then publish."), "sections"),
+    "coherence_out_of_date": Refusal(409, (
+        "The report can't be published yet: it changed after its sections were checked "
+        "against each other. Run the check again on the Review page, then publish."),
+        "sections"),
     "contradictions_unanswered": Refusal(409, (
         "The report can't be published yet: the check that its sections agree with each "
         "other found {count} pairs of statements that contradict each other and have no "

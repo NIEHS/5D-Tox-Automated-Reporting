@@ -627,6 +627,14 @@ def _comparison_item(b: dict) -> dict:
             "say": say, "fix": "P1"}
 
 
+_COHERENCE_SAY = {
+    "coherence_not_checked": ("The report's sections have not been checked against each "
+                              "other. Run the check on the Review page."),
+    "coherence_out_of_date": ("The report changed after its sections were checked against "
+                              "each other. Run the check again on the Review page."),
+}
+
+
 def _publish_item(b: dict) -> dict:
     """One blocker of ``publish_readiness()`` as the item the interface shows:
     ``{id, level, reason, say, fix, section?, study?, …}``. Every kind the gate
@@ -663,6 +671,8 @@ def _publish_item(b: dict) -> dict:
                 "fix": fix}
     elif check == "references":
         item = _references_item(b)
+    elif check == "coherence" and reason in _COHERENCE_SAY:
+        item = {"id": "coherence.check", "fix": "D1", "say": _COHERENCE_SAY[reason]}
     elif check == "coherence":
         n = b.get("count") or 0
         item = {"id": "coherence.unanswered", "fix": "D1", "count": n,

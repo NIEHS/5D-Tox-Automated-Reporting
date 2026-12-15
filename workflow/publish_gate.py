@@ -458,19 +458,18 @@ def citation_blockers(store, dtxsid: str) -> list[dict]:
 
 
 def coherence_blockers(store, dtxsid: str) -> list[dict]:
-    """The contradictions a check of the report's coherence found, on the
-    report as it stands, that no person has answered
-    (narrative.coherence_check).  The check is run by a person: a report it
-    was never run on, or changed since, has no finding that stands, and
-    nothing waits.  A published book's content has none."""
+    """The report's sections were checked against each other on the report as
+    it stands, and every contradiction the check found has a person's answer
+    (narrative.coherence_check, ADR-0046).  A report never checked, or changed
+    since its check, blocks, as the citation check does.  The check is the
+    report's: a study of a report over several studies has none of its own,
+    and a published book's content has none."""
     from narrative.coherence_check import ANSWERS_FILE, RECORD_FILE, unanswered
 
-    if role_of(store, dtxsid) == COMPANION:
+    if role_of(store, dtxsid) in (COMPANION, MEMBER):
         return []
-    record = store.read_json(dtxsid, RECORD_FILE)
-    if not isinstance(record, dict):
-        return []
-    return unanswered(dtxsid, record, store.read_json(dtxsid, ANSWERS_FILE) or {})
+    return unanswered(dtxsid, store.read_json(dtxsid, RECORD_FILE),
+                      store.read_json(dtxsid, ANSWERS_FILE) or {})
 
 
 def comparison_blockers(store, dtxsid: str, sessions: list[str]) -> list[dict]:

@@ -32,9 +32,11 @@ WHAT_SAY = ("A report is written by several hands, and a person's change stands 
             "changed and the check run again, or the answer says why the two stand.")
 
 _STATE_SAY = {
-    "not_checked": "The report's sections have not been checked against each other.",
+    "not_checked": ("The report's sections have not been checked against each other. "
+                    "Publishing waits for the check."),
     "out_of_date": ("The report changed after its sections were checked against each "
-                    "other. What that check found may no longer hold: check again."),
+                    "other. What that check found may no longer hold: check again. "
+                    "Publishing waits for a check of the report as it stands."),
     "agrees": "The check found no two statements that contradict each other.",
 }
 

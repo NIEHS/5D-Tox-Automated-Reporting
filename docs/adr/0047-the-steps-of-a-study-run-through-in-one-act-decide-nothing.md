@@ -1,6 +1,6 @@
-# ADR-0047: The steps of a study run through in one act decide nothing
+# ADR-0047: The steps of a study, and of its report, run through in one act decide nothing
 
-Date: 2026-12-14. Status: Accepted as built (the maintainer's direction of
+Date: 2026-12-14, amended 2026-12-15. Status: Accepted as built (the maintainer's direction of
 2026-12-09: "one button from a complete, well-defined data package to the report,
 then human review"; how far the button may go alone is his to confirm, under "Open").
 
@@ -37,13 +37,32 @@ The risk of one button is that it passes what a page would have stopped at.
    flagged benchmark doses, the written sections and the citations are read by
    people, on their pages, as before.
 
-## Open (the maintainer's to confirm)
+## Amended 2026-12-15: the run goes on to the report (the maintainer's decision)
 
-- **A study, not a report.** The run is a study's. For a report over several
-  studies each study is run on its own page; the Background (a model, with its
-  sources) and the renders are not part of it. One run over a whole report, to the
-  Word file, is the natural next step and was left out on purpose: it would write
-  model text nobody had asked for on that report.
+Asked whether the button should go on to the report, the maintainer said yes.
+
+- **A study on its own**: after its own steps, the report's: the Background where
+  none is written (a Background already written is kept, never written again by
+  the run), the citation check and the check of the sections against each other
+  where neither holds on the report as it then stands, and the Word file, rendered
+  and kept. Each is the act its page uses (`ui_api.writing_acts`, `ui_api.coherence`,
+  `ui_api.preview`), so each refuses what its page refuses.
+- **A report over several studies** has the card on its own page: each study's
+  steps in turn, then the report's. The report and its studies are held together
+  for the length of the run.
+- **A study of such a report** runs its own steps only, and says where the
+  report's are run.
+- The Word file is a **draft** until everything publishing waits for is settled:
+  the run approves nothing, validates no reference and answers no finding.
+- What was given up: the run now asks a model (the Background when there is none;
+  the check of the sections), so its outcome is no longer a function of the files
+  alone. The tables and figures still are (the reproducibility run shows it).
+
+On a scratch copy of the NIEHS-13 report (one study): from unchecked files to the
+draft Word file in about four minutes.
+
+## Open
+
 - **Found while building it:** the Files page's "confirm all" is refused on the
   NIEHS-13 package. The check reads the BMDExpress genomic text exports as gene
   expression; the rule on what a person may state (`pipeline.classifications`)

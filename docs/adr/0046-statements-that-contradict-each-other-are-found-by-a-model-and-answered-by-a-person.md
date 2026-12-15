@@ -1,7 +1,7 @@
 # ADR-0046: Statements of a report that contradict each other are found by a model and answered by a person
 
-Date: 2026-12-14. Status: Accepted as a first step (built on the maintainer's
-"proceed with everything"; two points of it are his to confirm, under "Open").
+Date: 2026-12-14, amended 2026-12-15. Status: Accepted as a first step (built on the
+maintainer's "proceed with everything"; he decided the gating on 2026-12-15).
 
 ## Context
 
@@ -38,20 +38,22 @@ first step toward it, not that effort.
    stand as written, with the reason. An answer is kept under the finding's own
    identity (the two quotes), so it survives a later run that finds the same pair.
    An answer can be taken back.
-5. **Publishing waits for an unanswered finding of a check that holds**
-   (`workflow.publish_checks`, check `coherence`; refusal
-   `contradictions_unanswered`). The model's finding is never a verdict: it is a
-   question put to a person, as in ADR-0045.
+5. **Publishing waits for the check, and for an answer to each finding**
+   (`workflow.publish_checks`, check `coherence`). A report never checked
+   (`coherence_not_checked`) or changed since its check (`coherence_out_of_date`)
+   is not published, as with the citation check; a check that holds blocks while a
+   finding has no answer (`contradictions_unanswered`). The check is the report's: a
+   study of a report over several studies has none of its own. The model's finding
+   is never a verdict: it is a question put to a person, as in ADR-0045.
 6. **Where**: the Review page, above publishing (`ui_api/coherence.py`,
    `ui/src/modules/d1/Coherence.tsx`).
 
 ## Open (the maintainer's to confirm)
 
-- **Publishing does not wait for the check to be run.** A report never checked, or
-  changed since its check, publishes. Requiring a check that holds would make a
-  model call a condition of every publication, and a gateway that is down would then
-  stop a report. It can be made a condition by one line in
-  `workflow.publish_gate.coherence_blockers`.
+- Decided 2026-12-15 (the maintainer): publishing waits for the check to have been
+  run on the report as it stands. What was given up: a model call is now a
+  condition of every publication, so a gateway that is down stops a report from
+  being published as final (it can still be rendered as a draft).
 - **The model** is named in `narrative.coherence_check.MODEL`. Run once against the
   live gateway on the demo report (DTXSID1020431, 72 sections, 44 s): five findings,
   every quote in the text; three of substance (the Summary's lowest lung gene-set

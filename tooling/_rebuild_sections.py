@@ -63,7 +63,7 @@ async def main():
     _meta = integrated.get("_meta", {})
     sections_sidecar_hash = P._hash_sidecars(
         str(_session_dir(DTXSID)),
-        extra_paths=_meta.get("clinical_obs_files", []),
+        extra_paths=P.clinical_obs_paths(integrated, _session_dir(DTXSID)),
     )
     ctx.sections_hash = P._hash_sections(
         ctx.ntp_hash, COMPOUND, DOSE_UNIT,

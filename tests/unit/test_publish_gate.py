@@ -30,9 +30,11 @@ def _verdict(dtxsid=ID):
 
 
 def _blocking(dtxsid=ID):
-    """The blockers other than the citation check (made last, on the report as
-    it stands: a test that changes the report would only make it out of date)."""
-    return [b for b in _verdict(dtxsid)["blocking"] if b["section_key"] != "citations"]
+    """The blockers other than the two checks made last, on the report as it
+    stands (the citations, the sections against each other): a test that
+    changes the report would only make them out of date."""
+    return [b for b in _verdict(dtxsid)["blocking"]
+            if b["section_key"] not in ("citations", "coherence")]
 
 
 def _write(path, doc):
@@ -74,6 +76,32 @@ def test_a_complete_study_and_a_complete_report_may_be_published(study, sessions
 def test_a_complete_report_over_two_studies_may_be_published(report):
     record_citation_check(report)
     assert _verdict() == {"can_publish": True, "blocking": []}
+
+
+def test_publishing_waits_for_a_check_that_the_sections_agree(study):
+    """The maintainer's decision of 2026-12-15 (ADR-0046): a report never
+    checked, or changed since its check, is not published; the check is the
+    report's, so a study of a report has none of its own."""
+    from narrative.coherence_check import RECORD_FILE
+    from safeguards.publish import require_publishable
+    from safeguards.refusals import Refused
+
+    record_citation_check(study)                 # both checks made last
+    (study / RECORD_FILE).unlink()
+    assert _verdict()["blocking"] == [
+        {"section_key": "coherence", "reason": "coherence_not_checked"}]
+    with pytest.raises(Refused) as refused:
+        require_publishable(ID, DiskPoolStore())
+    assert refused.value.code == "coherence_not_checked"
+    _write(study / RECORD_FILE, {"findings": [], "content_fingerprint": "another state"})
+    assert _verdict()["blocking"] == [
+        {"section_key": "coherence", "reason": "coherence_out_of_date"}]
+
+
+def test_the_check_that_the_sections_agree_is_the_reports_not_a_studys(report):
+    assert [b for b in _verdict()["blocking"] if b["section_key"] == "coherence"] == [
+        {"section_key": "coherence", "reason": "coherence_not_checked"}]
+    assert not [b for b in _verdict(RAT)["blocking"] if b["section_key"] == "coherence"]
 
 
 def test_the_checks_are_named_in_the_core_and_said_complete():

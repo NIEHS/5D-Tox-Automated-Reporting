@@ -413,7 +413,7 @@ export function StudyPage() {
         </Card>
         <RelatedCard d={d} />
       </div>
-      {(d.kind === 'study' || d.kind === 'member') && <RunThrough studyId={id} />}
+      {(d.kind === 'study' || d.kind === 'member' || d.kind === 'report') && <RunThrough studyId={id} />}
       {state && <StudyWorkflowPanels state={state} />}
       <DeleteCard d={d} />
     </Space>
