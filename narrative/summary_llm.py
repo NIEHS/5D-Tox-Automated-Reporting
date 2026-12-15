@@ -33,6 +33,29 @@ SECTION = "summary"
 _NUMBER_RE = re.compile(r"(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.])\d+(?:\.\d+)?")
 
 
+def _gene_sets_the_method_keeps(dtxsid: str, genomics: dict) -> dict:
+    """The genomic results with the method's gene-set cutoffs applied
+    (``genomics.go_display``: how many genes a set has, how many of them have
+    a benchmark dose).
+
+    The kept results hold EVERY gene set, cutoffs off, so that a change of
+    cutoffs needs no extraction (pipeline.processing_helpers
+    .apply_genomics_cutoffs); every reader applies the cutoffs.  The Summary
+    did not until 2026-12-15, and named as the most sensitive lung gene set
+    of NIEHS-13 one with two genes that have a benchmark dose, which the
+    method (at least three) leaves out and the Results therefore never print.
+    """
+    from pipeline.method_profile import session_method
+    from pipeline.processing_helpers import apply_genomics_cutoffs
+
+    sections = {k: v for k, v in genomics.items() if isinstance(v, dict)}
+    if not sections:
+        return genomics
+    go = session_method(dtxsid).get("genomics.go_display")
+    return apply_genomics_cutoffs(sections, go_pct=go["pct"], go_min_genes=go["min_genes"],
+                                  go_max_genes=go["max_genes"], go_min_bmd=go["min_bmd"])
+
+
 def summary_inputs(session_dir: Path) -> dict:
     """The keyword arguments of report_summary.build_report_summary for a
     session, read from its Process caches — the same inputs as the Abstract."""
@@ -48,7 +71,8 @@ def summary_inputs(session_dir: Path) -> dict:
             return {}
 
     bmd = latest_cache(session_dir, "bmd_summary") or {}
-    genomics = latest_cache(session_dir, "genomics") or {}
+    genomics = _gene_sets_the_method_keeps(
+        session_dir.name, latest_cache(session_dir, "genomics") or {})
     methods = (latest_cache(session_dir, "methods") or {}).get("context") or {}
     sections = (latest_cache(session_dir, "sections") or {}).get("sections") or []
     integrated = _read("integrated.json")
