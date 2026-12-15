@@ -226,7 +226,8 @@ def _parse_sse(text: str) -> list[tuple[str, dict]]:
 def test_chat_routes_stream_and_persist(client, session_with_db, monkeypatch):
     import web_routes.chat_routes as cr
 
-    async def fake_run_turn(*, history, user_message, toolbox, chemical_name, model, emit):
+    async def fake_run_turn(*, history, user_message, toolbox, chemical_name, model, emit,
+                            gene_set_cutoffs=None, gene_set_ranking=None, dose_unit=None):
         await emit("tool_call", {"tool": "run_sql", "input": {"sql": "SELECT 1"}})
         toolbox.registry.register({"paper_id": "pa", "title": "A"})
         return {"answer": f"Answer to {user_message} [S1]", "references": [{"token": "S1", "title": "A"}],

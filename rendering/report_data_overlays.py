@@ -235,7 +235,10 @@ def _overlay_abstract(data: dict, body: dict) -> None:
     if dtxsid:
         cache = latest_session_cache(session_path(dtxsid), "_cache_genomics_*.json")
         if cache is not None:
-            genomics_cache = read_json_file(cache)
+            # with the method's gene-set cutoffs: the Abstract names the most
+            # sensitive gene sets, and a set the method leaves out is not one
+            from pipeline.processing_helpers import genomics_under_method
+            genomics_cache = genomics_under_method(dtxsid, read_json_file(cache))
         # Sexes from the .bm2 metadata (single source of truth) — sex-less study → [].
         integrated = read_session_json(dtxsid, "integrated.json")
         if integrated is not None:
@@ -596,7 +599,8 @@ def _overlay_genomics(data: dict, body: dict) -> None:
     if _session_dir_path and genomics:
         _gcache = latest_session_cache(_session_dir_path, "_cache_genomics_*.json")
         if _gcache is not None:
-            _genomics_cache = read_json_file(_gcache)
+            from pipeline.processing_helpers import genomics_under_method
+            _genomics_cache = genomics_under_method(_dtxsid, read_json_file(_gcache))
 
     if _genomics_cache:
         try:

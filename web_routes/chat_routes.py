@@ -141,6 +141,21 @@ async def api_chat_message(dtxsid: Dtxsid, thread_id: str, request: Request):
     from common.actor import current_name
     asked_by = current_name()
 
+    # The method's cutoffs on gene sets: the chat is told them, and answers a
+    # question about gene sets both ways (narrative.chat_agent).
+    gene_set_cutoffs = gene_set_ranking = dose_unit = None
+    try:
+        from pipeline.method_profile import session_method
+        method = session_method(dtxsid)
+        gene_set_cutoffs = method.get("genomics.go_display")
+        gene_set_ranking = list(method.get("genomics.go_ranking") or [])
+    except Exception:  # noqa: BLE001 — a study with no method yet: the chat says so
+        pass
+    # The dose unit as stated of the study: an answer once gave another.
+    from common.session_files import read_dict_or, session_folder
+    stated = (read_dict_or(session_folder(dtxsid) / "study_design.json", None) or {})
+    dose_unit = (stated.get("fields") or {}).get("doseUnit") or None
+
     queue: asyncio.Queue = asyncio.Queue()
 
     async def emit(event: str, data: dict) -> None:
@@ -156,6 +171,9 @@ async def api_chat_message(dtxsid: Dtxsid, thread_id: str, request: Request):
                 user_message=message,
                 toolbox=toolbox,
                 chemical_name=chemical_name,
+                gene_set_cutoffs=gene_set_cutoffs,
+                gene_set_ranking=gene_set_ranking,
+                dose_unit=dose_unit,
                 model=model,
                 emit=emit,
             )

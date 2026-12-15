@@ -64,3 +64,54 @@ def test_a_question_is_refused_for_a_model_the_study_may_not_use(study):
     assert "may only go to models" in answer.json()["error"]
     # nothing was asked and nothing was kept
     assert chat_store.load_thread(STUDY, thread["id"])["messages"] == []
+
+
+def test_the_chat_is_told_the_methods_cutoffs_and_to_answer_both_ways():
+    """The maintainer, 2026-12-15: the study's database holds every gene set,
+    the report only those the method keeps; the chat gives both answers."""
+    from narrative.chat_agent import SYSTEM_PROMPT, gene_sets_note
+
+    note = gene_sets_note({"pct": 5, "min_genes": 20, "max_genes": 500, "min_bmd": 3})
+    assert "n_genes BETWEEN 20 AND 500 AND n_genes_with_bmd >= 3" in note
+    assert "100.0 * n_genes_with_bmd / n_genes >= 5" in note
+    assert "give BOTH answers" in note
+    assert "as the report prints it" in note and "among all gene sets in the data" in note
+    # a study whose method cannot be read: the chat says which answer it gives
+    assert "could not be read" in gene_sets_note(None)
+    assert "could not be read" in gene_sets_note({"pct": 5})
+    system = SYSTEM_PROMPT.format(chemical="Testane", gene_sets=note)
+    assert "Testane" in system and "unit of this study's doses was not stated" in system
+    # the statistic the report ranks by, and the study's unit: each was got
+    # wrong in a real answer (a ranking by the median; "mg/kg" for ppm)
+    full = gene_sets_note({"pct": 5, "min_genes": 20, "max_genes": 500, "min_bmd": 3},
+                          ["fifth_pct", "median"], "ppm")
+    assert "ranks gene sets by stat = 'fifth_pct' (it also reports median)" in full
+    assert "are in ppm. State that unit with every such number, and no other." in full
+
+
+def test_a_turn_carries_the_cutoffs_to_the_model():
+    import asyncio
+
+    from narrative.chat_agent import run_turn
+    from narrative.chat_tools import ChatToolbox, SourceRegistry
+
+    seen = {}
+
+    class Messages:
+        async def create(self, **kwargs):
+            seen.update(kwargs)
+
+            class Response:
+                stop_reason = "end_turn"
+                content = [type("Block", (), {"type": "text", "text": "Both answers."})()]
+            return Response()
+
+    client = type("Client", (), {"messages": Messages()})()
+    toolbox = ChatToolbox("DTXSID0000888", SourceRegistry.from_json(None),
+                          chemical_name="Testane", casrn="")
+    out = asyncio.run(run_turn(
+        history=[], user_message="Which lung gene set is most sensitive?", toolbox=toolbox,
+        chemical_name="Testane", client=client,
+        gene_set_cutoffs={"pct": 5, "min_genes": 20, "max_genes": 500, "min_bmd": 3}))
+    assert out["answer"] == "Both answers."
+    assert "n_genes_with_bmd >= 3" in seen["system"] and "give BOTH answers" in seen["system"]

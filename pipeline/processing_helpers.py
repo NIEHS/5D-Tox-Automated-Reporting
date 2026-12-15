@@ -982,6 +982,30 @@ def _extract_adversity_signatures(
 _GO_CUTOFFS_OFF = dict(go_pct=0.0, go_min_genes=0, go_max_genes=10**9, go_min_bmd=0)
 
 
+def genomics_under_method(dtxsid: str, genomics: dict | None) -> dict:
+    """The kept genomic results of a study with its method's gene-set cutoffs
+    applied (``genomics.go_display``: how many genes a set has, how many of
+    them have a benchmark dose).
+
+    The kept results (``_cache_genomics_*.json``) hold EVERY gene set, cutoffs
+    off, so that a change of cutoffs needs no extraction; whoever writes text
+    from them reads them through here.  Until 2026-12-15 the Summary and
+    three older routes read them as kept, and named as "most sensitive" a
+    gene set the method leaves out and the Results never print (NIEHS-13,
+    lung: 182.4 ppm for a set with two genes that have a benchmark dose,
+    where the method asks for three and the Results print 208.6 ppm).
+    The study database keeps the whole set on purpose (pipeline.session_db).
+    """
+    from pipeline.method_profile import session_method
+
+    sections = {k: v for k, v in (genomics or {}).items() if isinstance(v, dict)}
+    if not sections:
+        return genomics or {}
+    go = session_method(dtxsid).get("genomics.go_display")
+    return apply_genomics_cutoffs(sections, go_pct=go["pct"], go_min_genes=go["min_genes"],
+                                  go_max_genes=go["max_genes"], go_min_bmd=go["min_bmd"])
+
+
 def apply_genomics_cutoffs(
     genomics_sections: dict,
     *,

@@ -754,6 +754,10 @@ async def api_regenerate_genomics_narrative(dtxsid: Dtxsid, request: Request):
             {"error": "No genomics data cached for this session"},
             status_code=404,
         )
+    # The model is given the gene sets the method keeps, as the Results print
+    # them: the kept results hold every set, cutoffs off.
+    from pipeline.processing_helpers import genomics_under_method
+    genomics_cache = genomics_under_method(dtxsid, genomics_cache)
 
     # Chemical name for the prompt's phrasing; fall back gracefully.
     _identity = read_session_json(dtxsid, "identity.json") or {}

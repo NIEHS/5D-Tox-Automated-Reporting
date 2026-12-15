@@ -66,7 +66,73 @@ BMDL, responsive, gene set). Distinguish adaptive from adverse responses when yo
 interpret genomics.
 - You are an EXPLORATORY assistant: your answers are not report text. Do not \
 propose edits to the report; if asked, explain what the data show instead.
+{gene_sets}"""
+
+# What the chat is told of gene sets (the maintainer, 2026-12-15: it "should be
+# told, and be primed to give both answers").  The study's database holds
+# EVERY gene set, the method's cutoffs off (pipeline.session_db), while the
+# report prints only the sets the method keeps: asked for "the most sensitive
+# gene set", the two readings can differ, and an answer that gave one without
+# saying which would contradict the report or hide what the data hold.
+GENE_SETS_WITH_CUTOFFS = """\
+- GENE SETS: the gene_set table holds EVERY gene set, including ones the study's \
+analysis method leaves out of the report. The method keeps a gene set only when it \
+has {min_genes} to {max_genes} genes (n_genes), at least {min_bmd} of them with a \
+benchmark dose (n_genes_with_bmd), and at least {pct}% of its genes with a benchmark \
+dose (100.0 * n_genes_with_bmd / n_genes >= {pct}). In SQL: n_genes BETWEEN \
+{min_genes} AND {max_genes} AND n_genes_with_bmd >= {min_bmd} AND \
+100.0 * n_genes_with_bmd / n_genes >= {pct}. Whenever a question is about gene sets \
+(the most sensitive, the lowest BMD, a ranking, a count), give BOTH answers and label \
+each: first "as the report prints it" (the method's cutoffs applied), then "among all \
+gene sets in the data" (no cutoffs). When the two are the same, say so in one line. \
+When they differ, say why the report leaves the other set out (give its n_genes and \
+n_genes_with_bmd).
+{ranking}"""
+GENE_SETS_RANKING = """\
+- The gene_set table has one row per gene set PER STATISTIC (column stat). The report \
+ranks gene sets by stat = '{first}'{also}: use stat = '{first}' for any ranking or \
+"most sensitive" answer, in both readings, and name the statistic. Never mix rows of \
+different statistics in one ranking.
 """
+DOSE_UNIT_KNOWN = """\
+- UNITS: the doses, BMDs and BMDLs of this study are in {unit}. State that unit with \
+every such number, and no other.
+"""
+DOSE_UNIT_UNKNOWN = """\
+- UNITS: the unit of this study's doses was not stated to you. Give doses, BMDs and \
+BMDLs with a unit only when a tool result this turn states it; otherwise give the \
+number and say that the unit is the study's dose unit.
+"""
+GENE_SETS_NO_CUTOFFS = """\
+- GENE SETS: the gene_set table holds EVERY gene set, including ones the study's \
+analysis method may leave out of the report. The method's cutoffs could not be read \
+for this study, so say with any answer about gene sets that it is among all gene \
+sets in the data and may differ from what the report prints.
+"""
+
+
+def gene_sets_note(cutoffs: dict | None, ranking: list | None = None,
+                   dose_unit: str | None = None) -> str:
+    """What the system prompt says of this study's own terms: the method's
+    cutoffs on gene sets (``genomics.go_display``: pct, min_genes, max_genes,
+    min_bmd), or that they are not known; the statistic the report ranks gene
+    sets by (``genomics.go_ranking``, the first of it); and the dose unit.
+    Each was found missing in a real answer (2026-12-15): a ranking by the
+    median where the report ranks by the fifth percentile, and "mg/kg" for a
+    study in ppm."""
+    stats = [str(s) for s in (ranking or []) if s]
+    ranked = ""
+    if stats:
+        ranked = GENE_SETS_RANKING.format(
+            first=stats[0],
+            also=(f" (it also reports {', '.join(stats[1:])})" if stats[1:] else ""))
+    try:
+        note = GENE_SETS_WITH_CUTOFFS.format(
+            pct=cutoffs["pct"], min_genes=cutoffs["min_genes"],
+            max_genes=cutoffs["max_genes"], min_bmd=cutoffs["min_bmd"], ranking=ranked)
+    except (KeyError, TypeError):
+        note = GENE_SETS_NO_CUTOFFS + ranked
+    return note + (DOSE_UNIT_KNOWN.format(unit=dose_unit) if dose_unit else DOSE_UNIT_UNKNOWN)
 
 EmitFn = Callable[[str, dict], Awaitable[None] | None]
 
@@ -118,6 +184,9 @@ async def run_turn(
     client: Any = None,
     emit: EmitFn | None = None,
     system_prompt: str | None = None,
+    gene_set_cutoffs: dict | None = None,
+    gene_set_ranking: list | None = None,
+    dose_unit: str | None = None,
     max_tokens: int | None = None,
     max_rounds: int | None = None,
 ) -> dict:
@@ -135,6 +204,12 @@ async def run_turn(
         emit:          ``emit(event, data)`` callback for progress streaming:
                        events are "thinking", "tool_call", "tool_result",
                        "answer".
+        gene_set_cutoffs: the study's method cutoffs on gene sets
+                       (``genomics.go_display``), told to the model so that it
+                       answers a question about gene sets both ways.
+        gene_set_ranking: the statistics the report ranks gene sets by
+                       (``genomics.go_ranking``); the first is the report's.
+        dose_unit:     the study's dose unit, as stated or recorded.
         system_prompt: override the chat SYSTEM_PROMPT verbatim (already
                        interpolated); defaults to the chat prompt. Used by
                        non-chat callers that reuse this loop (e.g. the totality
@@ -148,7 +223,10 @@ async def run_turn(
     chosen = model or DEFAULT_CHAT_MODEL
     client = client or build_async_anthropic_client()
     messages = history_to_messages(history) + [{"role": "user", "content": user_message}]
-    system = system_prompt if system_prompt is not None else SYSTEM_PROMPT.format(chemical=chemical_name)
+    system = (system_prompt if system_prompt is not None else
+              SYSTEM_PROMPT.format(chemical=chemical_name,
+                                   gene_sets=gene_sets_note(gene_set_cutoffs, gene_set_ranking,
+                                                            dose_unit)))
     tok_budget = max_tokens or MAX_TOKENS
     round_budget = max_rounds or MAX_TOOL_ROUNDS
 
