@@ -200,7 +200,6 @@ records of one investigation. The ones in regular use:
 | `report_compare.py`, `report_qc.py` | a generated report against the published one |
 | `run_crawl.py` | a crawl |
 | `reproducibility.py` | a report made again from its files, every table and figure compared |
-| `record_tour_videos.py` | the short tours recorded as videos (run with `browse`; WebM into `output/videos/`) |
 | `workspace.sh`, `port_alias.py`, `test_instance.sh` | workspaces, ports, the test instance |
 | `bookshelf_harvest.py`, `bookshelf_breakdown.py`, `cebs_to_pool.py` | fetching published books and packages, and turning a package into a study's files |
 | `ntp_stats_conformance.py`, `bmds27_conformance.py` | checking the statistics and the BMDS engine against published values |
