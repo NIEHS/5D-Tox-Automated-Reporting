@@ -108,6 +108,20 @@ export const TOUR_STOPS: readonly TourStop[] = [
     topics: ['where-a-study-stands'],
   },
   {
+    id: 'run-through',
+    title: 'Running the steps through',
+    text: [
+      'For a study whose files and study facts are complete, the steps can be taken in turn with one button: the file check, combining, the analysis, the Background, the citation check, the check of the sections against each other, and the Word file as a draft. For a report over several studies the run goes through each study and then the report.',
+      'The run decides nothing and speaks for nobody. The list says of each step whether it is done, will be run, or waits for a person; the run stops at the first step that is refused or needs a person, and says which page that is. Approving, validating the references and answering a finding stay a person’s.',
+    ],
+    route: study(''),
+    needsStudy: true,
+    targets: [t('run-through')],
+    menu: 'overview',
+    whenMissing: 'The run is offered on the overview of a study or report that takes it; a published book’s content does not.',
+    topics: ['where-a-study-stands'],
+  },
+  {
     id: 'who-does-what',
     title: 'Who does what',
     text: [
@@ -195,6 +209,7 @@ export const TOUR_STOPS: readonly TourStop[] = [
     text: [
       'One row per file: what the check recognized it as, what it contains, and its findings. Opening a row shows what was read from the file.',
       'Where the check cannot tell what a file is, a person says, and that statement survives every later check. The study team’s own BMDExpress project of the non-genomic endpoints opens to a list of its analyses, with which are this study’s.',
+      'A text export of the genomic BMDExpress project is kept as a document: the project file itself is what is read, so nobody is asked to say what the export is.',
     ],
     route: study('files'),
     needsStudy: true,
@@ -528,10 +543,26 @@ export const TOUR_STOPS: readonly TourStop[] = [
     topics: ['review-and-publishing'],
   },
   {
+    id: 'coherence',
+    title: 'Do the sections agree with each other?',
+    text: [
+      'A language model reads the sections of the report against each other and lists pairs of statements that contradict each other: a dose in the Summary that the Results do not print, an effect called increased in one place and unchanged in another. Each finding quotes both statements and says where each is.',
+      'A finding is a question, not a verdict. A person answers it: by changing the text and checking again, or by recording why the two statements stand as written. The answer is kept with the person’s name.',
+      'The check is recorded with the state of the report it read. Anything written afterward shows it out of date, and publishing waits for a check that holds with every finding answered.',
+    ],
+    route: report('review'),
+    ofReport: true,
+    needsStudy: true,
+    targets: [t('coherence')],
+    menu: 'review',
+    whenMissing: 'The check is offered once the report can be shown.',
+    topics: ['review-and-publishing'],
+  },
+  {
     id: 'publishing',
     title: 'What stops publishing',
     text: [
-      'Whether the report may be published is worked out each time from a fixed list of checks: the studies were analyzed under a method a person chose, nothing printed is pending, every section approved one by one is approved and up to date, and the citation check holds.',
+      'Whether the report may be published is worked out each time from a fixed list of checks: the studies were analyzed under a method a person chose, nothing printed is pending, every section approved one by one is approved and up to date, the citation check holds, and the check of the sections against each other holds with every finding answered.',
       'Each item that still stops publishing is listed here with the page where it is cleared.',
     ],
     route: report('review'),
@@ -576,6 +607,17 @@ export const TOUR_STOPS: readonly TourStop[] = [
     targets: [t('view'), t('status-tag'), t('notice'), t('no-book'), t('related')],
     menu: 'bookshelf',
     topics: ['presenting-the-report', 'review-and-publishing'],
+  },
+  {
+    id: 'ask',
+    title: 'Asking about the study',
+    text: [
+      '“Ask” opens a conversation about the open study. A language model answers from this study alone: it looks things up in the study’s tables, the report’s sections and the knowledge base, and lists what it found. The question goes only to a model the study’s data may be sent to, and the conversation records who asked.',
+      'An answer is a reading, not a result: nothing it says enters the report. The data keep every gene set, while the report prints those the method admits; a question about gene sets is therefore answered both ways, as the report prints it and among all gene sets, with why the report leaves the other out.',
+    ],
+    needsStudy: true,
+    targets: [t('ask-button')],
+    topics: ['asking-about-a-study'],
   },
   {
     id: 'end',

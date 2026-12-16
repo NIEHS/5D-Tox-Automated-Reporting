@@ -7,7 +7,7 @@ import { TOURS, TOUR_STOPS, stopsFor } from './stops'
 describe("the tour's stops", () => {
   it("sends the report's pages to the report of a study that is part of one", () => {
     const ofReport = TOUR_STOPS.filter((s) => s.ofReport)
-    expect(ofReport.filter((s) => !s.digression).map((s) => s.id)).toEqual(['citation-check', 'setup', 'review', 'publishing', 'preview', 'handoff', 'bookshelf'])
+    expect(ofReport.filter((s) => !s.digression).map((s) => s.id)).toEqual(['citation-check', 'setup', 'review', 'coherence', 'publishing', 'preview', 'handoff', 'bookshelf'])
     for (const stop of ofReport) {
       expect(stop.route?.('X_rat', 'X')).toMatch(/^\/studies\/X\//)
       // a study that is its own report keeps its own pages

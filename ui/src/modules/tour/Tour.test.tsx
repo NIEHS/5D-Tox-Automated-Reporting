@@ -46,13 +46,17 @@ describe('the tour', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findByTestId('tour-stop-overview', undefined, { timeout: 8000 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/studies/DTXSID6020430_rat')
+    // the run of the steps is on the same page
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByTestId('tour-stop-run-through', undefined, { timeout: 8000 })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/studies/DTXSID6020430_rat')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findByTestId('tour-stop-who-does-what', undefined, { timeout: 8000 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/studies/DTXSID6020430_rat/people')
 
     // going back returns to the page before
     await user.click(screen.getByRole('button', { name: 'Back' }))
-    expect(await screen.findByTestId('tour-stop-overview', undefined, { timeout: 8000 })).toBeInTheDocument()
+    expect(await screen.findByTestId('tour-stop-run-through', undefined, { timeout: 8000 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/studies/DTXSID6020430_rat')
   }, 40000)
 

@@ -48,11 +48,19 @@ export const HOW_TOPICS: readonly HowTopic[] = [
         ],
       },
       {
+        heading: 'Running the steps through',
+        paragraphs: [
+          'Because what is allowed follows from the stage, the steps can be taken one after another without a page in between. The run asks, before each step, exactly what a page would ask, and takes the step only if it is allowed.',
+          'It makes no choice a person would make: it chooses no method, says nothing about a file, approves nothing and answers no finding. Where one of those is needed it stops and names the page. Run again later, it goes on from where the study then stands.',
+        ],
+      },
+      {
         heading: 'The same rule everywhere',
         points: [
           'Whether a written section is ready to be written is derived from what the report’s definition says it depends on.',
           'Whether a section is out of date is derived from whether the data behind it changed after it was written.',
           'Whether the citation check holds is derived from whether anything was written to the report after the check.',
+          'Whether the check of the sections against each other holds is derived the same way.',
           'Whether the report may be published is derived from all of the above, each time it is asked.',
         ],
       },
@@ -256,6 +264,7 @@ export const HOW_TOPICS: readonly HowTopic[] = [
       {
         heading: 'What a person says, and what a model guesses',
         paragraphs: [
+          'A text export of the genomic BMDExpress project is not read: the project file holds the same analyses, so the export is kept as a document and asks nothing of anybody.',
           'Where the check cannot tell what a file is, a person says. That statement is kept and survives every later check; the check’s own reading is kept beside it. A language model may be asked for a reading; its answer is always labeled as a guess, and it becomes the study’s only when a person takes it.',
         ],
       },
@@ -645,7 +654,16 @@ export const HOW_TOPICS: readonly HowTopic[] = [
           'the report’s definition can be read;',
           'nothing printed is pending: the authors, the test article’s identity, a section with no text, a placeholder in any text;',
           'every section approved one by one is approved, and none is out of date;',
-          'the citation check has passed and still holds.',
+          'the citation check has passed and still holds;',
+          'the check of the sections against each other has been run on the report as it stands, and every finding has an answer.',
+        ],
+      },
+      {
+        heading: 'Sections held against each other',
+        paragraphs: [
+          'The text of every section is taken as the report prints it and given to a language model with one question: which statements contradict each other? Each finding names two statements, quotes them, and says in which section each stands.',
+          'The model only finds. A person answers each finding, either by changing the text (which makes the check out of date, so it is run again) or by recording why both statements stand. An answer is kept with the finding for as long as the two statements are unchanged.',
+          'A report over several studies is checked once, as a whole; its member studies are not checked separately.',
         ],
       },
       {
@@ -655,6 +673,36 @@ export const HOW_TOPICS: readonly HowTopic[] = [
     ],
     apiGroup: 'Review and approval',
     seeAlso: ['where-a-study-stands', 'citations', 'presenting-the-report'],
+  },
+  {
+    slug: 'asking-about-a-study',
+    title: 'How a question about a study is answered',
+    summary: 'A language model looks things up in the study’s own data and report and says what it found. Its answer is a reading for the person who asked; it changes nothing.',
+    sections: [
+      {
+        heading: 'What the model can look at',
+        points: [
+          'the study’s data as tables: the animals, the endpoints, the benchmark doses, the gene sets and genes;',
+          'the sections of the report, as written;',
+          'the knowledge base the report’s definition names: genes, pathways and the papers behind them.',
+        ],
+      },
+      {
+        heading: 'What it is told about the study',
+        paragraphs: [
+          'The data keep every gene set of the analysis. The report prints only those the study’s method admits (a least number of genes, a least number with a benchmark dose, a least share of the set), ranked by the statistic the method names.',
+          'The model is told those cutoffs, that statistic and the study’s dose unit. A question about gene sets is answered both ways: as the report prints it, and among all gene sets in the data, with the reason the report leaves the other out.',
+        ],
+      },
+      {
+        heading: 'What an answer is',
+        paragraphs: [
+          'An answer lists what it cites. A part that cites something no lookup returned is marked as having no source behind it.',
+          'The question is sent only to a model the study’s data may be sent to; a study whose data may not leave is refused for any other. Each conversation records who asked. Nothing an answer says enters the report.',
+        ],
+      },
+    ],
+    seeAlso: ['the-analysis', 'how-text-is-written'],
   },
   {
     slug: 'presenting-the-report',
