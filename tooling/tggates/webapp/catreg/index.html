@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Histopathology: categorical regression</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../static/common.css">
+<link rel="stylesheet" href="files/app.css">
+</head>
+<body>
+<header class="top">
+  <h1><a href="../" style="color:inherit">Open TG-GATEs</a> &rsaquo; Histopathology: categorical regression</h1>
+  <nav>
+    <a href="#glance" data-view="glance">At a glance</a>
+    <a href="#list" data-view="list">All findings</a>
+    <a href="#fit" data-view="fit">One fit in depth</a>
+    <a href="#about" data-view="about">How this was done</a>
+  </nav>
+  <span style="flex:1"></span>
+  <span class="sets" id="sets"></span>
+  <a href="../explore/">Explore the data</a>
+</header>
+<main>
+  <section id="glance" class="view"></section>
+  <section id="list" class="view"></section>
+  <section id="fit" class="view"></section>
+  <section id="about" class="view">
+    <h2>How this was done</h2>
+    <p class="note">The histopathology of Open TG-GATEs records, for each rat, the findings in liver and kidney and a grade for each:
+    minimal, slight, moderate or severe. A few are recorded as present with no grade. A rat with no record of a finding is taken not to have it.</p>
+    <h3>The model</h3>
+    <p class="note">Each fit is a categorical regression made with EPA's CatReg 3.1.0.7 (released 2017-06-16), run from its own R scripts,
+    unchanged, under R 4.2.2. The model is CatReg's cumulative odds model with a logit link:</p>
+    <p class="eq">Pr(severity &ge; s | dose, time) = H( &alpha;<sub>s</sub> + &beta;<sub>1</sub> &middot; log<sub>10</sub>(dose + &gamma;) + &beta;<sub>2</sub> &middot; log<sub>10</sub>(time) )</p>
+    <p class="note">H is the logistic function. There is one intercept &alpha; for each severity level, one slope for dose and one for time, and a
+    background term &gamma; (the response is not assumed to be zero in the controls). The extra risk dose, which CatReg calls the extra risk
+    concentration (ERC), is the dose at which the probability of a severity level or worse is raised by 10% of what is left above the
+    control's: ( Pr(dose) &minus; Pr(0) ) / ( 1 &minus; Pr(0) ) = 0.10. Its bounds are CatReg's one-sided 95% bounds.</p>
+    <h3>Two sets of fits</h3>
+    <p class="note"><b>Dose and time together</b>: one fit per test (a compound, single or repeat dose), organ, finding and location, over all
+    its dose levels and time points. CatReg ends a fit when the dose or the time coefficient comes out negative.
+    <b>Dose alone</b>: one fit per time point, with no time term; less data per fit (20 rats instead of 80).</p>
+    <h3>What was made of the records</h3>
+    <ul class="note">
+      <li>The grades of one finding in one test are numbered 1, 2, &hellip; in their order, leaving out grades that never occur there; each fit says which grade a number stands for.</li>
+      <li>A finding present without a grade is entered as a range over all the levels of that finding.</li>
+      <li>"DEAD" is not a finding. The 148 rats so marked have no other record and were not examined; they are taken out of their groups.</li>
+      <li>A finding is fitted when rats have it in at least two groups (dose level by time point) and at least one of those rats was treated.</li>
+      <li>Findings the archive marks as spontaneous are kept in; each fit says how many of its records carry the mark.</li>
+    </ul>
+    <h3>The verdicts</h3>
+    <ul class="note">
+      <li><b>Dose-response supported</b>: the fit ran through, the dose term is significant (p &lt; 0.05), and at least one extra risk dose is within the tested doses with a lower bound above zero.</li>
+      <li><b>Estimate only</b>: as above, but the dose term is not significant.</li>
+      <li><b>Fitted, but no usable extra risk dose</b>: every extra risk dose is above the highest tested dose, or has a lower bound at or below zero.</li>
+      <li><b>Stopped</b>: CatReg ended the fit, for the reason given.</li>
+    </ul>
+    <h3>The charts</h3>
+    <p class="note">Several charts of "One fit in depth" follow charts of CatReg's own desktop program; each says which. They are drawn here from
+    the coefficients CatReg estimated, with the model equation above. That calculation was checked: applied to CatReg's coefficients it gives
+    CatReg's own deviance and extra risk doses. They are not images made by CatReg.</p>
+    <p class="note">CatReg: U.S. EPA, Categorical Regression (CatReg) 3.1 User Guide, EPA/600/R-17/236, 2017. Data: Open TG-GATEs,
+    Toxicogenomics Project and Toxicogenomics Informatics Project, CC BY-SA 2.1 Japan.</p>
+  </section>
+</main>
+<script src="../static/plotly.min.js"></script>
+<script src="files/app.js"></script>
+</body></html>

@@ -1,0 +1,64 @@
+"""tooling/tggates/webapp/server.py: pages for looking at the Open TG-GATEs work.
+
+Two sets of pages, each a module of its own with its own folder of static files:
+
+    catreg/    the categorical regression of the histopathology (CatReg): at a glance, and one fit in depth
+    explore/   the data itself: compounds, tests, animals, endpoints, findings, gene expression
+
+Run it by itself (from the repository root):
+
+    .venv/bin/python -m uvicorn tooling.tggates.webapp.server:app --host 0.0.0.0 --port 9100
+
+No address in a page starts with "/": a page asks for "api/..." beside itself and for
+"../static/..." one level up, so the pages can be served under any prefix.
+
+Everything is read from TGGATES_OUT (default <repo>/assets/open-tggates); nothing is written
+by a request.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+OUT = Path(os.environ.get("TGGATES_OUT", REPO / "assets" / "open-tggates"))
+
+app = FastAPI(title="Open TG-GATEs", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.get("/")
+def landing():
+    return FileResponse(HERE / "static" / "landing.html")
+
+
+@app.get("/static/plotly.min.js")
+def plotly_js():
+    """The charting library, from the Python package already installed: no outside address is asked."""
+    import plotly
+
+    return FileResponse(Path(plotly.__file__).parent / "package_data" / "plotly.min.js", media_type="text/javascript")
+
+
+app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+
+for name in ("catreg", "explore"):
+    try:
+        module = __import__(f"tooling.tggates.webapp.{name}_app", fromlist=["router"])
+    except ModuleNotFoundError:
+        continue
+    app.include_router(module.router, prefix=f"/{name}")
+
+    def page(name=name):
+        return FileResponse(HERE / name / "index.html")
+
+    def to_page(name=name):
+        return RedirectResponse(f"{name}/")
+
+    app.add_api_route(f"/{name}/", page, include_in_schema=False)
+    app.add_api_route(f"/{name}", to_page, include_in_schema=False)
+    app.mount(f"/{name}/files", StaticFiles(directory=HERE / name), name=f"{name}-files")
