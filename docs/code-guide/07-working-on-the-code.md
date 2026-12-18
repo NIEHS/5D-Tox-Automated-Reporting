@@ -203,5 +203,6 @@ records of one investigation. The ones in regular use:
 | `workspace.sh`, `port_alias.py`, `test_instance.sh` | workspaces, ports, the test instance |
 | `bookshelf_harvest.py`, `bookshelf_breakdown.py`, `cebs_to_pool.py` | fetching published books and packages, and turning a package into a study's files |
 | `ntp_stats_conformance.py`, `bmds27_conformance.py` | checking the statistics and the BMDS engine against published values |
+| `tggates/normalize_all.sh`, `tggates/normalize_cel.R`, `tggates/organize.py` | the Open TG-GATEs archive (`/data/open-tggates-archive`) made ready for benchmark dose analysis: its arrays normalized in R, and one BMDExpress input file per test, time point and kind of data, into `assets/open-tggates/` |
 
 A script whose name starts with `_` is a one-off kept for the record.
