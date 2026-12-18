@@ -9,7 +9,7 @@
 # concentrations to the last printed digit, under R 4.2.2.)
 #
 #   Rscript catreg_run.R --input <file.csv> --code <folder of CatReg's R scripts>
-#           --time <name of the time column> --times "3,6,9,24" --sevs <highest severity level>
+#           --time <name of the time column, or none> --times "3,6,9,24" --sevs <highest severity level>
 #           [--zero-background N] [--dose-scale log|linear] [--time-scale log|linear]
 #           [--link logit] [--bmr 0.1] [--confidence 95] [--scratch <dir>]
 #
@@ -46,11 +46,11 @@ xVars <- list(
               Date = format(Sys.Date()), LinkFunction = opt$link, ModelForm = "cumulative odds model",
               ZeroBackResponse = opt[["zero-background"]], WorstCaseAnalysis = "n", Risks = "extra risk",
               Bmr = opt$bmr, ConfidenceLevel = opt$confidence,
-              Dose = if (opt[["dose-scale"]] == "log") "C" else "", Time = if (opt[["time-scale"]] == "log") "T" else "",
+              Dose = if (opt[["dose-scale"]] == "log") "C" else "", Time = if (opt$time != "none" && opt[["time-scale"]] == "log") "T" else "",
               sevs = opt$sevs, sevsLevel = seq_len(opt$sevs),
-              duration = as.numeric(strsplit(opt$times, ",")[[1]]),
+              duration = if (opt$time == "none") 1 else as.numeric(strsplit(opt$times, ",")[[1]]),
               clusterCnt = 0, interceptCnt = 0, doseCnt = 0, timeCnt = 0, filterCnt = 0,
-              mappedTime = TRUE, mappedSevHi = TRUE,
+              mappedTime = opt$time != "none", mappedSevHi = TRUE,
               conc = "Dose", time = opt$time, loscore = "SevLo", hiscore = "SevHi", incid = "Incid", nsub = "Nsub"),
   Cluster = NULL, Filter = list(selected = NULL), Strata = list(intercept = NULL, dose = NULL, time = NULL))
 

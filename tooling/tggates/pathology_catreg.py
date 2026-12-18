@@ -1,12 +1,16 @@
 """tooling/tggates/pathology_catreg.py: the Open TG-GATEs histopathology, as input to EPA's CatReg,
 and CatReg's results gathered into one table.
 
-    python -I tooling/tggates/pathology_catreg.py inputs    # the CatReg input files, and what was left out
-    tooling/tggates/pathology_catreg.sh [workers]           # runs CatReg on each of them
-    python -I tooling/tggates/pathology_catreg.py collect   # the results as tables
+    python -I tooling/tggates/pathology_catreg.py inputs [by_time]   # the CatReg input files, and what was left out
+    tooling/tggates/pathology_catreg.sh [workers] [by_time]          # runs CatReg on each of them
+    python -I tooling/tggates/pathology_catreg.py collect [by_time]  # the results as tables
 
 One fit is one test (a compound, single or repeat dose), one organ, one finding at one
 location, over all the test's dose levels AND time points: severity against dose and time.
+With ``by_time`` a fit is one TIME POINT of that: severity against dose alone, the unit the
+other kinds of data are fitted in.  (CatReg ends a fit whose time coefficient is negative;
+a lesion that appears early and resolves has one.)  The two sets are kept side by side:
+``catreg/`` with ``index/catreg_*.csv``, and ``catreg_by_time/`` with ``index/catreg_by_time_*.csv``.
 
 What the archive records, and what is made of it here:
   - a finding, per animal, with a grade: minimal, slight, moderate, severe, or "P" (present,
@@ -37,7 +41,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from organize import OUT, samples, table, time_key  # noqa: E402
 
 GRADES = ["minimal", "slight", "moderate", "severe"]
-FOLDER = OUT / "catreg"
+
+
+def where_kept(by_time: bool) -> tuple[Path, str]:
+    """Where a set of fits is kept, and the stem of its tables in index/."""
+    return (OUT / "catreg_by_time", "catreg_by_time") if by_time else (OUT / "catreg", "catreg")
 
 
 def slug(text: str) -> str:
@@ -57,12 +65,13 @@ def findings() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return kept, dead, unnamed
 
 
-def inputs() -> None:
+def inputs(by_time: bool = False) -> None:
+    folder, stem = where_kept(by_time)
     s = samples()
     s = s[s.TEST_TYPE == "in vivo"]
     kept, dead, unnamed = findings()
     examined = s[~s.SAMPLE.isin(dead.SAMPLE)]
-    FOLDER.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     (OUT / "index").mkdir(exist_ok=True)
     s[s.SAMPLE.isin(dead.SAMPLE)][["SAMPLE", "COMPOUND_NAME", "KIND", "SACRIFICE_PERIOD", "DOSE_LEVEL", "DOSE", "DOSE_UNIT"]] \
         .to_csv(OUT / "index" / "pathology_dead_animals.csv", index=False)
@@ -70,8 +79,14 @@ def inputs() -> None:
         .to_csv(OUT / "index" / "pathology_records_without_a_finding.csv", index=False)
 
     units = []
-    for (exp, organ, finding, where), found in kept.groupby(["EXP_ID", "ORGAN", "FINDING_TYPE", "TOPOGRAPHY_TYPE"]):
+    by = ["EXP_ID", "SACRIFICE_PERIOD"] if by_time else ["EXP_ID"]
+    for key, found in kept.groupby([*by, "ORGAN", "FINDING_TYPE", "TOPOGRAPHY_TYPE"]):
+        exp, organ, finding, where = key[0], key[-3], key[-2], key[-1]
         test = examined[examined.EXP_ID == exp]
+        if by_time:
+            test = test[test.SACRIFICE_PERIOD == key[1]]
+        if test.empty:
+            continue
         first = test.iloc[0]
         found = found[found.SAMPLE.isin(test.SAMPLE)]
         if found.empty:
@@ -83,10 +98,12 @@ def inputs() -> None:
         levels = graded or ["present"]
         number = {g: n + 1 for n, g in enumerate(levels)}
         repeat = first.SINGLE_REPEAT_TYPE == "Repeat"
-        time_name = "Day" if repeat else "Hours"
+        time_name = "none" if by_time else "Day" if repeat else "Hours"
         unit = {
+            "TIME_POINT": first.SACRIFICE_PERIOD if by_time else "all",
             "EXP_ID": exp, "KIND": first.KIND, "COMPOUND_NAME": first.COMPOUND_NAME, "ORGAN": organ,
-            "FINDING": finding, "LOCATION": where, "DOSE_UNIT": first.DOSE_UNIT, "TIME_UNIT": time_name,
+            "FINDING": finding, "LOCATION": where, "DOSE_UNIT": first.DOSE_UNIT, "TIME_UNIT": "Day" if repeat else "Hours",
+            "TIME_COLUMN": time_name,
             "ANIMALS_EXAMINED": len(test), "ANIMALS_AFFECTED": len(found), "TREATED_AFFECTED": treated,
             "CONTROLS_AFFECTED": len(found) - treated, "GROUPS_AFFECTED": groups_affected,
             "SEVERITY_LEVELS": "; ".join(f"{n} = {g}" for g, n in number.items()),
@@ -109,19 +126,23 @@ def inputs() -> None:
                 counts[score.get(x, (0, 0))] = counts.get(score.get(x, (0, 0)), 0) + 1
             for (lo, hi), n in sorted(counts.items()):
                 rows.append([f"{exp}-{group_id}", g.DOSE_LEVEL.iloc[0], g.DOSE.iloc[0], time, lo, hi, len(g), n])
-        name = f"{first.SLUG}.{first.KIND}.exp{exp}.{organ}.{slug(finding)}" + (f".{slug(where)}" if where else "")
-        path = FOLDER / first.KIND / first.SLUG / f"{name}.csv"
+        at = "." + first.SACRIFICE_PERIOD.replace(" ", "") if by_time else ""
+        name = f"{first.SLUG}.{first.KIND}.exp{exp}{at}.{organ}.{slug(finding)}" + (f".{slug(where)}" if where else "")
+        path = folder / first.KIND / first.SLUG / f"{name}.csv"
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(["Group", "DoseLevel", "Dose", time_name, "SevLo", "SevHi", "Nsub", "Incid"])
-            w.writerows(rows)
+            # with one time point there is no time column: CatReg then fits dose alone
+            keep = [0, 1, 2, 4, 5, 6, 7] if by_time else list(range(8))
+            head = ["Group", "DoseLevel", "Dose", time_name, "SevLo", "SevHi", "Nsub", "Incid"]
+            w.writerow([head[i] for i in keep])
+            w.writerows([[r[i] for i in keep] for r in rows])
         times = sorted({r[3] for r in rows}, key=float)
         unit.update(FITTED="yes", FILE=str(path.relative_to(OUT)), TIMES=",".join(times), SEVS=len(levels))
         units.append(unit)
     done = pd.DataFrame(units)
-    done.to_csv(OUT / "index" / "catreg_units.csv", index=False)
-    print(f"{len(done)} findings in tests; {int((done.FITTED == 'yes').sum())} input files written to {FOLDER}")
+    done.to_csv(OUT / "index" / f"{stem}_units.csv", index=False)
+    print(f"{len(done)} findings in tests; {int((done.FITTED == 'yes').sum())} input files written to {folder}")
     print(done.FITTED.value_counts().to_string())
     print(f"{len(dead)} dead animals taken out of their groups; {len(unnamed)} records without a finding left out")
 
@@ -173,16 +194,17 @@ def read_summary(path: Path) -> tuple[dict, list[dict]]:
     return fit, ercs
 
 
-def collect() -> None:
-    units = pd.read_csv(OUT / "index" / "catreg_units.csv", dtype=str).fillna("")
+def collect(by_time: bool = False) -> None:
+    _, stem = where_kept(by_time)
+    units = pd.read_csv(OUT / "index" / f"{stem}_units.csv", dtype=str).fillna("")
     fits, ercs = [], []
     for _, unit in units[units.FITTED == "yes"].iterrows():
-        stem = OUT / unit.FILE.removesuffix(".csv")
-        summary = Path(f"{stem}_summary.csv")
-        log = Path(f"{stem}.status")
+        base = OUT / unit.FILE.removesuffix(".csv")
+        summary = Path(f"{base}_summary.csv")
+        log = Path(f"{base}.status")
         said = log.read_text().strip().split("|", 1)[-1].strip() if log.exists() else "not run"
         about = {k: unit[k] for k in ("EXP_ID", "KIND", "COMPOUND_NAME", "ORGAN", "FINDING", "LOCATION", "DOSE_UNIT",
-                                      "TIME_UNIT", "ANIMALS_EXAMINED", "ANIMALS_AFFECTED", "SEVERITY_LEVELS", "FILE")}
+                                      "TIME_UNIT", "TIME_POINT", "ANIMALS_EXAMINED", "ANIMALS_AFFECTED", "SEVERITY_LEVELS", "FILE")}
         names = dict(pair.split(" = ") for pair in unit.SEVERITY_LEVELS.split("; "))
         fit, found = read_summary(summary) if summary.exists() else ({}, [])
         usable = [e for e in found if e["ERC10"] is not None and e["ERC10"] == e["ERC10"]]
@@ -190,17 +212,18 @@ def collect() -> None:
         for e in found:
             ercs.append({**about, **e, "SEVERITY_NAME": "at least " + names.get(str(e["SEVERITY"]), "?")})
     f, e = pd.DataFrame(fits), pd.DataFrame(ercs)
-    f.to_csv(OUT / "index" / "catreg_fits.csv", index=False)
-    e.to_csv(OUT / "index" / "catreg_erc.csv", index=False)
+    f.to_csv(OUT / "index" / f"{stem}_fits.csv", index=False)
+    e.to_csv(OUT / "index" / f"{stem}_erc.csv", index=False)
     print(f"{len(f)} fits: {f.RUN.str.slice(0, 40).value_counts().head(8).to_dict()}")
-    print(f"{len(e)} extra risk concentrations in index/catreg_erc.csv")
+    print(f"{len(e)} extra risk concentrations in index/{stem}_erc.csv")
 
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
+    by_time = sys.argv[2:3] == ["by_time"]
     if what == "inputs":
-        inputs()
+        inputs(by_time)
     elif what == "collect":
-        collect()
+        collect(by_time)
     else:
         sys.exit(__doc__)
