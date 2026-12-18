@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Open TG-GATEs: explore the data</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../static/common.css">
+<link rel="stylesheet" href="files/app.css">
+</head>
+<body>
+<header class="top"><h1><a href="../" title="Open TG-GATEs: start">Open TG-GATEs</a></h1>
+<nav id="nav">
+  <a href="#overview" data-view="overview">Overview</a>
+  <a href="#compound" data-view="compound">Compound</a>
+  <a href="#endpoint" data-view="endpoint">Endpoint</a>
+  <a href="#finding" data-view="finding">Finding</a>
+  <a href="#gene" data-view="gene">Gene</a>
+  <a href="#similar" data-view="similar">Similar responses</a>
+  <a href="#link" data-view="link">Genes and findings</a>
+  <a href="#about" data-view="about">The numbers</a>
+  <a href="../catreg/" class="out">Categorical regression &rarr;</a>
+</nav></header>
+<div id="warming" class="banner" hidden>The gene expression is being read into memory, once after the server starts (about half a minute). Pages about genes answer slowly until then.</div>
+<main id="main"><p class="note">Loading&hellip;</p></main>
+<aside id="drawer" hidden><button id="drawer-close" title="Close">Close</button><div id="drawer-body"></div></aside>
+<footer class="foot">Data: Open TG-GATEs, Toxicogenomics Project and Toxicogenomics Informatics Project, CC BY-SA 2.1 Japan.
+Gene expression: Affymetrix Rat230_2 and HG-U133_Plus_2 arrays, RMA-normalized one test and organ at a time.</footer>
+<script src="../static/plotly.min.js"></script>
+<script src="files/app.js"></script>
+<script src="files/overview.js"></script>
+<script src="files/compound.js"></script>
+<script src="files/across.js"></script>
+<script src="files/genes.js"></script>
+<script>start();</script>
+</body></html>

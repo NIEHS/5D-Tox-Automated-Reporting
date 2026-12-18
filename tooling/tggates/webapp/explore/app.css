@@ -1,0 +1,41 @@
+/* The explore pages; the shared styles are ../static/common.css. */
+header.top h1 a { color: inherit; }
+header.top nav { flex-wrap: wrap; }
+header.top nav a.out { margin-left: 18px; color: var(--soft); }
+.banner { background: #fffaeb; border-bottom: 1px solid #fedf89; color: var(--warn); padding: 6px 20px; font-size: 13px; }
+footer.foot { border-top: 1px solid var(--line); color: var(--soft); font-size: 12px; padding: 12px 20px 30px; max-width: 1500px; margin: 0 auto; }
+h2 .sub, h3 .sub { font-weight: 400; color: var(--soft); font-size: 14px; margin-left: 8px; }
+.lead { font-size: 15px; max-width: 100ch; }
+.controls label { color: var(--soft); font-size: 12px; display: inline-flex; gap: 5px; align-items: center; }
+.controls .seg { display: inline-flex; } .controls .seg button { border-radius: 0; margin-left: -1px; }
+.controls .seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; } .controls .seg button:last-child { border-radius: 0 4px 4px 0; }
+select { max-width: 340px; }
+.plot { min-height: 120px; position: relative; }
+.plot.tall { min-height: 320px; }
+.error { color: var(--bad); border: 1px solid #fecdca; background: #fef3f2; padding: 8px 12px; border-radius: 6px; max-width: 90ch; }
+.empty { color: var(--soft); padding: 14px; font-style: italic; }
+table.t th { top: 0; position: static; }
+table.t td.name { font-weight: 600; }
+table.t tr.sel { background: #eef6fb; }
+.scroll { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.scroll table.t th { position: sticky; top: 0; z-index: 1; }
+table.design td, table.design th { text-align: center; } table.design td:first-child, table.design th:first-child { text-align: left; }
+table.design td .small { display: block; color: var(--soft); font-size: 11px; }
+.small { color: var(--soft); font-size: 12px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: baseline; }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; margin: 0 3px 2px 0; border: 1px solid var(--line); background: var(--wash); white-space: nowrap; }
+.pill.k0 { background: #e7f1fb; border-color: #b6d5f8; } .pill.k1 { background: #dcebfc; border-color: #9dc8f7; }
+.pill.k2 { background: #f1f1f1; } .pill.k3 { background: #f1f1f1; } .pill.kid { background: #fdf0e3; border-color: #f5cfa6; }
+.suggest { position: relative; display: inline-block; }
+.suggest .list { position: absolute; top: 100%; left: 0; z-index: 8; background: #fff; border: 1px solid #9fb3c8; border-radius: 4px; min-width: 460px; max-height: 360px; overflow: auto; box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+.suggest .list div { padding: 4px 8px; cursor: pointer; white-space: nowrap; } .suggest .list div:hover { background: #eef6fb; }
+.suggest .list .small { margin-left: 6px; }
+#drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 96vw); background: #fff; border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.12); z-index: 20; overflow: auto; padding: 14px 16px 40px; }
+#drawer-close { float: right; }
+#drawer h2 { margin-top: 0; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 8px 0; } .kv dt { color: var(--soft); } .kv dd { margin: 0; }
+.twocol { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 1000px) { .twocol { grid-template-columns: minmax(0, 1fr); } }
+.gene-head { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+.gene-head .sym { font-size: 20px; font-weight: 600; }
+details.what { margin: 6px 0 10px; } details.what summary { cursor: pointer; color: var(--accent); font-size: 13px; }

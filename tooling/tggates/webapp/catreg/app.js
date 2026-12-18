@@ -264,7 +264,7 @@ async function drawFit(id) {
     root.append(el('p', { class: 'note' }, `The same finding, fitted the other way (${d.other_set.says.toLowerCase()}): `,
       d.other_set.units.map((o, i) => [i ? ', ' : '', el('a', { href: `#fit/${d.other_set.set}/${o.ID}` }, `${o.TIME_POINT === 'all' ? 'all time points' : o.TIME_POINT} (${o.label.toLowerCase()})`)])));
   }
-  root.append(el('p', { class: 'note' }, el('a', { href: `../explore/?q=${encodeURIComponent(u.COMPOUND_NAME)}` }, `${u.COMPOUND_NAME} in the data explorer`)));
+  root.append(el('p', { class: 'note' }, el('a', { href: `../explore/#compound?name=${encodeURIComponent(u.COMPOUND_NAME)}&exp=${u.EXP_ID}` }, `${u.COMPOUND_NAME} in the data explorer`)));
   if (!d.input) return;
 
   const rows = d.input, timeName = u.TIME_UNIT;
