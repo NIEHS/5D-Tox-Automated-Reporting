@@ -204,5 +204,6 @@ records of one investigation. The ones in regular use:
 | `bookshelf_harvest.py`, `bookshelf_breakdown.py`, `cebs_to_pool.py` | fetching published books and packages, and turning a package into a study's files |
 | `ntp_stats_conformance.py`, `bmds27_conformance.py` | checking the statistics and the BMDS engine against published values |
 | `tggates/normalize_all.sh`, `tggates/normalize_cel.R`, `tggates/organize.py` | the Open TG-GATEs archive (`/data/open-tggates-archive`) made ready for benchmark dose analysis: its arrays normalized in R, and one BMDExpress input file per test, time point and kind of data, into `assets/open-tggates/` |
+| `tggates/pathology_catreg.py`, `tggates/pathology_catreg.sh`, `tggates/catreg_run.R` | the Open TG-GATEs histopathology fitted with EPA's CatReg 3.1.0.7 (categorical regression: severity against dose and time), run from its R scripts without the Windows program; results in `assets/open-tggates/index/catreg_*.csv` |
 
 A script whose name starts with `_` is a one-off kept for the record.
