@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
-from pathlib import Path
+from pathlib import Path  # noqa: F401  (used by with_ntp_levels)
 
 import pandas as pd
 from fastapi import APIRouter, HTTPException
@@ -49,6 +49,26 @@ def records(frame: pd.DataFrame) -> list[dict]:
     return [{k: clean(v) for k, v in row.items()} for row in frame.to_dict("records")]
 
 
+NTP_KEY = ["EXP_ID", "TIME_POINT", "KIND_OF_DATA", "ENDPOINT"]
+
+
+def with_ntp_levels(endpoints: pd.DataFrame, index: Path) -> pd.DataFrame:
+    """The effect levels of the NTP pairwise procedure (clinpath_loel.py) beside the engine's.
+
+    They answer different questions and can disagree: the engine's come from its own Williams
+    trend test, these from the test NTP's procedure chooses for the kind of data. Both are given.
+    """
+    try:
+        levels = pd.read_csv(index / "clinpath_loel.csv", dtype={"EXP_ID": str})
+    except FileNotFoundError:
+        return endpoints
+    levels = levels[levels.ENDPOINT.notna() & (levels.ENDPOINT != "")]
+    keep = levels[[*NTP_KEY, "TREND_P", "DIRECTION", "TEST", "NOEL", "LOEL"]].rename(
+        columns={"TREND_P": "NTP_TREND_P", "DIRECTION": "NTP_DIRECTION", "TEST": "NTP_TEST",
+                 "NOEL": "NTP_NOEL", "LOEL": "NTP_LOEL"})
+    return endpoints.merge(keep, on=NTP_KEY, how="left")
+
+
 def verdict(row) -> str:
     if row.get("BMD") is not None and row["BMD"] == row["BMD"]:
         return "dose"
@@ -63,6 +83,7 @@ def load(stamp: float) -> dict:
     index = OUT / "index"
     runs = pd.read_csv(index / "clinpath_runs_done.csv", dtype={"EXP_ID": str}).fillna("")
     endpoints = pd.read_csv(index / "clinpath_endpoints.csv", dtype={"EXP_ID": str})
+    endpoints = with_ntp_levels(endpoints, index)
     endpoints["DOSE_HIGH"] = pd.to_numeric(endpoints.DOSE_HIGH, errors="coerce")
     rows = []
     for n, row in enumerate(endpoints.to_dict("records")):

@@ -207,7 +207,7 @@ function drawList() {
 
 const COLUMNS = [
   ['COMPOUND_NAME', 'Compound'], ['KIND', 'Test'], ['TIME_POINT', 'Time point'], ['KIND_OF_DATA', 'Kind'], ['ENDPOINT', 'Endpoint'],
-  ['P', 'Trend p', 'num'], ['FOLD_CHANGE', 'Largest change', 'num'], ['NOEL', 'NOEL', 'num'], ['LOEL', 'LOEL', 'num'],
+  ['P', 'Trend p', 'num'], ['FOLD_CHANGE', 'Largest change', 'num'], ['NOEL', 'NOEL (engine)', 'num'], ['LOEL', 'LOEL (engine)', 'num'], ['NTP_LOEL', 'LOEL (NTP test)', 'num'],
   ['BMD', 'BMD', 'num'], ['BMD_FRACTION', 'Share of highest dose', 'num'], ['USABLE', 'Checks'], ['VERDICT', 'Outcome'],
 ];
 function drawRows() {
@@ -229,6 +229,8 @@ function drawRows() {
     if (k === 'P') return el('td', { class: 'num' }, pfmt(e.P));
     if (k === 'FOLD_CHANGE') return el('td', { class: 'num' }, e.FOLD_CHANGE != null ? `${fmt(e.FOLD_CHANGE)}\u00d7` : '');
     if (k === 'NOEL' || k === 'LOEL') return el('td', { class: 'num' }, e[k] != null ? fmt(e[k]) : '');
+    if (k === 'NTP_LOEL') return el('td', { class: 'num', title: e.NTP_TEST ? `${e.NTP_TEST}, trend p ${pfmt(e.NTP_TREND_P)}` : '' },
+      e.NTP_LOEL != null ? fmt(e.NTP_LOEL) : '');
     if (k === 'BMD') return el('td', { class: 'num', title: e.BMD != null ? `${fmt(e.BMDL)} to ${fmt(e.BMDU)} ${e.DOSE_UNIT}` : '' },
       e.BMD != null ? `${fmt(e.BMD)} ${e.DOSE_UNIT}` : '');
     if (k === 'BMD_FRACTION') return el('td', { class: 'num' }, e.BMD_FRACTION != null ? `${fmt(e.BMD_FRACTION * 100, 2)}%` : '');
@@ -278,10 +280,15 @@ async function drawRun(exp, time, data, endpoint) {
   root.append(el('h3', {}, 'Every endpoint of this run'),
     el('p', { class: 'note' }, 'The checks a benchmark dose is usually held to are applied here rather than by the engine, since the category analysis '
       + 'that normally applies them is not run. Nothing is left out: a dose that does not pass is given with the reason.'),
-    table(['Endpoint', 'Trend p', 'Adjusted p', 'Largest change', 'NOEL', 'LOEL', `BMD (${a.DOSE_UNIT})`, 'BMDL', 'BMDU', 'R\u00b2', 'Step', 'Checks', 'Outcome'],
-      d.endpoints.map((e) => [e.ENDPOINT, pfmt(e.P), pfmt(e.ADJUSTED_P), e.FOLD_CHANGE != null ? `${fmt(e.FOLD_CHANGE)}\u00d7` : '',
-        fmt(e.NOEL), fmt(e.LOEL), fmt(e.BMD), fmt(e.BMDL), fmt(e.BMDU), fmt(e.R_SQUARED), e.STEP_FUNCTION ? 'yes' : '',
-        e.BMD == null ? '' : (e.USABLE ? 'passes' : e.NOT_USABLE_BECAUSE), state.summary.verdicts[e.VERDICT]]), [1, 2, 3, 4, 5, 6, 7, 8, 9]));
+    el('p', { class: 'note' }, 'The last columns are a second reading, by the pairwise procedure this project\'s own reports state: the Jonckheere trend test '
+      + 'chooses the test, Shirley or Dunn for clinical chemistry and hematology and Williams or Dunnett for organ weights, each dosed group against the control '
+      + 'of the same run at p \u2264 0.05. It answers a different question from the engine\'s trend test and the two can disagree; both are given.'),
+    table(['Endpoint', 'Trend p', 'Largest change', 'NOEL', 'LOEL', `BMD (${a.DOSE_UNIT})`, 'BMDL', 'BMDU', 'R\u00b2',
+      'NTP test', 'its trend p', 'its NOEL', 'its LOEL', 'Checks', 'Outcome'],
+      d.endpoints.map((e) => [e.ENDPOINT, pfmt(e.P), e.FOLD_CHANGE != null ? `${fmt(e.FOLD_CHANGE)}\u00d7` : '',
+        fmt(e.NOEL), fmt(e.LOEL), fmt(e.BMD), fmt(e.BMDL), fmt(e.BMDU), fmt(e.R_SQUARED),
+        e.NTP_TEST || '', pfmt(e.NTP_TREND_P), fmt(e.NTP_NOEL), fmt(e.NTP_LOEL),
+        e.BMD == null ? '' : (e.USABLE ? 'passes' : e.NOT_USABLE_BECAUSE), state.summary.verdicts[e.VERDICT]]), [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12]));
 }
 const redrawPicked = (d, endpoint) => {
   for (const b of $('#endpoint-controls').querySelectorAll('button')) b.classList.toggle('on', b.textContent === endpoint);

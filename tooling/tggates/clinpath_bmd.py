@@ -206,6 +206,8 @@ def judged(row: dict, about: dict) -> dict:
         "R_SQUARED_LOW": bool(row.get("R_SQUARED") is not None and row["R_SQUARED"] < R_SQUARED_CUTOFF),
     }
     why = []
+    if about.get("GROUPS_SHARE_A_DOSE"):
+        why.append("two groups of the run share a dose, so the dose does not tell them apart")
     if bmd is None:
         why.append("no benchmark dose was reached")
     else:
@@ -222,6 +224,22 @@ def judged(row: dict, about: dict) -> dict:
     return out
 
 
+def groups_share_a_dose(data: Path) -> bool:
+    """Whether two groups of a run carry the same dose, so the dose cannot tell them apart.
+
+    It happens where the archive records a dosed group at 0: that group then merges with the
+    control in anything keyed by dose, BMDExpress included. Such a run's results are not read.
+    """
+    try:
+        lines = [ln.split("\t") for ln in data.read_text(encoding="utf-8").splitlines() if ln.strip()][:2]
+    except OSError:
+        return False
+    if len(lines) < 2:
+        return False
+    groups = {name.split("-")[1] if name.count("-") >= 2 else name for name in lines[0][1:]}
+    return len(groups) > len(set(lines[1][1:]))
+
+
 def collect() -> None:
     runs = pd.read_csv(OUT / "index" / "clinpath_runs.csv", dtype={"EXP_ID": str})
     tests = pd.read_csv(OUT / "index" / "tests.csv", dtype=str).set_index("EXP_ID")
@@ -235,6 +253,7 @@ def collect() -> None:
         head["DOSE_UNIT"] = about.get("DOSE_UNIT", "")
         head["DOSE_HIGH"] = about.get("DOSE_HIGH", "")
         head["DOSE_LOW"] = about.get("DOSE_LOW", "")
+        head["GROUPS_SHARE_A_DOSE"] = groups_share_a_dose(OUT / run["RESULTS"].replace(".results.json", ".data.txt"))
         if not results.exists():
             done.append({**head, "RUN": "not run", "THROUGH_TREND_TEST": 0, "WITH_A_DOSE": 0})
             continue
