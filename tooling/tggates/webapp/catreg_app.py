@@ -82,6 +82,11 @@ def load(which: str, stamp: float) -> dict:
     best = usable.sort_values("ERC10").groupby("FILE").first()
     by_file = fits.set_index("FILE")
 
+    pairs, calls = pairwise()
+    called = calls[calls.LOEL.notna()] if len(calls) else calls
+    keys = [*FINDING_KEY, "TIME_POINT"] if which == "time" else FINDING_KEY
+    lowest = {k: g.sort_values("LOEL").iloc[0] for k, g in called.groupby(keys)} if len(called) else {}
+
     rows = []
     for n, unit in enumerate(units.to_dict("records")):
         row = {k: unit.get(k, "") for k in (
@@ -110,8 +115,28 @@ def load(which: str, stamp: float) -> dict:
             else:
                 row["VERDICT"] = next((code for text, code, _ in STOPS if text in said), "singular")
                 row["SAID"] = said
+        at = lowest.get(tuple(unit[k] for k in keys))
+        if at is not None:
+            row.update(LOEL=clean(at.LOEL), LOEL_LEVEL=at.LOEL_LEVEL, LOEL_TIME=at.TIME_POINT, LOEL_P=clean(at.LOEL_P),
+                       LOEL_SAYS=f"{int(at.LOEL_AFFECTED)} of {int(at.LOEL_EXAMINED)} against "
+                                 f"{int(at.CONTROL_AFFECTED)} of {int(at.CONTROL_EXAMINED)} in the control")
         rows.append(row)
-    return {"units": rows, "erc": erc, "fits": by_file, "by_id": {r["ID"]: r for r in rows}}
+    return {"units": rows, "pairs": pairs, "erc": erc, "fits": by_file, "by_id": {r["ID"]: r for r in rows}}
+
+
+FINDING_KEY = ["EXP_ID", "ORGAN", "FINDING", "LOCATION"]
+
+
+def pairwise() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Each dosed group against its control by incidence, and the lowest effect levels called from that
+    (tooling/tggates/pathology_loel.py); empty when that has not been run."""
+    index = OUT / "index"
+    try:
+        pairs = pd.read_csv(index / "pathology_pairwise.csv", dtype={"EXP_ID": str}).fillna({"LOCATION": ""})
+        calls = pd.read_csv(index / "pathology_loel.csv", dtype={"EXP_ID": str}).fillna({"LOCATION": "", "LOEL_LEVEL": ""})
+    except FileNotFoundError:
+        return pd.DataFrame(), pd.DataFrame()
+    return pairs, calls
 
 
 def data(which: str) -> dict:
@@ -182,6 +207,13 @@ def fit(id: int, set: str = "both"):  # noqa: A002
     if unit is None:
         raise HTTPException(404, "There is no such finding in this set.")
     out = {"unit": unit, "verdict_label": VERDICTS[unit["VERDICT"]], "set_says": SET_SAYS[set]}
+    pairs = d["pairs"]
+    if len(pairs):
+        mine = pairs[(pairs[FINDING_KEY] == [unit[k] for k in FINDING_KEY]).all(axis=1)]
+        if set == "time":
+            mine = mine[mine.TIME_POINT == unit["TIME_POINT"]]
+        out["pairs"] = records(mine[["TIME_POINT", "DOSE_LEVEL", "DOSE", "AFFECTED", "EXAMINED", "CONTROL_AFFECTED",
+                                     "CONTROL_EXAMINED", "P", "DIFFERS"]])
     if not unit["FILE"]:
         return out
     base = OUT / unit["FILE"]                       # a path from the units table, never from the request

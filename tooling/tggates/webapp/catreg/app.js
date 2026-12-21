@@ -78,7 +78,10 @@ function drawGlance() {
     el('div', { class: 'cards' },
       card(set.findings, 'findings in tests'), card(fitted, 'fitted with CatReg'), card(ran, 'fits ran through'),
       card(n.supported, 'dose-response supported', 'supported'), card(n.estimate, 'estimate only', 'estimate'),
-      card(n.no_dose + n.no_time + n.singular, 'fits CatReg stopped')));
+      card(n.no_dose + n.no_time + n.singular, 'fits CatReg stopped'),
+      el('div', { class: 'card', style: 'cursor:pointer', title: 'Lists them', onclick: () => { state.filter = { q: '', organ: '', kind: '', verdict: 'loel_only' }; location.hash = '#list'; } },
+        el('div', { class: 'n' }, String(state.units.filter((u) => u.LOEL != null && !['supported', 'estimate'].includes(u.VERDICT)).length)),
+        el('div', { class: 'l' }, 'without a usable CatReg result, but with a lowest effect level by incidence'))));
 
   const panels = [
     ['outcomes', 'How the fits came out', 'Every finding, by organ and kind of test. A click on a bar lists those findings.'],
@@ -180,7 +183,7 @@ function drawList() {
     el('input', { type: 'search', placeholder: 'Compound, finding or location', value: f.q, size: 34, oninput: (ev) => { f.q = ev.target.value; again(); } }),
     select('organ', [['', 'Liver and kidney'], ['Liver', 'Liver'], ['Kidney', 'Kidney']]),
     select('kind', [['', 'Single and repeat dose'], ['Single', 'Single dose'], ['Repeat', 'Repeat dose']]),
-    select('verdict', [['', 'Every verdict'], ['usable', 'Supported or estimate'], ...Object.entries(state.verdicts)]),
+    select('verdict', [['', 'Every verdict'], ['usable', 'Supported or estimate'], ['loel_only', 'No usable CatReg result, but a lowest effect level'], ...Object.entries(state.verdicts)]),
     el('button', { onclick: () => { state.filter = { q: '', organ: '', kind: '', verdict: '' }; drawList(); } }, 'Clear')),
   el('p', { class: 'count', id: 'list-count' }), el('div', { id: 'list-table' }));
   drawRows();
@@ -188,12 +191,12 @@ function drawList() {
 
 const COLUMNS = [
   ['COMPOUND_NAME', 'Compound'], ['KIND', 'Test'], ['TIME_POINT', 'Time point'], ['ORGAN', 'Organ'], ['FINDING', 'Finding'], ['LOCATION', 'Location'],
-  ['ANIMALS_AFFECTED', 'Rats with it', 'num'], ['VERDICT', 'Verdict'], ['P_DOSE', 'Dose term p', 'num'], ['ERC10', 'Lowest ERC10', 'num'], ['ERC_FRACTION', 'Share of highest dose', 'num'],
+  ['ANIMALS_AFFECTED', 'Rats with it', 'num'], ['VERDICT', 'Verdict'], ['P_DOSE', 'Dose term p', 'num'], ['ERC10', 'Lowest ERC10', 'num'], ['ERC_FRACTION', 'Share of highest dose', 'num'], ['LOEL', 'Lowest effect level, by incidence', 'num'],
 ];
 function drawRows() {
   const f = state.filter, q = f.q.trim().toLowerCase();
   let rows = state.units.filter((u) => (!f.organ || u.ORGAN === f.organ) && (!f.kind || u.KIND.endsWith(f.kind))
-    && (!f.verdict || (f.verdict === 'usable' ? ['supported', 'estimate'].includes(u.VERDICT) : u.VERDICT === f.verdict))
+    && (!f.verdict || (f.verdict === 'usable' ? ['supported', 'estimate'].includes(u.VERDICT) : f.verdict === 'loel_only' ? (u.LOEL != null && !['supported', 'estimate'].includes(u.VERDICT)) : u.VERDICT === f.verdict))
     && (!q || `${u.COMPOUND_NAME} ${u.FINDING} ${u.LOCATION}`.toLowerCase().includes(q)));
   const { key, dir } = state.sort;
   rows.sort((a, b) => { const x = a[key], y = b[key]; if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * dir; });
@@ -209,6 +212,8 @@ function drawRows() {
     if (k === 'P_DOSE') return el('td', { class: 'num' }, pfmt(u.P_DOSE));
     if (k === 'ERC10') return el('td', { class: 'num', title: u.ERC10 != null ? `${u.ERC_SEVERITY}${state.set === 'both' ? `, at ${u.ERC_AT} ${u.TIME_UNIT.toLowerCase()}` : ''}` : '' },
       u.ERC10 != null ? `${fmt(u.ERC10)} (${fmt(u.ERC10_LOWER)} to ${fmt(u.ERC10_UPPER)}) ${u.DOSE_UNIT}` : '');
+    if (k === 'LOEL') return el('td', { class: 'num', title: u.LOEL != null ? `${u.LOEL_SAYS}; p ${pfmt(u.LOEL_P)}` : '' },
+      u.LOEL != null ? `${fmt(u.LOEL)} ${u.DOSE_UNIT}${state.set === 'both' ? `, ${u.LOEL_TIME}` : ''}` : '');
     if (k === 'ERC_FRACTION') return el('td', { class: 'num' }, u.ERC_FRACTION != null ? `${fmt(u.ERC_FRACTION * 100, 2)}%` : '');
     return el('td', { class: cls || '' }, u[k] == null ? '' : String(u[k]));
   })));
@@ -265,6 +270,18 @@ async function drawFit(id) {
       d.other_set.units.map((o, i) => [i ? ', ' : '', el('a', { href: `#fit/${d.other_set.set}/${o.ID}` }, `${o.TIME_POINT === 'all' ? 'all time points' : o.TIME_POINT} (${o.label.toLowerCase()})`)])));
   }
   root.append(el('p', { class: 'note' }, el('a', { href: `../explore/#compound?name=${encodeURIComponent(u.COMPOUND_NAME)}&exp=${u.EXP_ID}` }, `${u.COMPOUND_NAME} in the data explorer`)));
+  if (d.pairs && d.pairs.length) {
+    const usable = ['supported', 'estimate'].includes(u.VERDICT);
+    root.append(el('h3', {}, 'Lowest effect level, by incidence'),
+      el('p', { class: 'note' }, u.LOEL != null
+        ? `${fmt(u.LOEL)} ${u.DOSE_UNIT} (${u.LOEL_LEVEL.toLowerCase()} dose${hasTime ? `, ${u.LOEL_TIME}` : ''}): ${u.LOEL_SAYS}, p ${pfmt(u.LOEL_P)}. `
+          + (usable ? 'CatReg also gave an extra risk dose for this finding.' : 'CatReg gave no usable extra risk dose for this finding; this level stands in its place.')
+        : 'No dosed group differs from its control at p < 0.05, so no lowest effect level is called.'),
+      el('p', { class: 'note' }, 'Each dosed group against the control group of the same time point: rats with the finding, at any grade, by Fisher\'s exact test, one-sided, not adjusted for the number of comparisons. '
+        + 'With five rats a group, only 4 or 5 of 5 against none in the control (or 5 of 5 against 1) reaches p < 0.05.'),
+      table(['Time point', 'Dose level', `Dose (${u.DOSE_UNIT})`, 'Rats with the finding', 'In the control', 'p', 'Differs'],
+        d.pairs.map((r) => [r.TIME_POINT, r.DOSE_LEVEL, fmt(r.DOSE), `${r.AFFECTED} of ${r.EXAMINED}`, `${r.CONTROL_AFFECTED} of ${r.CONTROL_EXAMINED}`, pfmt(r.P), r.DIFFERS ? 'yes' : '']), [2, 3, 4, 5]));
+  }
   if (!d.input) return;
 
   const rows = d.input, timeName = u.TIME_UNIT;
