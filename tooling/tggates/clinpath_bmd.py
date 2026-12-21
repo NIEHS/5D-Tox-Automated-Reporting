@@ -24,10 +24,19 @@ Two results are kept for every endpoint, because neither covers the other:
   - the no effect and lowest effect levels of the Williams trend test, which stand where it
     did not (a strong response can still leave no modelable curve).
 
-The importer rejects the "# Key: value" header our input files carry: it reads those lines as
-metadata and three of its vocabulary rules refuse them.  A working copy without the header is
-written beside each config; the input files themselves are left as they are, since the header
-is what tells a person what the file holds.
+The importer rejects the "# Key: value" header our input files carry, and it cannot be made to
+accept one that stays true to the archive.  BMDExpress reads those lines as metadata and holds
+them against its rules, two of which are compiled in rather than read from its own extensible
+vocabulary.yml:
+  - in vivo study durations must be one of 1d, 3d, 5d, 7d, 14d, 28d (SubjectTypeRules).
+    Open TG-GATEs reads repeat dose at 4, 8, 15 and 29 days, and single dose at 3, 6, 9 and 24
+    hours, so no Open TG-GATEs duration is accepted for an in vivo study;
+  - the strain must be one of five, which do not include Crj:CD(SD)IGS (SpeciesStrainRules),
+    and an in vivo study is required to state a strain, so leaving it out does not help.
+Adding these values to vocabulary.yml on the classpath does not reach either rule (it does
+reach the others, such as the organ a study names).  So a working copy without the header is
+written beside each config, and the input files keep theirs, since the header is what tells a
+person what the file holds.
 
 Where things are (each can be set): TGGATES_OUT (default <repo>/assets/open-tggates),
 BMDX_JAR, BMDX_DEPS, BMDX_NATIVE (the BMDExpress jar, its dependencies, and libDRBMD.so).
