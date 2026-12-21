@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinical pathology: benchmark doses</title>
+<link rel="stylesheet" href="../static/common.css">
+<link rel="stylesheet" href="files/app.css">
+</head>
+<body>
+<header class="top">
+  <h1><a href="../" style="color:inherit">Open TG-GATEs</a> &rsaquo; Clinical pathology: benchmark doses</h1>
+  <nav>
+    <a href="#glance" data-view="glance">At a glance</a>
+    <a href="#list" data-view="list">All endpoints</a>
+    <a href="#run" data-view="run">One run in depth</a>
+    <a href="#about" data-view="about">How this was done</a>
+  </nav>
+  <span style="flex:1"></span>
+  <a href="../catreg/">Histopathology</a>
+  <a href="../explore/">Explore the data</a>
+</header>
+<main>
+  <section id="glance" class="view"></section>
+  <section id="list" class="view"></section>
+  <section id="run" class="view"></section>
+  <section id="about" class="view">
+    <h2>How this was done</h2>
+    <p class="note">Open TG-GATEs measures clinical chemistry, hematology and organ weights in every rat of every group.
+      A group is five rats at one dose level and one time point; the control group of that same time point is what each dosed
+      group is held against. One run here is one test (a compound, given once or daily), at one time point, for one of those
+      three kinds of data &mdash; a few dozen endpoints measured in the same twenty rats.</p>
+
+    <h3>What was run</h3>
+    <p class="note">Each run went through BMDExpress 3 with the settings the study director gave on 2026-12-18 for this data.
+      They are not the gene expression settings: there is no curve fit prefilter here, and the benchmark response is a
+      standard deviation rather than a relative change.</p>
+    <ul class="note">
+      <li>loaded untransformed, platform &ldquo;generic&rdquo;: these are measurements, not arrays;</li>
+      <li><b>Williams trend test</b>, p &lt; 0.05, no fold change filter, 10,000 permutations;</li>
+      <li><b>benchmark dose by ToxicR model averaging</b> over the Hill, power and exponential 3 and 5 models,
+        constant variance, <b>benchmark response of one standard deviation</b>;</li>
+      <li>no category analysis: the defined category files for clinical pathology do not exist yet. Nothing shown here
+        waits on them &mdash; they would group endpoints, not change any number.</li>
+    </ul>
+
+    <h3>Two answers, not one</h3>
+    <p class="note">Each endpoint carries both of these, because neither covers the other:</p>
+    <ul class="note">
+      <li>the <b>benchmark dose</b>, with its lower and upper bounds, where model averaging reached one;</li>
+      <li>the <b>no effect and lowest effect levels</b> from the Williams trend test: the highest dose that does not
+        differ from the control, and the lowest that does. These stand where no dose could be modeled, which happens
+        even to strong responses &mdash; a measurement that rises steeply and then plateaus often has no modelable curve.</li>
+    </ul>
+    <p class="note">An endpoint that the trend test did not find responsive has neither, and is counted as no response.</p>
+
+    <h3>What to be careful of</h3>
+    <ul class="note">
+      <li>Five rats a group, and three dose levels and a control. That is enough to see a strong response and not much more;
+        a benchmark dose from such a run carries wide bounds, which are shown wherever the dose is.</li>
+      <li>The trend test is not adjusted for the number of endpoints in a panel. Its adjusted p is given beside the raw one.</li>
+      <li>Dose is expressed in the units of the test, which differ between compounds. Where doses of different compounds are
+        set beside each other, it is as a share of the highest dose tested in that compound.</li>
+      <li>A step function &mdash; a flat response that jumps at one dose &mdash; is marked. Its benchmark dose sits
+        between the two doses and should be read as such.</li>
+    </ul>
+    <p class="note">Engine: BMDExpress 3 with ToxicR model averaging (libDRBMD 3.20.158). Data: Open TG-GATEs,
+      Toxicogenomics Project and Toxicogenomics Informatics Project, CC BY-SA 2.1 Japan.</p>
+  </section>
+</main>
+<script src="../static/plotly.min.js"></script>
+<script src="files/app.js"></script>
+</body>
+</html>

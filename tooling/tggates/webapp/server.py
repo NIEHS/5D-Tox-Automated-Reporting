@@ -3,6 +3,7 @@
 Two sets of pages, each a module of its own with its own folder of static files:
 
     catreg/    the categorical regression of the histopathology (CatReg): at a glance, and one fit in depth
+    clinpath/  the benchmark dose analysis of the clinical pathology and organ weights (BMDExpress)
     explore/   the data itself: compounds, tests, animals, endpoints, findings, gene expression
 
 Run it by itself (from the repository root):
@@ -46,7 +47,7 @@ def plotly_js():
 
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-for name in ("catreg", "explore"):
+for name in ("catreg", "clinpath", "explore"):
     try:
         module = __import__(f"tooling.tggates.webapp.{name}_app", fromlist=["router"])
     except ModuleNotFoundError:

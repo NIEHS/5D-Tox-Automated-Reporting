@@ -1,0 +1,21 @@
+/* The CatReg pages' own styles, on top of ../static/common.css. */
+.view { display: none; } .view.on { display: block; }
+.sets button { margin-left: 4px; }
+.eq { font-family: Georgia, "Times New Roman", serif; font-size: 16px; padding: 6px 14px; background: var(--wash); border-left: 3px solid var(--accent); max-width: 95ch; }
+.v-dose { color: var(--good); border-color: #abefc6; background: #ecfdf3; }
+.v-level_only { color: #0e7090; border-color: #a5f0fc; background: #ecfdff; }
+.v-no_response { color: var(--soft); }
+.v-not_run { color: var(--warn); border-color: #fedf89; background: #fffaeb; }
+.v-unused { color: #7b8794; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px; margin: 8px 0 4px; }
+.facts div b { display: block; font-size: 11px; font-weight: 500; color: var(--soft); text-transform: uppercase; letter-spacing: .03em; }
+.alert { border: 1px solid #fedf89; background: #fffaeb; color: #93370d; border-radius: 6px; padding: 6px 10px; margin: 6px 0; max-width: 110ch; }
+.alert.stop { border-color: #fecdca; background: #fef3f2; color: #912018; }
+.panel { margin: 14px 0 22px; }
+.panel h3 { margin-bottom: 2px; }
+.panel .say { color: var(--soft); max-width: 110ch; margin: 2px 0 6px; }
+.panel .plot { min-height: 380px; }
+.count { color: var(--soft); margin: 4px 0; }
+details > summary { cursor: pointer; color: var(--accent); margin: 8px 0; }
+input[type=range] { vertical-align: middle; }
+.legend-inline span { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; }

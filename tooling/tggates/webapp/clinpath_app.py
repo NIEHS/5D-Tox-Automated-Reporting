@@ -1,0 +1,156 @@
+"""tooling/tggates/webapp/clinpath_app.py: what the clinical pathology pages ask for.
+
+The pages (clinpath/index.html) show the benchmark dose analysis of the Open TG-GATEs clinical
+chemistry, hematology and organ weights: every endpoint of every test at every time point,
+whether a dose was reached, and one run in depth with the animals behind it.  Everything is
+read from the tables ``tooling/tggates/clinpath_bmd.py collect`` wrote, and from the working
+copies of the input files; nothing is modeled or written here.
+
+Two results stand side by side for each endpoint, because neither covers the other:
+  - the benchmark dose from model averaging at one standard deviation, where there is one;
+  - the no effect and lowest effect levels of the Williams trend test, which stand where there
+    is not (a strong response can still leave no modelable curve).
+
+A verdict tells them apart, worked out here in one place (``verdict``), in plain words.
+"""
+from __future__ import annotations
+
+import math
+from functools import lru_cache
+from pathlib import Path
+
+import pandas as pd
+from fastapi import APIRouter, HTTPException
+
+from tooling.tggates.webapp.server import OUT
+
+router = APIRouter()
+VERDICTS = {
+    "dose": "Benchmark dose reached",
+    "level_only": "Responds, but no benchmark dose",
+    "no_response": "No response by the trend test",
+    "not_run": "Not run",
+}
+KINDS_OF_DATA = {"clinical_chemistry": "Clinical chemistry", "hematology": "Hematology", "organ_weight": "Organ weight"}
+
+
+def clean(value):
+    """A value as JSON can carry it: no NaN, no numpy types."""
+    if value is None:
+        return None
+    if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+        return None
+    if hasattr(value, "item"):
+        return clean(value.item())
+    return value
+
+
+def records(frame: pd.DataFrame) -> list[dict]:
+    return [{k: clean(v) for k, v in row.items()} for row in frame.to_dict("records")]
+
+
+def verdict(row) -> str:
+    if row.get("BMD") is not None and row["BMD"] == row["BMD"]:
+        return "dose"
+    if row.get("LOEL") is not None and row["LOEL"] == row["LOEL"]:
+        return "level_only"
+    return "no_response"
+
+
+@lru_cache(maxsize=2)
+def load(stamp: float) -> dict:
+    """Every endpoint of every run, with its verdict and its dose as a share of the highest dose tested."""
+    index = OUT / "index"
+    runs = pd.read_csv(index / "clinpath_runs_done.csv", dtype={"EXP_ID": str}).fillna("")
+    endpoints = pd.read_csv(index / "clinpath_endpoints.csv", dtype={"EXP_ID": str})
+    endpoints["DOSE_HIGH"] = pd.to_numeric(endpoints.DOSE_HIGH, errors="coerce")
+    rows = []
+    for n, row in enumerate(endpoints.to_dict("records")):
+        row = {k: clean(v) for k, v in row.items()}
+        row["ID"] = n
+        row["VERDICT"] = verdict(row)
+        high = row.get("DOSE_HIGH")
+        for what in ("BMD", "LOEL"):
+            value = row.get(what)
+            row[f"{what}_FRACTION"] = value / high if value and high else None
+        rows.append(row)
+    return {"endpoints": rows, "runs": records(runs), "by_id": {r["ID"]: r for r in rows}}
+
+
+def data() -> dict:
+    try:
+        stamp = (OUT / "index" / "clinpath_endpoints.csv").stat().st_mtime
+    except FileNotFoundError:
+        raise HTTPException(404, "The benchmark dose results have not been gathered yet.") from None
+    return load(stamp)
+
+
+@router.get("/api/summary")
+def summary():
+    """What there is: the counts by verdict and by kind of data."""
+    d = data()
+    rows, runs = d["endpoints"], d["runs"]
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row["VERDICT"]] = counts.get(row["VERDICT"], 0) + 1
+    return {
+        "verdicts": VERDICTS, "kinds_of_data": KINDS_OF_DATA,
+        "endpoints": len(rows), "runs": len(runs),
+        "runs_ok": sum(1 for r in runs if r["RUN"] == "ok"),
+        "measured": int(sum(r["ENDPOINTS"] for r in runs
+                            if r["RUN"] == "ok" and isinstance(r["ENDPOINTS"], (int, float)))),
+        "usable": sum(1 for r in rows if r.get("USABLE")),
+        "counts": [{"verdict": v, "label": VERDICTS[v], "n": counts.get(v, 0)} for v in VERDICTS],
+        "says": "Williams trend test at p < 0.05, then benchmark dose by ToxicR model averaging "
+                "at one standard deviation, on data loaded untransformed.",
+    }
+
+
+@router.get("/api/endpoints")
+def endpoints():
+    """Every endpoint that went through the trend test, with its benchmark dose and its effect levels."""
+    return {"endpoints": data()["endpoints"]}
+
+
+@router.get("/api/runs")
+def runs():
+    """Every run: one test at one time point for one kind of data."""
+    return {"runs": data()["runs"]}
+
+
+def working_copy(row: dict) -> Path:
+    """The file given to BMDExpress for this run: the input file without its header."""
+    kind, kind_of_data = row["KIND"], row["KIND_OF_DATA"]
+    folder = OUT / "clinpath" / kind
+    slug = next((p.name for p in folder.iterdir()
+                 if p.is_dir() and any(f.name.startswith(f"{p.name}.") for f in p.glob("*.data.txt"))
+                 and f"exp{row['EXP_ID']}." in " ".join(f.name for f in p.glob("*.data.txt"))), None)
+    if slug is None:
+        raise HTTPException(404, "The data of this run is not where the table says.")
+    pattern = f"*.exp{row['EXP_ID']}.{row['TIME_POINT']}.{kind_of_data}.data.txt"
+    found = sorted((folder / slug).glob(pattern))
+    if not found:
+        raise HTTPException(404, "The data of this run is not where the table says.")
+    return found[0]
+
+
+def read_animals(path: Path) -> dict:
+    """The animals of a run: the dose of each, and the value of each endpoint in each."""
+    lines = [ln.split("\t") for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    animals, doses = lines[0][1:], [float(x) for x in lines[1][1:]]
+    values = {row[0]: [float(x) if x not in ("", "NA") else None for x in row[1:]] for row in lines[2:]}
+    return {"animals": animals, "doses": doses, "values": values}
+
+
+@router.get("/api/run")
+def run(exp: str, time_point: str, kind_of_data: str):
+    """One run in depth: every endpoint of it, and every animal behind them."""
+    d = data()
+    mine = [r for r in d["endpoints"]
+            if r["EXP_ID"] == exp and r["TIME_POINT"] == time_point and r["KIND_OF_DATA"] == kind_of_data]
+    if not mine:
+        raise HTTPException(404, "There is no such run.")
+    # only what describes the run itself: every other field belongs to one endpoint
+    about = {k: mine[0].get(k) for k in ("KIND_OF_DATA", "KIND", "EXP_ID", "TIME_POINT", "ENDPOINTS", "ANIMALS",
+                                         "COMPOUND_NAME", "DOSE_UNIT", "DOSE_HIGH")}
+    return {"about": about, "endpoints": mine, **read_animals(working_copy(mine[0]))}

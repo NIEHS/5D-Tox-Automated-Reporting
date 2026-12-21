@@ -17,6 +17,10 @@ Dead animals were not examined and are left out of their groups, as for CatReg
 Written to <TGGATES_OUT>/index:
     pathology_pairwise.csv   every dosed group of every finding and time point: incidence, control incidence, p
     pathology_loel.csv       every finding and time point: its lowest effect level, if any
+
+A level is called only at a dose the archive states. Some dosed groups are recorded at a dose of
+0 and the diet studies at 9999; such a group can still differ from its control, and the
+comparison is kept and the difference noted, but no level is called from it.
 """
 from __future__ import annotations
 
@@ -32,6 +36,14 @@ from organize import OUT, samples, time_key  # noqa: E402
 from pathology_catreg import findings  # noqa: E402
 
 ALPHA = 0.05
+# The archive records some dosed groups at a dose of 0, and the diet studies at 9999: in neither
+# case does it state a dose a level could be called at. 100 groups of 26 tests are at 0
+# (cisplatin, aflatoxin B1, doxorubicin and others); the cholesterol diet is the 9999 one.
+UNSTATED_DOSES = (0.0, 9999.0)
+
+
+def dose_stated(dose: float) -> bool:
+    return dose not in UNSTATED_DOSES
 
 
 @lru_cache(maxsize=None)
@@ -68,19 +80,27 @@ def main() -> None:
         for _, g in dosed.groupby("GROUP_ID", sort=False):
             hit = int(g.SAMPLE.isin(has).sum())
             p = p_more(hit, len(g), c_hit, c_n)
-            rows.append({**about, "DOSE_LEVEL": g.DOSE_LEVEL.iloc[0], "DOSE": float(g.DOSE.iloc[0]), "AFFECTED": hit,
+            dose = float(g.DOSE.iloc[0])
+            rows.append({**about, "DOSE_LEVEL": g.DOSE_LEVEL.iloc[0], "DOSE": dose, "AFFECTED": hit,
                          "EXAMINED": len(g), "CONTROL_AFFECTED": c_hit, "CONTROL_EXAMINED": c_n, "P": round(p, 5),
-                         "DIFFERS": p < ALPHA})
+                         "DIFFERS": p < ALPHA, "DOSE_STATED": dose_stated(dose)})
         rows.sort(key=lambda r: r["DOSE"])
         pairs += rows
-        differ = [i for i, r in enumerate(rows) if r["DIFFERS"]]
+        # a level can only be called at a dose the archive states
+        differ = [i for i, r in enumerate(rows) if r["DIFFERS"] and r["DOSE_STATED"]]
+        unstated = [r for r in rows if r["DIFFERS"] and not r["DOSE_STATED"]]
         if differ:
             r = rows[differ[0]]
             above = rows[differ[0] + 1:]
             call.update(LOEL=r["DOSE"], LOEL_LEVEL=r["DOSE_LEVEL"], LOEL_AFFECTED=r["AFFECTED"], LOEL_EXAMINED=r["EXAMINED"],
                         LOEL_P=r["P"], HIGHER_DOSES_ALSO="highest dose" if not above else
                         "yes" if all(x["DIFFERS"] for x in above) else "no")
-        call["NOTE"] = ""
+        if unstated:
+            levels = ", ".join(sorted({r["DOSE_LEVEL"].lower() for r in unstated}))
+            call["NOTE"] = (f"the {levels} group differs, but the archive states no dose for it"
+                            + ("" if differ else "; no level is called"))
+        else:
+            call["NOTE"] = ""
         calls.append(call)
     index = OUT / "index"
     p, c = pd.DataFrame(pairs), pd.DataFrame(calls)
@@ -90,7 +110,9 @@ def main() -> None:
     c.to_csv(index / "pathology_loel.csv", index=False)
     called = c[c.LOEL.notna()]
     print(f"{len(p)} dosed groups compared with their controls; {int(p.DIFFERS.sum())} differ at p < {ALPHA}")
-    print(f"{len(c)} findings at a time point; {len(called)} with a lowest effect level")
+    print(f"{int((~p.DOSE_STATED).sum())} of those comparisons are at a dose the archive does not state")
+    print(f"{len(c)} findings at a time point; {len(called)} with a lowest effect level; "
+          f"{int((c.NOTE != '').sum())} where a group differs at a dose the archive does not state")
     print(called.HIGHER_DOSES_ALSO.value_counts().to_string())
 
 

@@ -1,0 +1,348 @@
+/* The clinical pathology pages: at a glance, all endpoints, one run in depth.
+ *
+ * Everything shown comes from api/summary, api/endpoints and api/run (clinpath_app.py), which
+ * read what BMDExpress wrote. Nothing is modeled here: the benchmark doses and the effect
+ * levels are the engine's own. The dose-response chart draws the animals behind a result.
+ */
+'use strict';
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return e;
+};
+const get = async (path) => { const r = await fetch(path); if (!r.ok) throw new Error((await r.json()).detail || r.statusText); return r.json(); };
+const fmt = (x, d = 3) => (x == null || Number.isNaN(x)) ? '' : (Math.abs(x) >= 1000 ? x.toFixed(0) : Number(x.toPrecision(d)).toString());
+const pfmt = (p) => p == null ? '' : (p < 0.001 ? '< 0.001' : p.toFixed(3));
+const kindSays = (k) => k && k.endsWith('Single') ? 'Single dose' : 'Repeat dose';
+const timeSays = (t) => String(t).replace(/^(\d+)(day|hr)$/, '$1 $2');
+
+const VERDICT_COLOR = { dose: '#067647', level_only: '#0e7090', no_response: '#cbd2d9', not_run: '#b54708' };
+const DATA_COLOR = { clinical_chemistry: '#b54708', hematology: '#0b6e99', organ_weight: '#5f6b7a' };
+const PLOT = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d', 'autoScale2d'] };
+const BASE = { margin: { l: 60, r: 20, t: 10, b: 50 }, font: { family: 'system-ui, sans-serif', size: 12 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff' };
+
+const state = { summary: null, endpoints: [], filter: { q: '', kind: '', data: '', verdict: '' }, sort: { key: 'COMPOUND_NAME', dir: 1 }, view: 'glance' };
+const runKey = (r) => `${r.EXP_ID}/${r.TIME_POINT}/${r.KIND_OF_DATA}`;
+const tag = (v) => el('span', { class: `tag v-${v}` }, state.summary.verdicts[v]);
+
+/* ---------- moving about ---------- */
+
+function show() {
+  const parts = location.hash.replace('#', '').split('/');
+  const view = parts[0];
+  state.view = ['glance', 'list', 'run', 'about'].includes(view) ? view : 'glance';
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === state.view));
+  document.querySelectorAll('header nav a').forEach((n) => n.classList.toggle('on', n.dataset.view === state.view));
+  if (state.view === 'glance') drawGlance();
+  if (state.view === 'list') drawList();
+  if (state.view === 'run') drawRun(parts[1], parts[2], parts[3], parts[4] && decodeURIComponent(parts[4]));
+}
+const openRun = (r, endpoint) => { location.hash = `#run/${runKey(r)}${endpoint ? '/' + encodeURIComponent(endpoint) : ''}`; };
+
+/* ---------- at a glance ---------- */
+
+function drawGlance() {
+  const root = $('#glance'); root.replaceChildren();
+  const s = state.summary;
+  const n = Object.fromEntries(s.counts.map((c) => [c.verdict, c.n]));
+  root.append(el('h2', {}, 'At a glance'),
+    el('p', { class: 'note' }, `${s.runs_ok} runs of ${s.runs} went through: one test, at one time point, for one of clinical chemistry, `
+      + `hematology and organ weight. ${s.says}`),
+    el('div', { class: 'cards' },
+      card(s.measured, 'endpoints measured in the runs that went through'),
+      card(n.dose + n.level_only + n.no_response, 'through the trend test'),
+      card(n.dose, 'with a benchmark dose', 'dose'),
+      card(s.usable, 'doses through the usual checks', 'dose'),
+      card(n.level_only, 'respond, but no dose reached', 'level_only'),
+      card(s.runs - s.runs_ok, 'runs that did not go through')));
+
+  const panels = [
+    ['outcomes', 'How the endpoints came out', 'Every endpoint that went through the trend test, by kind of data and kind of test. A click on a bar lists them.'],
+    ['sensitive', 'The lowest benchmark doses', 'The lowest benchmark dose of each compound and endpoint, as a share of the highest dose tested, so compounds given at '
+      + 'very different doses can be set side by side. Bars are the lower and upper bounds. The 40 lowest are shown; a click opens the run. '
+      + 'Doses that do not pass the usual checks are left out unless asked for: without them this chart is led by fits reaching a dose far below anything tested.'],
+    ['map', 'Compounds by endpoint', 'Each square is the lowest benchmark dose of that compound and endpoint, as a share of the highest dose tested '
+      + '(darker is lower, so more potent). A click opens the run.'],
+    ['often', 'The endpoints that respond most often', 'How often each endpoint responded, over every compound and time point. A click lists it.'],
+  ];
+  for (const [id, title, say] of panels) {
+    root.append(el('div', { class: 'panel' }, el('h3', {}, title), el('p', { class: 'say' }, say),
+      el('div', { class: 'controls', id: `${id}-controls` }), el('div', { class: 'plot', id: `g-${id}` })));
+  }
+  glanceOutcomes(); glanceSensitive(); glanceMap(); glanceOften();
+}
+const card = (n, label, verdict) => el('div', { class: 'card' },
+  el('div', { class: 'n', style: verdict ? `color:${VERDICT_COLOR[verdict]}` : '' }, String(n ?? 0)), el('div', { class: 'l' }, label));
+
+function glanceOutcomes() {
+  const groups = [];
+  for (const data of Object.keys(state.summary.kinds_of_data)) for (const kind of ['Single', 'Repeat']) {
+    groups.push({ data, kind, label: `${state.summary.kinds_of_data[data]}, ${kind.toLowerCase()} dose` });
+  }
+  const traces = Object.keys(state.summary.verdicts).filter((v) => v !== 'not_run').map((v) => ({
+    type: 'bar', orientation: 'h', name: state.summary.verdicts[v], marker: { color: VERDICT_COLOR[v] },
+    y: groups.map((g) => g.label), customdata: groups.map((g) => [g.data, g.kind, v]),
+    x: groups.map((g) => state.endpoints.filter((e) => e.KIND_OF_DATA === g.data && e.KIND.endsWith(g.kind) && e.VERDICT === v).length),
+    hovertemplate: '%{y}<br>%{fullData.name}: %{x}<extra></extra>',
+  }));
+  Plotly.newPlot('g-outcomes', traces, { ...BASE, barmode: 'stack', height: 320, margin: { l: 210, r: 20, t: 10, b: 40 },
+    legend: { orientation: 'h', y: -0.22 }, xaxis: { title: 'endpoints' }, yaxis: { autorange: 'reversed' } }, PLOT);
+  $('#g-outcomes').on('plotly_click', (ev) => {
+    const [data, kind, verdict] = ev.points[0].customdata;
+    state.filter = { q: '', kind, data, verdict }; location.hash = '#list';
+  });
+}
+
+const sensitiveState = { usable: true };
+function glanceSensitive() {
+  const controls = $('#sensitive-controls'); controls.replaceChildren();
+  for (const [v, says] of [[true, 'Through the usual checks'], [false, 'Every benchmark dose']]) {
+    controls.append(el('button', { class: sensitiveState.usable === v ? 'on' : '',
+      onclick: () => { sensitiveState.usable = v; glanceSensitive(); } }, says));
+  }
+  const best = new Map();
+  for (const e of state.endpoints) {
+    if (e.BMD_FRACTION == null) continue;
+    if (sensitiveState.usable && !e.USABLE) continue;
+    const key = `${e.COMPOUND_NAME}|${e.ENDPOINT}`;
+    if (!best.has(key) || best.get(key).BMD_FRACTION > e.BMD_FRACTION) best.set(key, e);
+  }
+  const rows = [...best.values()].sort((a, b) => a.BMD_FRACTION - b.BMD_FRACTION).slice(0, 40).reverse();
+  if (!rows.length) { $('#g-sensitive').replaceChildren(el('p', { class: 'note' }, 'No run has reached a benchmark dose yet.')); return; }
+  const label = (e) => `${e.COMPOUND_NAME}: ${e.ENDPOINT}`;
+  Plotly.newPlot('g-sensitive', [{
+    type: 'scatter', mode: 'markers', y: rows.map(label), x: rows.map((e) => e.BMD_FRACTION),
+    error_x: { type: 'data', symmetric: false, color: '#9aa5b1', thickness: 1.2,
+      array: rows.map((e) => e.BMDU != null ? (e.BMDU - e.BMD) / e.DOSE_HIGH : 0),
+      arrayminus: rows.map((e) => e.BMDL != null ? (e.BMD - e.BMDL) / e.DOSE_HIGH : 0) },
+    marker: { size: 9, color: rows.map((e) => DATA_COLOR[e.KIND_OF_DATA]) },
+    customdata: rows.map((e) => [e.EXP_ID, e.TIME_POINT, e.KIND_OF_DATA, e.ENDPOINT]),
+    text: rows.map((e) => `${kindSays(e.KIND)}, ${timeSays(e.TIME_POINT)}<br>BMD ${fmt(e.BMD)} ${e.DOSE_UNIT} (${fmt(e.BMDL)} to ${fmt(e.BMDU)})`
+      + `<br>highest dose tested: ${fmt(e.DOSE_HIGH)} ${e.DOSE_UNIT}<br>${e.FOLD_CHANGE != null ? `largest change ${fmt(e.FOLD_CHANGE)}-fold` : ''}`),
+    hovertemplate: '<b>%{y}</b><br>%{text}<extra></extra>',
+  }], { ...BASE, height: 120 + rows.length * 19, margin: { l: 330, r: 20, t: 10, b: 50 },
+    xaxis: { type: 'log', title: 'benchmark dose, as a share of the highest dose tested', gridcolor: '#e4e7eb' }, yaxis: { automargin: true } }, PLOT);
+  $('#g-sensitive').on('plotly_click', (ev) => {
+    const [exp, time, data, endpoint] = ev.points[0].customdata;
+    openRun({ EXP_ID: exp, TIME_POINT: time, KIND_OF_DATA: data }, endpoint);
+  });
+  controls.append(el('span', { class: 'legend-inline note',
+    html: ' ' + Object.entries(DATA_COLOR).map(([k, c]) => `<span style="background:${c}"></span>${state.summary.kinds_of_data[k].toLowerCase()}`).join(' ') }));
+}
+
+const mapState = { data: 'clinical_chemistry', kind: 'Repeat', usable: true };
+function glanceMap() {
+  const controls = $('#map-controls'); controls.replaceChildren();
+  const pick = (key, values, says) => values.forEach((v, i) => controls.append(
+    el('button', { class: mapState[key] === v ? 'on' : '', onclick: () => { mapState[key] = v; glanceMap(); } }, says[i])));
+  pick('data', Object.keys(state.summary.kinds_of_data), Object.values(state.summary.kinds_of_data));
+  controls.append(el('span', {}, ' '));
+  pick('kind', ['Single', 'Repeat'], ['Single dose', 'Repeat dose']);
+  controls.append(el('span', {}, ' '));
+  pick('usable', [true, false], ['Through the usual checks', 'Every benchmark dose']);
+  const rows = state.endpoints.filter((e) => e.KIND_OF_DATA === mapState.data && e.KIND.endsWith(mapState.kind)
+    && e.BMD_FRACTION != null && (!mapState.usable || e.USABLE));
+  if (!rows.length) { Plotly.purge('g-map'); $('#g-map').replaceChildren(el('p', { class: 'note' }, 'No run of this kind has reached a benchmark dose.')); return; }
+  const count = (list) => { const m = new Map(); list.forEach((k) => m.set(k, (m.get(k) || 0) + 1)); return [...m.entries()].sort((a, b) => b[1] - a[1]).map((e) => e[0]); };
+  const xs = count(rows.map((e) => e.ENDPOINT)).slice(0, 45), ys = count(rows.map((e) => e.COMPOUND_NAME)).slice(0, 60).reverse();
+  const z = ys.map(() => xs.map(() => null)), where = ys.map(() => xs.map(() => null)), text = ys.map(() => xs.map(() => ''));
+  for (const e of rows) {
+    const i = ys.indexOf(e.COMPOUND_NAME), j = xs.indexOf(e.ENDPOINT); if (i < 0 || j < 0) continue;
+    if (z[i][j] != null && z[i][j] <= Math.log10(e.BMD_FRACTION)) continue;
+    z[i][j] = Math.log10(e.BMD_FRACTION); where[i][j] = [e.EXP_ID, e.TIME_POINT, e.KIND_OF_DATA, e.ENDPOINT];
+    text[i][j] = `BMD ${fmt(e.BMD)} ${e.DOSE_UNIT} (${fmt(e.BMDL)} to ${fmt(e.BMDU)})<br>${timeSays(e.TIME_POINT)}`
+      + `<br>highest dose tested: ${fmt(e.DOSE_HIGH)} ${e.DOSE_UNIT}`;
+  }
+  Plotly.newPlot('g-map', [{ type: 'heatmap', x: xs, y: ys, z, customdata: where, text, xgap: 1, ygap: 1, hoverongaps: false,
+    colorscale: [[0, '#7a0c2e'], [0.5, '#f29e4c'], [1, '#fef3c7']], zmin: -2, zmax: 0,
+    colorbar: { title: 'share of<br>highest dose', tickvals: [-2, -1, 0], ticktext: ['1%', '10%', '100%'], thickness: 12 },
+    hovertemplate: '<b>%{y}</b><br>%{x}<br>%{text}<extra></extra>' }],
+  { ...BASE, height: Math.max(320, 150 + ys.length * 16), margin: { l: 210, r: 20, t: 10, b: 120 },
+    xaxis: { tickangle: -50, automargin: true }, yaxis: { automargin: true } }, PLOT);
+  $('#g-map').on('plotly_click', (ev) => {
+    const w = ev.points[0].customdata; if (!w) return;
+    openRun({ EXP_ID: w[0], TIME_POINT: w[1], KIND_OF_DATA: w[2] }, w[3]);
+  });
+}
+
+function glanceOften() {
+  const tally = new Map();
+  for (const e of state.endpoints) {
+    if (!tally.has(e.ENDPOINT)) tally.set(e.ENDPOINT, { all: 0 });
+    const t = tally.get(e.ENDPOINT); t[e.VERDICT] = (t[e.VERDICT] || 0) + 1; t.all += 1;
+  }
+  const top = [...tally.entries()].filter((t) => (t[1].dose || 0) + (t[1].level_only || 0) > 0)
+    .sort((a, b) => ((b[1].dose || 0) + (b[1].level_only || 0)) - ((a[1].dose || 0) + (a[1].level_only || 0))).slice(0, 25).reverse();
+  if (!top.length) { $('#g-often').replaceChildren(el('p', { class: 'note' }, 'Nothing has responded yet.')); return; }
+  Plotly.newPlot('g-often', ['dose', 'level_only'].map((v) => ({ type: 'bar', orientation: 'h', name: state.summary.verdicts[v],
+    marker: { color: VERDICT_COLOR[v] }, y: top.map((t) => t[0]), x: top.map((t) => t[1][v] || 0),
+    hovertemplate: '%{y}<br>%{fullData.name}: %{x}<extra></extra>' })),
+  { ...BASE, barmode: 'stack', height: 620, margin: { l: 170, r: 20, t: 10, b: 40 }, legend: { orientation: 'h', y: -0.12 },
+    xaxis: { title: 'runs in which it responded' } }, PLOT);
+  $('#g-often').on('plotly_click', (ev) => { state.filter = { q: ev.points[0].y, kind: '', data: '', verdict: '' }; location.hash = '#list'; });
+}
+
+/* ---------- all endpoints ---------- */
+
+function drawList() {
+  const root = $('#list'); root.replaceChildren(el('h2', {}, 'All endpoints'));
+  const f = state.filter;
+  const select = (key, options) => el('select', { onchange: (ev) => { f[key] = ev.target.value; drawRows(); } },
+    options.map(([v, says]) => { const o = el('option', { value: v }, says); if (f[key] === v) o.selected = true; return o; }));
+  root.append(el('div', { class: 'controls' },
+    el('input', { type: 'search', placeholder: 'Compound or endpoint', value: f.q, size: 30, oninput: (ev) => { f.q = ev.target.value; drawRows(); } }),
+    select('data', [['', 'Every kind of data'], ...Object.entries(state.summary.kinds_of_data)]),
+    select('kind', [['', 'Single and repeat dose'], ['Single', 'Single dose'], ['Repeat', 'Repeat dose']]),
+    select('verdict', [['', 'Every outcome'], ['responds', 'Responds (either way)'], ...Object.entries(state.summary.verdicts).filter(([v]) => v !== 'not_run')]),
+    el('button', { onclick: () => { state.filter = { q: '', kind: '', data: '', verdict: '' }; drawList(); } }, 'Clear')),
+  el('p', { class: 'count', id: 'list-count' }), el('div', { id: 'list-table' }));
+  drawRows();
+}
+
+const COLUMNS = [
+  ['COMPOUND_NAME', 'Compound'], ['KIND', 'Test'], ['TIME_POINT', 'Time point'], ['KIND_OF_DATA', 'Kind'], ['ENDPOINT', 'Endpoint'],
+  ['P', 'Trend p', 'num'], ['FOLD_CHANGE', 'Largest change', 'num'], ['NOEL', 'NOEL', 'num'], ['LOEL', 'LOEL', 'num'],
+  ['BMD', 'BMD', 'num'], ['BMD_FRACTION', 'Share of highest dose', 'num'], ['USABLE', 'Checks'], ['VERDICT', 'Outcome'],
+];
+function drawRows() {
+  const f = state.filter, q = f.q.trim().toLowerCase();
+  const rows = state.endpoints.filter((e) => (!f.data || e.KIND_OF_DATA === f.data) && (!f.kind || e.KIND.endsWith(f.kind))
+    && (!f.verdict || (f.verdict === 'responds' ? ['dose', 'level_only'].includes(e.VERDICT) : e.VERDICT === f.verdict))
+    && (!q || `${e.COMPOUND_NAME} ${e.ENDPOINT}`.toLowerCase().includes(q)));
+  const { key, dir } = state.sort;
+  rows.sort((a, b) => { const x = a[key], y = b[key]; if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  const shown = rows.slice(0, 500);
+  $('#list-count').textContent = `${rows.length} endpoints` + (rows.length > shown.length ? `; the first ${shown.length} are listed. Narrow the search to see the rest.` : '.');
+  const head = el('tr', {}, COLUMNS.map(([k, says, cls]) => el('th', { class: cls || '', onclick: () => { state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : 1 }; drawRows(); } },
+    says + (state.sort.key === k ? (state.sort.dir > 0 ? ' \u25B2' : ' \u25BC') : ''))));
+  const body = shown.map((e) => el('tr', { class: 'pick', onclick: () => openRun(e, e.ENDPOINT) }, COLUMNS.map(([k, , cls]) => {
+    if (k === 'VERDICT') return el('td', {}, tag(e.VERDICT));
+    if (k === 'KIND') return el('td', {}, kindSays(e.KIND));
+    if (k === 'TIME_POINT') return el('td', {}, timeSays(e.TIME_POINT));
+    if (k === 'KIND_OF_DATA') return el('td', {}, state.summary.kinds_of_data[e.KIND_OF_DATA] || e.KIND_OF_DATA);
+    if (k === 'P') return el('td', { class: 'num' }, pfmt(e.P));
+    if (k === 'FOLD_CHANGE') return el('td', { class: 'num' }, e.FOLD_CHANGE != null ? `${fmt(e.FOLD_CHANGE)}\u00d7` : '');
+    if (k === 'NOEL' || k === 'LOEL') return el('td', { class: 'num' }, e[k] != null ? fmt(e[k]) : '');
+    if (k === 'BMD') return el('td', { class: 'num', title: e.BMD != null ? `${fmt(e.BMDL)} to ${fmt(e.BMDU)} ${e.DOSE_UNIT}` : '' },
+      e.BMD != null ? `${fmt(e.BMD)} ${e.DOSE_UNIT}` : '');
+    if (k === 'BMD_FRACTION') return el('td', { class: 'num' }, e.BMD_FRACTION != null ? `${fmt(e.BMD_FRACTION * 100, 2)}%` : '');
+    if (k === 'USABLE') return el('td', { title: e.NOT_USABLE_BECAUSE || '' },
+      e.BMD == null ? '' : e.USABLE ? 'passes' : el('span', { style: 'color:#b54708' }, 'see note'));
+    return el('td', { class: cls || '' }, e[k] == null ? '' : String(e[k]));
+  })));
+  $('#list-table').replaceChildren(el('table', { class: 't' }, el('thead', {}, head), el('tbody', {}, body)));
+}
+
+/* ---------- one run in depth ---------- */
+
+async function drawRun(exp, time, data, endpoint) {
+  const root = $('#run'); root.replaceChildren();
+  if (!exp) {
+    root.append(el('h2', {}, 'One run in depth'), el('p', { class: 'note' }, 'No run is chosen. A run is opened from "At a glance" or from "All endpoints".'));
+    return;
+  }
+  let d;
+  try { d = await get(`api/run?exp=${exp}&time_point=${encodeURIComponent(time)}&kind_of_data=${data}`); }
+  catch (e) { root.append(el('p', { class: 'alert stop' }, e.message)); return; }
+  const a = d.about;
+  root.append(el('h2', {}, `${a.COMPOUND_NAME}: ${state.summary.kinds_of_data[data] || data}`),
+    el('p', { class: 'note' }, `${kindSays(a.KIND)} test (experiment ${exp}), ${timeSays(time)}. `
+      + `${a.ANIMALS} rats, ${a.ENDPOINTS} endpoints measured, ${d.endpoints.length} through the trend test.`),
+    el('p', { class: 'note' }, el('a', { href: `../explore/#compound?name=${encodeURIComponent(a.COMPOUND_NAME)}&exp=${exp}` },
+      `${a.COMPOUND_NAME} in the data explorer`), ' \u00b7 ',
+    el('a', { href: `../catreg/?q=${encodeURIComponent(a.COMPOUND_NAME)}` }, 'its histopathology')));
+
+  const picked = endpoint && d.endpoints.find((e) => e.ENDPOINT === endpoint) ? endpoint : (d.endpoints[0] || {}).ENDPOINT;
+  root.append(el('div', { class: 'panel' }, el('h3', {}, 'Dose and response'),
+    el('p', { class: 'say' }, 'Every rat of the run, by the dose it was given. The bars are the group means. Where a benchmark dose was reached it is '
+      + 'drawn with its lower and upper bounds; the no effect and lowest effect levels of the trend test are marked on the axis.'),
+    el('div', { class: 'controls', id: 'endpoint-controls' }), el('div', { class: 'plot', id: 'p-dose' })));
+  const controls = $('#endpoint-controls');
+  controls.append(el('span', { class: 'note' }, 'Endpoint: '));
+  for (const e of d.endpoints) {
+    controls.append(el('button', { class: e.ENDPOINT === picked ? 'on' : '',
+      onclick: () => { history.replaceState(null, '', `#run/${exp}/${time}/${data}/${encodeURIComponent(e.ENDPOINT)}`); drawDose(d, e.ENDPOINT); redrawPicked(d, e.ENDPOINT); } }, e.ENDPOINT));
+  }
+  if (picked) drawDose(d, picked);
+  const chosen = d.endpoints.find((e) => e.ENDPOINT === picked);
+  if (chosen && chosen.BMD != null && !chosen.USABLE) {
+    $('#p-dose').before(el('p', { class: 'alert' }, `This benchmark dose does not pass the usual checks: ${chosen.NOT_USABLE_BECAUSE}.`));
+  }
+
+  root.append(el('h3', {}, 'Every endpoint of this run'),
+    el('p', { class: 'note' }, 'The checks a benchmark dose is usually held to are applied here rather than by the engine, since the category analysis '
+      + 'that normally applies them is not run. Nothing is left out: a dose that does not pass is given with the reason.'),
+    table(['Endpoint', 'Trend p', 'Adjusted p', 'Largest change', 'NOEL', 'LOEL', `BMD (${a.DOSE_UNIT})`, 'BMDL', 'BMDU', 'R\u00b2', 'Step', 'Checks', 'Outcome'],
+      d.endpoints.map((e) => [e.ENDPOINT, pfmt(e.P), pfmt(e.ADJUSTED_P), e.FOLD_CHANGE != null ? `${fmt(e.FOLD_CHANGE)}\u00d7` : '',
+        fmt(e.NOEL), fmt(e.LOEL), fmt(e.BMD), fmt(e.BMDL), fmt(e.BMDU), fmt(e.R_SQUARED), e.STEP_FUNCTION ? 'yes' : '',
+        e.BMD == null ? '' : (e.USABLE ? 'passes' : e.NOT_USABLE_BECAUSE), state.summary.verdicts[e.VERDICT]]), [1, 2, 3, 4, 5, 6, 7, 8, 9]));
+}
+const redrawPicked = (d, endpoint) => {
+  for (const b of $('#endpoint-controls').querySelectorAll('button')) b.classList.toggle('on', b.textContent === endpoint);
+};
+const table = (head, rows, numeric) => el('table', { class: 't', style: 'width:auto;min-width:60%' },
+  el('thead', {}, el('tr', {}, head.map((h, i) => el('th', { class: numeric.includes(i) ? 'num' : '', style: 'cursor:default;position:static' }, h)))),
+  el('tbody', {}, rows.map((r) => el('tr', {}, r.map((c, i) => el('td', { class: numeric.includes(i) ? 'num' : '' }, c))))));
+
+function drawDose(d, endpoint) {
+  const e = d.endpoints.find((x) => x.ENDPOINT === endpoint);
+  const values = d.values[endpoint] || [];
+  const doses = d.doses, unit = d.about.DOSE_UNIT;
+  const levels = [...new Set(doses)].sort((a, b) => a - b);
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const byDose = levels.map((dose) => values.filter((v, i) => doses[i] === dose && v != null));
+  const means = byDose.map((xs) => xs.length ? mean(xs) : null);
+  const at = (dose) => levels.indexOf(dose);
+  const traces = [
+    { type: 'scatter', mode: 'markers', name: 'rats', x: doses.map((dose) => at(dose)), y: values,
+      marker: { size: 9, color: '#52606d', opacity: 0.75 }, text: d.animals, hovertemplate: '%{text}<br>%{y}<extra></extra>' },
+    { type: 'scatter', mode: 'markers', name: 'group mean', x: levels.map((dose, i) => i), y: means,
+      marker: { symbol: 'line-ew-open', size: 34, line: { width: 3, color: '#0b6e99' } },
+      hovertemplate: 'group mean %{y:.3g}<extra></extra>' },
+  ];
+  const shapes = [], notes = [];
+  const mark = (dose, color, says, dash) => {
+    if (dose == null) return;
+    const x = levels.includes(dose) ? at(dose) : place(dose, levels);
+    shapes.push({ type: 'line', x0: x, x1: x, yref: 'paper', y0: 0, y1: 1, line: { color, width: 2, dash: dash || 'solid' } });
+    notes.push({ x, yref: 'paper', y: 1, yanchor: 'bottom', text: says, showarrow: false, font: { size: 11, color } });
+  };
+  if (e && e.BMD != null) {
+    const lo = e.BMDL != null ? place(e.BMDL, levels) : null, hi = e.BMDU != null ? place(e.BMDU, levels) : null;
+    if (lo != null && hi != null) shapes.push({ type: 'rect', x0: lo, x1: hi, yref: 'paper', y0: 0, y1: 1, fillcolor: '#067647', opacity: 0.08, line: { width: 0 } });
+    mark(e.BMD, '#067647', `BMD ${fmt(e.BMD)}`);
+  }
+  if (e && e.NOEL != null) mark(e.NOEL, '#0e7090', `NOEL ${fmt(e.NOEL)}`, 'dot');
+  if (e && e.LOEL != null) mark(e.LOEL, '#b54708', `LOEL ${fmt(e.LOEL)}`, 'dot');
+  Plotly.newPlot('p-dose', traces, { ...BASE, height: 420, margin: { l: 70, r: 20, t: 34, b: 60 }, showlegend: false, shapes, annotations: notes,
+    xaxis: { title: `dose (${unit}) \u2014 the dose levels are evenly spaced, not to scale`, tickvals: levels.map((dose, i) => i),
+      ticktext: levels.map((dose) => fmt(dose)), range: [-0.4, levels.length - 0.6] },
+    yaxis: { title: endpoint, gridcolor: '#e4e7eb' } }, PLOT);
+}
+/* A dose between two tested levels, placed between their positions (the axis is evenly spaced, not to scale). */
+function place(dose, levels) {
+  if (dose <= levels[0]) return Math.max(-0.4, -0.4 + (dose / (levels[0] || 1)) * 0.4);
+  for (let i = 1; i < levels.length; i++) {
+    if (dose <= levels[i]) return i - 1 + (dose - levels[i - 1]) / (levels[i] - levels[i - 1]);
+  }
+  return levels.length - 1;
+}
+
+/* ---------- start ---------- */
+
+(async function start() {
+  try {
+    state.summary = await get('api/summary');
+    state.endpoints = (await get('api/endpoints')).endpoints;
+    window.addEventListener('hashchange', show);
+    show();
+  } catch (e) {
+    $('main').prepend(el('p', { class: 'alert stop' }, `The results could not be read: ${e.message}`));
+  }
+})();
