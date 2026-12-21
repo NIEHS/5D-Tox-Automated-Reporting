@@ -60,6 +60,8 @@ function drawGlance() {
       card(n.dose, 'with a benchmark dose', 'dose'),
       card(s.usable, 'doses through the usual checks', 'dose'),
       card(n.level_only, 'respond, but no dose reached', 'level_only'),
+      card(state.endpoints.filter((e) => !(e.USABLE && e.BMD != null) && e.NTP_LOEL != null).length,
+        'no usable dose, but a level from the NTP test', 'level_only'),
       card(s.runs - s.runs_ok, 'runs that did not go through')));
 
   const panels = [
@@ -263,7 +265,8 @@ async function drawRun(exp, time, data, endpoint) {
   const picked = endpoint && d.endpoints.find((e) => e.ENDPOINT === endpoint) ? endpoint : (d.endpoints[0] || {}).ENDPOINT;
   root.append(el('div', { class: 'panel' }, el('h3', {}, 'Dose and response'),
     el('p', { class: 'say' }, 'Every rat of the run, by the dose it was given. The bars are the group means. Where a benchmark dose was reached it is '
-      + 'drawn with its lower and upper bounds; the no effect and lowest effect levels of the trend test are marked on the axis.'),
+      + 'drawn with its lower and upper bounds. The marked levels are the engine\'s own; the level from the NTP test is in the table below, '
+      + 'since the two can differ.'),
     el('div', { class: 'controls', id: 'endpoint-controls' }), el('div', { class: 'plot', id: 'p-dose' })));
   const controls = $('#endpoint-controls');
   controls.append(el('span', { class: 'note' }, 'Endpoint: '));

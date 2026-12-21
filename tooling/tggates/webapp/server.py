@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 HERE = Path(__file__).resolve().parent
@@ -35,6 +35,18 @@ app = FastAPI(title="Open TG-GATEs", docs_url=None, redoc_url=None, openapi_url=
 @app.get("/")
 def landing():
     return FileResponse(HERE / "static" / "landing.html")
+
+
+ICON = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">'
+        '<rect width="16" height="16" rx="3" fill="#0b6e99"/>'
+        '<path d="M3 12 L6 8 L9 9.5 L13 4" stroke="#fff" stroke-width="1.8" fill="none" '
+        'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+@app.get("/favicon.ico")
+def favicon():
+    """A dose-response line, so every page does not ask for an icon that is not there."""
+    return Response(ICON, media_type="image/svg+xml")
 
 
 @app.get("/static/plotly.min.js")

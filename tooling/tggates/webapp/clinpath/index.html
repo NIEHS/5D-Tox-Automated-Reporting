@@ -54,6 +54,26 @@
     </ul>
     <p class="note">An endpoint that the trend test did not find responsive has neither, and is counted as no response.</p>
 
+    <h3>A second reading, by the NTP procedure</h3>
+    <p class="note">More than a third of the endpoints that respond end with neither a benchmark dose that passes the checks
+      nor an effect level from the engine. A real response with no dose to report against is of little use, so each endpoint
+      is read a second time by the pairwise procedure this project's own reports state:</p>
+    <ul class="note">
+      <li>the <b>Jonckheere trend test</b> chooses which pairwise test is used;</li>
+      <li><b>Shirley or Dunn</b> for clinical chemistry and hematology, which are skewed, and <b>Williams or Dunnett</b>
+        for organ weights, which are near enough normal &mdash; the split NTP uses;</li>
+      <li>each dosed group against the control of its own run, at p &le; 0.05, nothing adjusted for the size of the panel.</li>
+    </ul>
+    <p class="note">This asks a different question from the engine's trend test and the two can disagree, so both are shown
+      and neither is presented as the answer. The engine's trend test also decides which endpoints are modeled at all, while
+      this procedure reads every endpoint measured.</p>
+
+    <h3>Where a run is left out</h3>
+    <p class="note">Some tests in the archive record a dosed group at a dose of 0, and the diet studies at 9999. Where that
+      happens the dose no longer tells two groups apart, and anything keyed by dose &mdash; the engine included &mdash; merges
+      them into one. Such a run is left out of the second reading, and its benchmark doses are marked as not usable with the
+      reason given. 84 runs are affected, in tests of cisplatin, aflatoxin B1, doxorubicin, amphotericin B and others.</p>
+
     <h3>What to be careful of</h3>
     <ul class="note">
       <li>Five rats a group, and three dose levels and a control. That is enough to see a strong response and not much more;
