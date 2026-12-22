@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gene expression: benchmark doses</title>
+<link rel="stylesheet" href="../static/common.css">
+<link rel="stylesheet" href="files/app.css">
+</head>
+<body>
+<header class="top">
+  <h1><a href="../" style="color:inherit">Open TG-GATEs</a> &rsaquo; Gene expression: benchmark doses</h1>
+  <nav>
+    <a href="#glance" data-view="glance">At a glance</a>
+    <a href="#runs" data-view="runs">All runs</a>
+    <a href="#run" data-view="run">One run in depth</a>
+    <a href="#about" data-view="about">How this was done</a>
+  </nav>
+  <span style="flex:1"></span>
+  <a href="../clinpath/">Clinical pathology</a>
+  <a href="../catreg/">Histopathology</a>
+  <a href="../explore/">Explore the data</a>
+</header>
+<main>
+  <section id="glance" class="view"></section>
+  <section id="runs" class="view"></section>
+  <section id="run" class="view"></section>
+  <section id="about" class="view">
+    <h2>How this was done</h2>
+    <p class="note">Open TG-GATEs has an Affymetrix array for three animals of every group in liver, and in kidney for part
+      of the compounds: the Rat Genome 230 2.0 array, about 31,000 probe sets (HG-U133 Plus 2.0, 54,675, for the human
+      cultures). One run here is one test (a compound, given once or daily, or a culture), in one organ, at one time
+      point: a control group and up to three dosed groups. There are 2,306 runs.</p>
+    <h3>What was run</h3>
+    <p class="note">The arrays of each test and organ were normalized together by RMA (R 4.2.2, Bioconductor 3.16, affy),
+      which leaves them on the log2 scale. Each run then went through BMDExpress 3.20.119:</p>
+    <ul class="note">
+      <li>loaded as log2 data, platform &ldquo;generic&rdquo; (see below);</li>
+      <li><b>Williams trend test</b>, p &lt; 0.05, no fold change filter, 10,000 permutations;</li>
+      <li><b>curve fit prefilter</b> on what the trend test passes: Hill, power, linear and exponential 3 and 5,
+        constant variance, at <b>three standard deviations</b>, as the study director gave on 2026-12-18;</li>
+      <li><b>benchmark dose by ToxicR model averaging</b> over the Hill, power and exponential 3 and 5 models, constant
+        variance, at a <b>relative deviation of 50%</b>. The study director said model averaging stays on relative
+        deviation; the 50% is what NTP's own 2025 runs of this archive record (same engine version, same four models).</li>
+    </ul>
+    <h3>What was not run</h3>
+    <ul class="note">
+      <li><b>No gene or GO category analysis.</b> BMDExpress fetches a chip's annotation from its maker's server, which
+        cannot be reached from here, so the arrays were loaded as &ldquo;generic&rdquo;. The gene named beside a probe
+        set comes from the Bioconductor annotation of the array (rat2302.db, hgu133plus2.db). Nothing is rolled up to
+        genes or gene sets yet.</li>
+      <li><b>The checks that analysis would apply</b> are worked out for every probe set instead, and the reason is
+        given where one fails: a dose above the highest dose tested, a step response with its dose below the lowest
+        dose tested, a dose below the lowest dose tested, a fit explaining less than 60% of the variation. Nothing is
+        dropped. The ratio of the benchmark dose to its lower bound is shown but is not one of the checks.</li>
+      <li><b>GC-RMA.</b> The arrays were also normalized by GC-RMA; those have not been run.</li>
+    </ul>
+    <h3>Order</h3>
+    <p class="note">The settings were given for the animal studies, so those run first (single dose, then repeat dose),
+      then the rat and human cultures. A run takes one to two CPU hours, so the whole set takes several days on this machine; this
+      page shows the runs as they stand.</p>
+  </section>
+</main>
+<script src="../static/plotly.min.js"></script>
+<script src="files/app.js"></script>
+</body>
+</html>

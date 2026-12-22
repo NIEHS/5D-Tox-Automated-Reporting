@@ -1,0 +1,11 @@
+/* The gene expression pages' own styles, on top of ../static/common.css. */
+.view { display: none; } .view.on { display: block; }
+.r-ok { color: var(--good); border-color: #abefc6; background: #ecfdf3; }
+.r-failed { color: var(--bad); border-color: #fecdca; background: #fef3f2; }
+.r-not { color: var(--soft); }
+.bar { height: 10px; background: var(--wash); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; max-width: 520px; }
+.bar > div { height: 100%; background: var(--accent); }
+.count { color: var(--soft); margin: 4px 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 18px; margin: 8px 0 4px; }
+.facts div b { display: block; font-size: 11px; font-weight: 500; color: var(--soft); text-transform: uppercase; letter-spacing: .03em; }
+.dim td { color: #7b8794; }
