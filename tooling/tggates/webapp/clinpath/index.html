@@ -39,11 +39,21 @@
     <ul class="note">
       <li>loaded untransformed, platform &ldquo;generic&rdquo;: these are measurements, not arrays;</li>
       <li><b>Williams trend test</b>, p &lt; 0.05, no fold change filter, 10,000 permutations;</li>
+      <li>the <b>effect level BMDExpress itself gives</b> (it calls it the LOTEL): the first dose level whose Dunnett&rsquo;s
+        p against the control is below 0.05, the NOEL being the level below it. The engine gates this on a fold change as
+        well, and that gate defaults to a doubling &mdash; reasonable for a transcript, not for a serum chemistry, where it
+        silenced the level for nine endpoints in ten. It is set to zero here, which is what &ldquo;no fold change
+        filter&rdquo; means for this data;</li>
       <li><b>benchmark dose by ToxicR model averaging</b> over the Hill, power and exponential 3 and 5 models,
         constant variance, <b>benchmark response of one standard deviation</b>;</li>
       <li>a <b>defined category analysis</b> on top of that, one category per endpoint, which is where the engine's
         own checks on a benchmark dose are applied (see below).</li>
     </ul>
+
+    <p class="note"><b>This data set is BMDExpress.</b> Every number on these pages &mdash; the trend test, the effect
+      levels, the benchmark doses, the categories &mdash; comes from the engine. The histopathology is the one exception
+      and is not on these pages: it comes from EPA&rsquo;s CatReg, on <a href="../catreg/">its own pages</a>. Where a
+      second reading appears here it is labeled <i>not BMDExpress</i>, is this project&rsquo;s own, and decides nothing.</p>
 
     <h3>Two answers, not one</h3>
     <p class="note">Each endpoint carries both of these, because neither covers the other:</p>

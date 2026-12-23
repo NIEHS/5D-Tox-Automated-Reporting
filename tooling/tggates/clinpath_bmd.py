@@ -75,7 +75,10 @@ def config_for(data: Path, bm2: Path, out_json: Path) -> dict:
         "preFilterConfigs": [{
             "@type": "williams", "inputName": "data", "outputName": "williams",
             "pValueCutoff": 0.05, "useMultipleTestingCorrection": False, "filterOutControlGenes": False,
-            "useFoldChange": False, "foldChange": 0, "foldChangeLotel": 2, "pValueLotel": 0.05, "lotelTest": 2,
+            "useFoldChange": False, "foldChange": 0,
+            # see LOTEL_FOLD_GATE: at the default of 2 the engine reports no effect level unless the
+            # endpoint doubles, which for clinical chemistry silences nearly all of them
+            "foldChangeLotel": 0, "pValueLotel": 0.05, "lotelTest": 2,
             "numberOfPermutations": 10000, "numberOfThreads": 2,
         }],
         "maConfigs": [{
@@ -148,10 +151,56 @@ def endpoint_name(seen: dict, ref) -> str:
     return str(probe.get("id", "?"))
 
 
+# BMDExpress calls its own lowest effect level the LOTEL, and gates it on a pair of settings of
+# its own, separate from the fold change filter: foldChangeLotel and pValueLotel.  Its rule, read
+# from PrefilterService$1 in the engine jar, is the first dose level at which
+#     abs(fold change) > foldChangeLotel  AND  p < pValueLotel
+# where p is the test lotelTest names (2 = Dunnett's), the NOEL being the level below it.  The
+# gate defaults to 2, a two-fold change: right for gene expression, wrong for clinical chemistry,
+# where it silenced the level for nine endpoints in ten.  Applied at 0 below, which is what "no
+# fold change filter" means for these runs.
+LOTEL_FOLD_GATE = 0.0
+LOTEL_P = 0.05
+
+
+def over_the_gate(fold, gate: float) -> bool:
+    """The engine's abs(fold) > gate, on the values as the export writes them.
+
+    An infinite fold change (a control mean of zero) is over any gate; a missing one is over none.
+    """
+    if isinstance(fold, str):
+        return fold in ("Infinity", "-Infinity")
+    return fold is not None and fold == fold and abs(fold) > gate
+
+
+def dose_levels(document: dict, seen: dict) -> list[float]:
+    """The distinct doses in the order the engine holds them: the control first."""
+    levels: list[float] = []
+    for group in document.get("doseResponseExperiments") or []:
+        for treatment in group.get("treatments") or []:
+            if isinstance(treatment, int):
+                treatment = seen.get(treatment, {})
+            dose = number(treatment.get("dose"))
+            if dose is not None and dose not in levels:
+                levels.append(float(dose))
+    return levels
+
+
+def lotel(trend: dict, levels: list[float], gate: float = LOTEL_FOLD_GATE) -> tuple[float | None, float | None]:
+    """The engine's own NOEL and LOEL for one endpoint, by its own rule at the gate given."""
+    folds = trend.get("foldChanges") or []
+    ps = [number(p) for p in (trend.get("noelLoelPValues") or [])]
+    for i, (fold, p) in enumerate(zip(folds, ps)):
+        if over_the_gate(fold, gate) and p is not None and p < LOTEL_P and i + 1 < len(levels):
+            return levels[i], levels[i + 1]
+    return None, None
+
+
 def read_results(path: Path) -> list[dict]:
     """One row per endpoint: what the trend test said, and the benchmark dose where there is one."""
     document = json.loads(path.read_text(encoding="utf-8"))
     seen = resolve(document)
+    levels = dose_levels(document, seen)
     trends = {}
     for group in document.get("williamsTrendResults") or []:
         for row in group.get("williamsTrendResults") or []:
@@ -161,10 +210,12 @@ def read_results(path: Path) -> list[dict]:
         for row in group.get("probeStatResults") or []:
             best = row.get("bestStatResult") or {}
             trend = trends.get(row["probeResponse"], {})
+            noel, loel = lotel(trend, levels)
             rows.append({
                 "ENDPOINT": endpoint_name(seen, row["probeResponse"]),
                 "P": number(trend.get("pValue")), "ADJUSTED_P": number(trend.get("adjustedPValue")),
-                "NOEL": number(trend.get("noelDose")), "LOEL": number(trend.get("loelDose")),
+                "NOEL": noel, "LOEL": loel,
+                "ENGINE_RAN_NOEL": number(trend.get("noelDose")), "ENGINE_RAN_LOEL": number(trend.get("loelDose")),
                 "FOLD_CHANGE": number(trend.get("bestFoldChange")),
                 "BMD": number(best.get("bmd")), "BMDL": number(best.get("bmdl")), "BMDU": number(best.get("bmdu")),
                 "R_SQUARED": number(best.get("rSquared")), "STEP_FUNCTION": best.get("isStepFunction"),

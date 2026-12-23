@@ -60,8 +60,8 @@ function drawGlance() {
       card(n.dose, 'with a benchmark dose', 'dose'),
       card(s.usable, 'doses through the usual checks', 'dose'),
       card(n.level_only, 'respond, but no dose reached', 'level_only'),
-      card(state.endpoints.filter((e) => !(e.USABLE && e.BMD != null) && e.NTP_LOEL != null).length,
-        'no usable dose, but a level from the NTP test', 'level_only'),
+      card(state.endpoints.filter((e) => !(e.USABLE && e.BMD != null) && e.LOEL != null).length,
+        'no usable dose, but an effect level', 'level_only'),
       card(s.runs - s.runs_ok, 'runs that did not go through')));
 
   const panels = [
@@ -209,7 +209,7 @@ function drawList() {
 
 const COLUMNS = [
   ['COMPOUND_NAME', 'Compound'], ['KIND', 'Test'], ['TIME_POINT', 'Time point'], ['KIND_OF_DATA', 'Kind'], ['ENDPOINT', 'Endpoint'],
-  ['P', 'Trend p', 'num'], ['FOLD_CHANGE', 'Largest change', 'num'], ['NOEL', 'NOEL (engine)', 'num'], ['LOEL', 'LOEL (engine)', 'num'], ['NTP_LOEL', 'LOEL (NTP test)', 'num'],
+  ['P', 'Trend p', 'num'], ['FOLD_CHANGE', 'Largest change', 'num'], ['NOEL', 'NOEL', 'num'], ['LOEL', 'LOEL', 'num'], ['NTP_LOEL', 'LOEL (not BMDExpress)', 'num'],
   ['BMD', 'BMD', 'num'], ['BMD_FRACTION', 'Share of highest dose', 'num'], ['USABLE', 'Checks'], ['VERDICT', 'Outcome'],
 ];
 function drawRows() {
@@ -231,7 +231,7 @@ function drawRows() {
     if (k === 'P') return el('td', { class: 'num' }, pfmt(e.P));
     if (k === 'FOLD_CHANGE') return el('td', { class: 'num' }, e.FOLD_CHANGE != null ? `${fmt(e.FOLD_CHANGE)}\u00d7` : '');
     if (k === 'NOEL' || k === 'LOEL') return el('td', { class: 'num' }, e[k] != null ? fmt(e[k]) : '');
-    if (k === 'NTP_LOEL') return el('td', { class: 'num', title: e.NTP_TEST ? `${e.NTP_TEST}, trend p ${pfmt(e.NTP_TREND_P)}` : '' },
+    if (k === 'NTP_LOEL') return el('td', { class: 'num', title: e.NTP_TEST ? `NOT from BMDExpress \u2014 this project's own reading: ${e.NTP_TEST}, Jonckheere trend p ${pfmt(e.NTP_TREND_P)}` : '' },
       e.NTP_LOEL != null ? fmt(e.NTP_LOEL) : '');
     if (k === 'BMD') return el('td', { class: 'num', title: e.BMD != null ? `${fmt(e.BMDL)} to ${fmt(e.BMDU)} ${e.DOSE_UNIT}` : '' },
       e.BMD != null ? `${fmt(e.BMD)} ${e.DOSE_UNIT}` : '');
@@ -265,8 +265,8 @@ async function drawRun(exp, time, data, endpoint) {
   const picked = endpoint && d.endpoints.find((e) => e.ENDPOINT === endpoint) ? endpoint : (d.endpoints[0] || {}).ENDPOINT;
   root.append(el('div', { class: 'panel' }, el('h3', {}, 'Dose and response'),
     el('p', { class: 'say' }, 'Every rat of the run, by the dose it was given. The bars are the group means. Where a benchmark dose was reached it is '
-      + 'drawn with its lower and upper bounds. The marked levels are the engine\'s own; the level from the NTP test is in the table below, '
-      + 'since the two can differ.'),
+      + 'drawn with its lower and upper bounds. The marked levels are BMDExpress\'s own. A second reading, NOT from BMDExpress, '
+      + 'is in the table below for comparison; it decides nothing.'),
     el('div', { class: 'controls', id: 'endpoint-controls' }), el('div', { class: 'plot', id: 'p-dose' })));
   const controls = $('#endpoint-controls');
   controls.append(el('span', { class: 'note' }, 'Endpoint: '));
@@ -283,11 +283,13 @@ async function drawRun(exp, time, data, endpoint) {
   root.append(el('h3', {}, 'Every endpoint of this run'),
     el('p', { class: 'note' }, 'The checks a benchmark dose is usually held to are the ones the category analysis applies, and they are shown here '
       + 'per endpoint rather than used to drop rows. Nothing is left out: a dose that does not pass is given with the reason.'),
-    el('p', { class: 'note' }, 'The last columns are a second reading, by the pairwise procedure this project\'s own reports state: the Jonckheere trend test '
+    el('p', { class: 'note' }, 'The NOEL and LOEL above are BMDExpress\'s own, which it calls the LOTEL: the first dose level whose Dunnett\'s p against '
+      + 'the control is below 0.05. No fold change is required of a clinical measurement, so the gate the engine applies to transcripts is set to zero here.'),
+    el('p', { class: 'note' }, 'The last columns are a second reading and are NOT from BMDExpress. They are this project\'s own pairwise procedure, the one its reports state: the Jonckheere trend test '
       + 'chooses the test, Shirley or Dunn for clinical chemistry and hematology and Williams or Dunnett for organ weights, each dosed group against the control '
       + 'of the same run at p \u2264 0.05. It answers a different question from the engine\'s trend test and the two can disagree; both are given.'),
     table(['Endpoint', 'Trend p', 'Largest change', 'NOEL', 'LOEL', `BMD (${a.DOSE_UNIT})`, 'BMDL', 'BMDU', 'R\u00b2',
-      'NTP test', 'its trend p', 'its NOEL', 'its LOEL', 'Checks', 'Outcome'],
+      'Test (not BMDExpress)', 'its trend p', 'its NOEL', 'its LOEL', 'Checks', 'Outcome'],
       d.endpoints.map((e) => [e.ENDPOINT, pfmt(e.P), e.FOLD_CHANGE != null ? `${fmt(e.FOLD_CHANGE)}\u00d7` : '',
         fmt(e.NOEL), fmt(e.LOEL), fmt(e.BMD), fmt(e.BMDL), fmt(e.BMDU), fmt(e.R_SQUARED),
         e.NTP_TEST || '', pfmt(e.NTP_TREND_P), fmt(e.NTP_NOEL), fmt(e.NTP_LOEL),

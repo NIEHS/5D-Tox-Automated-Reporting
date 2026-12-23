@@ -1,19 +1,21 @@
 """tooling/tggates/clinpath_effect_levels.py: one lowest effect level per responding endpoint.
 
-Every endpoint that passed the engine's Williams trend test is answered here with one level,
-from one stated reading, or with the reason there is none.  Two readings exist and they do not
-cover the same ground:
+The level is BMDExpress's.  This data set is BMDExpress throughout, apart from the
+histopathology, which is EPA's CatReg and has no place here.
 
-  - the NTP pairwise procedure this project's own reports state (``clinpath_loel.py``): the
-    Jonckheere trend test chooses the test, Shirley or Dunn for clinical chemistry and hematology
-    and Williams or Dunnett for organ weights, each dosed group against the control at p <= 0.05;
-  - BMDExpress's own Williams trend test, which reports a level for about a tenth of the
-    endpoints it finds responsive and leaves it empty for the rest.
+BMDExpress calls it the LOTEL and computes it inside the Williams trend test: the first dose
+level at which the fold change clears ``foldChangeLotel`` and Dunnett's p is below
+``pValueLotel``, the NOEL being the level below it.  The fold gate defaults to 2, a doubling,
+which is a reasonable thing to ask of a transcript and an unreasonable thing to ask of a serum
+chemistry; at that default the engine reported a level for 1,226 of 12,243 responding endpoints
+and left the rest empty.  At a gate of 0, which is what "no fold change filter" means for these
+runs, it reports 9,741.  See ``clinpath_bmd.lotel``.
 
-The NTP reading is the one taken, because it is the procedure the reports state, it covers far
-more endpoints, and where both answer it is the lower of the two in 340 endpoints against 8.
-The engine's level is carried alongside and never silently overrides it; where the two disagree
-that is a fact about the data, not something to average away.
+A second reading is carried alongside and is **not from BMDExpress**: the Jonckheere trend test
+and the NTP pairwise procedure of ``clinpath_loel.py``, computed in this project from the
+per-animal values.  It is reported because it answers a question the engine does not ask, and
+every column of it is named so that it cannot be mistaken for the engine's own.  It never
+overrides the engine's level.
 
 A level is NOT invented where the dose cannot carry it.  A run whose dosed group is recorded at
 dose 0, so that it merges with the control, and a run whose dose the archive does not state, are
@@ -36,10 +38,11 @@ from organize import OUT  # noqa: E402
 KEY = ["EXP_ID", "TIME_POINT", "KIND_OF_DATA", "ENDPOINT"]
 RUN_KEY = ["EXP_ID", "TIME_POINT", "KIND_OF_DATA"]
 COLUMNS = ["KIND", "EXP_ID", "COMPOUND_NAME", "TIME_POINT", "KIND_OF_DATA", "ENDPOINT", "DOSE_UNIT",
-           "DOSE_LOW", "DOSE_HIGH", "TREND_P", "ADJUSTED_P", "FOLD_CHANGE", "DIRECTION",
-           "LOEL", "NOEL", "LOEL_FROM", "NO_LOEL_BECAUSE",
-           "NTP_TEST", "NTP_TREND_P", "NTP_LOEL", "NTP_NOEL", "ENGINE_LOEL", "ENGINE_NOEL",
-           "READINGS_AGREE", "BMD", "BMDL", "USABLE", "NOT_USABLE_BECAUSE"]
+           "DOSE_LOW", "DOSE_HIGH", "TREND_P", "ADJUSTED_P", "FOLD_CHANGE",
+           "LOEL", "NOEL", "LOEL_FROM", "NO_LOEL_BECAUSE", "BMD", "BMDL", "USABLE", "NOT_USABLE_BECAUSE",
+           # NOT from BMDExpress: this project's own reading, for comparison only
+           "NOT_BMDEXPRESS_JONCKHEERE_P", "NOT_BMDEXPRESS_DIRECTION", "NOT_BMDEXPRESS_TEST",
+           "NOT_BMDEXPRESS_LOEL", "NOT_BMDEXPRESS_NOEL", "NOT_BMDEXPRESS_AGREES"]
 
 
 def gather() -> pd.DataFrame:
@@ -49,11 +52,11 @@ def gather() -> pd.DataFrame:
 
     levels = ntp[ntp.ENDPOINT.notna() & (ntp.ENDPOINT != "")]
     frame = responding.merge(
-        levels[[*KEY, "TREND_P", "DIRECTION", "TEST", "NOEL", "LOEL", "NOTE"]].rename(
-            columns={"TREND_P": "NTP_TREND_P", "TEST": "NTP_TEST", "NOEL": "NTP_NOEL",
-                     "LOEL": "NTP_LOEL", "NOTE": "NTP_NOTE"}),
+        levels[[*KEY, "TREND_P", "DIRECTION", "TEST", "NOEL", "LOEL"]].rename(
+            columns={"TREND_P": "NOT_BMDEXPRESS_JONCKHEERE_P", "TEST": "NOT_BMDEXPRESS_TEST",
+                     "DIRECTION": "NOT_BMDEXPRESS_DIRECTION", "NOEL": "NOT_BMDEXPRESS_NOEL",
+                     "LOEL": "NOT_BMDEXPRESS_LOEL"}),
         on=KEY, how="left")
-    frame = frame.rename(columns={"NOEL": "ENGINE_NOEL", "LOEL": "ENGINE_LOEL"})
 
     # why a run has no NTP reading at all: the run-level row of clinpath_loel.py says so
     refused = ntp[ntp.ENDPOINT.isna() | (ntp.ENDPOINT == "")][[*RUN_KEY, "NOTE"]].drop_duplicates(RUN_KEY)
@@ -62,39 +65,40 @@ def gather() -> pd.DataFrame:
 
 
 def decide(row: dict) -> dict:
-    """The one level this endpoint is answered with, and where it comes from."""
-    ntp_ran = row.get("NTP_TREND_P") == row.get("NTP_TREND_P") and row.get("NTP_TREND_P") is not None
-    ntp_loel = row.get("NTP_LOEL")
-    has_ntp_loel = ntp_loel is not None and ntp_loel == ntp_loel
-    if has_ntp_loel:
-        return {"LOEL": ntp_loel, "NOEL": row.get("NTP_NOEL"),
-                "LOEL_FROM": "NTP pairwise procedure", "NO_LOEL_BECAUSE": ""}
-    if ntp_ran:
-        return {"LOEL": None, "NOEL": row.get("NTP_NOEL"), "LOEL_FROM": "",
-                "NO_LOEL_BECAUSE": "the trend is positive, but no dosed group differs from the control "
-                                   "of its own run by the NTP pairwise test at p \u2264 0.05"}
+    """The level this endpoint is answered with: BMDExpress's own, or the reason there is none."""
+    loel = row.get("LOEL")
+    refused_run = row.get("RUN_REFUSED_BECAUSE")
+    if isinstance(refused_run, str) and refused_run and loel is not None and loel == loel:
+        # the engine gives a number, but the dose it names is not one the archive states
+        return {"LOEL": None, "NOEL": None, "LOEL_FROM": "", "NO_LOEL_BECAUSE":
+                f"BMDExpress gives a level of {loel:g}, which is not a dose this run states: {refused_run}"}
+    if loel is not None and loel == loel:
+        return {"LOEL_FROM": "BMDExpress (LOTEL, Dunnett's at p < 0.05, no fold change required)",
+                "NO_LOEL_BECAUSE": ""}
     refused = row.get("RUN_REFUSED_BECAUSE")
     if isinstance(refused, str) and refused:
-        return {"LOEL": None, "NOEL": None, "LOEL_FROM": "",
-                "NO_LOEL_BECAUSE": f"no level can be stated in dose units for this run: {refused}"}
-    return {"LOEL": None, "NOEL": None, "LOEL_FROM": "",
-            "NO_LOEL_BECAUSE": "this endpoint has no reading by the NTP pairwise procedure"}
+        return {"LOEL_FROM": "", "NO_LOEL_BECAUSE":
+                f"the level BMDExpress gives cannot be trusted to a dose in this run: {refused}"}
+    return {"LOEL_FROM": "", "NO_LOEL_BECAUSE":
+            "the trend is positive, but no dose level of this run reaches p < 0.05 against the "
+            "control by the Dunnett's test BMDExpress runs for its effect level"}
 
 
 def agreement(row: dict) -> str:
-    engine, ntp = row.get("ENGINE_LOEL"), row.get("NTP_LOEL")
-    if engine != engine or ntp != ntp or engine is None or ntp is None:
+    """Whether this project's own reading lands where BMDExpress does. It decides nothing."""
+    engine, mine = row.get("LOEL"), row.get("NOT_BMDEXPRESS_LOEL")
+    if engine is None or mine is None or engine != engine or mine != mine:
         return ""
-    if engine == ntp:
+    if engine == mine:
         return "the same level"
-    return "the NTP level is lower" if ntp < engine else "the engine's level is lower"
+    return "this project's reading is lower" if mine < engine else "BMDExpress's level is lower"
 
 
 def main() -> None:
     frame = gather()
     rows = []
     for row in frame.to_dict("records"):
-        rows.append({**row, **decide(row), "READINGS_AGREE": agreement(row)})
+        rows.append({**row, **decide(row), "NOT_BMDEXPRESS_AGREES": agreement(row)})
     out = pd.DataFrame(rows)
     out = out[[c for c in COLUMNS if c in out.columns]]
     path = OUT / "index" / "clinpath_effect_levels.csv"
@@ -103,10 +107,12 @@ def main() -> None:
     with_level = out.LOEL.notna().sum()
     print(f"{len(out)} endpoints with a positive trend")
     print(f"  {with_level} answered with a lowest effect level ({with_level / len(out):.0%})")
-    for reason, group in out[out.LOEL.isna()].groupby("NO_LOEL_BECAUSE"):
+    without = out[out.LOEL.isna()].copy()
+    without["WHY"] = without.NO_LOEL_BECAUSE.str.replace(r"level of [\d.]+", "level", regex=True)
+    for reason, group in without.groupby("WHY"):
         print(f"  {len(group):6}  {reason}")
-    print("\n  where both readings give a level:")
-    for says, group in out[out.READINGS_AGREE != ""].groupby("READINGS_AGREE"):
+    print("\n  where this project's own reading (NOT BMDExpress) also gives a level:")
+    for says, group in out[out.NOT_BMDEXPRESS_AGREES != ""].groupby("NOT_BMDEXPRESS_AGREES"):
         print(f"  {len(group):6}  {says}")
     print(f"\nwritten to {path}")
 

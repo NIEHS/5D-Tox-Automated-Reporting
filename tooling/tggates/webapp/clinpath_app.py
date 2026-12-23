@@ -27,8 +27,8 @@ from tooling.tggates.webapp.server import OUT
 router = APIRouter()
 VERDICTS = {
     "dose": "Benchmark dose reached",
-    "level_only": "Responds, but no benchmark dose",
-    "no_response": "No response by the trend test",
+    "level_only": "Effect level reached, but no benchmark dose",
+    "no_response": "Responds by the trend test alone",
     "not_run": "Not run",
 }
 KINDS_OF_DATA = {"clinical_chemistry": "Clinical chemistry", "hematology": "Hematology", "organ_weight": "Organ weight"}
