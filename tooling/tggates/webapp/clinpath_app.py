@@ -162,6 +162,10 @@ def load(stamp: float) -> dict:
         passed = [c for c in mine if c.get("BMD_MEAN") is not None]
         row["CATEGORY_PASSED"] = bool(passed) if mine else None
         row["CATEGORY_BMD"] = passed[0].get("BMD_MEAN") if passed else None
+        # where the engine gives no average: the mean of its component doses, computed in this project
+        here = [c for c in mine if c.get("BMD_MEAN_COMPUTED_HERE_FROM_COMPONENT_BMDS") is not None]
+        row["CATEGORY_BMD_COMPUTED_HERE"] = here[0]["BMD_MEAN_COMPUTED_HERE_FROM_COMPONENT_BMDS"] if here else None
+        row["CATEGORY_COMPONENT_BMDS"] = here[0].get("COMPONENT_BMDS") if here else None
         row["CATEGORY_NOTE"] = "; ".join(sorted({c["NOTE"] for c in mine if c.get("NOTE")}))
         row["VERDICT"] = verdict(row)
         high = row.get("DOSE_HIGH")

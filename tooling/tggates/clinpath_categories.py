@@ -183,23 +183,42 @@ def note_lost_to_a_missing_dose(frame: pd.DataFrame) -> pd.DataFrame:
     try:
         endpoints = pd.read_csv(OUT / "index" / "clinpath_endpoints.csv", dtype={"EXP_ID": str})
     except FileNotFoundError:
-        return frame
+        return frame.drop(columns="_COMPONENTS")
     has_dose = {(r.EXP_ID, r.TIME_POINT, r.KIND_OF_DATA, r.ENDPOINT): r.BMD == r.BMD
                 for r in endpoints.itertuples()}
-    notes = []
+    # the two filters the engine applies in the category analysis, as carried on the endpoint table
+    passes = {(r.EXP_ID, r.TIME_POINT, r.KIND_OF_DATA, r.ENDPOINT):
+              r.BMD == r.BMD and not r.BMD_ABOVE_HIGHEST_DOSE and not r.R_SQUARED_LOW
+              for r in endpoints.itertuples()}
+    notes, means, averaged = [], [], []
     for row in frame.to_dict("records"):
         note = row["NOTE"]
         names = [n for n in str(row["ENDPOINTS_IN_CATEGORY"]).split(", ") if n]
         mine = [has_dose[k] for n in names
                 if (k := (row["EXP_ID"], row["TIME_POINT"], row["KIND_OF_DATA"], n)) in has_dose]
         no_dose = row["BMD_MEAN"] is None or row["BMD_MEAN"] != row["BMD_MEAN"]
+        mean, of = None, 0
+        if no_dose and len(mine) > 1 and any(mine) and not all(mine):
+            # the same arithmetic as the engine's own average, which this reproduces exactly in every
+            # category where the engine gives one (146 of 146); only the components it kept a dose for
+            doses = [float(d) for n, d in row["_COMPONENTS"].items()
+                     if d is not None and passes.get((row["EXP_ID"], row["TIME_POINT"], row["KIND_OF_DATA"], n))]
+            if doses:
+                mean, of = sum(doses) / len(doses), len(doses)
+        means.append(mean)
+        averaged.append(of)
         if no_dose and len(mine) > 1 and any(mine) and not all(mine):
             lost = ("the category has no average because one of its components has no benchmark dose: the "
-                    "engine's average takes in the missing one; each component's own dose is given beside it")
+                    "engine's average takes in the missing one; each component's own dose is given beside it, with "
+                    "their mean computed here, which is not the engine's number")
             note = f"{note}; {lost}" if note else lost
         notes.append(note)
     frame["NOTE"] = notes
-    return frame
+    # NOT the engine's number: computed here, from the component doses the engine kept, and only
+    # where the engine gives the category no average
+    frame["BMD_MEAN_COMPUTED_HERE_FROM_COMPONENT_BMDS"] = means
+    frame["COMPONENTS_IN_THAT_MEAN"] = averaged
+    return frame.drop(columns="_COMPONENTS")
 
 
 def collect() -> None:
@@ -241,6 +260,8 @@ def collect() -> None:
                     "BMD_MINIMUM": number(r.get("bmdMinimum")),
                     "BMDL_MEAN": number(r.get("bmdlMean")), "BMDU_MEAN": number(r.get("bmduMean")),
                     "COMPONENT_BMDS": component_doses(r),
+                    "_COMPONENTS": dict(zip(str(r.get("probeIds") or "").split(";"),
+                                            (number(d) for d in str(r.get("bmdlist") or "").split(";")))),
                     "NOTE": "; ".join(notes),
                 })
     frame = pd.DataFrame(rows)

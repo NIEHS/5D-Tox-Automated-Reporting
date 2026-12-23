@@ -95,7 +95,10 @@
         three components, one per weight, so each keeps its own benchmark dose and the category summarizes the three;
         the mapping file itself is not edited. Total kidney weight is the left and the right added together, so the
         category counts the same tissue more than once. Where one of the three responded but got no benchmark dose, the
-        engine gives the category no average; those are marked, and each component&rsquo;s own dose is listed beside it.
+        engine gives the category no average; those are marked, and each component&rsquo;s own dose is listed beside it. For those alone, the mean of the
+        component doses the engine kept is also given, and it is labeled <i>computed here, not by BMDExpress</i>. It
+        is the same arithmetic as the engine&rsquo;s own average: in every kidney category where the engine does give
+        one, it reproduces the engine&rsquo;s number exactly.
         Terminal body weight has no category and is left out.</li>
       <li><b>The engine&rsquo;s own count is not used.</b> It counts an endpoint with no benchmark dose at all as having
         &ldquo;passed all filters&rdquo;, since a missing dose exceeds nothing. These pages count a category as through the

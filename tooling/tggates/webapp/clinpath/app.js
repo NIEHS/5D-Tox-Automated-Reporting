@@ -230,7 +230,10 @@ function drawList() {
     select('category', [['', 'Every category'], ['none', 'In no category'],
       ...(state.summary.category_table || []).map((t) => [t.id, `${t.id}: ${t.name}`])]),
     el('button', { onclick: () => { state.filter = { q: '', kind: '', data: '', verdict: '' }; drawList(); } }, 'Clear')),
-  el('p', { class: 'count', id: 'list-count' }), el('div', { id: 'list-table' }));
+  el('p', { class: 'count', id: 'list-count' }),
+  el('p', { class: 'note' }, '\u2020 A category BMD marked this way is computed here, not by BMDExpress: the mean of the component doses the engine kept, '
+    + 'where the engine itself gives the category no average. It applies to the kidney category alone.'),
+  el('div', { id: 'list-table' }));
   drawRows();
 }
 
@@ -266,6 +269,9 @@ function drawRows() {
       e.BMD != null ? `${fmt(e.BMD)} ${e.DOSE_UNIT}` : '');
     if (k === 'CATEGORY_IDS') return el('td', { title: e.CATEGORY_NOTE || '' },
       e.CATEGORY_IDS.join(', '), e.CATEGORY_NOTE ? el('span', { class: 'flag' }, ' *') : '');
+    if (k === 'CATEGORY_BMD' && e.CATEGORY_BMD == null && e.CATEGORY_BMD_COMPUTED_HERE != null) return el('td', { class: 'num flag',
+      title: `Computed here, not by BMDExpress: the mean of the component doses the engine kept (${e.CATEGORY_COMPONENT_BMDS}). The engine gives this category no average, because one component has no benchmark dose.` },
+      `${fmt(e.CATEGORY_BMD_COMPUTED_HERE)} ${e.DOSE_UNIT} \u2020`);
     if (k === 'CATEGORY_BMD') return el('td', { class: 'num', title: e.CATEGORY_PASSED === false ? 'The category has a result, but no benchmark dose is left after the filters the engine applies in the category analysis.' : '' },
       e.CATEGORY_BMD != null ? `${fmt(e.CATEGORY_BMD)} ${e.DOSE_UNIT}` : (e.CATEGORY_PASSED === false ? el('span', { style: 'color:#7b8794' }, 'none') : ''));
     if (k === 'BMD_FRACTION') return el('td', { class: 'num' }, e.BMD_FRACTION != null ? `${fmt(e.BMD_FRACTION * 100, 2)}%` : '');
@@ -344,9 +350,11 @@ function drawCategories(d, root) {
     el('p', { class: 'note' }, 'The histopathology is not here and cannot be: its benchmark doses come from EPA\'s CatReg, not from BMDExpress, '
       + 'so there is nothing for a category step to group.'),
     table(['Category', 'Endpoint named', 'Endpoints of this run in it', 'With a dose', 'Passed the filters',
-      'Mean BMD', 'Median BMD', 'Lowest BMD', 'Mean BMDL', 'Mean BMDU', 'Each component\'s BMD', 'Note'],
+      'Mean BMD', 'Median BMD', 'Lowest BMD', 'Mean BMDL', 'Mean BMDU', 'Each component\'s BMD',
+      'Mean of the component BMDs (computed here, not by BMDExpress)', 'Note'],
       rows.map((c) => [c.CATEGORY_ID, c.CATEGORY_NAME, c.ENDPOINTS_IN_CATEGORY, c.WITH_A_DOSE, c.PASSED_ALL_FILTERS,
         fmt(c.BMD_MEAN), fmt(c.BMD_MEDIAN), fmt(c.BMD_MINIMUM), fmt(c.BMDL_MEAN), fmt(c.BMDU_MEAN), c.COMPONENT_BMDS || '',
+        c.BMD_MEAN_COMPUTED_HERE_FROM_COMPONENT_BMDS != null ? `${fmt(c.BMD_MEAN_COMPUTED_HERE_FROM_COMPONENT_BMDS)} (of ${c.COMPONENTS_IN_THAT_MEAN})` : '',
         c.NOTE ? el('span', { class: 'flag' }, c.NOTE) : '']), [3, 4, 5, 6, 7, 8, 9]));
 }
 const redrawPicked = (d, endpoint) => {
