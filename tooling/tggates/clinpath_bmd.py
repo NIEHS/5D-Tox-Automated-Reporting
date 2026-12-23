@@ -241,8 +241,8 @@ R_SQUARED_CUTOFF = 0.6
 def judged(row: dict, about: dict) -> dict:
     """The checks a benchmark dose is usually held to before it is read as a result.
 
-    BMDExpress applies these in its category analysis, which is not run here (the defined
-    category files do not exist yet), so they are worked out and carried on every row instead.
+    BMDExpress applies some of these in its category analysis (clinpath_categories.py), where a
+    failing dose is dropped. Here they are worked out and carried on every row instead.
     Nothing is dropped: a dose that does not pass is still given, with the reason it did not.
     The benchmark-dose-to-lower-bound ratio is reported but is NOT one of the checks: the study
     director asked for that filter to be left out.
@@ -291,6 +291,22 @@ def groups_share_a_dose(data: Path) -> bool:
     return len(groups) > len(set(lines[1][1:]))
 
 
+def doses_of_run(data: Path) -> tuple[float | None, float | None]:
+    """The lowest and highest dose the animals of THIS run were given, read from its data file.
+
+    Not the test's stated range: a run can lack the test's top group (the animals died, or the
+    time point was not sampled at that dose), and the checks on a benchmark dose are against what
+    the engine was given. Where the stated range was used, a dose above the run's own highest dose
+    could pass as usable; the engine's category analysis refuses those, rightly.
+    """
+    try:
+        cells = data.read_text(encoding="utf-8").splitlines()[1].split("\t")[1:]
+        dosed = sorted({float(c) for c in cells if float(c) > 0})
+    except (OSError, IndexError, ValueError):
+        return None, None
+    return (dosed[0], dosed[-1]) if dosed else (None, None)
+
+
 def collect() -> None:
     runs = pd.read_csv(OUT / "index" / "clinpath_runs.csv", dtype={"EXP_ID": str})
     tests = pd.read_csv(OUT / "index" / "tests.csv", dtype=str).set_index("EXP_ID")
@@ -302,9 +318,11 @@ def collect() -> None:
         head = {k: run[k] for k in ("KIND_OF_DATA", "KIND", "EXP_ID", "TIME_POINT", "ENDPOINTS", "ANIMALS")}
         head["COMPOUND_NAME"] = about.get("COMPOUND_NAME", run["SLUG"])
         head["DOSE_UNIT"] = about.get("DOSE_UNIT", "")
-        head["DOSE_HIGH"] = about.get("DOSE_HIGH", "")
-        head["DOSE_LOW"] = about.get("DOSE_LOW", "")
-        head["GROUPS_SHARE_A_DOSE"] = groups_share_a_dose(OUT / run["RESULTS"].replace(".results.json", ".data.txt"))
+        data = OUT / run["RESULTS"].replace(".results.json", ".data.txt")
+        low, high = doses_of_run(data)
+        head["DOSE_HIGH"] = high if high is not None else about.get("DOSE_HIGH", "")
+        head["DOSE_LOW"] = low if low is not None else about.get("DOSE_LOW", "")
+        head["GROUPS_SHARE_A_DOSE"] = groups_share_a_dose(data)
         if not results.exists():
             done.append({**head, "RUN": "not run", "THROUGH_TREND_TEST": 0, "WITH_A_DOSE": 0})
             continue

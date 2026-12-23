@@ -147,6 +147,36 @@ def number(value):
     return value
 
 
+def note_lost_to_a_missing_dose(frame: pd.DataFrame) -> pd.DataFrame:
+    """Mark a category that has no benchmark dose only because one of its endpoints has none.
+
+    The engine averages the endpoints of a category, and an endpoint that went through the trend
+    test but got no benchmark dose enters that average as a missing number, which leaves no
+    average at all. It can only happen where a category holds several endpoints: here, kidney,
+    with its left, right and total weights. The endpoints' own doses are on the endpoint table.
+    """
+    try:
+        endpoints = pd.read_csv(OUT / "index" / "clinpath_endpoints.csv", dtype={"EXP_ID": str})
+    except FileNotFoundError:
+        return frame
+    has_dose = {(r.EXP_ID, r.TIME_POINT, r.KIND_OF_DATA, r.ENDPOINT): r.BMD == r.BMD
+                for r in endpoints.itertuples()}
+    notes = []
+    for row in frame.to_dict("records"):
+        note = row["NOTE"]
+        names = [n for n in str(row["ENDPOINTS_IN_CATEGORY"]).split(", ") if n]
+        mine = [has_dose[k] for n in names
+                if (k := (row["EXP_ID"], row["TIME_POINT"], row["KIND_OF_DATA"], n)) in has_dose]
+        no_dose = row["BMD_MEAN"] is None or row["BMD_MEAN"] != row["BMD_MEAN"]
+        if no_dose and len(mine) > 1 and any(mine) and not all(mine):
+            lost = ("the category has no benchmark dose because one of its endpoints has none: the engine "
+                    "averages them, and a missing one leaves no average; the others' doses are on the endpoint table")
+            note = f"{note}; {lost}" if note else lost
+        notes.append(note)
+    frame["NOTE"] = notes
+    return frame
+
+
 def collect() -> None:
     by_component, panel_of = mapping()
     component_of = {}
@@ -185,13 +215,14 @@ def collect() -> None:
                     "NOTE": "; ".join(notes),
                 })
     frame = pd.DataFrame(rows)
+    frame = note_lost_to_a_missing_dose(frame)
     out = OUT / "index" / "clinpath_categories.csv"
     frame.to_csv(out, index=False)
     print(f"{len(frame)} category results from {len(set(zip(frame.EXP_ID, frame.TIME_POINT, frame.KIND_OF_DATA)))} runs"
           if len(frame) else "no category results found")
     if len(frame):
         flagged = frame[frame.NOTE != ""]
-        print(f"{len(flagged)} carry a note about the mapping:")
+        print(f"{len(flagged)} carry a note:")
         for note, g in flagged.groupby("NOTE"):
             print(f"  {len(g):5}  {note[:120]}")
         print(f"written to {out}")

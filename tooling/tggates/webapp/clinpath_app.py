@@ -102,6 +102,37 @@ def categories_of_runs(index: Path) -> dict:
     return by_run
 
 
+def categories_of_endpoints(by_run: dict) -> dict:
+    """The categories each endpoint of each run is in: (run..., endpoint) -> its category rows."""
+    by_endpoint: dict[tuple, list] = {}
+    for run, rows in by_run.items():
+        for row in rows:
+            for endpoint in str(row["ENDPOINTS_IN_CATEGORY"]).split(", "):
+                if endpoint:
+                    by_endpoint.setdefault((*run, endpoint), []).append(row)
+    return by_endpoint
+
+
+def category_order(cid: str) -> tuple:
+    panel, _, n = cid.rpartition(" ")
+    return (panel, int(n) if n.isdigit() else 0)
+
+
+def category_table(by_run: dict) -> list[dict]:
+    """Each category over every run: how often it has a result, and how often that passed the engine's filters."""
+    table: dict[str, dict] = {}
+    for rows in by_run.values():
+        for row in rows:
+            t = table.setdefault(row["CATEGORY_ID"], {"id": row["CATEGORY_ID"], "name": row["CATEGORY_NAME"],
+                                                      "results": 0, "passed": 0, "noted": 0})
+            t["results"] += 1
+            # by the dose, not by the engine's own count: it counts an endpoint with no benchmark
+            # dose at all as having passed every filter, since a missing dose exceeds nothing
+            t["passed"] += 1 if row.get("BMD_MEAN") is not None else 0
+            t["noted"] += 1 if row.get("NOTE") else 0
+    return sorted(table.values(), key=lambda t: category_order(t["id"]))
+
+
 def verdict(row) -> str:
     if row.get("BMD") is not None and row["BMD"] == row["BMD"]:
         return "dose"
@@ -118,10 +149,19 @@ def load(stamp: float) -> dict:
     endpoints = pd.read_csv(index / "clinpath_endpoints.csv", dtype={"EXP_ID": str})
     endpoints = with_ntp_levels(endpoints, index)
     endpoints["DOSE_HIGH"] = pd.to_numeric(endpoints.DOSE_HIGH, errors="coerce")
+    by_run = categories_of_runs(index)
+    by_endpoint = categories_of_endpoints(by_run)
     rows = []
     for n, row in enumerate(endpoints.to_dict("records")):
         row = {k: clean(v) for k, v in row.items()}
         row["ID"] = n
+        mine = by_endpoint.get((row["EXP_ID"], row["TIME_POINT"], row["KIND_OF_DATA"], row["ENDPOINT"]), [])
+        row["CATEGORY_IDS"] = [c["CATEGORY_ID"] for c in mine]
+        # one answer per endpoint: the category has a benchmark dose left after the engine's filters
+        passed = [c for c in mine if c.get("BMD_MEAN") is not None]
+        row["CATEGORY_PASSED"] = bool(passed) if mine else None
+        row["CATEGORY_BMD"] = passed[0].get("BMD_MEAN") if passed else None
+        row["CATEGORY_NOTE"] = "; ".join(sorted({c["NOTE"] for c in mine if c.get("NOTE")}))
         row["VERDICT"] = verdict(row)
         high = row.get("DOSE_HIGH")
         for what in ("BMD", "LOEL"):
@@ -129,7 +169,7 @@ def load(stamp: float) -> dict:
             row[f"{what}_FRACTION"] = value / high if value and high else None
         rows.append(row)
     return {"endpoints": rows, "runs": records(runs), "by_id": {r["ID"]: r for r in rows},
-            "categories": categories_of_runs(index)}
+            "categories": by_run, "category_table": category_table(by_run)}
 
 
 def data() -> dict:
@@ -157,6 +197,8 @@ def summary():
         "usable": sum(1 for r in rows if r.get("USABLE")),
         "categories": sum(len(v) for v in d["categories"].values()),
         "categories_noted": sum(1 for v in d["categories"].values() for r in v if r.get("NOTE")),
+        "categories_passed": sum(t["passed"] for t in d["category_table"]),
+        "category_table": d["category_table"],
         "counts": [{"verdict": v, "label": VERDICTS[v], "n": counts.get(v, 0)} for v in VERDICTS],
         "says": "Williams trend test at p < 0.05, then benchmark dose by ToxicR model averaging "
                 "at one standard deviation, on data loaded untransformed.",

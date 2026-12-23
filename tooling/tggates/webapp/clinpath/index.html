@@ -93,7 +93,12 @@
       <li><b>Organ weights.</b> The mapping names two components, <i>liver</i> and <i>kidney</i>, while the archive
         measures liver, left kidney, right kidney, total kidney and terminal body weight. The three kidney weights are
         all carried into <i>kidney</i>; terminal body weight has no category and is left out. Note that total kidney
-        weight is the left and the right added together, so a kidney category counts the same tissue more than once.</li>
+        weight is the left and the right added together, so a kidney category counts the same tissue more than once.
+        The engine averages the endpoints of a category, and one that responded but got no benchmark dose leaves no
+        average at all: a few kidney categories have no dose for that reason alone, and are marked.</li>
+      <li><b>The engine&rsquo;s own count is not used.</b> It counts an endpoint with no benchmark dose at all as having
+        &ldquo;passed all filters&rdquo;, since a missing dose exceeds nothing. These pages count a category as through the
+        filters only where a benchmark dose is left.</li>
       <li><b>Two endpoints arrive under the wrong heading.</b> The mapping files <i>Plat</i> and <i>Fbg</i> under
         Biochemistry, but the archive measures both in the hematology panel, so they appear inside a hematology result
         under a Biochemistry category. <i>Plat</i> is also given two categories at once, so it is reported twice with

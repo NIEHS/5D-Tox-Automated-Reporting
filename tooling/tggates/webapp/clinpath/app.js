@@ -62,7 +62,11 @@ function drawGlance() {
       card(n.level_only, 'respond, but no dose reached', 'level_only'),
       card(state.endpoints.filter((e) => !(e.USABLE && e.BMD != null) && e.LOEL != null).length,
         'no usable dose, but an effect level', 'level_only'),
-      card(s.runs - s.runs_ok, 'runs that did not go through')));
+      card(s.runs - s.runs_ok, 'runs that did not go through')),
+    el('div', { class: 'cards' },
+      card(s.categories, 'category results, over every run'),
+      card(s.categories_passed, 'of them with a benchmark dose after the engine\'s filters', 'dose'),
+      card(s.categories_noted, 'where the mapping and the archive disagree')));
 
   const panels = [
     ['outcomes', 'How the endpoints came out', 'Every endpoint that went through the trend test, by kind of data and kind of test. A click on a bar lists them.'],
@@ -71,13 +75,34 @@ function drawGlance() {
       + 'Doses that do not pass the usual checks are left out unless asked for: without them this chart is led by fits reaching a dose far below anything tested.'],
     ['map', 'Compounds by endpoint', 'Each square is the lowest benchmark dose of that compound and endpoint, as a share of the highest dose tested '
       + '(darker is lower, so more potent). A click opens the run.'],
+    ['categories', 'The defined categories', 'The category analysis of every run, by category. The mapping names one category per endpoint, so a bar is '
+      + 'that endpoint: how often it is in the category analysis, and how often a benchmark dose is left after the filters the engine applies in this step '
+      + '(a dose above the highest dose tested, or an R\u00b2 under 0.6, is not counted). The kidney category holds the left, right and total weights. '
+      + 'The histopathology is not here: its doses come from EPA\'s CatReg, not BMDExpress. A click lists the category.'],
     ['often', 'The endpoints that respond most often', 'How often each endpoint responded, over every compound and time point. A click lists it.'],
   ];
   for (const [id, title, say] of panels) {
     root.append(el('div', { class: 'panel' }, el('h3', {}, title), el('p', { class: 'say' }, say),
       el('div', { class: 'controls', id: `${id}-controls` }), el('div', { class: 'plot', id: `g-${id}` })));
   }
-  glanceOutcomes(); glanceSensitive(); glanceMap(); glanceOften();
+  glanceOutcomes(); glanceSensitive(); glanceMap(); glanceCategories(); glanceOften();
+}
+
+function glanceCategories() {
+  const table = [...(state.summary.category_table || [])].reverse();
+  if (!table.length) { $('#g-categories').replaceChildren(el('p', { class: 'note' }, 'The category analysis has not been gathered.')); return; }
+  const label = (t) => `${t.id}: ${t.name}${t.noted ? ' *' : ''}`;
+  const traces = [['passed', 'A benchmark dose after the engine\'s filters', VERDICT_COLOR.dose, (t) => t.passed],
+    ['filtered', 'No benchmark dose, or filtered out', VERDICT_COLOR.no_response, (t) => t.results - t.passed]].map(([, name, color, n]) => ({
+    type: 'bar', orientation: 'h', name, marker: { color }, y: table.map(label), x: table.map(n), customdata: table.map((t) => t.id),
+    hovertemplate: '%{y}<br>%{fullData.name}: %{x}<extra></extra>' }));
+  Plotly.newPlot('g-categories', traces, { ...BASE, barmode: 'stack', height: 120 + table.length * 18, margin: { l: 250, r: 20, t: 10, b: 40 },
+    legend: { orientation: 'h', y: -0.06 }, xaxis: { title: 'runs with a result in this category' }, yaxis: { automargin: true } }, PLOT);
+  $('#g-categories').on('plotly_click', (ev) => {
+    state.filter = { q: '', kind: '', data: '', verdict: '', category: ev.points[0].customdata }; location.hash = '#list';
+  });
+  $('#categories-controls').replaceChildren(el('span', { class: 'note' },
+    '* the mapping and the archive disagree about this category; the note is on each row of the list and of the run.'));
 }
 const card = (n, label, verdict) => el('div', { class: 'card' },
   el('div', { class: 'n', style: verdict ? `color:${VERDICT_COLOR[verdict]}` : '' }, String(n ?? 0)), el('div', { class: 'l' }, label));
@@ -202,6 +227,8 @@ function drawList() {
     select('data', [['', 'Every kind of data'], ...Object.entries(state.summary.kinds_of_data)]),
     select('kind', [['', 'Single and repeat dose'], ['Single', 'Single dose'], ['Repeat', 'Repeat dose']]),
     select('verdict', [['', 'Every outcome'], ['responds', 'Responds (either way)'], ...Object.entries(state.summary.verdicts).filter(([v]) => v !== 'not_run')]),
+    select('category', [['', 'Every category'], ['none', 'In no category'],
+      ...(state.summary.category_table || []).map((t) => [t.id, `${t.id}: ${t.name}`])]),
     el('button', { onclick: () => { state.filter = { q: '', kind: '', data: '', verdict: '' }; drawList(); } }, 'Clear')),
   el('p', { class: 'count', id: 'list-count' }), el('div', { id: 'list-table' }));
   drawRows();
@@ -210,12 +237,14 @@ function drawList() {
 const COLUMNS = [
   ['COMPOUND_NAME', 'Compound'], ['KIND', 'Test'], ['TIME_POINT', 'Time point'], ['KIND_OF_DATA', 'Kind'], ['ENDPOINT', 'Endpoint'],
   ['P', 'Trend p', 'num'], ['FOLD_CHANGE', 'Largest change', 'num'], ['NOEL', 'NOEL', 'num'], ['LOEL', 'LOEL', 'num'], ['NTP_LOEL', 'LOEL (NTP biostats)', 'num'],
-  ['BMD', 'BMD', 'num'], ['BMD_FRACTION', 'Share of highest dose', 'num'], ['USABLE', 'Checks'], ['VERDICT', 'Outcome'],
+  ['BMD', 'BMD', 'num'], ['BMD_FRACTION', 'Share of highest dose', 'num'], ['USABLE', 'Checks'],
+  ['CATEGORY_IDS', 'Category'], ['CATEGORY_BMD', 'Category BMD', 'num'], ['VERDICT', 'Outcome'],
 ];
 function drawRows() {
   const f = state.filter, q = f.q.trim().toLowerCase();
   const rows = state.endpoints.filter((e) => (!f.data || e.KIND_OF_DATA === f.data) && (!f.kind || e.KIND.endsWith(f.kind))
     && (!f.verdict || (f.verdict === 'responds' ? ['dose', 'level_only'].includes(e.VERDICT) : e.VERDICT === f.verdict))
+    && (!f.category || (f.category === 'none' ? !e.CATEGORY_IDS.length : e.CATEGORY_IDS.includes(f.category)))
     && (!q || `${e.COMPOUND_NAME} ${e.ENDPOINT}`.toLowerCase().includes(q)));
   const { key, dir } = state.sort;
   rows.sort((a, b) => { const x = a[key], y = b[key]; if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * dir; });
@@ -235,6 +264,10 @@ function drawRows() {
       e.NTP_LOEL != null ? fmt(e.NTP_LOEL) : '');
     if (k === 'BMD') return el('td', { class: 'num', title: e.BMD != null ? `${fmt(e.BMDL)} to ${fmt(e.BMDU)} ${e.DOSE_UNIT}` : '' },
       e.BMD != null ? `${fmt(e.BMD)} ${e.DOSE_UNIT}` : '');
+    if (k === 'CATEGORY_IDS') return el('td', { title: e.CATEGORY_NOTE || '' },
+      e.CATEGORY_IDS.join(', '), e.CATEGORY_NOTE ? el('span', { class: 'flag' }, ' *') : '');
+    if (k === 'CATEGORY_BMD') return el('td', { class: 'num', title: e.CATEGORY_PASSED === false ? 'The category has a result, but no benchmark dose is left after the filters the engine applies in the category analysis.' : '' },
+      e.CATEGORY_BMD != null ? `${fmt(e.CATEGORY_BMD)} ${e.DOSE_UNIT}` : (e.CATEGORY_PASSED === false ? el('span', { style: 'color:#7b8794' }, 'none') : ''));
     if (k === 'BMD_FRACTION') return el('td', { class: 'num' }, e.BMD_FRACTION != null ? `${fmt(e.BMD_FRACTION * 100, 2)}%` : '');
     if (k === 'USABLE') return el('td', { title: e.NOT_USABLE_BECAUSE || '' },
       e.BMD == null ? '' : e.USABLE ? 'passes' : el('span', { style: 'color:#b54708' }, 'see note'));
