@@ -41,8 +41,8 @@
       <li><b>Williams trend test</b>, p &lt; 0.05, no fold change filter, 10,000 permutations;</li>
       <li><b>benchmark dose by ToxicR model averaging</b> over the Hill, power and exponential 3 and 5 models,
         constant variance, <b>benchmark response of one standard deviation</b>;</li>
-      <li>no category analysis: the defined category files for clinical pathology do not exist yet. Nothing shown here
-        waits on them &mdash; they would group endpoints, not change any number.</li>
+      <li>a <b>defined category analysis</b> on top of that, one category per endpoint, which is where the engine's
+        own checks on a benchmark dose are applied (see below).</li>
     </ul>
 
     <h3>Two answers, not one</h3>
@@ -68,6 +68,30 @@
     <p class="note">This asks a different question from the engine's trend test and the two can disagree, so both are shown
       and neither is presented as the answer. The engine's trend test also decides which endpoints are modeled at all, while
       this procedure reads every endpoint measured.</p>
+
+    <h3>The category analysis</h3>
+    <p class="note">Each run was also put through BMDExpress's <b>defined category analysis</b>, using the mapping the
+      study director gave. The mapping is one category per endpoint, so nothing is pooled: a category's mean, median and
+      lowest benchmark dose are the same number, and the point of the step is to apply the engine's own filters and
+      report each endpoint the way the rest of the program does.</p>
+    <p class="note">The projects were not modeled again. BMDExpress's command line can only categorize as the last step
+      of a fresh run, which would have meant repeating the benchmark dose work, so the saved projects are opened and
+      categorized in place by the same calls its graphical program makes.</p>
+    <ul class="note">
+      <li><b>Organ weights.</b> The mapping names two components, <i>liver</i> and <i>kidney</i>, while the archive
+        measures liver, left kidney, right kidney, total kidney and terminal body weight. The three kidney weights are
+        all carried into <i>kidney</i>; terminal body weight has no category and is left out. Note that total kidney
+        weight is the left and the right added together, so a kidney category counts the same tissue more than once.</li>
+      <li><b>Two endpoints arrive under the wrong heading.</b> The mapping files <i>Plat</i> and <i>Fbg</i> under
+        Biochemistry, but the archive measures both in the hematology panel, so they appear inside a hematology result
+        under a Biochemistry category. <i>Plat</i> is also given two categories at once, so it is reported twice with
+        the same numbers. Both are left as the mapping has them and marked in the results rather than quietly changed.</li>
+    </ul>
+    <p class="note"><b>The histopathology is not in this analysis, and cannot be.</b> Its benchmark doses come from
+      EPA's CatReg, not from BMDExpress, so there are no probe-level results for BMDExpress to group into categories.
+      The mapping's 352 histopathology categories name one organ, finding and location each &mdash; which is already
+      exactly the unit a CatReg fit is made in, so there is nothing for the step to add. The histopathology is on
+      <a href="../catreg/">its own pages</a>.</p>
 
     <h3>Where a run is left out</h3>
     <p class="note">Some tests in the archive record a dosed group at a dose of 0, and the diet studies at 9999. Where that

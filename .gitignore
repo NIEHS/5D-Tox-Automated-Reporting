@@ -122,3 +122,4 @@ knowledge_bases/*/crawl/
 
 # a copy of the sandbox JDK, for running a batch from the host (tooling/tggates/export_jdk.sh)
 tooling/jdk21/
+tooling/tggates/java/*.class

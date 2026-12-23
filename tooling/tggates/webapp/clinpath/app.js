@@ -281,8 +281,8 @@ async function drawRun(exp, time, data, endpoint) {
   }
 
   root.append(el('h3', {}, 'Every endpoint of this run'),
-    el('p', { class: 'note' }, 'The checks a benchmark dose is usually held to are applied here rather than by the engine, since the category analysis '
-      + 'that normally applies them is not run. Nothing is left out: a dose that does not pass is given with the reason.'),
+    el('p', { class: 'note' }, 'The checks a benchmark dose is usually held to are the ones the category analysis applies, and they are shown here '
+      + 'per endpoint rather than used to drop rows. Nothing is left out: a dose that does not pass is given with the reason.'),
     el('p', { class: 'note' }, 'The last columns are a second reading, by the pairwise procedure this project\'s own reports state: the Jonckheere trend test '
       + 'chooses the test, Shirley or Dunn for clinical chemistry and hematology and Williams or Dunnett for organ weights, each dosed group against the control '
       + 'of the same run at p \u2264 0.05. It answers a different question from the engine\'s trend test and the two can disagree; both are given.'),
@@ -292,6 +292,27 @@ async function drawRun(exp, time, data, endpoint) {
         fmt(e.NOEL), fmt(e.LOEL), fmt(e.BMD), fmt(e.BMDL), fmt(e.BMDU), fmt(e.R_SQUARED),
         e.NTP_TEST || '', pfmt(e.NTP_TREND_P), fmt(e.NTP_NOEL), fmt(e.NTP_LOEL),
         e.BMD == null ? '' : (e.USABLE ? 'passes' : e.NOT_USABLE_BECAUSE), state.summary.verdicts[e.VERDICT]]), [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12]));
+  drawCategories(d, root);
+}
+
+function drawCategories(d, root) {
+  const rows = d.categories || [];
+  root.append(el('h3', {}, 'The defined categories of this run'));
+  if (!rows.length) {
+    root.append(el('p', { class: 'note' }, 'The category analysis has no result for this run. It is run on the saved project rather than '
+      + 'computed again, so a run whose project did not finish, or whose endpoints are none of the mapping\'s, has nothing here.'));
+    return;
+  }
+  root.append(el('p', { class: 'note' }, 'The mapping the study director gave names one category per endpoint, so nothing is pooled here: '
+    + 'the mean, the median and the lowest benchmark dose of a category are the same number, its endpoint\'s. What the step adds is the engine\'s '
+    + 'own filters \u2014 a dose above the highest dose tested, or an R\u00b2 under 0.6, is not counted \u2014 and a note where the mapping and the archive disagree.'),
+    el('p', { class: 'note' }, 'The histopathology is not here and cannot be: its benchmark doses come from EPA\'s CatReg, not from BMDExpress, '
+      + 'so there is nothing for a category step to group.'),
+    table(['Category', 'Endpoint named', 'Endpoints of this run in it', 'With a dose', 'Passed the filters',
+      'Mean BMD', 'Median BMD', 'Lowest BMD', 'Mean BMDL', 'Mean BMDU', 'Note'],
+      rows.map((c) => [c.CATEGORY_ID, c.CATEGORY_NAME, c.ENDPOINTS_IN_CATEGORY, c.WITH_A_DOSE, c.PASSED_ALL_FILTERS,
+        fmt(c.BMD_MEAN), fmt(c.BMD_MEDIAN), fmt(c.BMD_MINIMUM), fmt(c.BMDL_MEAN), fmt(c.BMDU_MEAN),
+        c.NOTE ? el('span', { class: 'flag' }, c.NOTE) : '']), [3, 4, 5, 6, 7, 8, 9]));
 }
 const redrawPicked = (d, endpoint) => {
   for (const b of $('#endpoint-controls').querySelectorAll('button')) b.classList.toggle('on', b.textContent === endpoint);

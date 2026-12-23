@@ -69,6 +69,25 @@ def with_ntp_levels(endpoints: pd.DataFrame, index: Path) -> pd.DataFrame:
     return endpoints.merge(keep, on=NTP_KEY, how="left")
 
 
+CATEGORY_KEY = ["EXP_ID", "TIME_POINT", "KIND_OF_DATA"]
+
+
+def categories_of_runs(index: Path) -> dict:
+    """The defined category analysis (clinpath_categories.py), by run.
+
+    One category per endpoint, so a category's numbers are its endpoint's; the step is there for
+    the engine's own filters and for the note it carries when the mapping and the archive disagree.
+    """
+    try:
+        frame = pd.read_csv(index / "clinpath_categories.csv", dtype={"EXP_ID": str}).fillna("")
+    except FileNotFoundError:
+        return {}
+    by_run: dict[tuple, list] = {}
+    for row in records(frame):
+        by_run.setdefault(tuple(str(row[k]) for k in CATEGORY_KEY), []).append(row)
+    return by_run
+
+
 def verdict(row) -> str:
     if row.get("BMD") is not None and row["BMD"] == row["BMD"]:
         return "dose"
@@ -95,7 +114,8 @@ def load(stamp: float) -> dict:
             value = row.get(what)
             row[f"{what}_FRACTION"] = value / high if value and high else None
         rows.append(row)
-    return {"endpoints": rows, "runs": records(runs), "by_id": {r["ID"]: r for r in rows}}
+    return {"endpoints": rows, "runs": records(runs), "by_id": {r["ID"]: r for r in rows},
+            "categories": categories_of_runs(index)}
 
 
 def data() -> dict:
@@ -121,6 +141,8 @@ def summary():
         "measured": int(sum(r["ENDPOINTS"] for r in runs
                             if r["RUN"] == "ok" and isinstance(r["ENDPOINTS"], (int, float)))),
         "usable": sum(1 for r in rows if r.get("USABLE")),
+        "categories": sum(len(v) for v in d["categories"].values()),
+        "categories_noted": sum(1 for v in d["categories"].values() for r in v if r.get("NOTE")),
         "counts": [{"verdict": v, "label": VERDICTS[v], "n": counts.get(v, 0)} for v in VERDICTS],
         "says": "Williams trend test at p < 0.05, then benchmark dose by ToxicR model averaging "
                 "at one standard deviation, on data loaded untransformed.",
@@ -174,4 +196,6 @@ def run(exp: str, time_point: str, kind_of_data: str):
     # only what describes the run itself: every other field belongs to one endpoint
     about = {k: mine[0].get(k) for k in ("KIND_OF_DATA", "KIND", "EXP_ID", "TIME_POINT", "ENDPOINTS", "ANIMALS",
                                          "COMPOUND_NAME", "DOSE_UNIT", "DOSE_HIGH")}
-    return {"about": about, "endpoints": mine, **read_animals(working_copy(mine[0]))}
+    return {"about": about, "endpoints": mine,
+            "categories": d["categories"].get((exp, time_point, kind_of_data), []),
+            **read_animals(working_copy(mine[0]))}

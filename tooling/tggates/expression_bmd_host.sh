@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the Open TG-GATEs gene expression benchmark dose batch ON THE HOST, outside the sandbox,
-# so that a sandbox restart does not kill it.  Needs nothing but bash and the files in this
+# Runs the Open TG-GATEs gene expression benchmark dose batch outside the sandbox, in a container
+# of its own, so that a sandbox restart does not kill it.  Needs nothing but bash and the files in this
 # repository: no Python, no virtual environment, no network.
 #
 #     tooling/tggates/expression_bmd_host.sh [workers] [rma|gcrma]     # default 11 workers, rma
@@ -12,10 +12,13 @@
 #
 # reads what the runs wrote and makes the per-probe tables, so nothing is lost by running here.
 #
-# Why this works from the host: /workspace in the sandbox is a bind mount of the host's own disk,
-# so the inputs, the engine jar and its native library are the same files on both sides.  Only the
-# Java runtime lives inside the sandbox image, so a copy of it is kept at tooling/jdk21 (made by
-# `tooling/tggates/export_jdk.sh`); set BMDX_JAVA to use another one.
+# Where this runs: NOT on the host's own filesystem.  /workspace is a named Docker volume
+# (claude-sandbox-workspace), not a bind mount, so there is no host path to change into.  It is run
+# instead from a second, detached container on that same volume, at these same paths, which is what
+# makes it outlive a sandbox restart.  Only the Java runtime lives inside the sandbox image, so a
+# copy of it is kept at tooling/jdk21 (made by `tooling/tggates/export_jdk.sh`); set BMDX_JAVA to
+# use another one.  The container is started and stopped from the host, and cannot be seen or
+# stopped from inside the sandbox.
 #
 # A run whose status says ok is left alone, so this can be stopped and started again, and it can
 # take over from a batch that was running in the sandbox (or hand back to one).

@@ -19,3 +19,5 @@
 details > summary { cursor: pointer; color: var(--accent); margin: 8px 0; }
 input[type=range] { vertical-align: middle; }
 .legend-inline span { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; }
+
+.flag { color: #b54708; }
