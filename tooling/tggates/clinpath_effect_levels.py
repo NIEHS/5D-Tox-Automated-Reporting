@@ -11,8 +11,8 @@ chemistry; at that default the engine reported a level for 1,226 of 12,243 respo
 and left the rest empty.  At a gate of 0, which is what "no fold change filter" means for these
 runs, it reports 9,741.  See ``clinpath_bmd.lotel``.
 
-A second reading is carried alongside, under columns named for where it comes from: the NTP
-pairwise procedure, computed in this project by ``bmdx_pipe.ntp_stats`` from the per-animal
+A second reading is carried alongside, under columns named for where it comes from
+(``NTP_BIOSTATS_*``): the NTP pairwise procedure, computed in this project by ``bmdx_pipe.ntp_stats`` from the per-animal
 values (``clinpath_loel.py``), with the Jonckheere trend test choosing the test.  BMDExpress has
 no part in it.  It is reported because it answers a question the engine does not ask, and it
 never overrides the engine's level.
@@ -40,10 +40,10 @@ RUN_KEY = ["EXP_ID", "TIME_POINT", "KIND_OF_DATA"]
 COLUMNS = ["KIND", "EXP_ID", "COMPOUND_NAME", "TIME_POINT", "KIND_OF_DATA", "ENDPOINT", "DOSE_UNIT",
            "DOSE_LOW", "DOSE_HIGH", "TREND_P", "ADJUSTED_P", "FOLD_CHANGE",
            "LOEL", "NOEL", "LOEL_FROM", "NO_LOEL_BECAUSE", "BMD", "BMDL", "USABLE", "NOT_USABLE_BECAUSE",
-           # the NTP pairwise procedure, computed in this project by bmdx_pipe.ntp_stats,
+           # NTP biostats: the NTP pairwise procedure, computed in this project by bmdx_pipe.ntp_stats,
            # not by BMDExpress; carried for comparison only
-           "NTP_PAIRWISE_JONCKHEERE_P", "NTP_PAIRWISE_DIRECTION", "NTP_PAIRWISE_TEST",
-           "NTP_PAIRWISE_LOEL", "NTP_PAIRWISE_NOEL", "NTP_PAIRWISE_AGREES"]
+           "NTP_BIOSTATS_JONCKHEERE_P", "NTP_BIOSTATS_DIRECTION", "NTP_BIOSTATS_TEST",
+           "NTP_BIOSTATS_LOEL", "NTP_BIOSTATS_NOEL", "NTP_BIOSTATS_AGREES"]
 
 
 def gather() -> pd.DataFrame:
@@ -54,9 +54,9 @@ def gather() -> pd.DataFrame:
     levels = ntp[ntp.ENDPOINT.notna() & (ntp.ENDPOINT != "")]
     frame = responding.merge(
         levels[[*KEY, "TREND_P", "DIRECTION", "TEST", "NOEL", "LOEL"]].rename(
-            columns={"TREND_P": "NTP_PAIRWISE_JONCKHEERE_P", "TEST": "NTP_PAIRWISE_TEST",
-                     "DIRECTION": "NTP_PAIRWISE_DIRECTION", "NOEL": "NTP_PAIRWISE_NOEL",
-                     "LOEL": "NTP_PAIRWISE_LOEL"}),
+            columns={"TREND_P": "NTP_BIOSTATS_JONCKHEERE_P", "TEST": "NTP_BIOSTATS_TEST",
+                     "DIRECTION": "NTP_BIOSTATS_DIRECTION", "NOEL": "NTP_BIOSTATS_NOEL",
+                     "LOEL": "NTP_BIOSTATS_LOEL"}),
         on=KEY, how="left")
 
     # why a run has no NTP reading at all: the run-level row of clinpath_loel.py says so
@@ -86,20 +86,20 @@ def decide(row: dict) -> dict:
 
 
 def agreement(row: dict) -> str:
-    """Whether the NTP pairwise reading lands where BMDExpress does. It decides nothing."""
-    engine, mine = row.get("LOEL"), row.get("NTP_PAIRWISE_LOEL")
+    """Whether the NTP biostats reading lands where BMDExpress does. It decides nothing."""
+    engine, mine = row.get("LOEL"), row.get("NTP_BIOSTATS_LOEL")
     if engine is None or mine is None or engine != engine or mine != mine:
         return ""
     if engine == mine:
         return "the same level"
-    return "the NTP pairwise level is lower" if mine < engine else "BMDExpress's level is lower"
+    return "the NTP biostats level is lower" if mine < engine else "BMDExpress's level is lower"
 
 
 def main() -> None:
     frame = gather()
     rows = []
     for row in frame.to_dict("records"):
-        rows.append({**row, **decide(row), "NTP_PAIRWISE_AGREES": agreement(row)})
+        rows.append({**row, **decide(row), "NTP_BIOSTATS_AGREES": agreement(row)})
     out = pd.DataFrame(rows)
     out = out[[c for c in COLUMNS if c in out.columns]]
     path = OUT / "index" / "clinpath_effect_levels.csv"
@@ -112,8 +112,8 @@ def main() -> None:
     without["WHY"] = without.NO_LOEL_BECAUSE.str.replace(r"level of [\d.]+", "level", regex=True)
     for reason, group in without.groupby("WHY"):
         print(f"  {len(group):6}  {reason}")
-    print("\n  where the NTP pairwise procedure (computed here, not by BMDExpress) also gives a level:")
-    for says, group in out[out.NTP_PAIRWISE_AGREES != ""].groupby("NTP_PAIRWISE_AGREES"):
+    print("\n  where NTP biostats (the NTP pairwise procedure, computed here, not by BMDExpress) also gives a level:")
+    for says, group in out[out.NTP_BIOSTATS_AGREES != ""].groupby("NTP_BIOSTATS_AGREES"):
         print(f"  {len(group):6}  {says}")
     print(f"\nwritten to {path}")
 
