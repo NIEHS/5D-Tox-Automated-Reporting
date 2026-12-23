@@ -79,7 +79,10 @@ def categories_of_runs(index: Path) -> dict:
     the engine's own filters and for the note it carries when the mapping and the archive disagree.
     """
     try:
-        frame = pd.read_csv(index / "clinpath_categories.csv", dtype={"EXP_ID": str}).fillna("")
+        frame = pd.read_csv(index / "clinpath_categories.csv", dtype={"EXP_ID": str})
+        # only the words: a number left empty must stay empty, not become a string the pages cannot format
+        for column in ("CATEGORY_ID", "CATEGORY_NAME", "ENDPOINTS_IN_CATEGORY", "NOTE"):
+            frame[column] = frame[column].fillna("")
     except FileNotFoundError:
         return {}
     by_run: dict[tuple, list] = {}
