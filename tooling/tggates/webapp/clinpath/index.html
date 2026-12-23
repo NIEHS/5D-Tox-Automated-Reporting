@@ -91,11 +91,12 @@
       categorized in place by the same calls its graphical program makes.</p>
     <ul class="note">
       <li><b>Organ weights.</b> The mapping names two components, <i>liver</i> and <i>kidney</i>, while the archive
-        measures liver, left kidney, right kidney, total kidney and terminal body weight. The three kidney weights are
-        all carried into <i>kidney</i>; terminal body weight has no category and is left out. Note that total kidney
-        weight is the left and the right added together, so a kidney category counts the same tissue more than once.
-        The engine averages the endpoints of a category, and one that responded but got no benchmark dose leaves no
-        average at all: a few kidney categories have no dose for that reason alone, and are marked.</li>
+        measures liver, left kidney, right kidney, total kidney and terminal body weight. The kidney category is given
+        three components, one per weight, so each keeps its own benchmark dose and the category summarizes the three;
+        the mapping file itself is not edited. Total kidney weight is the left and the right added together, so the
+        category counts the same tissue more than once. Where one of the three responded but got no benchmark dose, the
+        engine gives the category no average; those are marked, and each component&rsquo;s own dose is listed beside it.
+        Terminal body weight has no category and is left out.</li>
       <li><b>The engine&rsquo;s own count is not used.</b> It counts an endpoint with no benchmark dose at all as having
         &ldquo;passed all filters&rdquo;, since a missing dose exceeds nothing. These pages count a category as through the
         filters only where a benchmark dose is left.</li>

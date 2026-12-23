@@ -13,9 +13,15 @@ them do not match the mapping's words:
 
   - the mapping's organ weight components are ``liver`` and ``kidney``, while the archive measures
     ``LIVER(g)``, ``KIDNEY_L(g)``, ``KIDNEY_R(g)``, ``KIDNEY_TOTAL(g)`` and ``TERMINAL_BW(g)``.
-    The left, right and total kidney weights are all carried into ``kidney`` (as asked on
-    2026-12-23); terminal body weight has no category and is left out.
+    The kidney category is given three components, one per weight (as asked on 2026-12-23), so
+    each keeps its own benchmark dose and the category is their summary.  They were first all
+    carried into the one ``kidney`` component, but the engine averages the endpoints of a
+    component, and one that responded without a benchmark dose left no average at all: 12 runs
+    lost their kidney dose that way.  Terminal body weight has no category and is left out.
   - everything else carries its own name.
+
+The mapping file itself is not edited.  ``probes`` writes the category file the engine is given,
+``clinpath_categories.used.tsv``, which is the mapping with the kidney row written three times.
 
 Nothing is run again: ``run`` opens each project that the benchmark dose work already wrote and
 adds a category analysis to a copy of it (tooling/tggates/java/CategoryOnBm2.java), leaving the
@@ -47,6 +53,7 @@ from organize import OUT  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 CATEGORY_FILE = HERE / "categories" / "clinpath_categories.tsv"
+USED_CATEGORY_FILE = HERE / "categories" / "clinpath_categories.used.tsv"
 PROBE_FILE = HERE / "categories" / "clinpath_probes.tsv"
 DRIVER = HERE / "java"
 JAVA = os.environ.get("BMDX_JAVA", "/opt/liberica-jdk-21/bin/java")
@@ -55,8 +62,9 @@ ANNOTATION_HOME = Path(os.environ.get(
     "BMDX_ANNOTATION_HOME", Path(__file__).resolve().parents[2] / "assets" / "bmdexpress-annotations" / "home"))
 
 # the endpoints whose name is not the component's name
-ORGAN_WEIGHT = {"LIVER(g)": "liver", "KIDNEY_L(g)": "kidney", "KIDNEY_R(g)": "kidney",
-                "KIDNEY_TOTAL(g)": "kidney"}
+ORGAN_WEIGHT = {"LIVER(g)": "liver"}
+# a component of the mapping that is given to the engine as several, one per endpoint
+SPLIT = {"kidney": ["KIDNEY_L(g)", "KIDNEY_R(g)", "KIDNEY_TOTAL(g)"]}
 LEFT_OUT = {"TERMINAL_BW(g)": "the mapping gives body weight no category"}
 PANEL_OF_DATA = {"clinical_chemistry": "Biochemistry", "hematology": "Hematology",
                  "organ_weight": "Organ Weight"}
@@ -80,12 +88,15 @@ def probes() -> None:
     for name, why in LEFT_OUT.items():
         if name in names:
             print(f"  left out: {name} ({why})")
-    folded = {}
-    for name, component in ORGAN_WEIGHT.items():
-        folded.setdefault(component, []).append(name)
-    for component, mine in folded.items():
-        if len(mine) > 1:
-            print(f"  carried into '{component}': {', '.join(mine)}")
+    table = pd.read_csv(CATEGORY_FILE, sep="\t", dtype=str)
+    used = []
+    for row in table.to_dict("records"):
+        for component in SPLIT.get(row["Category Component"], [row["Category Component"]]):
+            used.append({**row, "Category Component": component})
+    pd.DataFrame(used).to_csv(USED_CATEGORY_FILE, sep="\t", index=False)
+    print(f"{len(used)} rows written to {USED_CATEGORY_FILE} (the mapping has {len(table)})")
+    for component, mine in SPLIT.items():
+        print(f"  '{component}' is given as {len(mine)} components: {', '.join(mine)}")
 
 
 def one(project: Path) -> tuple[Path, str]:
@@ -101,7 +112,7 @@ def one(project: Path) -> tuple[Path, str]:
          # it at the copy already downloaded keeps it from asking the network once per project
          f"-Duser.home={ANNOTATION_HOME}",
          "-cp", f"{JAR}:{DEPS}/*:{DRIVER}",
-         "CategoryOnBm2", str(project), str(CATEGORY_FILE), str(PROBE_FILE),
+         "CategoryOnBm2", str(project), str(USED_CATEGORY_FILE), str(PROBE_FILE),
          f"{stem}.bm2", f"{stem}.json"],
         capture_output=True, text=True, errors="replace", timeout=900)
     if done.returncode != 0 or not Path(f"{stem}.json").exists():
@@ -147,13 +158,27 @@ def number(value):
     return value
 
 
-def note_lost_to_a_missing_dose(frame: pd.DataFrame) -> pd.DataFrame:
-    """Mark a category that has no benchmark dose only because one of its endpoints has none.
+def component_doses(result: dict) -> str:
+    """Each component's own benchmark dose, as the engine lists them; only said where there are several."""
+    names = [n for n in str(result.get("probeIds") or "").split(";") if n]
+    doses = str(result.get("bmdlist") or "").split(";")
+    if len(names) < 2 or len(names) != len(doses):
+        return ""
+    said = []
+    for name, dose in sorted(zip(names, doses)):
+        value = number(dose)
+        said.append(f"{name} {float(value):.4g}" if value is not None else f"{name} none")
+    return "; ".join(said)
 
-    The engine averages the endpoints of a category, and an endpoint that went through the trend
-    test but got no benchmark dose enters that average as a missing number, which leaves no
-    average at all. It can only happen where a category holds several endpoints: here, kidney,
-    with its left, right and total weights. The endpoints' own doses are on the endpoint table.
+
+def note_lost_to_a_missing_dose(frame: pd.DataFrame) -> pd.DataFrame:
+    """Mark a category that has no average only because one of its components has no benchmark dose.
+
+    The engine averages the components of a category, and one that went through the trend test
+    but got no benchmark dose enters that average as a missing number, which leaves no average
+    at all. It can only happen where a category holds several: here, kidney, with its left, right
+    and total weights. Each is its own component, so the engine keeps each one's dose
+    (COMPONENT_BMDS) even where it gives no average.
     """
     try:
         endpoints = pd.read_csv(OUT / "index" / "clinpath_endpoints.csv", dtype={"EXP_ID": str})
@@ -169,8 +194,8 @@ def note_lost_to_a_missing_dose(frame: pd.DataFrame) -> pd.DataFrame:
                 if (k := (row["EXP_ID"], row["TIME_POINT"], row["KIND_OF_DATA"], n)) in has_dose]
         no_dose = row["BMD_MEAN"] is None or row["BMD_MEAN"] != row["BMD_MEAN"]
         if no_dose and len(mine) > 1 and any(mine) and not all(mine):
-            lost = ("the category has no benchmark dose because one of its endpoints has none: the engine "
-                    "averages them, and a missing one leaves no average; the others' doses are on the endpoint table")
+            lost = ("the category has no average because one of its components has no benchmark dose: the "
+                    "engine's average takes in the missing one; each component's own dose is given beside it")
             note = f"{note}; {lost}" if note else lost
         notes.append(note)
     frame["NOTE"] = notes
@@ -179,10 +204,13 @@ def note_lost_to_a_missing_dose(frame: pd.DataFrame) -> pd.DataFrame:
 
 def collect() -> None:
     by_component, panel_of = mapping()
-    component_of = {}
+    probes_of_component: dict[str, list[str]] = {}
     for line in PROBE_FILE.read_text(encoding="utf-8").splitlines()[1:]:
         probe, component = line.split("\t")
-        component_of.setdefault(component, []).append(probe)
+        probes_of_component.setdefault(component, []).append(probe)
+    endpoints_of: dict[str, list[str]] = {}       # category -> the endpoints the engine was given for it
+    for row in pd.read_csv(USED_CATEGORY_FILE, sep="\t", dtype=str).to_dict("records"):
+        endpoints_of.setdefault(row["Category ID"], []).extend(probes_of_component.get(row["Category Component"], []))
 
     rows = []
     for results in sorted(WORK.rglob("*.json")):
@@ -206,12 +234,13 @@ def collect() -> None:
                 rows.append({
                     "KIND": kind, "EXP_ID": exp, "TIME_POINT": time, "KIND_OF_DATA": kind_of_data,
                     "CATEGORY_ID": cid, "CATEGORY_NAME": title,
-                    "ENDPOINTS_IN_CATEGORY": ", ".join(component_of.get(title, [])),
+                    "ENDPOINTS_IN_CATEGORY": ", ".join(endpoints_of.get(cid, [])),
                     "WITH_A_DOSE": r.get("genesWithBMDLessEqualHighDose"),
                     "PASSED_ALL_FILTERS": r.get("genesThatPassedAllFilters"),
                     "BMD_MEAN": number(r.get("bmdMean")), "BMD_MEDIAN": number(r.get("bmdMedian")),
                     "BMD_MINIMUM": number(r.get("bmdMinimum")),
                     "BMDL_MEAN": number(r.get("bmdlMean")), "BMDU_MEAN": number(r.get("bmduMean")),
+                    "COMPONENT_BMDS": component_doses(r),
                     "NOTE": "; ".join(notes),
                 })
     frame = pd.DataFrame(rows)

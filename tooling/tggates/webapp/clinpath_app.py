@@ -92,8 +92,9 @@ def categories_of_runs(index: Path) -> dict:
     try:
         frame = pd.read_csv(index / "clinpath_categories.csv", dtype={"EXP_ID": str})
         # only the words: a number left empty must stay empty, not become a string the pages cannot format
-        for column in ("CATEGORY_ID", "CATEGORY_NAME", "ENDPOINTS_IN_CATEGORY", "NOTE"):
-            frame[column] = frame[column].fillna("")
+        for column in ("CATEGORY_ID", "CATEGORY_NAME", "ENDPOINTS_IN_CATEGORY", "COMPONENT_BMDS", "NOTE"):
+            if column in frame:
+                frame[column] = frame[column].fillna("")
     except FileNotFoundError:
         return {}
     by_run: dict[tuple, list] = {}

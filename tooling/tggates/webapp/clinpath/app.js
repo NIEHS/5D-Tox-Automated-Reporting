@@ -77,7 +77,7 @@ function drawGlance() {
       + '(darker is lower, so more potent). A click opens the run.'],
     ['categories', 'The defined categories', 'The category analysis of every run, by category. The mapping names one category per endpoint, so a bar is '
       + 'that endpoint: how often it is in the category analysis, and how often a benchmark dose is left after the filters the engine applies in this step '
-      + '(a dose above the highest dose tested, or an R\u00b2 under 0.6, is not counted). The kidney category holds the left, right and total weights. '
+      + '(a dose above the highest dose tested, or an R\u00b2 under 0.6, is not counted). The kidney category has three components, the left, right and total weights. '
       + 'The histopathology is not here: its doses come from EPA\'s CatReg, not BMDExpress. A click lists the category.'],
     ['often', 'The endpoints that respond most often', 'How often each endpoint responded, over every compound and time point. A click lists it.'],
   ];
@@ -344,9 +344,9 @@ function drawCategories(d, root) {
     el('p', { class: 'note' }, 'The histopathology is not here and cannot be: its benchmark doses come from EPA\'s CatReg, not from BMDExpress, '
       + 'so there is nothing for a category step to group.'),
     table(['Category', 'Endpoint named', 'Endpoints of this run in it', 'With a dose', 'Passed the filters',
-      'Mean BMD', 'Median BMD', 'Lowest BMD', 'Mean BMDL', 'Mean BMDU', 'Note'],
+      'Mean BMD', 'Median BMD', 'Lowest BMD', 'Mean BMDL', 'Mean BMDU', 'Each component\'s BMD', 'Note'],
       rows.map((c) => [c.CATEGORY_ID, c.CATEGORY_NAME, c.ENDPOINTS_IN_CATEGORY, c.WITH_A_DOSE, c.PASSED_ALL_FILTERS,
-        fmt(c.BMD_MEAN), fmt(c.BMD_MEDIAN), fmt(c.BMD_MINIMUM), fmt(c.BMDL_MEAN), fmt(c.BMDU_MEAN),
+        fmt(c.BMD_MEAN), fmt(c.BMD_MEDIAN), fmt(c.BMD_MINIMUM), fmt(c.BMDL_MEAN), fmt(c.BMDU_MEAN), c.COMPONENT_BMDS || '',
         c.NOTE ? el('span', { class: 'flag' }, c.NOTE) : '']), [3, 4, 5, 6, 7, 8, 9]));
 }
 const redrawPicked = (d, endpoint) => {

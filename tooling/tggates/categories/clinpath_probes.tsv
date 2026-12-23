@@ -18,9 +18,9 @@ Hb(g/dL)	Hb(g/dL)
 Ht(%)	Ht(%)
 IP(mg/dL)	IP(mg/dL)
 K(meq/L)	K(meq/L)
-KIDNEY_L(g)	kidney
-KIDNEY_R(g)	kidney
-KIDNEY_TOTAL(g)	kidney
+KIDNEY_L(g)	KIDNEY_L(g)
+KIDNEY_R(g)	KIDNEY_R(g)
+KIDNEY_TOTAL(g)	KIDNEY_TOTAL(g)
 LDH(IU/L)	LDH(IU/L)
 LIVER(g)	liver
 Lym(%)	Lym(%)
