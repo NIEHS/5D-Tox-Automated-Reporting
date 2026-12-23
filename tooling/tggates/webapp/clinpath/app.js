@@ -299,8 +299,8 @@ function drawCategories(d, root) {
   const rows = d.categories || [];
   root.append(el('h3', {}, 'The defined categories of this run'));
   if (!rows.length) {
-    root.append(el('p', { class: 'note' }, 'The category analysis has no result for this run. It is run on the saved project rather than '
-      + 'computed again, so a run whose project did not finish, or whose endpoints are none of the mapping\'s, has nothing here.'));
+    root.append(el('p', { class: 'note' }, d.no_categories_because
+      || 'The category analysis has no result for this run.'));
     return;
   }
   root.append(el('p', { class: 'note' }, 'The mapping the study director gave names one category per endpoint, so nothing is pooled here: '

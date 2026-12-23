@@ -70,6 +70,17 @@ def with_ntp_levels(endpoints: pd.DataFrame, index: Path) -> pd.DataFrame:
 
 
 CATEGORY_KEY = ["EXP_ID", "TIME_POINT", "KIND_OF_DATA"]
+PROBE_FILE = Path(__file__).resolve().parents[1] / "categories" / "clinpath_probes.tsv"
+
+
+@lru_cache(maxsize=1)
+def endpoints_with_a_category() -> frozenset:
+    """The endpoints the mapping names. Terminal body weight is not one of them, by the mapping."""
+    try:
+        lines = PROBE_FILE.read_text(encoding="utf-8").splitlines()[1:]
+    except FileNotFoundError:
+        return frozenset()
+    return frozenset(line.split("\t")[0] for line in lines if line.strip())
 
 
 def categories_of_runs(index: Path) -> dict:
@@ -164,6 +175,23 @@ def runs():
     return {"runs": data()["runs"]}
 
 
+def why_no_categories(endpoints: list[dict]) -> str:
+    """Why a run that responded has no category: in plain words, and never 'nobody looked'.
+
+    Every project was categorized, so the only cause left is an endpoint the mapping does not
+    name. If one day there is another, say that the result is missing rather than explain it away.
+    """
+    named = endpoints_with_a_category()
+    without = sorted({e["ENDPOINT"] for e in endpoints if e["ENDPOINT"] not in named})
+    if not without:
+        return ("The category analysis has no result for this run, and the mapping does name its endpoints. "
+                "That should not happen: the result is missing, not absent.")
+    if len(without) == len(endpoints):
+        return ("None of the endpoints that responded in this run are named in the mapping, so there is nothing "
+                "to categorize: " + ", ".join(without) + ".")
+    return "These endpoints of the run are not named in the mapping: " + ", ".join(without) + "."
+
+
 def working_copy(row: dict) -> Path:
     """The file given to BMDExpress for this run: the input file without its header."""
     kind, kind_of_data = row["KIND"], row["KIND_OF_DATA"]
@@ -199,6 +227,7 @@ def run(exp: str, time_point: str, kind_of_data: str):
     # only what describes the run itself: every other field belongs to one endpoint
     about = {k: mine[0].get(k) for k in ("KIND_OF_DATA", "KIND", "EXP_ID", "TIME_POINT", "ENDPOINTS", "ANIMALS",
                                          "COMPOUND_NAME", "DOSE_UNIT", "DOSE_HIGH")}
-    return {"about": about, "endpoints": mine,
-            "categories": d["categories"].get((exp, time_point, kind_of_data), []),
+    found = d["categories"].get((exp, time_point, kind_of_data), [])
+    return {"about": about, "endpoints": mine, "categories": found,
+            "no_categories_because": why_no_categories(mine) if not found else None,
             **read_animals(working_copy(mine[0]))}
