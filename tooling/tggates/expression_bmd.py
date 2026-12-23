@@ -1,5 +1,6 @@
 """tooling/tggates/expression_bmd.py: the Open TG-GATEs gene expression through BMDExpress.
 
+    python -I tooling/tggates/expression_bmd.py reparse <rma|gcrma>   # read what a host run left
     python -I tooling/tggates/expression_bmd.py configs [rma|gcrma]   # the list of runs, in vivo first
     tooling/tggates/expression_bmd.sh [workers] [rma|gcrma]           # runs BMDExpress on each
     python -I tooling/tggates/expression_bmd.py collect [rma|gcrma]   # the results as tables
@@ -263,6 +264,48 @@ def collect(normalization: str) -> None:
           f"{usable} of them through the usual checks; in {store}")
 
 
+def reparse(normalization: str) -> None:
+    """Make the per-probe table for any run that has results but no table of its own.
+
+    The host runner (expression_bmd_host.sh) runs the engine and keeps its results, but does not
+    read them: it carries no Python. This reads what it left and writes what `one` would have,
+    so a run made on the host is indistinguishable from one made here.
+    """
+    here = work(normalization)
+    done = failed = 0
+    for results in sorted(here.rglob("*.results.json.gz")):
+        stem = Path(str(results)[: -len(".results.json.gz")])
+        probes = Path(f"{stem}.probes.csv.gz")
+        status = Path(f"{stem}.status")
+        if probes.exists() and status.exists() and status.read_text().startswith("ok {"):
+            continue
+        data = OUT / "bmdexpress" / stem.parent.parent.name / stem.parent.name / f"{stem.name}.txt"
+        if not data.exists():
+            print(f"  no input for {stem.name}")
+            failed += 1
+            continue
+        try:
+            with gzip.open(results, "rt", encoding="utf-8", errors="replace") as f:
+                rows, counts = read_probes(json.load(f))
+            doses, shared = doses_of(data)
+            dosed = [d for d in doses if d > 0]
+            about = {"DOSE_LOW": min(dosed) if dosed else None, "DOSE_HIGH": max(dosed) if dosed else None,
+                     "GROUPS_SHARE_A_DOSE": shared}
+            frame = pd.DataFrame([{**r, **judged(r, about)} for r in rows])
+            if len(frame):
+                stopped = ~frame.THROUGH_CURVE_FIT.astype(bool)
+                frame.loc[stopped, "NOT_USABLE_BECAUSE"] = frame.loc[stopped, "NOT_USABLE_BECAUSE"].str.replace(
+                    "no benchmark dose was reached", "the curve fit prefilter did not pass it", regex=False)
+            frame.to_csv(probes, index=False)
+            counts["USABLE"] = int(frame.USABLE.sum()) if len(frame) else 0
+            status.write_text("ok " + json.dumps(counts) + "\n")
+            done += 1
+        except (OSError, ValueError, KeyError) as problem:
+            status.write_text(f"failed: {type(problem).__name__}: {str(problem)[:300]}\n")
+            failed += 1
+    print(f"{done} runs read into per-probe tables, {failed} could not be read")
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
     which = sys.argv[2] if len(sys.argv) > 2 else "rma"
@@ -272,6 +315,8 @@ if __name__ == "__main__":
         configs(which)
     elif what == "one":
         one(which, sys.argv[3])
+    elif what == "reparse":
+        reparse(which)
     elif what == "collect":
         collect(which)
     else:

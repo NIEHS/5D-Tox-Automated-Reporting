@@ -119,3 +119,6 @@ workspaces/
 # were the repository's citegraph_output*/ and rebuild its database row for row.
 knowledge_bases/*/crawl/
 !knowledge_bases/baseline-2026-05/crawl/
+
+# a copy of the sandbox JDK, for running a batch from the host (tooling/tggates/export_jdk.sh)
+tooling/jdk21/
