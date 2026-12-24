@@ -86,7 +86,7 @@ input[type=text], input[type=number] { border: 1px solid #b5b5b5; border-radius:
 .open-list div { height: 24px; line-height: 24px; padding: 0 8px; white-space: nowrap; cursor: default; }
 .open-list div:nth-child(even) { background: #f9f9f9; }
 .open-list div:hover { background: #cde8f4; }
-.open-list div.on { background: #0096c9; color: #fff; }
+.open-list label { display: flex; align-items: center; gap: 4px; }
 .curve { width: 1040px; }
 .curve h3 { margin: 0 0 4px; text-align: center; font-size: 20px; }
 .curve .row { display: flex; align-items: center; gap: 14px; margin: 6px 0; flex-wrap: wrap; }

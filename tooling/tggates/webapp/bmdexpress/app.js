@@ -26,9 +26,12 @@ const get = async (path) => { const r = await fetch(path); if (!r.ok) throw new 
 
 const TYPES = ['Expression Data', 'One-way ANOVA', 'Williams Trend Test', 'Curve Fit Prefilter Data', 'Oriogen', 'Benchmark Dose Analyses', 'Functional Classifications'];
 const GROUP_OF = { 'Curve Fit Prefilter Data': 'Curve Fit Prefilter' };          // the engine's own name for that group
-const LAST = 'tggates.bmdexpress.project';
-/* Several projects can be open at once, as in the program (File, Add Project). `docs` are the
- * projects open, `at` the one whose analysis is checked; `s.d` is that project. */
+const LAST = 'tggates.bmdexpress.experiments';
+const PROJECT = 'Open TG-GATEs: clinical pathology and organ weights';
+/* Everything is ONE project here, and its experiments are opened a few at a time: a departure
+ * from the program, where a project is opened whole. An experiment is one run (one .bm2 of the
+ * benchmark dose work). `docs` are the experiments open, `at` the one whose analysis is checked;
+ * `s.d` is that experiment. */
 const s = { projects: [], docs: [], at: 0, get d() { return this.docs[this.at] || null; }, key: null, type: 'Expression Data', table: null, view: 'Default',
   hide: { filter: false, table: false, charts: false }, apply: false, filters: [], hidden: new Set(), sort: null };
 
@@ -44,8 +47,9 @@ function menus() {
   const menu = (name, ...items) => el('div', { class: 'menu' }, el('button', { onclick: (ev) => { const m = ev.target.parentNode, was = m.classList.contains('open'); closeMenus(); m.classList.toggle('open', !was); ev.stopPropagation(); } }, name),
     el('div', { class: 'items' }, items));
   $('#menubar').replaceChildren(
-    menu('File', item('Open Project', () => openDialog(false)), item('Add Project', () => openDialog(true)), el('div', { class: 'sub' }, 'Import'), item('   Expression Data'), item('   JSON File'), item('   BMD File'),
-      item('Save Project'), item('Save Project As'), item('Export as JSON'), item('Close Project', () => { location.hash = ''; closeProject(); }), item('Update Annotations'), item('Exit', () => { location.href = '../'; })),
+    menu('File', item('Open Experiments', experimentsDialog), item('Close Experiment', () => { if (s.d) setOpen(s.docs.filter((d) => d !== s.d).map((d) => d.key)); }),
+      item('Close All Experiments', () => setOpen([])), item('Open Project'), item('Add Project'), el('div', { class: 'sub' }, 'Import'), item('   Expression Data'), item('   JSON File'), item('   BMD File'),
+      item('Save Project'), item('Save Project As'), item('Export as JSON'), item('Close Project'), item('Update Annotations'), item('Exit', () => { location.href = '../'; })),
     menu('Tools', el('div', { class: 'sub' }, 'Prefilter'), item('   Curve Fit Prefilter'), item('   Williams Trend Test'), item('   One Way ANOVA'), item('   Oriogen'),
       el('div', { class: 'sub' }, 'Benchmark Dose Analysis'), item('   ToxicR Model Averaging'), item('   Sciome GCurveP'), item('   EPA BMDS Models'),
       el('div', { class: 'sub' }, 'Category Analysis'), item('   Defined Category Analysis'), item('   Gene Ontology Analysis'), item('   Signaling Pathway Analysis')),
@@ -66,22 +70,27 @@ function dialog(title, inside, foot = [], cls = '') {
   return close;
 }
 
-function openDialog(adding) {
-  let picked = s.projects.find((p) => s.d && keyOf(p) === s.d.key) || null;
-  const take = (p) => { const open = s.docs.map((d) => d.key); location.hash = `#${adding ? [...new Set([...open, keyOf(p)])].join(';') : keyOf(p)}`; };
-  const list = el('div', { class: 'open-list', role: 'listbox' });
-  const find = el('input', { type: 'text', placeholder: 'The first letters of a chemical', style: 'width:640px;margin-bottom:6px', oninput: () => fill() });
+/* File, Open Experiments: which experiments of the project are open. Checking opens, unchecking closes. */
+function experimentsDialog() {
+  const want = new Set(s.docs.map((d) => d.key));
+  const list = el('div', { class: 'open-list', role: 'listbox' }), count = el('span', {});
+  const find = el('input', { type: 'text', placeholder: 'The first letters of a chemical', style: 'width:300px', oninput: () => fill() });
+  const kind = el('select', { onchange: () => fill() }, [['', 'Every kind of data'], ['clinical_chemistry', 'Clinical chemistry'], ['hematology', 'Hematology'], ['organ_weight', 'Organ weight']]
+    .map(([v, says]) => el('option', { value: v }, says)));
+  const listed = () => { const q = find.value.trim().toLowerCase();
+    return s.projects.filter((p) => (!q || p.COMPOUND_NAME.toLowerCase().startsWith(q)) && (!kind.value || p.KIND_OF_DATA === kind.value)); };
   const fill = () => {
-    const q = find.value.trim().toLowerCase();
-    list.replaceChildren(...s.projects.filter((p) => !q || p.COMPOUND_NAME.toLowerCase().startsWith(q)).map((p) => {
-      const row = el('div', { class: p === picked ? 'on' : '', role: 'option', onclick: () => { picked = p; fill(); }, ondblclick: () => { close(); take(p); } }, `${projectFile(p)}`);
-      row.title = projectSays(p); return row; }));
+    count.textContent = `${want.size} checked. An experiment opened for the first time takes a few seconds.`;
+    list.replaceChildren(...listed().map((p) => { const c = el('input', { type: 'checkbox', onchange: () => { if (c.checked) want.add(keyOf(p)); else want.delete(keyOf(p)); fill(); } });
+      c.checked = want.has(keyOf(p)); return el('div', { title: projectSays(p) }, el('label', {}, c, ' ', projectFile(p).replace(/\.bm2$/, ''))); }));
   };
-  const close = dialog(adding ? 'Add Project' : 'Open Project', [find, list], [
-    (done) => el('button', { onclick: () => done() }, 'Cancel'), (done) => el('button', { onclick: () => { if (picked) { done(); take(picked); } } }, 'Open')]);
+  dialog('Open Experiments', [el('div', { style: 'display:flex;gap:6px;margin-bottom:6px;width:640px' }, find, kind,
+    el('button', { onclick: () => { const all = listed(); if (all.length > 60) { count.textContent = `${all.length} are listed: narrow the list to 60 or fewer to check them all at once.`; return; } all.forEach((p) => want.add(keyOf(p))); fill(); } }, 'Check listed'),
+    el('button', { onclick: () => { want.clear(); fill(); } }, 'Uncheck all')), list, el('div', { style: 'margin-top:6px;color:#555' }, count)], [
+    (done) => el('button', { onclick: () => done() }, 'Cancel'), (done) => el('button', { onclick: () => { done(); setOpen([...want]); } }, 'Open')]);
   fill(); find.focus();
-  const on = $('.open-list .on'); if (on) on.scrollIntoView({ block: 'center' });
 }
+const setOpen = (keys) => { location.hash = keys.length ? `#${keys.join(';')}` : ''; };
 const keyOf = (p) => `${p.EXP_ID}/${p.TIME_POINT}/${p.KIND_OF_DATA}`;
 const projectFile = (p) => `${p.COMPOUND_NAME.replace(/ /g, '_')}.${p.KIND}.exp${p.EXP_ID}.${p.TIME_POINT}.${p.KIND_OF_DATA}.bm2`;
 
@@ -90,34 +99,36 @@ function aboutDialog() {
     el('p', {}, el('b', {}, 'BMD Express UI Layout'), ': a facsimile of the BMDExpress 3 desktop program, for looking at the projects of the Open TG-GATEs clinical pathology and organ weight work.'),
     el('p', {}, 'The tables, the analysis information and the fitted curves are BMDExpress\u2019s own, read from each saved project by the engine. The defined category analysis is run by the engine as a project is opened. '
       + 'The charts are drawn by this page from the engine\u2019s columns, under the names of the program\u2019s chart menu; they are not images made by the program.'),
+    el('p', {}, 'One departure from the program: everything here is a single project, and its experiments, one for each run, are opened a few at a time (File, Open Experiments). The program opens a project whole.'),
     el('p', {}, 'Menu entries that make or change a project are grayed. BMDExpress is the work of Sciome, the U.S. National Toxicology Program, the U.S. EPA and Health Canada.')),
   [(done) => el('button', { onclick: done }, 'Okay')]);
 }
 
 /* ---------- a project ---------- */
 
-/* The projects named in the address, in order: those not open yet are read, those no longer named are closed. */
+/* The experiments named in the address, in order: those not open yet are read (four at a time), those no longer named are closed. */
 async function open(keys) {
   const label = $('#project-name');
-  const docs = [];
-  for (const key of keys) {
-    let doc = s.docs.find((d) => d.key === key);
-    if (!doc) {
-      const [exp, time, kind] = key.split('/');
-      label.textContent = 'Opening the project\u2026'; $('#selection-name').textContent = '';
-      try { doc = await get(`api/project?exp=${exp}&time_point=${encodeURIComponent(time)}&kind_of_data=${kind}`); doc.key = key; }
-      catch (e) { label.textContent = `The project could not be opened: ${e.message}`; continue; }
-    }
-    docs.push(doc);
-  }
+  const have = new Map(s.docs.map((d) => [d.key, d])), missing = keys.filter((k) => !have.has(k));
+  let read = 0;
+  const one = async (key) => {
+    const [exp, time, kind] = key.split('/');
+    try { const doc = await get(`api/project?exp=${exp}&time_point=${encodeURIComponent(time)}&kind_of_data=${kind}`); doc.key = key; have.set(key, doc); }
+    catch (e) { /* an experiment that cannot be read is left closed */ }
+    read += 1; label.textContent = `${PROJECT}   (opening experiment ${Math.min(read + 1, missing.length)} of ${missing.length}\u2026)`;
+  };
+  if (missing.length) label.textContent = `${PROJECT}   (opening experiment 1 of ${missing.length}\u2026)`;
+  const queue = [...missing];
+  await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await one(queue.shift()); }));
+  const docs = keys.map((k) => have.get(k)).filter(Boolean);
   const checked = s.table != null && s.d ? s.d.key : null;
   s.docs = docs; s.key = keys.join(';');
   s.at = Math.max(0, docs.findIndex((d) => d.key === checked));
-  if (!docs.some((d) => d.key === checked)) { s.at = docs.length - 1; s.table = null; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; s.view = 'Default'; }
+  if (!docs.some((d) => d.key === checked)) { s.at = Math.max(0, docs.length - 1); s.table = null; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; s.view = 'Default'; }
   try { localStorage.setItem(LAST, s.key); } catch (e) { /* not kept */ }
   left(); center();
 }
-function closeProject() { s.docs = []; s.at = 0; s.key = null; s.table = null; left(); center(); }
+function closeProject() { s.docs = []; s.at = 0; s.key = null; s.table = null; try { localStorage.removeItem(LAST); } catch (e) { /* */ } left(); center(); }
 
 /* An analysis by the name of its experiment, so that the analyses of several open projects can be
  * told apart. BMDExpress lists an analysis by the name it was given, and these projects were all
@@ -135,7 +146,7 @@ function left() {
     el('label', {}, (() => { const c = el('input', { type: 'checkbox', onchange: () => { s.at = c.checked ? at : s.at; s.table = c.checked ? i : null; s.view = 'Default'; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; left(); center(); } });
       c.checked = at === s.at && i === s.table; return c; })(), nameOf(doc, t)))), ...Array.from({ length: 14 }, () => el('div', {})));
   const t = s.table == null || !s.d ? null : s.d.tables[s.table];
-  $('#project-name').textContent = s.d ? s.d.project + (s.docs.length > 1 ? `   (${s.docs.length} projects open)` : '') : '';
+  $('#project-name').textContent = `${PROJECT}   (${s.docs.length} of ${s.projects.length} experiments open)`;
   $('#selection-name').textContent = t ? nameOf(s.d, t) : '';
   $('#info').replaceChildren(...(t ? t.notes : []).map((n) => el('div', { title: n }, n)), ...Array.from({ length: 4 }, () => el('div', {})));
 }
@@ -320,6 +331,6 @@ function route() {
   catch (e) { $('#project-name').textContent = `The projects could not be listed: ${e.message}`; return; }
   window.addEventListener('hashchange', route);
   if (!location.hash) { let last = null; try { last = localStorage.getItem(LAST); } catch (e) { /* none */ }
-    if (last) history.replaceState(null, '', `#${last}`); else openDialog(false); }
+    if (last) history.replaceState(null, '', `#${last}`); else experimentsDialog(); }
   route();
 })();

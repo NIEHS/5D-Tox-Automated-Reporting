@@ -34,9 +34,9 @@ window.TOUR_PAGES = [
   ] },
   { path: 'bmdexpress/', name: 'BMD Express UI Layout', stops: [
     { at: '#window', title: 'BMD Express UI Layout',
-      says: 'A facsimile of the BMDExpress 3 desktop program, opened on one run of the clinical pathology work as a project. Every table is the engine\u2019s own. File, then Open Project, chooses another run.' },
+      says: 'A facsimile of the BMDExpress 3 desktop program, on the clinical pathology and organ weight work as one project. Its experiments, one for each run, are opened a few at a time: File, then Open Experiments. That is a departure from the program, which opens a project whole. Every table is the engine\u2019s own.' },
     { at: '.left', title: 'The analyses of the project',
-      says: 'As in the program: the kind of analysis is chosen at the top, the analyses of that kind are listed with a box to check, and the analysis information of the one checked is underneath.' },
+      says: 'As in the program: the kind of analysis is chosen at the top, the analyses of that kind are listed for every open experiment, by the experiment\u2019s name, with a box to check, and the analysis information of the one checked is underneath.' },
     { at: '#center', title: 'Charts, table and filters',
       says: 'With an analysis checked: the program\u2019s tool bar, its chart views, its data table with every column, and its filters on the right. A probe\u2019s name in the table opens its fitted curve in a window. What would make or change a project is grayed.' },
   ] },
