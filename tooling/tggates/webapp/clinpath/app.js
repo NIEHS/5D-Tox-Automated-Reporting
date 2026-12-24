@@ -40,12 +40,13 @@ const remembered = (() => { try { return JSON.parse(localStorage.getItem(REMEMBE
 const remember = () => {
   try {
     const f = state.filter;
-    localStorage.setItem(REMEMBERED, JSON.stringify({ filter: { ...f, box: f.box ? [...f.box] : undefined }, chart: chartState, sort: state.sort }));
+    localStorage.setItem(REMEMBERED, JSON.stringify({ filter: { ...f, box: f.box ? [...f.box] : undefined }, chart: chartState, sort: state.sort, picked: state.picked }));
   } catch (e) { /* a browser that keeps nothing still shows the list */ }
 };
 const state = { summary: null, endpoints: [],
   filter: remembered.filter ? { ...remembered.filter, box: remembered.filter.box ? new Set(remembered.filter.box) : undefined } : { ...LIST_DEFAULTS },
-  sort: remembered.sort || { key: 'COMPOUND_NAME', dir: 1 }, view: 'glance' };
+  sort: remembered.sort || { key: 'COMPOUND_NAME', dir: 1 }, view: 'glance',
+  picked: Array.isArray(remembered.picked) ? remembered.picked.slice(0, 6) : [] };   // the rows chosen in the list (picked.js)
 if (!state.filter.box) delete state.filter.box;
 const runKey = (r) => `${r.EXP_ID}/${r.TIME_POINT}/${r.KIND_OF_DATA}`;
 const tag = (v) => el('span', { class: `tag v-${v}` }, state.summary.verdicts[v]);
@@ -238,11 +239,11 @@ function glanceOften() {
 
 function drawList() {
   const root = $('#list'); root.replaceChildren(el('h2', {}, 'All endpoints'));
-  root.append(el('div', { class: 'controls', id: 'list-controls' }),
+  root.append(el('div', { class: 'pick-tabs' }), el('div', { class: 'controls', id: 'list-controls' }),
   el('div', { class: 'panel' }, el('h3', {}, 'Dose/Response'),
     el('p', { class: 'say', id: 'chart-says' }), el('div', { class: 'controls', id: 'chart-controls' }),
     el('p', { class: 'note', id: 'chart-box' }), el('div', { class: 'plot', id: 'p-list' }), el('p', { class: 'note', id: 'chart-left-out' })),
-  el('p', { class: 'count', id: 'list-count' }),
+  el('p', { class: 'count', id: 'list-count' }), el('p', { class: 'note', id: 'pick-says' }),
   el('p', { class: 'note' }, '\u2020 A category BMD marked this way is computed here, not by BMDExpress: the mean of the component doses the engine kept, '
     + 'where the engine itself gives the category no average. It applies to the kidney category alone.'),
   el('div', { id: 'list-table' }));
@@ -334,7 +335,12 @@ function drawRows() {
   $('#list-count').textContent = `${rows.length} endpoints` + (rows.length > shown.length ? `; the first ${shown.length} are listed. Narrow the search to see the rest.` : '.');
   const head = el('tr', {}, COLUMNS.map(([k, says, cls]) => el('th', { class: cls || '', onclick: () => { state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : 1 }; drawRows(); } },
     says + (state.sort.key === k ? (state.sort.dir > 0 ? ' \u25B2' : ' \u25BC') : ''))));
-  const body = shown.map((e) => el('tr', { class: 'pick', onclick: () => openRun(e, e.ENDPOINT) }, COLUMNS.map(([k, , cls]) => {
+  const choose = (e) => {
+    if (!togglePick(e)) { state.pickFull = true; drawRows(); return; }
+    state.pickFull = false; drawRows();
+  };
+  const body = shown.map((e) => el('tr', { class: `pick${pickOf(e) ? ' picked' : ''}`, 'aria-selected': pickOf(e) ? 'true' : 'false', onclick: () => choose(e) },
+    el('td', { class: 'choose' }, pickOf(e) ? pickSwatch(pickOf(e).slot) : el('span', { class: 'unchosen' })), COLUMNS.map(([k, , cls]) => {
     if (k === 'VERDICT') return el('td', {}, tag(e.VERDICT));
     if (k === 'KIND') return el('td', {}, kindSays(e.KIND));
     if (k === 'TIME_POINT') return el('td', {}, timeSays(e.TIME_POINT));
@@ -358,7 +364,13 @@ function drawRows() {
       e.BMD == null ? '' : e.USABLE ? 'passes' : el('span', { style: 'color:#b54708' }, 'see note'));
     return el('td', { class: cls || '' }, e[k] == null ? '' : String(e[k]));
   })));
+  head.prepend(el('th', { style: 'cursor:default', title: 'A click on a row chooses it, up to six' }, ''));
   $('#list-table').replaceChildren(el('table', { class: 't' }, el('thead', {}, head), el('tbody', {}, body)));
+  $('#list .pick-tabs').replaceWith(pickTabs(null));
+  const says = $('#pick-says'); says.className = state.pickFull ? 'alert' : 'note';
+  says.textContent = state.pickFull ? 'Six rows are chosen, which is the most. Let one go, by a click on it or on the \u00d7 of its tab, to choose another.'
+    : 'A click on a row chooses it, up to six. A chosen row is drawn on the chart in its own color and shape, gets a tab that opens its run, '
+      + 'and stays chosen when the list is narrowed to something else.';
   listChart(rows);
 }
 
@@ -423,7 +435,7 @@ function listChart(rows) {
     const color = VERDICT_COLOR[v] === '#cbd2d9' ? '#9aa5b1' : VERDICT_COLOR[v];
     return { type: 'scattergl', mode: 'markers', name: `${state.summary.verdicts[v]} (${drawn.filter((e) => e.VERDICT === v).length})`,
       x, y, customdata: custom, text, hovertemplate: '%{text}<extra></extra>',
-      marker: { color, size: drawn.length > 2000 ? 3.5 : 5, opacity: drawn.length > 2000 ? 0.35 : drawn.length > 400 ? 0.55 : 0.85 } };
+      marker: { color, size: drawn.length > 2000 ? 3.5 : 5, opacity: (drawn.length > 2000 ? 0.35 : drawn.length > 400 ? 0.55 : 0.85) * (state.picked.length ? 0.5 : 1) } };
   });
   // the box and whiskers of each dose, worked out on the scale the chart is drawn in (log for a fold change)
   const places = [...inBox.keys()].sort((a, b) => a - b);
@@ -440,6 +452,9 @@ function listChart(rows) {
       showlegend: false });
   }
   // a half step of ten is 3.16; it is named for the dose studies are run at, 3, 30, 300
+  // the chosen rows over everything else: at the middle of each dose, joined, so one row can be followed
+  const chosen = pickedTraces((e, i) => placeOf(e, i) == null ? null : boxOf(e, i), yOf, (e) => (!log || e.DOSE_UNIT === 'mg/kg') && (ratio || e.ENDPOINT === one));
+  traces.push(...chosen.traces);
   const label = (place) => !log ? (LEVEL_NAMES[place] || `level ${place}`)
     : `about ${fmt(place % 2 === 0 ? 10 ** (place / 2) : 3 * 10 ** ((place - 1) / 2), 2)}`;
   const count = (place) => `${label(place)}<br><span style="font-size:10px;color:#7b8794">${inBox.get(place).length} groups</span>`;
@@ -449,9 +464,12 @@ function listChart(rows) {
     : { title: `${one}: group mean`, gridcolor: '#e4e7eb' };
   const shapes = ratio ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: { color: '#52606d', width: 1, dash: 'dot' } }] : [];
   // the tool bar sits above the plot, not over it, so a box can start in the top corner
-  Plotly.react('p-list', traces, { ...BASE, height: 540, margin: { l: 70, r: 20, t: 40, b: 55 }, dragmode: 'select', hovermode: 'closest',
+  Plotly.react('p-list', traces, { ...BASE, height: 540 + 24 * chosen.traces.length,   // the legend grows with the chosen rows; the plot keeps its size
+     margin: { l: 70, r: 20, t: 40, b: 55 }, dragmode: 'select', hovermode: 'closest',
     legend: { orientation: 'h', y: -0.2 }, xaxis, yaxis, shapes },
   { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['autoScale2d'] });
+  $('#chart-left-out').textContent += chosen.missing.length ? ` Chosen but not drawn: ${chosen.missing.map(pickSays).join('; ')}`
+    + (ratio ? ' (the dose cannot place its groups).' : ' (another endpoint, whose units differ, or a dose that cannot place its groups).') : '';
   const plot = $('#p-list');
   plot.removeAllListeners('plotly_selected'); plot.removeAllListeners('plotly_click');
   plot.on('plotly_selected', (ev) => {
@@ -477,7 +495,7 @@ function listChart(rows) {
 /* ---------- one run in depth ---------- */
 
 async function drawRun(exp, time, data, endpoint) {
-  const root = $('#run'); root.replaceChildren();
+  const root = $('#run'); root.replaceChildren(pickTabs(endpoint ? `${exp}|${time}|${data}|${endpoint}` : null));
   if (!exp) {
     root.append(el('h2', {}, 'One run in depth'), el('p', { class: 'note' }, 'No run is chosen. A run is opened from "At a glance" or from "All endpoints".'));
     return;
@@ -551,6 +569,7 @@ function drawCategories(d, root) {
         c.NOTE ? el('span', { class: 'flag' }, c.NOTE) : '']), [3, 4, 5, 6, 7, 8, 9]));
 }
 const redrawPicked = (d, endpoint) => {
+  const tabs = $('#run .pick-tabs'); if (tabs) tabs.replaceWith(pickTabs(pickKey({ ...d.about, ENDPOINT: endpoint })));
   const link = $('#to-across'); if (link) link.onclick = () => { state.filter = { q: '', kind: '', data: '', verdict: '', endpoint }; };
   for (const b of $('#endpoint-controls').querySelectorAll('button')) b.classList.toggle('on', b.textContent === endpoint);
 };

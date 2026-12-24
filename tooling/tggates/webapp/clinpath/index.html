@@ -90,6 +90,10 @@
       once. A box drawn around points keeps the chemicals with a point inside it, in the chart and the table alike.
       Where the rows are of several endpoints the chart shows change from the control group, since their units differ.
       Runs whose dose cannot place their groups are not drawn, and the chart says how many.</p>
+    <p class="note">A click on a row of the table chooses it, up to six. A chosen row is drawn on the chart in a color
+      and shape of its own, joined from dose to dose, and named in the chart&rsquo;s legend; it gets a tab that opens its
+      run in depth; and it stays chosen when the list is narrowed to something else, so rows of different endpoints or
+      chemicals can be set side by side. The choice is kept in the browser with the rest of the list&rsquo;s settings.</p>
 
     <h3>The category analysis</h3>
     <p class="note">Each run was also put through BMDExpress's <b>defined category analysis</b>, using the mapping the
@@ -146,6 +150,7 @@
 </main>
 <script src="../static/loading.js"></script>
 <script src="../static/plotly.min.js"></script>
+<script src="files/picked.js"></script>
 <script src="files/app.js"></script>
 </body>
 </html>

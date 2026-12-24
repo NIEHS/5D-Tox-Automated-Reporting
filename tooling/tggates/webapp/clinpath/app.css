@@ -36,3 +36,16 @@ input[type=range] { vertical-align: middle; }
 .offer:hover, .offer.at { background: #e6f0f5; }
 .offer.more { color: #7b8794; cursor: default; background: none; }
 .controls label.check { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; font-size: 13px; cursor: pointer; }
+
+/* the rows chosen in the list: their tabs, and their mark in the table */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #cbd2d9; margin: 0 0 14px; }
+.tabs:empty { display: none; }
+.tab { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid #cbd2d9; border-bottom: 0; border-radius: 6px 6px 0 0;
+  background: #f5f7fa; color: #323f4b; font-size: 13px; text-decoration: none; margin-bottom: -1px; }
+.tab.on { background: #fff; border-bottom: 1px solid #fff; font-weight: 600; }
+.tab button { border: 0; background: none; padding: 0 2px; margin-left: 4px; cursor: pointer; color: #52606d; font-size: 15px; line-height: 1; }
+.tab button:hover { color: #b42318; }
+.swatch { display: inline-flex; vertical-align: middle; }
+td.choose { width: 22px; }
+.unchosen { display: inline-block; width: 12px; height: 12px; border: 1px solid #9aa5b1; border-radius: 3px; vertical-align: middle; }
+table.t tr.picked { background: #fff8e6; }
