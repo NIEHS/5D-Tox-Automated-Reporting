@@ -295,8 +295,11 @@ function drawRows() {
  * controls as the table, and a box (or a lasso) drawn around points keeps the chemicals that
  * have a point inside it, in the chart and the table alike.
  */
-const chartState = { x: 'share', y: 'ratio' };
-const LINES_UP_TO = 1500;
+const chartState = { x: 'level', y: 'ratio' };
+const LEVEL_NAMES = ['control', 'low', 'middle', 'high'];
+// a place between -1 and 1 that is the same every time for the same point, so points do not jump when the chart is drawn again
+const jitterOf = (n, i) => { const x = Math.sin((n + 1) * 12.9898 + (i + 1) * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+const quantile = (sorted, q) => { const at = (sorted.length - 1) * q, lo = Math.floor(at); return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (at - lo); };
 function listChart(rows) {
   const f = state.filter, one = f.endpoint || (new Set(rows.map((e) => e.ENDPOINT)).size === 1 ? rows[0].ENDPOINT : '');
   if (!one && chartState.y === 'mean') chartState.y = 'ratio';
@@ -304,50 +307,74 @@ function listChart(rows) {
   const select = (key, options) => el('select', { onchange: (ev) => { chartState[key] = ev.target.value; listChart(rows); } },
     options.map(([v, says]) => { const o = el('option', { value: v }, says); if (chartState[key] === v) o.selected = true; return o; }));
   controls.append(el('span', { class: 'note' }, 'Across: '),
-    select('x', [['share', 'dose as a share of the highest dose of the run'], ['dose', 'dose (mg/kg, log scale)'], ['level', 'dose level (control, low, middle, high)']]),
+    select('x', [['level', 'dose level (control, low, middle, high)'], ['dose', 'dose (mg/kg, log scale)']]),
     el('span', { class: 'note' }, ' Up: '),
     select('y', [['ratio', 'change from the control group (fold)'], ...(one ? [['mean', 'the group mean itself']] : [])]));
 
   const drawn = rows.filter((e) => e.MEANS && (chartState.x !== 'dose' || e.DOSE_UNIT === 'mg/kg'));
-  const lines = drawn.length <= LINES_UP_TO;
   const left = 'Not drawn: ' + (state.summary.not_charted || []).map((l) => `the endpoints of ${l.n} runs, because ${l.why}`).join('; ') + '.';
   $('#chart-says').textContent = `${drawn.length} of the ${rows.length} endpoints listed are drawn`
     + (one ? `, all of them ${one}` : ', as change from the control group since their units differ')
-    + `. Each is one endpoint of one chemical\u2019s run, from the control group through each dosed group, at the group mean. `
-    + (lines ? '' : `Above ${LINES_UP_TO} the points are drawn without the lines that join a run. `)
+    + `. Each point is one group of rats: the group mean of one endpoint, at one dose of one chemical\u2019s run. `
+    + 'The points of a dose are spread sideways so they can be told apart; the box is the middle half of them with the median, and the whiskers reach the furthest point within one and a half box lengths. '
     + 'Only endpoints through the trend test are listed, so a run with no trend is not here. A click on a point opens the run.';
   $('#chart-left-out').textContent = drawn.length < rows.length || !rows.length ? left : '';
 
-  const xOf = (e, i) => chartState.x === 'share' ? e.DOSES[i] / e.DOSES[e.DOSES.length - 1] : chartState.x === 'dose' ? (i === 0 ? null : e.DOSES[i]) : i;
-  const yOf = (e, i) => e.MEANS[i] == null ? null : chartState.y === 'mean' ? e.MEANS[i] : (e.MEANS[0] > 0 && e.MEANS[i] > 0 ? e.MEANS[i] / e.MEANS[0] : null);
+  // where a group stands across the chart: its dose level, or its dose on a log scale (two places to a tenfold step)
+  const log = chartState.x === 'dose';
+  const placeOf = (e, i) => log ? (i === 0 ? null : 2 * Math.log10(e.DOSES[i])) : i;
+  const boxOf = (e, i) => log ? Math.round(placeOf(e, i)) : i;
+  const spread = log ? 0.3 : 0.32;
+  const ratio = chartState.y === 'ratio';
+  const yOf = (e, i) => e.MEANS[i] == null ? null : !ratio ? e.MEANS[i] : (e.MEANS[0] > 0 && e.MEANS[i] > 0 ? e.MEANS[i] / e.MEANS[0] : null);
+  const inBox = new Map();
   const traces = ['no_response', 'level_only', 'dose'].map((v) => {
     const x = [], y = [], custom = [], text = [];
     drawn.forEach((e, n) => {
-      if (e.VERDICT !== v) return;
       e.DOSES.forEach((dose, i) => {
-        const px = xOf(e, i), py = yOf(e, i); if (px == null || py == null) return;
-        x.push(px); y.push(py); custom.push(n);
+        const at = placeOf(e, i), py = yOf(e, i); if (at == null || py == null) return;
+        const box = boxOf(e, i);
+        if (e.VERDICT !== v) return;
+        if (!inBox.has(box)) inBox.set(box, []);
+        inBox.get(box).push(py);
+        x.push(box + jitterOf(n, i) * spread); y.push(py); custom.push(n);
         text.push(`<b>${e.COMPOUND_NAME}</b>: ${e.ENDPOINT}<br>${kindSays(e.KIND)}, ${timeSays(e.TIME_POINT)}<br>`
           + `${i === 0 ? 'control group' : `${fmt(dose)} ${e.DOSE_UNIT}`}: mean ${fmt(e.MEANS[i], 4)} (${e.N[i]} rats)`
           + (i && e.MEANS[0] ? `<br>${fmt(e.MEANS[i] / e.MEANS[0], 3)} times the control` : '')
           + (e.BMD != null ? `<br>BMD ${fmt(e.BMD)} ${e.DOSE_UNIT}` : '') + (e.LOEL != null ? `<br>LOEL ${fmt(e.LOEL)} ${e.DOSE_UNIT}` : ''));
       });
-      if (lines) { x.push(null); y.push(null); custom.push(null); text.push(''); }
     });
-    return { type: 'scattergl', mode: lines ? 'lines+markers' : 'markers', name: `${state.summary.verdicts[v]} (${drawn.filter((e) => e.VERDICT === v).length})`,
-      x, y, customdata: custom, text, hovertemplate: '%{text}<extra></extra>', connectgaps: false,
-      line: { color: VERDICT_COLOR[v] === '#cbd2d9' ? '#9aa5b1' : VERDICT_COLOR[v], width: 0.7 },
-      marker: { color: VERDICT_COLOR[v] === '#cbd2d9' ? '#9aa5b1' : VERDICT_COLOR[v], size: 5 }, opacity: drawn.length > 400 ? 0.4 : 0.8 };
+    const color = VERDICT_COLOR[v] === '#cbd2d9' ? '#9aa5b1' : VERDICT_COLOR[v];
+    return { type: 'scattergl', mode: 'markers', name: `${state.summary.verdicts[v]} (${drawn.filter((e) => e.VERDICT === v).length})`,
+      x, y, customdata: custom, text, hovertemplate: '%{text}<extra></extra>',
+      marker: { color, size: drawn.length > 2000 ? 3.5 : 5, opacity: drawn.length > 2000 ? 0.35 : drawn.length > 400 ? 0.55 : 0.85 } };
   });
-  const xaxis = chartState.x === 'share' ? { title: 'dose, as a share of the highest dose of the run', tickformat: '.0%', range: [-0.04, 1.04] }
-    : chartState.x === 'dose' ? { title: 'dose (mg/kg); the control group has no place on a log scale and is not drawn', type: 'log' }
-      : { title: 'dose level', tickvals: [0, 1, 2, 3], ticktext: ['control', 'low', 'middle', 'high'], range: [-0.2, 3.2] };
-  const yaxis = chartState.y === 'ratio' ? { title: `${one || 'endpoint'}: group mean, as a multiple of the control group\u2019s`, type: 'log', gridcolor: '#e4e7eb' }
+  // the box and whiskers of each dose, worked out on the scale the chart is drawn in (log for a fold change)
+  const places = [...inBox.keys()].sort((a, b) => a - b);
+  const on = (v) => ratio ? Math.log(v) : v, off = (v) => ratio ? Math.exp(v) : v;
+  const stats = places.map((place) => {
+    const values = inBox.get(place).map(on).sort((a, b) => a - b);
+    const q1 = quantile(values, 0.25), median = quantile(values, 0.5), q3 = quantile(values, 0.75), reach = 1.5 * (q3 - q1);
+    return { q1, median, q3, low: values.find((v) => v >= q1 - reach), high: [...values].reverse().find((v) => v <= q3 + reach), n: values.length };
+  });
+  if (places.length) {
+    traces.push({ type: 'box', name: 'Box and whiskers of each dose', x: places, q1: stats.map((t) => off(t.q1)), median: stats.map((t) => off(t.median)),
+      q3: stats.map((t) => off(t.q3)), lowerfence: stats.map((t) => off(t.low)), upperfence: stats.map((t) => off(t.high)),
+      width: 0.5, fillcolor: 'rgba(255,255,255,0.55)', line: { color: '#1f2933', width: 1.6 }, whiskerwidth: 0.5, hoverinfo: 'y',
+      showlegend: true });
+  }
+  // a half step of ten is 3.16; it is named for the dose studies are run at, 3, 30, 300
+  const label = (place) => !log ? (LEVEL_NAMES[place] || `level ${place}`)
+    : `about ${fmt(place % 2 === 0 ? 10 ** (place / 2) : 3 * 10 ** ((place - 1) / 2), 2)}`;
+  const count = (place) => `${label(place)}<br><span style="font-size:10px;color:#7b8794">${inBox.get(place).length} groups</span>`;
+  const xaxis = { title: log ? 'dose (mg/kg), gathered to the nearest half step of ten; the control group has no place on a log scale and is not drawn' : 'dose level of the run',
+    tickvals: places, ticktext: places.map(count), range: places.length ? [places[0] - 0.6, places[places.length - 1] + 0.6] : undefined, showgrid: false, zeroline: false };
+  const yaxis = ratio ? { title: `${one || 'endpoint'}: group mean, as a multiple of the control group\u2019s`, type: 'log', gridcolor: '#e4e7eb' }
     : { title: `${one}: group mean`, gridcolor: '#e4e7eb' };
-  const shapes = chartState.y === 'ratio' ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: { color: '#52606d', width: 1, dash: 'dot' } }] : [];
+  const shapes = ratio ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: { color: '#52606d', width: 1, dash: 'dot' } }] : [];
   // the tool bar sits above the plot, not over it, so a box can start in the top corner
   Plotly.react('p-list', traces, { ...BASE, height: 540, margin: { l: 70, r: 20, t: 40, b: 55 }, dragmode: 'select', hovermode: 'closest',
-    legend: { orientation: 'h', y: -0.16 }, xaxis, yaxis, shapes },
+    legend: { orientation: 'h', y: -0.2 }, xaxis, yaxis, shapes },
   { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['autoScale2d'] });
   const plot = $('#p-list');
   plot.removeAllListeners('plotly_selected'); plot.removeAllListeners('plotly_click');

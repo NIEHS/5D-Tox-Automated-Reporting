@@ -35,18 +35,39 @@
   attach();
 
   let waiting = document.readyState === 'complete' ? 0 : 1;   // the page itself counts as one
-  let timer = null;
+  let timer = null, leaving = false;
   const show = () => { box.classList.add('on'); };
+  // The spinner stays until the page has drawn what arrived, not only until it arrived. Reading a
+  // large answer and drawing it hold the page's one thread, so "nothing is waiting" is checked
+  // again after the browser has had the chance to paint twice and to run what was queued: by then
+  // the drawing that followed the answer is done, or another request has started.
+  const leave = () => {
+    if (leaving) return;
+    leaving = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      leaving = false;
+      if (waiting > 0) return;
+      clearTimeout(timer); timer = null; box.classList.remove('on');
+    }, 60)));
+  };
   const settle = () => {
     if (waiting > 0) { if (!timer && !box.classList.contains('on')) timer = setTimeout(() => { timer = null; if (waiting > 0) show(); }, 200); return; }
-    clearTimeout(timer); timer = null; box.classList.remove('on');
+    leave();
   };
   if (waiting) { show(); window.addEventListener('load', () => { waiting -= 1; settle(); }); }
-
-  const plain = window.fetch.bind(window);
-  window.fetch = (...args) => {
+  const counted = (promise) => {
     waiting += 1; settle();
     const done = () => { waiting -= 1; settle(); };
-    return plain(...args).then((r) => { done(); return r; }, (e) => { done(); throw e; });
+    return promise.then((r) => { done(); return r; }, (e) => { done(); throw e; });
   };
+
+  // a request, and then the reading of its answer: a large answer takes as long to read as to arrive
+  const plain = window.fetch.bind(window);
+  window.fetch = (...args) => counted(plain(...args));
+  for (const how of ['json', 'text']) {
+    const read = Response.prototype[how];
+    Response.prototype[how] = function reading(...args) { return counted(read.apply(this, args)); };
+  }
+  // for a page that knows it is about to draw something slow without asking for anything
+  window.loadingWhile = (work) => counted(Promise.resolve().then(work));
 })();
