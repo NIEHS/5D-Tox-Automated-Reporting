@@ -53,7 +53,7 @@ public class CategoryOnBm2
 		return parameters;
 	}
 
-	private static CategoryAnalysisParameters parameters(String categoryFile, String probeFile)
+	static CategoryAnalysisParameters parameters(String categoryFile, String probeFile)
 	{
 		CategoryAnalysisParameters p = new CategoryAnalysisParameters();
 		p.setCategoryFileParameters(fileParameters(categoryFile, new int[] {0, 1, 2}));

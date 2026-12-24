@@ -14,6 +14,7 @@
     <a href="#glance" data-view="glance">At a glance</a>
     <a href="#list" data-view="list">All endpoints</a>
     <a href="#run" data-view="run">One run in depth</a>
+    <a href="#bmdx" data-view="bmdx">BMD Express UI Layout</a>
     <a href="#about" data-view="about">How this was done</a>
   </nav>
   <span style="flex:1"></span>
@@ -25,6 +26,7 @@
   <section id="glance" class="view"></section>
   <section id="list" class="view"></section>
   <section id="run" class="view"></section>
+  <section id="bmdx" class="view"></section>
   <section id="about" class="view">
     <h2>How this was done</h2>
     <p class="note">Open TG-GATEs measures clinical chemistry, hematology and organ weights in every rat of every group.
@@ -95,6 +97,16 @@
       run in depth; and it stays chosen when the list is narrowed to something else, so rows of different endpoints or
       chemicals can be set side by side. The choice is kept in the browser with the rest of the list&rsquo;s settings.</p>
 
+    <h3>BMD Express UI Layout</h3>
+    <p class="note">One run can be opened as BMDExpress itself would show it: the analyses of its project in a tree, and
+      for the one chosen, BMDExpress&rsquo;s visualizations above its data table. The tables are asked of the engine,
+      from the project the benchmark dose work saved, so every column is the engine&rsquo;s own and none is worked out
+      here. The visualizations are the ones BMDExpress&rsquo;s viewer lists for each kind of analysis, by its names;
+      they are drawn by these pages from the engine&rsquo;s columns, and are not images made by BMDExpress. Three do not
+      apply and say so: the Venn diagram compares several analyses where a project here has one of each, and the tissue
+      contamination and quality bar charts need the annotation of an expression array. The category analysis is run as
+      the project is opened, since the saved projects do not hold it.</p>
+
     <h3>The category analysis</h3>
     <p class="note">Each run was also put through BMDExpress's <b>defined category analysis</b>, using the mapping the
       study director gave. The mapping is one category per endpoint, so nothing is pooled: a category's mean, median and
@@ -154,5 +166,6 @@
 <script src="../static/plotly.min.js"></script>
 <script src="files/picked.js"></script>
 <script src="files/app.js"></script>
+<script src="files/bmdx.js"></script>
 </body>
 </html>

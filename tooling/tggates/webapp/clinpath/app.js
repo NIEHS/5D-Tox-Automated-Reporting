@@ -56,11 +56,12 @@ const tag = (v) => el('span', { class: `tag v-${v}` }, state.summary.verdicts[v]
 function show() {
   const parts = location.hash.replace('#', '').split('/');
   const view = parts[0];
-  state.view = ['glance', 'list', 'run', 'about'].includes(view) ? view : 'glance';
+  state.view = ['glance', 'list', 'run', 'bmdx', 'about'].includes(view) ? view : 'glance';
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === state.view));
   document.querySelectorAll('header nav a').forEach((n) => n.classList.toggle('on', n.dataset.view === state.view));
   if (state.view === 'glance') drawGlance();
   if (state.view === 'list') drawList();
+  if (state.view === 'bmdx') drawBmdx(parts[1], parts[2], parts[3]);
   if (state.view === 'run') drawRun(parts[1], parts[2], parts[3], parts[4] && decodeURIComponent(parts[4]));
 }
 const openRun = (r, endpoint) => { location.hash = `#run/${runKey(r)}${endpoint ? '/' + encodeURIComponent(endpoint) : ''}`; };
@@ -509,6 +510,7 @@ async function drawRun(exp, time, data, endpoint) {
       + `${a.ANIMALS} rats, ${a.ENDPOINTS} endpoints measured, ${d.endpoints.length} through the trend test.`),
     el('p', { class: 'note' }, el('a', { href: `../explore/#compound?name=${encodeURIComponent(a.COMPOUND_NAME)}&exp=${exp}` },
       `${a.COMPOUND_NAME} in the data explorer`), ' \u00b7 ',
+    el('a', { href: `#bmdx/${exp}/${time}/${data}` }, 'this run in the BMD Express UI layout'), ' \u00b7 ',
     el('a', { href: `../catreg/?q=${encodeURIComponent(a.COMPOUND_NAME)}` }, 'its histopathology')));
 
   const picked = endpoint && d.endpoints.find((e) => e.ENDPOINT === endpoint) ? endpoint : (d.endpoints[0] || {}).ENDPOINT;
@@ -627,8 +629,9 @@ function place(dose, levels) {
   try {
     state.summary = await get('api/summary');
     state.endpoints = (await get('api/endpoints')).endpoints;
+    state.summary.runs_list = (await get('api/runs')).runs.filter((r) => r.RUN === 'ok');
     window.addEventListener('hashchange', show);
-    show();
+    if (document.readyState === 'complete') show(); else window.addEventListener('load', show);   // bmdx.js is read after this file
   } catch (e) {
     $('main').prepend(el('p', { class: 'alert stop' }, `The results could not be read: ${e.message}`));
   }
