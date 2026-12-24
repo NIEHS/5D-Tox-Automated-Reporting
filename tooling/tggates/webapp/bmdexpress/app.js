@@ -426,3 +426,32 @@ function route() {
     if (last) history.replaceState(null, '', `#${last}`); else experimentsDialog(); }
   route();
 })();
+
+
+/* ---------- the left-hand panel is resized by dragging ----------
+ * Its right edge sets the width; the bar between the list of analyses and the analysis information
+ * sets how the height is shared. Both are kept between visits; a double click puts either back. */
+(() => {
+  const SIZES = 'tggates.bmdexpress.left';
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem(SIZES)) || {}; } catch (e) { /* none */ }
+  const leftEl = $('#left'), listEl = $('#analyses');
+  const settle = () => { try { localStorage.setItem(SIZES, JSON.stringify(kept)); } catch (e) { /* not kept */ }
+    document.querySelectorAll('#center .js-plotly-plot').forEach((plot) => Plotly.Plots.resize(plot)); };
+  const apply = () => {
+    leftEl.style.width = kept.width ? `${kept.width}px` : '';
+    listEl.style.flex = kept.height ? `0 0 ${kept.height}px` : '';
+  };
+  const drag = (grip, start, move, reset) => {
+    grip.addEventListener('pointerdown', (e) => { e.preventDefault(); grip.setPointerCapture(e.pointerId); const from = start(), x = e.clientX, y = e.clientY;
+      grip.classList.add('dragging'); document.body.classList.add('resizing');
+      const on = (ev) => { move(from, ev.clientX - x, ev.clientY - y); apply(); };
+      const off = () => { grip.removeEventListener('pointermove', on); grip.classList.remove('dragging'); document.body.classList.remove('resizing'); settle(); };
+      grip.addEventListener('pointermove', on); grip.addEventListener('pointerup', off, { once: true }); grip.addEventListener('pointercancel', off, { once: true }); });
+    grip.addEventListener('dblclick', () => { reset(); apply(); settle(); });
+  };
+  drag($('#grip-x'), () => leftEl.getBoundingClientRect().width,
+    (from, dx) => { kept.width = Math.round(Math.max(140, Math.min(window.innerWidth - 400, from + dx))); }, () => { delete kept.width; });
+  drag($('#grip-y'), () => listEl.getBoundingClientRect().height,
+    (from, dx, dy) => { const room = leftEl.getBoundingClientRect().height - 140; kept.height = Math.round(Math.max(48, Math.min(room, from + dy))); }, () => { delete kept.height; });
+  apply();
+})();

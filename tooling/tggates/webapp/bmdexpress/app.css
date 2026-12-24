@@ -117,3 +117,11 @@ input[type=text], input[type=number] { border: 1px solid #b5b5b5; border-radius:
 .list > div.kind-heading.depth-2, .open-list div.kind-heading.depth-2 { background: #f2f2f2 !important; }
 .list > div.kind-heading.depth-3, .open-list div.kind-heading.depth-3 { background: #f7f7f7 !important; font-weight: 500; }
 .dialog button { white-space: nowrap; }
+
+/* the left-hand panel is resized by dragging: its right edge, and the bar between its two lists */
+.split { gap: 0; }
+.grip-x { flex: none; width: 7px; cursor: col-resize; border-right: 1px solid #c8c8c8; touch-action: none; }
+.divider { cursor: row-resize; touch-action: none; }
+.grip-x:hover, .grip-x.dragging, .divider:hover, .divider.dragging { background: #cde8f4; }
+.center { border-left: none; }
+body.resizing { user-select: none; }
