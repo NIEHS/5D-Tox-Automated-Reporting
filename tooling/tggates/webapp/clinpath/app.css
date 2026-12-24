@@ -26,3 +26,12 @@ input[type=range] { vertical-align: middle; }
 .chip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 4px 2px 0; padding: 1px 4px 1px 9px; border: 1px solid #cbd2d9; border-radius: 12px; background: #f5f7fa; font-size: 12px; }
 .chip button { border: 0; background: none; padding: 0 4px; cursor: pointer; color: #52606d; font-size: 14px; line-height: 1; }
 .chip button:hover { color: #b42318; }
+
+/* the chemical box of the list: the names offered as it is typed */
+.chemical-box { position: relative; display: inline-block; }
+.offered { display: none; position: absolute; left: 0; top: 100%; z-index: 20; min-width: 100%; max-height: 340px; overflow: auto; margin-top: 2px;
+  background: #fff; border: 1px solid #cbd2d9; border-radius: 6px; box-shadow: 0 4px 14px rgba(16, 24, 40, .14); }
+.offered.on { display: block; }
+.offer { padding: 5px 10px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.offer:hover, .offer.at { background: #e6f0f5; }
+.offer.more { color: #7b8794; cursor: default; background: none; }

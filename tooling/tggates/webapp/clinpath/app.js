@@ -212,7 +212,7 @@ function glanceOften() {
     hovertemplate: '%{y}<br>%{fullData.name}: %{x}<extra></extra>' })),
   { ...BASE, barmode: 'stack', height: 620, margin: { l: 170, r: 20, t: 10, b: 40 }, legend: { orientation: 'h', y: -0.12 },
     xaxis: { title: 'runs in which it responded' } }, PLOT);
-  $('#g-often').on('plotly_click', (ev) => { state.filter = { q: ev.points[0].y, kind: '', data: '', verdict: '' }; location.hash = '#list'; });
+  $('#g-often').on('plotly_click', (ev) => { state.filter = { q: '', kind: '', data: '', verdict: '', endpoint: ev.points[0].y }; location.hash = '#list'; });
 }
 
 /* ---------- all endpoints ---------- */
@@ -223,7 +223,7 @@ function drawList() {
   const select = (key, options) => el('select', { onchange: (ev) => { f[key] = ev.target.value; drawRows(); } },
     options.map(([v, says]) => { const o = el('option', { value: v }, says); if (f[key] === v) o.selected = true; return o; }));
   root.append(el('div', { class: 'controls' },
-    el('input', { type: 'search', placeholder: 'Compound or endpoint', value: f.q, size: 30, oninput: (ev) => { f.q = ev.target.value; drawRows(); } }),
+    chemicalBox(f),
     select('data', [['', 'Every kind of data'], ...Object.entries(state.summary.kinds_of_data)]),
     select('kind', [['', 'Single and repeat dose'], ['Single', 'Single dose'], ['Repeat', 'Repeat dose']]),
     select('verdict', [['', 'Every outcome'], ['responds', 'Responds (either way)'], ...Object.entries(state.summary.verdicts).filter(([v]) => v !== 'not_run')]),
@@ -241,6 +241,41 @@ function drawList() {
   drawRows();
 }
 
+/* The chemical box: the chemicals whose name BEGINS with what is typed, offered as it is typed.
+ *
+ * Typing narrows the list to those chemicals; choosing one of the names offered (a click, or the
+ * arrow keys and Enter) narrows it to that chemical alone. The endpoint has its own control.
+ */
+function chemicalBox(f) {
+  const names = [...new Set(state.endpoints.map((e) => e.COMPOUND_NAME))].sort((a, b) => a.localeCompare(b));
+  const offered = el('div', { class: 'offered', role: 'listbox' });
+  const input = el('input', { type: 'search', placeholder: 'Chemical: the first letters of its name', value: f.q, size: 34,
+    autocomplete: 'off', 'aria-label': 'Chemical', role: 'combobox', 'aria-autocomplete': 'list' });
+  let at = -1, shown = [];
+  const close = () => { offered.classList.remove('on'); at = -1; };
+  const choose = (name) => { input.value = name; f.q = name; f.exact = true; close(); drawRows(); };
+  const offer = () => {
+    const q = input.value.trim().toLowerCase();
+    shown = q ? names.filter((n) => n.toLowerCase().startsWith(q)) : [];
+    offered.replaceChildren(...shown.slice(0, 12).map((name, i) => el('div', { class: `offer${i === at ? ' at' : ''}`, role: 'option',
+      onmousedown: (ev) => { ev.preventDefault(); choose(name); } }, el('b', {}, name.slice(0, q.length)), name.slice(q.length))),
+    ...(shown.length > 12 ? [el('div', { class: 'offer more' }, `and ${shown.length - 12} more: keep typing`)] : []),
+    ...(q && !shown.length ? [el('div', { class: 'offer more' }, 'No chemical\u2019s name begins this way')] : []));
+    offered.classList.toggle('on', Boolean(q) && !(f.exact && shown.length === 1));
+  };
+  input.addEventListener('input', () => { f.q = input.value; f.exact = false; at = -1; offer(); drawRows(); });
+  input.addEventListener('focus', offer);
+  input.addEventListener('blur', close);
+  input.addEventListener('keydown', (ev) => {
+    const last = Math.min(shown.length, 12) - 1;
+    if (ev.key === 'ArrowDown' && last >= 0) { at = at >= last ? 0 : at + 1; offer(); ev.preventDefault(); }
+    else if (ev.key === 'ArrowUp' && last >= 0) { at = at <= 0 ? last : at - 1; offer(); ev.preventDefault(); }
+    else if (ev.key === 'Enter' && shown.length) { choose(shown[at >= 0 ? at : 0]); ev.preventDefault(); }
+    else if (ev.key === 'Escape') close();
+  });
+  return el('span', { class: 'chemical-box' }, input, offered);
+}
+
 const COLUMNS = [
   ['COMPOUND_NAME', 'Compound'], ['KIND', 'Test'], ['TIME_POINT', 'Time point'], ['KIND_OF_DATA', 'Kind'], ['ENDPOINT', 'Endpoint'],
   ['P', 'Trend p', 'num'], ['FOLD_CHANGE', 'Largest change', 'num'], ['NOEL', 'NOEL', 'num'], ['LOEL', 'LOEL', 'num'], ['NTP_LOEL', 'LOEL (NTP biostats)', 'num'],
@@ -253,7 +288,7 @@ function drawRows() {
     && (!f.verdict || (f.verdict === 'responds' ? ['dose', 'level_only'].includes(e.VERDICT) : e.VERDICT === f.verdict))
     && (!f.endpoint || e.ENDPOINT === f.endpoint) && (!f.box || f.box.has(e.COMPOUND_NAME))
     && (!f.category || (f.category === 'none' ? !e.CATEGORY_IDS.length : e.CATEGORY_IDS.includes(f.category)))
-    && (!q || `${e.COMPOUND_NAME} ${e.ENDPOINT}`.toLowerCase().includes(q)));
+    && (!q || (f.exact ? e.COMPOUND_NAME.toLowerCase() === q : e.COMPOUND_NAME.toLowerCase().startsWith(q))));
   const { key, dir } = state.sort;
   rows.sort((a, b) => { const x = a[key], y = b[key]; if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * dir; });
   const shown = rows.slice(0, 500);
