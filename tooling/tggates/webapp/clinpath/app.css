@@ -21,3 +21,8 @@ input[type=range] { vertical-align: middle; }
 .legend-inline span { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; }
 
 .flag { color: #b54708; }
+
+/* the chart of the list: the chemicals a box has kept */
+.chip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 4px 2px 0; padding: 1px 4px 1px 9px; border: 1px solid #cbd2d9; border-radius: 12px; background: #f5f7fa; font-size: 12px; }
+.chip button { border: 0; background: none; padding: 0 4px; cursor: pointer; color: #52606d; font-size: 14px; line-height: 1; }
+.chip button:hover { color: #b42318; }

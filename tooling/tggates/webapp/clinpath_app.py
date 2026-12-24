@@ -142,6 +142,43 @@ def verdict(row) -> str:
     return "no_response"
 
 
+def group_means(index: Path) -> tuple[dict, dict]:
+    """The group means behind every endpoint of every run: (run..., endpoint) -> doses, means, group sizes.
+
+    Read from the working copies of the input files, so they are the numbers BMDExpress was given.
+    A run whose dose cannot place its groups has none, and is counted with the reason: a chart
+    that sets groups out by dose would put them in the wrong place.
+    """
+    listed = pd.read_csv(index / "clinpath_runs.csv", dtype={"EXP_ID": str})
+    shared = {(r["EXP_ID"], r["TIME_POINT"], r["KIND_OF_DATA"])
+              for r in records(pd.read_csv(index / "clinpath_runs_done.csv", dtype={"EXP_ID": str}))
+              if r.get("GROUPS_SHARE_A_DOSE")}
+    means: dict[tuple, dict] = {}
+    left_out = {"two groups of the run share a dose, so the dose does not tell them apart": 0,
+                "a dosed group is recorded at a dose the archive does not state": 0}
+    for run in listed.to_dict("records"):
+        key = (run["EXP_ID"], run["TIME_POINT"], run["KIND_OF_DATA"])
+        try:
+            data = read_animals(OUT / run["RESULTS"].replace(".results.json", ".data.txt"))
+        except (OSError, ValueError, IndexError):
+            continue
+        levels = sorted(set(data["doses"]))
+        if key in shared:
+            left_out["two groups of the run share a dose, so the dose does not tell them apart"] += 1
+            continue
+        if 9999.0 in levels:
+            left_out["a dosed group is recorded at a dose the archive does not state"] += 1
+            continue
+        if 0.0 not in levels or len(levels) < 2:
+            continue
+        for endpoint, values in data["values"].items():
+            groups = [[v for v, d in zip(values, data["doses"]) if d == level and v is not None] for level in levels]
+            if groups[0]:
+                means[(*key, endpoint)] = {"DOSES": levels, "N": [len(g) for g in groups],
+                                           "MEANS": [sum(g) / len(g) if g else None for g in groups]}
+    return means, left_out
+
+
 @lru_cache(maxsize=2)
 def load(stamp: float) -> dict:
     """Every endpoint of every run, with its verdict and its dose as a share of the highest dose tested."""
@@ -152,11 +189,15 @@ def load(stamp: float) -> dict:
     endpoints["DOSE_HIGH"] = pd.to_numeric(endpoints.DOSE_HIGH, errors="coerce")
     by_run = categories_of_runs(index)
     by_endpoint = categories_of_endpoints(by_run)
+    means, left_out = group_means(index)
     rows = []
     for n, row in enumerate(endpoints.to_dict("records")):
         row = {k: clean(v) for k, v in row.items()}
         row["ID"] = n
         mine = by_endpoint.get((row["EXP_ID"], row["TIME_POINT"], row["KIND_OF_DATA"], row["ENDPOINT"]), [])
+        # the group means behind the row, for the chart of the list (absent where the dose cannot place them)
+        row.update(means.get((row["EXP_ID"], row["TIME_POINT"], row["KIND_OF_DATA"], row["ENDPOINT"]),
+                             {"DOSES": None, "MEANS": None, "N": None}))
         row["CATEGORY_IDS"] = [c["CATEGORY_ID"] for c in mine]
         # one answer per endpoint: the category has a benchmark dose left after the engine's filters
         passed = [c for c in mine if c.get("BMD_MEAN") is not None]
@@ -174,7 +215,8 @@ def load(stamp: float) -> dict:
             row[f"{what}_FRACTION"] = value / high if value and high else None
         rows.append(row)
     return {"endpoints": rows, "runs": records(runs), "by_id": {r["ID"]: r for r in rows},
-            "categories": by_run, "category_table": category_table(by_run)}
+            "categories": by_run, "category_table": category_table(by_run),
+            "not_charted": [{"n": n, "why": why} for why, n in left_out.items() if n]}
 
 
 def data() -> dict:
@@ -204,6 +246,7 @@ def summary():
         "categories_noted": sum(1 for v in d["categories"].values() for r in v if r.get("NOTE")),
         "categories_passed": sum(t["passed"] for t in d["category_table"]),
         "category_table": d["category_table"],
+        "not_charted": d["not_charted"],
         "counts": [{"verdict": v, "label": VERDICTS[v], "n": counts.get(v, 0)} for v in VERDICTS],
         "says": "Williams trend test at p < 0.05, then benchmark dose by ToxicR model averaging "
                 "at one standard deviation, on data loaded untransformed.",
@@ -278,3 +321,4 @@ def run(exp: str, time_point: str, kind_of_data: str):
     return {"about": about, "endpoints": mine, "categories": found,
             "no_categories_because": why_no_categories(mine) if not found else None,
             **read_animals(working_copy(mine[0]))}
+

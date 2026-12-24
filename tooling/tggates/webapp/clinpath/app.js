@@ -227,9 +227,13 @@ function drawList() {
     select('data', [['', 'Every kind of data'], ...Object.entries(state.summary.kinds_of_data)]),
     select('kind', [['', 'Single and repeat dose'], ['Single', 'Single dose'], ['Repeat', 'Repeat dose']]),
     select('verdict', [['', 'Every outcome'], ['responds', 'Responds (either way)'], ...Object.entries(state.summary.verdicts).filter(([v]) => v !== 'not_run')]),
+    select('endpoint', [['', 'Every endpoint'], ...[...new Set(state.endpoints.map((e) => e.ENDPOINT))].sort().map((n) => [n, n])]),
     select('category', [['', 'Every category'], ['none', 'In no category'],
       ...(state.summary.category_table || []).map((t) => [t.id, `${t.id}: ${t.name}`])]),
     el('button', { onclick: () => { state.filter = { q: '', kind: '', data: '', verdict: '' }; drawList(); } }, 'Clear')),
+  el('div', { class: 'panel' }, el('h3', {}, 'Dose and response, every chemical at once'),
+    el('p', { class: 'say', id: 'chart-says' }), el('div', { class: 'controls', id: 'chart-controls' }),
+    el('p', { class: 'note', id: 'chart-box' }), el('div', { class: 'plot', id: 'p-list' }), el('p', { class: 'note', id: 'chart-left-out' })),
   el('p', { class: 'count', id: 'list-count' }),
   el('p', { class: 'note' }, '\u2020 A category BMD marked this way is computed here, not by BMDExpress: the mean of the component doses the engine kept, '
     + 'where the engine itself gives the category no average. It applies to the kidney category alone.'),
@@ -247,6 +251,7 @@ function drawRows() {
   const f = state.filter, q = f.q.trim().toLowerCase();
   const rows = state.endpoints.filter((e) => (!f.data || e.KIND_OF_DATA === f.data) && (!f.kind || e.KIND.endsWith(f.kind))
     && (!f.verdict || (f.verdict === 'responds' ? ['dose', 'level_only'].includes(e.VERDICT) : e.VERDICT === f.verdict))
+    && (!f.endpoint || e.ENDPOINT === f.endpoint) && (!f.box || f.box.has(e.COMPOUND_NAME))
     && (!f.category || (f.category === 'none' ? !e.CATEGORY_IDS.length : e.CATEGORY_IDS.includes(f.category)))
     && (!q || `${e.COMPOUND_NAME} ${e.ENDPOINT}`.toLowerCase().includes(q)));
   const { key, dir } = state.sort;
@@ -280,6 +285,90 @@ function drawRows() {
     return el('td', { class: cls || '' }, e[k] == null ? '' : String(e[k]));
   })));
   $('#list-table').replaceChildren(el('table', { class: 't' }, el('thead', {}, head), el('tbody', {}, body)));
+  listChart(rows);
+}
+
+/* The chart of the list: the rows listed, as dose and response, every chemical at once.
+ *
+ * A line is one row of the table: one endpoint of one chemical's run, from the control group
+ * through each dosed group, at the group means BMDExpress was given. It answers to the same
+ * controls as the table, and a box (or a lasso) drawn around points keeps the chemicals that
+ * have a point inside it, in the chart and the table alike.
+ */
+const chartState = { x: 'share', y: 'ratio' };
+const LINES_UP_TO = 1500;
+function listChart(rows) {
+  const f = state.filter, one = f.endpoint || (new Set(rows.map((e) => e.ENDPOINT)).size === 1 ? rows[0].ENDPOINT : '');
+  if (!one && chartState.y === 'mean') chartState.y = 'ratio';
+  const controls = $('#chart-controls'); controls.replaceChildren();
+  const select = (key, options) => el('select', { onchange: (ev) => { chartState[key] = ev.target.value; listChart(rows); } },
+    options.map(([v, says]) => { const o = el('option', { value: v }, says); if (chartState[key] === v) o.selected = true; return o; }));
+  controls.append(el('span', { class: 'note' }, 'Across: '),
+    select('x', [['share', 'dose as a share of the highest dose of the run'], ['dose', 'dose (mg/kg, log scale)'], ['level', 'dose level (control, low, middle, high)']]),
+    el('span', { class: 'note' }, ' Up: '),
+    select('y', [['ratio', 'change from the control group (fold)'], ...(one ? [['mean', 'the group mean itself']] : [])]));
+
+  const drawn = rows.filter((e) => e.MEANS && (chartState.x !== 'dose' || e.DOSE_UNIT === 'mg/kg'));
+  const lines = drawn.length <= LINES_UP_TO;
+  const left = 'Not drawn: ' + (state.summary.not_charted || []).map((l) => `the endpoints of ${l.n} runs, because ${l.why}`).join('; ') + '.';
+  $('#chart-says').textContent = `${drawn.length} of the ${rows.length} endpoints listed are drawn`
+    + (one ? `, all of them ${one}` : ', as change from the control group since their units differ')
+    + `. Each is one endpoint of one chemical\u2019s run, from the control group through each dosed group, at the group mean. `
+    + (lines ? '' : `Above ${LINES_UP_TO} the points are drawn without the lines that join a run. `)
+    + 'Only endpoints through the trend test are listed, so a run with no trend is not here. A click on a point opens the run.';
+  $('#chart-left-out').textContent = drawn.length < rows.length || !rows.length ? left : '';
+
+  const xOf = (e, i) => chartState.x === 'share' ? e.DOSES[i] / e.DOSES[e.DOSES.length - 1] : chartState.x === 'dose' ? (i === 0 ? null : e.DOSES[i]) : i;
+  const yOf = (e, i) => e.MEANS[i] == null ? null : chartState.y === 'mean' ? e.MEANS[i] : (e.MEANS[0] > 0 && e.MEANS[i] > 0 ? e.MEANS[i] / e.MEANS[0] : null);
+  const traces = ['no_response', 'level_only', 'dose'].map((v) => {
+    const x = [], y = [], custom = [], text = [];
+    drawn.forEach((e, n) => {
+      if (e.VERDICT !== v) return;
+      e.DOSES.forEach((dose, i) => {
+        const px = xOf(e, i), py = yOf(e, i); if (px == null || py == null) return;
+        x.push(px); y.push(py); custom.push(n);
+        text.push(`<b>${e.COMPOUND_NAME}</b>: ${e.ENDPOINT}<br>${kindSays(e.KIND)}, ${timeSays(e.TIME_POINT)}<br>`
+          + `${i === 0 ? 'control group' : `${fmt(dose)} ${e.DOSE_UNIT}`}: mean ${fmt(e.MEANS[i], 4)} (${e.N[i]} rats)`
+          + (i && e.MEANS[0] ? `<br>${fmt(e.MEANS[i] / e.MEANS[0], 3)} times the control` : '')
+          + (e.BMD != null ? `<br>BMD ${fmt(e.BMD)} ${e.DOSE_UNIT}` : '') + (e.LOEL != null ? `<br>LOEL ${fmt(e.LOEL)} ${e.DOSE_UNIT}` : ''));
+      });
+      if (lines) { x.push(null); y.push(null); custom.push(null); text.push(''); }
+    });
+    return { type: 'scattergl', mode: lines ? 'lines+markers' : 'markers', name: `${state.summary.verdicts[v]} (${drawn.filter((e) => e.VERDICT === v).length})`,
+      x, y, customdata: custom, text, hovertemplate: '%{text}<extra></extra>', connectgaps: false,
+      line: { color: VERDICT_COLOR[v] === '#cbd2d9' ? '#9aa5b1' : VERDICT_COLOR[v], width: 0.7 },
+      marker: { color: VERDICT_COLOR[v] === '#cbd2d9' ? '#9aa5b1' : VERDICT_COLOR[v], size: 5 }, opacity: drawn.length > 400 ? 0.4 : 0.8 };
+  });
+  const xaxis = chartState.x === 'share' ? { title: 'dose, as a share of the highest dose of the run', tickformat: '.0%', range: [-0.04, 1.04] }
+    : chartState.x === 'dose' ? { title: 'dose (mg/kg); the control group has no place on a log scale and is not drawn', type: 'log' }
+      : { title: 'dose level', tickvals: [0, 1, 2, 3], ticktext: ['control', 'low', 'middle', 'high'], range: [-0.2, 3.2] };
+  const yaxis = chartState.y === 'ratio' ? { title: `${one || 'endpoint'}: group mean, as a multiple of the control group\u2019s`, type: 'log', gridcolor: '#e4e7eb' }
+    : { title: `${one}: group mean`, gridcolor: '#e4e7eb' };
+  const shapes = chartState.y === 'ratio' ? [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 1, y1: 1, line: { color: '#52606d', width: 1, dash: 'dot' } }] : [];
+  // the tool bar sits above the plot, not over it, so a box can start in the top corner
+  Plotly.react('p-list', traces, { ...BASE, height: 540, margin: { l: 70, r: 20, t: 40, b: 55 }, dragmode: 'select', hovermode: 'closest',
+    legend: { orientation: 'h', y: -0.16 }, xaxis, yaxis, shapes },
+  { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['autoScale2d'] });
+  const plot = $('#p-list');
+  plot.removeAllListeners('plotly_selected'); plot.removeAllListeners('plotly_click');
+  plot.on('plotly_selected', (ev) => {
+    if (!ev || !ev.points || !ev.points.length) return;
+    const inside = new Set(ev.points.filter((p) => p.customdata != null).map((p) => drawn[p.customdata].COMPOUND_NAME));
+    if (inside.size) { state.filter.box = inside; drawRows(); }
+  });
+  plot.on('plotly_click', (ev) => { const n = ev.points[0].customdata; if (n != null) openRun(drawn[n], drawn[n].ENDPOINT); });
+
+  const box = $('#chart-box'); box.replaceChildren();
+  if (!f.box) {
+    box.append('To keep a set of chemicals, draw a box around some points: every chemical with a point inside the box is kept, in the chart and '
+      + 'in the table, with all of its rows. The lasso in the chart\u2019s tool bar does the same for a free shape.');
+  } else {
+    const names = [...f.box].sort((a, b) => a.localeCompare(b));
+    box.append(el('b', {}, `${names.length} chemical${names.length === 1 ? '' : 's'} kept by the box: `),
+      ...names.map((name) => el('span', { class: 'chip' }, name,
+        el('button', { title: `Leave ${name} out`, onclick: () => { f.box.delete(name); if (!f.box.size) delete f.box; drawRows(); } }, '\u00d7'))),
+      ' ', el('button', { onclick: () => { delete f.box; drawRows(); } }, 'Clear the box'));
+  }
 }
 
 /* ---------- one run in depth ---------- */
@@ -306,14 +395,15 @@ async function drawRun(exp, time, data, endpoint) {
     el('p', { class: 'say' }, 'Every rat of the run, by the dose it was given. The bars are the group means. Where a benchmark dose was reached it is '
       + 'drawn with its lower and upper bounds. The marked levels are BMDExpress\'s own. A second reading, NTP biostats (the NTP pairwise '
       + 'procedure computed here), is in the table below for comparison; it decides nothing.'),
-    el('div', { class: 'controls', id: 'endpoint-controls' }), el('div', { class: 'plot', id: 'p-dose' })));
+    el('div', { class: 'controls', id: 'endpoint-controls' }), el('div', { class: 'plot', id: 'p-dose' }),
+    el('p', { class: 'note' }, el('a', { id: 'to-across', href: '#list' }, 'This endpoint in every chemical at once'))));
   const controls = $('#endpoint-controls');
   controls.append(el('span', { class: 'note' }, 'Endpoint: '));
   for (const e of d.endpoints) {
     controls.append(el('button', { class: e.ENDPOINT === picked ? 'on' : '',
       onclick: () => { history.replaceState(null, '', `#run/${exp}/${time}/${data}/${encodeURIComponent(e.ENDPOINT)}`); drawDose(d, e.ENDPOINT); redrawPicked(d, e.ENDPOINT); } }, e.ENDPOINT));
   }
-  if (picked) drawDose(d, picked);
+  if (picked) { drawDose(d, picked); redrawPicked(d, picked); }
   const chosen = d.endpoints.find((e) => e.ENDPOINT === picked);
   if (chosen && chosen.BMD != null && !chosen.USABLE) {
     $('#p-dose').before(el('p', { class: 'alert' }, `This benchmark dose does not pass the usual checks: ${chosen.NOT_USABLE_BECAUSE}.`));
@@ -358,6 +448,7 @@ function drawCategories(d, root) {
         c.NOTE ? el('span', { class: 'flag' }, c.NOTE) : '']), [3, 4, 5, 6, 7, 8, 9]));
 }
 const redrawPicked = (d, endpoint) => {
+  const link = $('#to-across'); if (link) link.onclick = () => { state.filter = { q: '', kind: '', data: '', verdict: '', endpoint }; };
   for (const b of $('#endpoint-controls').querySelectorAll('button')) b.classList.toggle('on', b.textContent === endpoint);
 };
 const table = (head, rows, numeric) => el('table', { class: 't', style: 'width:auto;min-width:60%' },
