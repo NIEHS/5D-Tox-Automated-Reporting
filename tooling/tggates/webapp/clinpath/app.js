@@ -27,7 +27,26 @@ const DATA_COLOR = { clinical_chemistry: '#b54708', hematology: '#0b6e99', organ
 const PLOT = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d', 'autoScale2d'] };
 const BASE = { margin: { l: 60, r: 20, t: 10, b: 50 }, font: { family: 'system-ui, sans-serif', size: 12 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff' };
 
-const state = { summary: null, endpoints: [], filter: { q: '', kind: '', data: '', verdict: '' }, sort: { key: 'COMPOUND_NAME', dir: 1 }, view: 'glance' };
+/* What the list shows when nothing has been chosen yet, and what is remembered once something has.
+ *
+ * The defaults are one endpoint in every chemical, so the first thing seen is a chart that can be
+ * read. What a person then chooses (the controls of the list, a box drawn on the chart, the
+ * chart's own settings, the sort) is kept in the browser and is there on the next visit.
+ */
+const LIST_DEFAULTS = { q: '', exact: false, data: 'clinical_chemistry', kind: 'Repeat', verdict: '', endpoint: 'ALT(IU/L)', category: '' };
+const CHART_DEFAULTS = { x: 'level', y: 'ratio', boxes: true };
+const REMEMBERED = 'tggates.clinpath.list.v1';
+const remembered = (() => { try { return JSON.parse(localStorage.getItem(REMEMBERED)) || {}; } catch (e) { return {}; } })();
+const remember = () => {
+  try {
+    const f = state.filter;
+    localStorage.setItem(REMEMBERED, JSON.stringify({ filter: { ...f, box: f.box ? [...f.box] : undefined }, chart: chartState, sort: state.sort }));
+  } catch (e) { /* a browser that keeps nothing still shows the list */ }
+};
+const state = { summary: null, endpoints: [],
+  filter: remembered.filter ? { ...remembered.filter, box: remembered.filter.box ? new Set(remembered.filter.box) : undefined } : { ...LIST_DEFAULTS },
+  sort: remembered.sort || { key: 'COMPOUND_NAME', dir: 1 }, view: 'glance' };
+if (!state.filter.box) delete state.filter.box;
 const runKey = (r) => `${r.EXP_ID}/${r.TIME_POINT}/${r.KIND_OF_DATA}`;
 const tag = (v) => el('span', { class: `tag v-${v}` }, state.summary.verdicts[v]);
 
@@ -220,7 +239,7 @@ function glanceOften() {
 function drawList() {
   const root = $('#list'); root.replaceChildren(el('h2', {}, 'All endpoints'));
   root.append(el('div', { class: 'controls', id: 'list-controls' }),
-  el('div', { class: 'panel' }, el('h3', {}, 'Dose and response, every chemical at once'),
+  el('div', { class: 'panel' }, el('h3', {}, 'Dose/Response'),
     el('p', { class: 'say', id: 'chart-says' }), el('div', { class: 'controls', id: 'chart-controls' }),
     el('p', { class: 'note', id: 'chart-box' }), el('div', { class: 'plot', id: 'p-list' }), el('p', { class: 'note', id: 'chart-left-out' })),
   el('p', { class: 'count', id: 'list-count' }),
@@ -255,7 +274,9 @@ function listControls() {
     select('endpoint', [['', f.data ? `Every ${state.summary.kinds_of_data[f.data].toLowerCase()} endpoint` : 'Every endpoint'], ...names.map((n) => [n, n])], true),
     select('category', [['', 'Every category'], ...(forCategory.some((e) => !e.CATEGORY_IDS.length) ? [['none', 'In no category']] : []),
       ...(state.summary.category_table || []).filter((t) => categories.has(t.id)).map((t) => [t.id, `${t.id}: ${t.name}`])], true),
-    el('button', { onclick: () => { state.filter = { q: '', kind: '', data: '', verdict: '' }; drawList(); } }, 'Clear'));
+    el('button', { title: 'Back to what the list shows at first: one endpoint in every chemical',
+      onclick: () => { state.filter = { ...LIST_DEFAULTS }; Object.assign(chartState, CHART_DEFAULTS); drawList(); } }, 'Defaults'),
+    el('button', { title: 'Every endpoint of every chemical', onclick: () => { state.filter = { q: '', kind: '', data: '', verdict: '' }; drawList(); } }, 'Clear'));
 }
 
 /* The chemical box: the chemicals whose name BEGINS with what is typed, offered as it is typed.
@@ -300,7 +321,8 @@ const COLUMNS = [
   ['CATEGORY_IDS', 'Category'], ['CATEGORY_BMD', 'Category BMD', 'num'], ['VERDICT', 'Outcome'],
 ];
 function drawRows() {
-  const f = state.filter, q = f.q.trim().toLowerCase();
+  const f = state.filter, q = (f.q || '').trim().toLowerCase();
+  remember();
   const rows = state.endpoints.filter((e) => (!f.data || e.KIND_OF_DATA === f.data) && (!f.kind || e.KIND.endsWith(f.kind))
     && (!f.verdict || (f.verdict === 'responds' ? ['dose', 'level_only'].includes(e.VERDICT) : e.VERDICT === f.verdict))
     && (!f.endpoint || e.ENDPOINT === f.endpoint) && (!f.box || f.box.has(e.COMPOUND_NAME))
@@ -347,7 +369,7 @@ function drawRows() {
  * controls as the table, and a box (or a lasso) drawn around points keeps the chemicals that
  * have a point inside it, in the chart and the table alike.
  */
-const chartState = { x: 'level', y: 'ratio', boxes: true };
+const chartState = { ...CHART_DEFAULTS, ...(remembered.chart || {}) };
 const LEVEL_NAMES = ['control', 'low', 'middle', 'high'];
 // a place between -1 and 1 that is the same every time for the same point, so points do not jump when the chart is drawn again
 const jitterOf = (n, i) => { const x = Math.sin((n + 1) * 12.9898 + (i + 1) * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
@@ -356,13 +378,13 @@ function listChart(rows) {
   const f = state.filter, one = f.endpoint || (new Set(rows.map((e) => e.ENDPOINT)).size === 1 ? rows[0].ENDPOINT : '');
   if (!one && chartState.y === 'mean') chartState.y = 'ratio';
   const controls = $('#chart-controls'); controls.replaceChildren();
-  const select = (key, options) => el('select', { onchange: (ev) => { chartState[key] = ev.target.value; listChart(rows); } },
+  const select = (key, options) => el('select', { onchange: (ev) => { chartState[key] = ev.target.value; remember(); listChart(rows); } },
     options.map(([v, says]) => { const o = el('option', { value: v }, says); if (chartState[key] === v) o.selected = true; return o; }));
   controls.append(el('span', { class: 'note' }, 'Across: '),
     select('x', [['level', 'dose level (control, low, middle, high)'], ['dose', 'dose (mg/kg, log scale)']]),
     el('span', { class: 'note' }, ' Up: '),
     select('y', [['ratio', 'change from the control group (fold)'], ...(one ? [['mean', 'the group mean itself']] : [])]),
-    el('label', { class: 'check' }, (() => { const c = el('input', { type: 'checkbox', onchange: (ev) => { chartState.boxes = ev.target.checked; listChart(rows); } });
+    el('label', { class: 'check' }, (() => { const c = el('input', { type: 'checkbox', onchange: (ev) => { chartState.boxes = ev.target.checked; remember(); listChart(rows); } });
       c.checked = chartState.boxes; return c; })(), ' Box and whiskers of each dose'));
 
   const drawn = rows.filter((e) => e.MEANS && (chartState.x !== 'dose' || e.DOSE_UNIT === 'mg/kg'));
