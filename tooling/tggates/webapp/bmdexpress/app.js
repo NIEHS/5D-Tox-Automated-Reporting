@@ -142,6 +142,8 @@ function left() {
   type.onchange = () => { s.type = type.value; s.table = null; left(); center(); };
   const group = GROUP_OF[s.type] || s.type;
   const mine = s.docs.flatMap((doc, at) => doc.tables.map((t, i) => [doc, at, t, i]).filter((x) => x[2].group === group));
+  // by name, whatever order the experiments were opened in; numbers inside a name count as numbers, so 4 day comes before 15 day
+  mine.sort((x, y) => nameOf(x[0], x[2]).localeCompare(nameOf(y[0], y[2]), undefined, { numeric: true, sensitivity: 'base' }));
   $('#analyses').replaceChildren(...mine.map(([doc, at, t, i]) => el('div', { title: `${nameOf(doc, t)}  (named "${t.name}" in the project)` },
     el('label', {}, (() => { const c = el('input', { type: 'checkbox', onchange: () => { s.at = c.checked ? at : s.at; s.table = c.checked ? i : null; s.view = 'Default'; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; left(); center(); } });
       c.checked = at === s.at && i === s.table; return c; })(), nameOf(doc, t)))), ...Array.from({ length: 14 }, () => el('div', {})));
