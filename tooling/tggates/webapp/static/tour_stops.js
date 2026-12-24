@@ -34,7 +34,7 @@ window.TOUR_PAGES = [
   ] },
   { path: 'bmdexpress/', name: 'BMD Express UI Layout', stops: [
     { at: '#window', title: 'BMD Express UI Layout',
-      says: 'A facsimile of the BMDExpress 3 desktop program, on the clinical pathology and organ weight work and the gene expression arrays as one project. An array run is listed once it has finished, and has no category analysis yet. The experiments, one for each run, are opened a few at a time: File, then Open Experiments. That is a departure from the program, which opens a project whole. Every table is the engine\u2019s own.' },
+      says: 'A facsimile of the BMDExpress 3 desktop program, on the clinical pathology and organ weight work and the gene expression arrays as one project. An array run is listed once it has finished, and has no category analysis yet. The experiments, one for each run, are opened a few at a time: File, then Open Experiments. That is a departure from the program, which opens a project whole. The lists of experiments have tabs: the first is alphabetical, and the + makes another that groups them by chemical, duration, organ, assay and more, in the order checked. Every table is the engine\u2019s own.' },
     { at: '.left', title: 'The analyses of the project',
       says: 'As in the program: the kind of analysis is chosen at the top, the analyses of that kind are listed for every open experiment, by the experiment\u2019s name, with a box to check, and the analysis information of the one checked is underneath.' },
     { at: '#center', title: 'Charts, table and filters',

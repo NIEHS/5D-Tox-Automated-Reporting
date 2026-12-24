@@ -71,22 +71,79 @@ function dialog(title, inside, foot = [], cls = '') {
   return close;
 }
 
-/* Grouping by the kind of data: a choice of the page, kept between visits. The program has no such thing. */
-const KINDS = [['clinical_chemistry', 'Clinical chemistry'], ['hematology', 'Hematology'], ['organ_weight', 'Organ weight'], ['gene_expression', 'Gene expression']];
-const GROUPED = 'tggates.bmdexpress.grouped';
-const grouped = () => { try { return localStorage.getItem(GROUPED) === 'yes'; } catch (e) { return false; } };
-const setGrouped = (yes) => { try { localStorage.setItem(GROUPED, yes ? 'yes' : 'no'); } catch (e) { /* not kept */ } };
-const groupBox = (then) => { const c = el('input', { type: 'checkbox', onchange: () => { setGrouped(c.checked); then(); } }); c.checked = grouped();
-  return el('label', { class: 'group-by', title: 'Lists the experiments under a heading for each kind of data' }, c, ' Group by kind of data'); };
-/* The rows of a list, under a heading for each kind of data that has any (when grouping is on). */
-const underKinds = (items, kindOf, row) => !grouped() ? items.map(row)
-  : KINDS.flatMap(([kind, says]) => { const mine = items.filter((x) => kindOf(x) === kind);
-    return mine.length ? [el('div', { class: 'kind-heading' }, `${says} (${mine.length})`), ...mine.map(row)] : []; });
+/* ---------- tabs over a list of experiments: the ways of grouping them ----------
+ * A departure from the program, which has one flat list. The first tab is the plain alphabetical
+ * list and cannot be removed. Another tab is made by choosing what to group by, in order (chemical,
+ * then duration, ...): its list is a tree with a heading for each value. The tabs are kept between
+ * visits, and are the same over the open experiments (left) and in File, Open Experiments. */
+const hours = (t) => { const m = /^(\d+)(hr|day)$/.exec(t || ''); return m ? Number(m[1]) * (m[2] === 'day' ? 24 : 1) : 1e9; };
+const alpha = (x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
+const inOrder = (order) => (x, y) => order.indexOf(x) - order.indexOf(y);
+const ASSAYS = ['Clinical chemistry', 'Hematology', 'Organ weight', 'Gene expression'];
+const FIELDS = {
+  chemical: { says: 'Chemical', of: (p) => p.COMPOUND_NAME, sort: alpha },
+  assay: { says: 'Assay', of: (p) => ASSAYS.find((x) => x.toLowerCase().replace(' ', '_') === p.DATA) || p.DATA, sort: inOrder(ASSAYS) },
+  organ: { says: 'Organ', of: (p) => p.ORGAN || 'No single organ (blood, or all organs weighed)', sort: alpha },
+  duration: { says: 'Duration', of: (p) => timeSays(p.TIME_POINT), sort: (x, y) => hours(x.replace(' ', '')) - hours(y.replace(' ', '')) },
+  dosing: { says: 'Dosing', of: (p) => /Single$/.test(p.KIND) ? 'Single dose' : /Repeat$/.test(p.KIND) ? 'Repeat dose' : 'In culture', sort: inOrder(['Single dose', 'Repeat dose', 'In culture']) },
+  species: { says: 'Species', of: (p) => p.KIND.split('.')[0], sort: alpha },
+  system: { says: 'Test system', of: (p) => /in_vitro/.test(p.KIND) ? 'In vitro' : 'In vivo', sort: inOrder(['In vivo', 'In vitro']) },
+  unit: { says: 'Dose unit', of: (p) => p.DOSE_UNIT || 'Not stated', sort: alpha },
+  categories: { says: 'Category analysis', of: (p) => p.CATEGORIES ? 'With a category analysis' : 'Without a category analysis', sort: alpha },
+};
+const TABS = 'tggates.bmdexpress.tabs';
+const tabs = (() => { let kept = null; try { kept = JSON.parse(localStorage.getItem(TABS)); } catch (e) { /* none */ }
+  const made = (kept && Array.isArray(kept.made) ? kept.made : []).map((t) => t.filter((f) => FIELDS[f])).filter((t) => t.length);
+  return { made, at: kept && kept.at <= made.length ? kept.at || 0 : 0, shut: new Set(), making: false }; })();   // at 0 is the alphabetical tab
+const keepTabs = () => { try { localStorage.setItem(TABS, JSON.stringify({ made: tabs.made, at: tabs.at })); } catch (e) { /* not kept */ } };
+const tabFields = () => tabs.at ? tabs.made[tabs.at - 1] : [];
+const tabSays = (fields) => fields.map((f) => FIELDS[f].says).join(' \u203a ');
+
+/* The tabs, and the form that makes one. `then` redraws whatever list the tabs are over. */
+function tabBar(then) {
+  const go = (i) => { tabs.at = i; tabs.making = false; keepTabs(); then(); };
+  const tab = (i, says, title) => el('span', { class: `tab${i === tabs.at ? ' on' : ''}`, role: 'tab', title, onclick: () => go(i) }, says,
+    i ? el('button', { class: 'shut', title: 'Remove this tab', 'aria-label': `Remove the tab ${says}`, onclick: (e) => { e.stopPropagation(); tabs.made.splice(i - 1, 1);
+      tabs.at = tabs.at === i ? 0 : tabs.at > i ? tabs.at - 1 : tabs.at; keepTabs(); then(); } }, '\u00d7') : '');
+  const bar = el('div', { class: 'tabs', role: 'tablist' }, tab(0, 'Alphabetical', 'Every experiment in one list, by name'),
+    ...tabs.made.map((fields, i) => tab(i + 1, tabSays(fields), `Grouped by ${tabSays(fields).toLowerCase()}`)),
+    el('button', { class: 'new-tab', title: 'Make a tab that groups the experiments', onclick: () => { tabs.making = !tabs.making; then(); } }, '+'));
+  if (!tabs.making) return el('div', { class: 'tab-bar' }, bar);
+  const chosen = [];
+  const order = el('div', { class: 'tab-order' }), make = el('button', { disabled: true, onclick: () => {
+    const same = tabs.made.findIndex((t) => t.join() === chosen.join());
+    if (same < 0) tabs.made.push([...chosen]); go(same < 0 ? tabs.made.length : same + 1); } }, 'Make the tab');
+  const boxes = Object.entries(FIELDS).map(([f, field]) => { const c = el('input', { type: 'checkbox', onchange: () => {
+    if (c.checked) chosen.push(f); else chosen.splice(chosen.indexOf(f), 1);
+    order.textContent = chosen.length ? `Grouped by: ${tabSays(chosen)}` : 'Nothing is checked yet.'; make.disabled = !chosen.length; } });
+    return el('label', {}, c, ' ', field.says); });
+  order.textContent = 'Nothing is checked yet.';
+  return el('div', { class: 'tab-bar' }, bar, el('div', { class: 'tab-form' }, el('div', { class: 'hint' }, 'Group by, in the order checked:'),
+    el('div', { class: 'tab-fields' }, ...boxes), order, el('div', {}, make, ' ', el('button', { onclick: () => { tabs.making = false; then(); } }, 'Cancel'))));
+}
+
+/* The rows of a list under the open tab: plain on the alphabetical tab, otherwise a heading for each
+ * value of each thing grouped by, the next inside it. A heading is closed and opened by a click. */
+function underTab(items, projectOf, row) {
+  const fields = tabFields();
+  const level = (mine, depth, path) => {
+    if (depth === fields.length) return mine.map((x) => { const r = row(x); r.style.paddingLeft = `${8 + 14 * depth}px`; return r; });
+    const field = FIELDS[fields[depth]], by = new Map();
+    mine.forEach((x) => { const v = field.of(projectOf(x)); if (!by.has(v)) by.set(v, []); by.get(v).push(x); });
+    return [...by.keys()].sort(field.sort).flatMap((v) => { const here = `${tabs.at}|${path}|${v}`, shut = tabs.shut.has(here);
+      const head = el('div', { class: `kind-heading depth-${Math.min(depth, 3)}`, style: `padding-left:${4 + 14 * depth}px`, title: `${field.says}: ${v}`, 'aria-expanded': String(!shut),
+        onclick: () => { if (shut) tabs.shut.delete(here); else tabs.shut.add(here); head.dispatchEvent(new CustomEvent('redraw', { bubbles: true })); } },
+        `${shut ? '\u25b8' : '\u25be'} ${v} (${by.get(v).length})`);
+      return shut ? [head] : [head, ...level(by.get(v), depth + 1, `${path}|${v}`)]; });
+  };
+  return level(items, 0, '');
+}
 
 /* File, Open Experiments: which experiments of the project are open. Checking opens, unchecking closes. */
 function experimentsDialog() {
   const want = new Set(s.docs.map((d) => d.key));
-  const list = el('div', { class: 'open-list', role: 'listbox' }), count = el('span', {});
+  const list = el('div', { class: 'open-list', role: 'listbox' }), count = el('span', {}), bar = el('div', { style: 'width:640px' });
+  list.addEventListener('redraw', () => fill());
   const find = el('input', { type: 'text', placeholder: 'The first letters of a chemical', style: 'width:300px', oninput: () => fill() });
   const kind = el('select', { onchange: () => fill() }, [['', 'Every kind of data'], ['clinical_chemistry', 'Clinical chemistry'], ['hematology', 'Hematology'], ['organ_weight', 'Organ weight'], ['gene_expression', 'Gene expression']]
     .map(([v, says]) => el('option', { value: v }, says)));
@@ -94,12 +151,13 @@ function experimentsDialog() {
     return s.projects.filter((p) => (!q || p.COMPOUND_NAME.toLowerCase().startsWith(q)) && (!kind.value || p.DATA === kind.value)); };
   const fill = () => {
     count.textContent = `${want.size} checked. An experiment opened for the first time takes a few seconds.`;
-    list.replaceChildren(...underKinds(listed(), (p) => p.DATA, (p) => { const c = el('input', { type: 'checkbox', onchange: () => { if (c.checked) want.add(keyOf(p)); else want.delete(keyOf(p)); fill(); } });
+    bar.replaceChildren(tabBar(() => { fill(); left(); }));
+    list.replaceChildren(...underTab(listed(), (p) => p, (p) => { const c = el('input', { type: 'checkbox', onchange: () => { if (c.checked) want.add(keyOf(p)); else want.delete(keyOf(p)); fill(); } });
       c.checked = want.has(keyOf(p)); return el('div', { title: projectSays(p) }, el('label', {}, c, ' ', projectFile(p).replace(/\.bm2$/, ''))); }));
   };
   dialog('Open Experiments', [el('div', { style: 'display:flex;gap:6px;margin-bottom:6px;width:640px' }, find, kind,
     el('button', { onclick: () => { const all = listed(); if (all.length > 60) { count.textContent = `${all.length} are listed: narrow the list to 60 or fewer to check them all at once.`; return; } all.forEach((p) => want.add(keyOf(p))); fill(); } }, 'Check listed'),
-    el('button', { onclick: () => { want.clear(); fill(); } }, 'Uncheck all')), el('div', { style: 'margin-bottom:6px' }, groupBox(() => fill())), list, el('div', { style: 'margin-top:6px;color:#555' }, count)], [
+    el('button', { onclick: () => { want.clear(); fill(); } }, 'Uncheck all')), bar, list, el('div', { style: 'margin-top:6px;color:#555' }, count)], [
     (done) => el('button', { onclick: () => done() }, 'Cancel'), (done) => el('button', { onclick: () => { done(); setOpen([...want]); } }, 'Open')]);
   fill(); find.focus();
 }
@@ -156,9 +214,10 @@ function left() {
   const mine = s.docs.flatMap((doc, at) => doc.tables.map((t, i) => [doc, at, t, i]).filter((x) => x[2].group === group));
   // by name, whatever order the experiments were opened in; numbers inside a name count as numbers, so 4 day comes before 15 day
   mine.sort((x, y) => nameOf(x[0], x[2]).localeCompare(nameOf(y[0], y[2]), undefined, { numeric: true, sensitivity: 'base' }));
-  $('#group-by').replaceChildren(groupBox(() => left()));
-  const dataOf = (doc) => (s.projects.find((p) => p.KEY === doc.key) || {}).DATA;
-  $('#analyses').replaceChildren(...underKinds(mine, (x) => dataOf(x[0]), ([doc, at, t, i]) => el('div', { title: `${nameOf(doc, t)}  (named "${t.name}" in the project)` },
+  $('#group-by').replaceChildren(tabBar(() => left()));
+  if (!$('#analyses').dataset.tree) { $('#analyses').dataset.tree = 'yes'; $('#analyses').addEventListener('redraw', () => left()); }
+  const projectOf = (doc) => s.projects.find((p) => p.KEY === doc.key) || {};
+  $('#analyses').replaceChildren(...underTab(mine, (x) => projectOf(x[0]), ([doc, at, t, i]) => el('div', { title: `${nameOf(doc, t)}  (named "${t.name}" in the project)` },
     el('label', {}, (() => { const c = el('input', { type: 'checkbox', onchange: async () => { if (c.checked) { await readRows(doc, i); if (t.group === 'Functional Classifications') await readRows(doc, doc.tables.findIndex((x) => x.group === 'Benchmark Dose Analyses')); } s.at = c.checked ? at : s.at; s.table = c.checked ? i : null; s.view = 'Default'; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; s.page = 0; left(); center(); } });
       c.checked = at === s.at && i === s.table; return c; })(), nameOf(doc, t)))), ...Array.from({ length: 14 }, () => el('div', {})));
   const t = s.table == null || !s.d ? null : s.d.tables[s.table];
@@ -252,7 +311,7 @@ function rows() {
   // BMDExpress's table scrolls through every row; a page in a browser cannot hold thousands, so they are turned a hundred at a time
   const pager = pages < 2 ? null : el('div', { class: 'pager' }, el('button', { disabled: s.page === 0, onclick: () => turn(-pages) }, '\u21e4'), el('button', { disabled: s.page === 0, onclick: () => turn(-1) }, '\u25c0'),
     `Rows ${s.page * PAGE + 1} to ${Math.min(all.length, (s.page + 1) * PAGE)} of ${all.length}`, el('button', { disabled: s.page >= pages - 1, onclick: () => turn(1) }, '\u25b6'), el('button', { disabled: s.page >= pages - 1, onclick: () => turn(pages) }, '\u21e5'));
-  root.replaceChildren(pager, el('table', {},
+  root.replaceChildren(...(pager ? [pager] : []), el('table', {},
     el('thead', {}, el('tr', {}, shown.map((i) => el('th', { title: t.header[i], onclick: () => { s.sort = { col: i, dir: s.sort && s.sort.col === i ? -s.sort.dir : 1 }; rows(); } },
       (t.header[i] || 'Probe') + (s.sort && s.sort.col === i ? (s.sort.dir > 0 ? ' \u25B2' : ' \u25BC') : ''))))),
     el('tbody', {}, all.slice(s.page * PAGE, (s.page + 1) * PAGE).map((r) => el('tr', {}, shown.map((i) => el('td', { title: typeof r[i] === 'string' && r[i].length > 16 ? r[i] : '' },

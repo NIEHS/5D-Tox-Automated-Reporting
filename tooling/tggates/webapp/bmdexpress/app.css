@@ -100,7 +100,20 @@ input[type=text], input[type=number] { border: 1px solid #b5b5b5; border-radius:
 .pager { position: sticky; left: 0; display: flex; align-items: center; gap: 6px; padding: 3px 6px; background: #f4f4f4; border-bottom: 1px solid #c8c8c8; }
 .pager button { height: 20px; padding: 0 7px; }
 
-/* grouping the experiments by kind of data: not in the program */
-.group-by { display: flex; align-items: center; gap: 4px; padding: 2px 4px; white-space: nowrap; }
-.list > div.kind-heading, .open-list div.kind-heading { background: #e4e4e4 !important; font-weight: 600; border-top: 1px solid #c8c8c8; border-bottom: 1px solid #c8c8c8; position: sticky; top: 0; z-index: 1; }
+/* the tabs over a list of experiments, and the tree under a tab: not in the program */
+.tab-bar { padding-top: 3px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 2px 2px; align-items: flex-end; border-bottom: 1px solid #b4b4b4; padding: 0 2px; }
+.tab { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid #b4b4b4; border-bottom: none; border-radius: 4px 4px 0 0; background: #e0e0e0; cursor: default; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tab.on { background: #fff; font-weight: 600; margin-bottom: -1px; padding-bottom: 3px; }
+.tab .shut { border: none; background: none; padding: 0 2px; min-width: 0; height: auto; line-height: 1; color: #666; cursor: pointer; }
+.tab .shut:hover { color: #c00; }
+.new-tab { min-width: 0; padding: 0 7px; height: 20px; line-height: 1; margin-bottom: 2px; }
+.tab-form { background: #fff; border: 1px solid #b4b4b4; border-top: none; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
+.tab-form .hint, .tab-order { color: #555; }
+.tab-fields { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.tab-fields label { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.list > div.kind-heading, .open-list div.kind-heading { font-weight: 600; cursor: pointer; background: #e4e4e4 !important; border-bottom: 1px solid #cfcfcf; }
+.list > div.kind-heading.depth-1, .open-list div.kind-heading.depth-1 { background: #ececec !important; }
+.list > div.kind-heading.depth-2, .open-list div.kind-heading.depth-2 { background: #f2f2f2 !important; }
+.list > div.kind-heading.depth-3, .open-list div.kind-heading.depth-3 { background: #f7f7f7 !important; font-weight: 500; }
 .dialog button { white-space: nowrap; }
