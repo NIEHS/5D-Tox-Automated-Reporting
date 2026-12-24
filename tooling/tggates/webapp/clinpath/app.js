@@ -330,7 +330,7 @@ function drawRows() {
  * controls as the table, and a box (or a lasso) drawn around points keeps the chemicals that
  * have a point inside it, in the chart and the table alike.
  */
-const chartState = { x: 'level', y: 'ratio' };
+const chartState = { x: 'level', y: 'ratio', boxes: true };
 const LEVEL_NAMES = ['control', 'low', 'middle', 'high'];
 // a place between -1 and 1 that is the same every time for the same point, so points do not jump when the chart is drawn again
 const jitterOf = (n, i) => { const x = Math.sin((n + 1) * 12.9898 + (i + 1) * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
@@ -344,7 +344,9 @@ function listChart(rows) {
   controls.append(el('span', { class: 'note' }, 'Across: '),
     select('x', [['level', 'dose level (control, low, middle, high)'], ['dose', 'dose (mg/kg, log scale)']]),
     el('span', { class: 'note' }, ' Up: '),
-    select('y', [['ratio', 'change from the control group (fold)'], ...(one ? [['mean', 'the group mean itself']] : [])]));
+    select('y', [['ratio', 'change from the control group (fold)'], ...(one ? [['mean', 'the group mean itself']] : [])]),
+    el('label', { class: 'check' }, (() => { const c = el('input', { type: 'checkbox', onchange: (ev) => { chartState.boxes = ev.target.checked; listChart(rows); } });
+      c.checked = chartState.boxes; return c; })(), ' Box and whiskers of each dose'));
 
   const drawn = rows.filter((e) => e.MEANS && (chartState.x !== 'dose' || e.DOSE_UNIT === 'mg/kg'));
   const left = 'Not drawn: ' + (state.summary.not_charted || []).map((l) => `the endpoints of ${l.n} runs, because ${l.why}`).join('; ') + '.';
@@ -392,11 +394,11 @@ function listChart(rows) {
     const q1 = quantile(values, 0.25), median = quantile(values, 0.5), q3 = quantile(values, 0.75), reach = 1.5 * (q3 - q1);
     return { q1, median, q3, low: values.find((v) => v >= q1 - reach), high: [...values].reverse().find((v) => v <= q3 + reach), n: values.length };
   });
-  if (places.length) {
+  if (places.length && chartState.boxes) {
     traces.push({ type: 'box', name: 'Box and whiskers of each dose', x: places, q1: stats.map((t) => off(t.q1)), median: stats.map((t) => off(t.median)),
       q3: stats.map((t) => off(t.q3)), lowerfence: stats.map((t) => off(t.low)), upperfence: stats.map((t) => off(t.high)),
       width: 0.5, fillcolor: 'rgba(255,255,255,0.55)', line: { color: '#1f2933', width: 1.6 }, whiskerwidth: 0.5, hoverinfo: 'y',
-      showlegend: true });
+      showlegend: false });
   }
   // a half step of ten is 3.16; it is named for the dose studies are run at, 3, 30, 300
   const label = (place) => !log ? (LEVEL_NAMES[place] || `level ${place}`)

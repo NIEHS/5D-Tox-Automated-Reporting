@@ -35,3 +35,4 @@ input[type=range] { vertical-align: middle; }
 .offer { padding: 5px 10px; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .offer:hover, .offer.at { background: #e6f0f5; }
 .offer.more { color: #7b8794; cursor: default; background: none; }
+.controls label.check { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; font-size: 13px; cursor: pointer; }
