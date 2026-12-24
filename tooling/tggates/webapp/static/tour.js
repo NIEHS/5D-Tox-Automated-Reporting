@@ -20,13 +20,14 @@ main, main * { scroll-margin-top: 100px; }   /* what the tour scrolls to is not 
 .tour-button { margin-left: 14px; padding: 4px 12px; border: 1px solid #0b6e99; border-radius: 6px; background: #fff; color: #0b6e99; font: inherit; font-size: 13px; cursor: pointer; }
 .tour-button:hover { background: #e6f0f5; }
 .tour-ring { position: absolute; z-index: 900; border: 2px solid #0b6e99; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(16, 24, 40, .45); pointer-events: none; transition: all .18s ease; }
-.tour-card { position: absolute; z-index: 901; width: min(420px, calc(100vw - 32px)); padding: 16px 18px 12px; background: #fff; border-radius: 10px;
+.tour-card { position: absolute; z-index: 901; width: min(520px, calc(100vw - 32px)); padding: 16px 18px 12px; background: #fff; border-radius: 10px;
   box-shadow: 0 8px 30px rgba(16, 24, 40, .3); font: 14px/1.5 system-ui, sans-serif; color: #1f2933; }
 .tour-card.middle { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -30%); }
 .tour-card h4 { margin: 0 0 6px; font-size: 16px; }
 .tour-card p { margin: 0 0 10px; }
-.tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.tour-foot span { flex: 1; color: #7b8794; font-size: 12px; }
+.tour-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.tour-foot span { flex: 1 0 100%; color: #7b8794; font-size: 12px; }
+.tour-foot .end { margin-right: auto; }
 .tour-foot button { padding: 5px 12px; border: 1px solid #cbd2d9; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
 .tour-foot button.next { background: #0b6e99; border-color: #0b6e99; color: #fff; }
 .tour-foot button:disabled { opacity: .4; cursor: default; }`;
@@ -70,7 +71,8 @@ main, main * { scroll-margin-top: 100px; }   /* what the tour scrolls to is not 
     const mine = token += 1;
     at = stop;
     const s = pages[here].stops[stop];
-    if (s.view && location.hash !== s.view) location.hash = s.view;
+    // a view that has written its own choices after its name (#endpoint?key=...) is still that view
+    if (s.view && location.hash !== s.view && !location.hash.startsWith(`${s.view}?`)) location.hash = s.view;
     if (!card) {
       ring = document.createElement('div'); ring.className = 'tour-ring';
       card = document.createElement('div'); card.className = 'tour-card'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-live', 'polite');
@@ -79,12 +81,15 @@ main, main * { scroll-margin-top: 100px; }   /* what the tour scrolls to is not 
     }
     const number = before(here) + stop + 1;
     card.innerHTML = `<h4></h4><p></p><div class="tour-foot"><span>${number} of ${total} \u00b7 ${pages[here].name}</span>`
-      + '<button class="end">End the tour</button><button class="back">Back</button><button class="next"></button></div>';
+      + '<button class="first" title="Back to the first stop of the tour">\u21e4 Beginning</button><button class="end">End the tour</button>'
+      + '<button class="back">Back</button><button class="next"></button></div>';
     card.querySelector('h4').textContent = s.title;
     card.querySelector('p').textContent = s.says;
     card.querySelector('.next').textContent = number === total ? 'Finish' : (stop === pages[here].stops.length - 1 ? `On to ${pages[here + 1].name}` : 'Next');
     card.querySelector('.back').disabled = number === 1;
     card.querySelector('.end').onclick = end;
+    card.querySelector('.first').disabled = number === 1;
+    card.querySelector('.first').onclick = () => { if (here === 0) show(0); else leave(0, 0); };
     card.querySelector('.back').onclick = () => move(-1);
     card.querySelector('.next').onclick = () => move(1);
 
