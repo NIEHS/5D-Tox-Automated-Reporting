@@ -42,11 +42,19 @@ def load(tick: int) -> pd.DataFrame:
             text = status.read_text().strip()
         except FileNotFoundError:
             text = ""
-        counts = json.loads(text[3:]) if text.startswith("ok ") else {}
+        # a run finished by the host batch says only "ok host" until ``expression_bmd.py reparse``
+        # reads its results and writes the counts: finished, but not counted yet
+        counts, waiting = {}, False
+        if text.startswith("ok "):
+            try:
+                counts = json.loads(text[3:])
+            except json.JSONDecodeError:
+                waiting = True
         about = tests.loc[run["EXP_ID"]] if run["EXP_ID"] in tests.index else {}
         rows.append({"ID": n, **run, "DOSE_UNIT": about.get("DOSE_UNIT", ""), "DOSE_HIGH": about.get("DOSE_HIGH", ""),
-                     "RUN": "ok" if counts else ("failed" if text else "not run yet"),
-                     "WHY": "" if counts or not text else text[:300],
+                     "RUN": "ok" if counts or waiting else ("failed" if text else "not run yet"),
+                     "WHY": ("finished by the host batch; its results have not been read in yet"
+                             if waiting else "" if counts or not text else text[:300]),
                      **{c: counts.get(c) for c in COUNTS}})
     return pd.DataFrame(rows)
 
