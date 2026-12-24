@@ -71,6 +71,18 @@ function dialog(title, inside, foot = [], cls = '') {
   return close;
 }
 
+/* Grouping by the kind of data: a choice of the page, kept between visits. The program has no such thing. */
+const KINDS = [['clinical_chemistry', 'Clinical chemistry'], ['hematology', 'Hematology'], ['organ_weight', 'Organ weight'], ['gene_expression', 'Gene expression']];
+const GROUPED = 'tggates.bmdexpress.grouped';
+const grouped = () => { try { return localStorage.getItem(GROUPED) === 'yes'; } catch (e) { return false; } };
+const setGrouped = (yes) => { try { localStorage.setItem(GROUPED, yes ? 'yes' : 'no'); } catch (e) { /* not kept */ } };
+const groupBox = (then) => { const c = el('input', { type: 'checkbox', onchange: () => { setGrouped(c.checked); then(); } }); c.checked = grouped();
+  return el('label', { class: 'group-by', title: 'Lists the experiments under a heading for each kind of data' }, c, ' Group by kind of data'); };
+/* The rows of a list, under a heading for each kind of data that has any (when grouping is on). */
+const underKinds = (items, kindOf, row) => !grouped() ? items.map(row)
+  : KINDS.flatMap(([kind, says]) => { const mine = items.filter((x) => kindOf(x) === kind);
+    return mine.length ? [el('div', { class: 'kind-heading' }, `${says} (${mine.length})`), ...mine.map(row)] : []; });
+
 /* File, Open Experiments: which experiments of the project are open. Checking opens, unchecking closes. */
 function experimentsDialog() {
   const want = new Set(s.docs.map((d) => d.key));
@@ -82,12 +94,12 @@ function experimentsDialog() {
     return s.projects.filter((p) => (!q || p.COMPOUND_NAME.toLowerCase().startsWith(q)) && (!kind.value || p.DATA === kind.value)); };
   const fill = () => {
     count.textContent = `${want.size} checked. An experiment opened for the first time takes a few seconds.`;
-    list.replaceChildren(...listed().map((p) => { const c = el('input', { type: 'checkbox', onchange: () => { if (c.checked) want.add(keyOf(p)); else want.delete(keyOf(p)); fill(); } });
+    list.replaceChildren(...underKinds(listed(), (p) => p.DATA, (p) => { const c = el('input', { type: 'checkbox', onchange: () => { if (c.checked) want.add(keyOf(p)); else want.delete(keyOf(p)); fill(); } });
       c.checked = want.has(keyOf(p)); return el('div', { title: projectSays(p) }, el('label', {}, c, ' ', projectFile(p).replace(/\.bm2$/, ''))); }));
   };
   dialog('Open Experiments', [el('div', { style: 'display:flex;gap:6px;margin-bottom:6px;width:640px' }, find, kind,
     el('button', { onclick: () => { const all = listed(); if (all.length > 60) { count.textContent = `${all.length} are listed: narrow the list to 60 or fewer to check them all at once.`; return; } all.forEach((p) => want.add(keyOf(p))); fill(); } }, 'Check listed'),
-    el('button', { onclick: () => { want.clear(); fill(); } }, 'Uncheck all')), list, el('div', { style: 'margin-top:6px;color:#555' }, count)], [
+    el('button', { onclick: () => { want.clear(); fill(); } }, 'Uncheck all')), el('div', { style: 'margin-bottom:6px' }, groupBox(() => fill())), list, el('div', { style: 'margin-top:6px;color:#555' }, count)], [
     (done) => el('button', { onclick: () => done() }, 'Cancel'), (done) => el('button', { onclick: () => { done(); setOpen([...want]); } }, 'Open')]);
   fill(); find.focus();
 }
@@ -144,7 +156,9 @@ function left() {
   const mine = s.docs.flatMap((doc, at) => doc.tables.map((t, i) => [doc, at, t, i]).filter((x) => x[2].group === group));
   // by name, whatever order the experiments were opened in; numbers inside a name count as numbers, so 4 day comes before 15 day
   mine.sort((x, y) => nameOf(x[0], x[2]).localeCompare(nameOf(y[0], y[2]), undefined, { numeric: true, sensitivity: 'base' }));
-  $('#analyses').replaceChildren(...mine.map(([doc, at, t, i]) => el('div', { title: `${nameOf(doc, t)}  (named "${t.name}" in the project)` },
+  $('#group-by').replaceChildren(groupBox(() => left()));
+  const dataOf = (doc) => (s.projects.find((p) => p.KEY === doc.key) || {}).DATA;
+  $('#analyses').replaceChildren(...underKinds(mine, (x) => dataOf(x[0]), ([doc, at, t, i]) => el('div', { title: `${nameOf(doc, t)}  (named "${t.name}" in the project)` },
     el('label', {}, (() => { const c = el('input', { type: 'checkbox', onchange: async () => { if (c.checked) { await readRows(doc, i); if (t.group === 'Functional Classifications') await readRows(doc, doc.tables.findIndex((x) => x.group === 'Benchmark Dose Analyses')); } s.at = c.checked ? at : s.at; s.table = c.checked ? i : null; s.view = 'Default'; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; s.page = 0; left(); center(); } });
       c.checked = at === s.at && i === s.table; return c; })(), nameOf(doc, t)))), ...Array.from({ length: 14 }, () => el('div', {})));
   const t = s.table == null || !s.d ? null : s.d.tables[s.table];

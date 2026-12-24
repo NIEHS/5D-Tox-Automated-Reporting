@@ -99,3 +99,8 @@ input[type=text], input[type=number] { border: 1px solid #b5b5b5; border-radius:
 .columns label { display: flex; align-items: center; gap: 5px; break-inside: avoid; height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pager { position: sticky; left: 0; display: flex; align-items: center; gap: 6px; padding: 3px 6px; background: #f4f4f4; border-bottom: 1px solid #c8c8c8; }
 .pager button { height: 20px; padding: 0 7px; }
+
+/* grouping the experiments by kind of data: not in the program */
+.group-by { display: flex; align-items: center; gap: 4px; padding: 2px 4px; white-space: nowrap; }
+.list > div.kind-heading, .open-list div.kind-heading { background: #e4e4e4 !important; font-weight: 600; border-top: 1px solid #c8c8c8; border-bottom: 1px solid #c8c8c8; position: sticky; top: 0; z-index: 1; }
+.dialog button { white-space: nowrap; }
