@@ -27,7 +27,9 @@ const get = async (path) => { const r = await fetch(path); if (!r.ok) throw new 
 const TYPES = ['Expression Data', 'One-way ANOVA', 'Williams Trend Test', 'Curve Fit Prefilter Data', 'Oriogen', 'Benchmark Dose Analyses', 'Functional Classifications'];
 const GROUP_OF = { 'Curve Fit Prefilter Data': 'Curve Fit Prefilter' };          // the engine's own name for that group
 const LAST = 'tggates.bmdexpress.project';
-const s = { projects: [], d: null, key: null, type: 'Expression Data', table: null, view: 'Default',
+/* Several projects can be open at once, as in the program (File, Add Project). `docs` are the
+ * projects open, `at` the one whose analysis is checked; `s.d` is that project. */
+const s = { projects: [], docs: [], at: 0, get d() { return this.docs[this.at] || null; }, key: null, type: 'Expression Data', table: null, view: 'Default',
   hide: { filter: false, table: false, charts: false }, apply: false, filters: [], hidden: new Set(), sort: null };
 
 const kindSays = (k) => k && k.endsWith('Single') ? 'single dose' : 'repeat dose';
@@ -42,7 +44,7 @@ function menus() {
   const menu = (name, ...items) => el('div', { class: 'menu' }, el('button', { onclick: (ev) => { const m = ev.target.parentNode, was = m.classList.contains('open'); closeMenus(); m.classList.toggle('open', !was); ev.stopPropagation(); } }, name),
     el('div', { class: 'items' }, items));
   $('#menubar').replaceChildren(
-    menu('File', item('Open Project', openDialog), item('Add Project'), el('div', { class: 'sub' }, 'Import'), item('   Expression Data'), item('   JSON File'), item('   BMD File'),
+    menu('File', item('Open Project', () => openDialog(false)), item('Add Project', () => openDialog(true)), el('div', { class: 'sub' }, 'Import'), item('   Expression Data'), item('   JSON File'), item('   BMD File'),
       item('Save Project'), item('Save Project As'), item('Export as JSON'), item('Close Project', () => { location.hash = ''; closeProject(); }), item('Update Annotations'), item('Exit', () => { location.href = '../'; })),
     menu('Tools', el('div', { class: 'sub' }, 'Prefilter'), item('   Curve Fit Prefilter'), item('   Williams Trend Test'), item('   One Way ANOVA'), item('   Oriogen'),
       el('div', { class: 'sub' }, 'Benchmark Dose Analysis'), item('   ToxicR Model Averaging'), item('   Sciome GCurveP'), item('   EPA BMDS Models'),
@@ -64,24 +66,24 @@ function dialog(title, inside, foot = [], cls = '') {
   return close;
 }
 
-function openDialog() {
-  let picked = s.projects.find((p) => keyOf(p) === s.key) || null;
+function openDialog(adding) {
+  let picked = s.projects.find((p) => s.d && keyOf(p) === s.d.key) || null;
+  const take = (p) => { const open = s.docs.map((d) => d.key); location.hash = `#${adding ? [...new Set([...open, keyOf(p)])].join(';') : keyOf(p)}`; };
   const list = el('div', { class: 'open-list', role: 'listbox' });
   const find = el('input', { type: 'text', placeholder: 'The first letters of a chemical', style: 'width:640px;margin-bottom:6px', oninput: () => fill() });
   const fill = () => {
     const q = find.value.trim().toLowerCase();
     list.replaceChildren(...s.projects.filter((p) => !q || p.COMPOUND_NAME.toLowerCase().startsWith(q)).map((p) => {
-      const row = el('div', { class: p === picked ? 'on' : '', role: 'option', onclick: () => { picked = p; fill(); }, ondblclick: () => { close(); go(p); } }, `${projectFile(p)}`);
+      const row = el('div', { class: p === picked ? 'on' : '', role: 'option', onclick: () => { picked = p; fill(); }, ondblclick: () => { close(); take(p); } }, `${projectFile(p)}`);
       row.title = projectSays(p); return row; }));
   };
-  const close = dialog('Open Project', [find, list], [
-    (done) => el('button', { onclick: () => done() }, 'Cancel'), (done) => el('button', { onclick: () => { if (picked) { done(); go(picked); } } }, 'Open')]);
+  const close = dialog(adding ? 'Add Project' : 'Open Project', [find, list], [
+    (done) => el('button', { onclick: () => done() }, 'Cancel'), (done) => el('button', { onclick: () => { if (picked) { done(); take(picked); } } }, 'Open')]);
   fill(); find.focus();
   const on = $('.open-list .on'); if (on) on.scrollIntoView({ block: 'center' });
 }
 const keyOf = (p) => `${p.EXP_ID}/${p.TIME_POINT}/${p.KIND_OF_DATA}`;
 const projectFile = (p) => `${p.COMPOUND_NAME.replace(/ /g, '_')}.${p.KIND}.exp${p.EXP_ID}.${p.TIME_POINT}.${p.KIND_OF_DATA}.bm2`;
-const go = (p) => { location.hash = `#${keyOf(p)}`; };
 
 function aboutDialog() {
   dialog('About', el('div', { style: 'width:520px;line-height:1.5' },
@@ -94,29 +96,47 @@ function aboutDialog() {
 
 /* ---------- a project ---------- */
 
-async function open(key) {
-  const [exp, time, kind] = key.split('/');
-  $('#project-name').textContent = 'Opening the project\u2026'; $('#selection-name').textContent = '';
-  try { s.d = await get(`api/project?exp=${exp}&time_point=${encodeURIComponent(time)}&kind_of_data=${kind}`); }
-  catch (e) { $('#project-name').textContent = `The project could not be opened: ${e.message}`; return; }
-  s.key = key; s.table = null; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; s.view = 'Default';
-  try { localStorage.setItem(LAST, key); } catch (e) { /* not kept */ }
-  $('#project-name').textContent = s.d.project;
+/* The projects named in the address, in order: those not open yet are read, those no longer named are closed. */
+async function open(keys) {
+  const label = $('#project-name');
+  const docs = [];
+  for (const key of keys) {
+    let doc = s.docs.find((d) => d.key === key);
+    if (!doc) {
+      const [exp, time, kind] = key.split('/');
+      label.textContent = 'Opening the project\u2026'; $('#selection-name').textContent = '';
+      try { doc = await get(`api/project?exp=${exp}&time_point=${encodeURIComponent(time)}&kind_of_data=${kind}`); doc.key = key; }
+      catch (e) { label.textContent = `The project could not be opened: ${e.message}`; continue; }
+    }
+    docs.push(doc);
+  }
+  const checked = s.table != null && s.d ? s.d.key : null;
+  s.docs = docs; s.key = keys.join(';');
+  s.at = Math.max(0, docs.findIndex((d) => d.key === checked));
+  if (!docs.some((d) => d.key === checked)) { s.at = docs.length - 1; s.table = null; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; s.view = 'Default'; }
+  try { localStorage.setItem(LAST, s.key); } catch (e) { /* not kept */ }
   left(); center();
 }
-function closeProject() { s.d = null; s.key = null; s.table = null; $('#project-name').textContent = ''; left(); center(); }
+function closeProject() { s.docs = []; s.at = 0; s.key = null; s.table = null; left(); center(); }
+
+/* An analysis by the name of its experiment, so that the analyses of several open projects can be
+ * told apart. BMDExpress lists an analysis by the name it was given, and these projects were all
+ * made with the same ones ("data", "williams", "bmd"); the experiment is the project's own name. */
+const nameOf = (doc, t) => { const experiment = doc.project.replace(/\.bm2$/, '');
+  return t.group === 'Expression Data' ? experiment : `${experiment}_${t.group === 'Functional Classifications' ? 'defined_categories' : t.name}`; };
 
 function left() {
   const type = $('#type');
   type.replaceChildren(...TYPES.map((t) => { const o = el('option', { value: t }, t); if (t === s.type) o.selected = true; return o; }));
   type.onchange = () => { s.type = type.value; s.table = null; left(); center(); };
   const group = GROUP_OF[s.type] || s.type;
-  const mine = s.d ? s.d.tables.map((t, i) => [t, i]).filter(([t]) => t.group === group) : [];
-  $('#analyses').replaceChildren(...mine.map(([t, i]) => el('div', { class: i === s.table ? '' : '', title: t.name },
-    el('label', {}, (() => { const c = el('input', { type: 'checkbox', onchange: () => { s.table = c.checked ? i : null; s.view = 'Default'; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; left(); center(); } });
-      c.checked = i === s.table; return c; })(), t.name))), ...Array.from({ length: 14 }, () => el('div', {})));
-  const t = s.table == null ? null : s.d.tables[s.table];
-  $('#selection-name').textContent = t ? t.name : '';
+  const mine = s.docs.flatMap((doc, at) => doc.tables.map((t, i) => [doc, at, t, i]).filter((x) => x[2].group === group));
+  $('#analyses').replaceChildren(...mine.map(([doc, at, t, i]) => el('div', { title: `${nameOf(doc, t)}  (named "${t.name}" in the project)` },
+    el('label', {}, (() => { const c = el('input', { type: 'checkbox', onchange: () => { s.at = c.checked ? at : s.at; s.table = c.checked ? i : null; s.view = 'Default'; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; left(); center(); } });
+      c.checked = at === s.at && i === s.table; return c; })(), nameOf(doc, t)))), ...Array.from({ length: 14 }, () => el('div', {})));
+  const t = s.table == null || !s.d ? null : s.d.tables[s.table];
+  $('#project-name').textContent = s.d ? s.d.project + (s.docs.length > 1 ? `   (${s.docs.length} projects open)` : '') : '';
+  $('#selection-name').textContent = t ? nameOf(s.d, t) : '';
   $('#info').replaceChildren(...(t ? t.notes : []).map((n) => el('div', { title: n }, n)), ...Array.from({ length: 4 }, () => el('div', {})));
 }
 
@@ -203,7 +223,7 @@ function rows() {
 function exportTable() {
   const t = table(), shown = t.header.map((h, i) => i).filter((i) => !s.hidden.has(i));
   const text = [shown.map((i) => t.header[i]).join('\t'), ...rowsNow().map((r) => shown.map((i) => cell(r[i])).join('\t'))].join('\n') + '\n';
-  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/tab-separated-values' })), download: `${s.d.project.replace(/\.bm2$/, '')}.${t.name}.txt` });
+  const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/tab-separated-values' })), download: `${nameOf(s.d, t)}.txt` });
   document.body.append(a); a.click(); a.remove();
 }
 
@@ -290,8 +310,8 @@ function curveDialog(row) {
 /* ---------- starting ---------- */
 
 function route() {
-  const key = location.hash.replace('#', '');
-  if (key && key.split('/').length === 3) { if (key !== s.key) open(key); }
+  const keys = location.hash.replace('#', '').split(';').filter((k) => k.split('/').length === 3);
+  if (keys.length) { if (keys.join(';') !== s.key) open(keys); }
   else if (s.key) closeProject();
 }
 (async function start() {
@@ -300,6 +320,6 @@ function route() {
   catch (e) { $('#project-name').textContent = `The projects could not be listed: ${e.message}`; return; }
   window.addEventListener('hashchange', route);
   if (!location.hash) { let last = null; try { last = localStorage.getItem(LAST); } catch (e) { /* none */ }
-    if (last) history.replaceState(null, '', `#${last}`); else openDialog(); }
+    if (last) history.replaceState(null, '', `#${last}`); else openDialog(false); }
   route();
 })();
