@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>BMD Express UI Layout</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="files/app.css"></head>
+<body>
+<header class="top">
+  <a href="../">Open TG-GATEs</a> &rsaquo; <b>BMD Express UI Layout</b>
+  <span class="about">A facsimile of the BMDExpress 3 desktop program, on the projects the clinical pathology and organ weight work saved.
+    Every table is the engine&rsquo;s own; the charts are drawn here from its columns. Nothing can be run or changed from this page.</span>
+</header>
+<div class="window" id="window">
+  <div class="menubar" id="menubar"></div>
+  <div class="labels"><div id="project-name"></div><div id="selection-name"></div></div>
+  <div class="split">
+    <div class="left">
+      <div class="typebar"><select id="type" aria-label="Kind of analysis"></select><button disabled>...</button><button disabled>...</button></div>
+      <div class="list" id="analyses"></div>
+      <div class="divider"></div>
+      <div class="list info" id="info"></div>
+    </div>
+    <div class="center" id="center"></div>
+  </div>
+</div>
+<div id="dialogs"></div>
+<script src="../static/loading.js"></script>
+<script src="../static/tour_stops.js"></script>
+<script src="../static/tour.js"></script>
+<script src="../static/plotly.min.js"></script>
+<script src="files/charts.js"></script>
+<script src="files/app.js"></script>
+</body></html>

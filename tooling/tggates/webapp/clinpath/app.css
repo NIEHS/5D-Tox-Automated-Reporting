@@ -49,22 +49,3 @@ input[type=range] { vertical-align: middle; }
 td.choose { width: 22px; }
 .unchosen { display: inline-block; width: 12px; height: 12px; border: 1px solid #9aa5b1; border-radius: 3px; vertical-align: middle; }
 table.t tr.picked { background: #fff8e6; }
-
-/* BMD Express UI Layout: the project tree on the left, the visualizations over the data table on the right */
-.bx { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: start; }
-.bx-tree { border: 1px solid #cbd2d9; border-radius: 6px; padding: 8px; background: #f5f7fa; font-size: 13px; position: sticky; top: 70px; }
-.bx-project { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 6px; }
-.bx-group { margin-top: 6px; font-weight: 600; color: #323f4b; }
-.bx-group.none { font-weight: 400; color: #9aa5b1; }
-.bx-leaf { display: block; width: 100%; text-align: left; margin: 2px 0 2px 12px; width: calc(100% - 12px); padding: 3px 6px; border: 0; border-radius: 4px; background: none; font: inherit;
-  cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bx-leaf:hover { background: #e6f0f5; }
-.bx-leaf.on { background: #0b6e99; color: #fff; }
-.bx-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; margin-bottom: 10px; }
-.bx-chart { border: 1px solid #e4e7eb; border-radius: 6px; padding: 4px; min-height: 60px; }
-.bx-chart.wide { grid-column: 1 / -1; }
-.bx-info { margin: 6px 0; font-size: 13px; color: #52606d; }
-.bx-table { overflow: auto; max-height: 520px; border: 1px solid #cbd2d9; border-radius: 6px; }
-.bx-table table.t { width: max-content; min-width: 100%; }
-.bx-table table.t th { position: sticky; top: 0; z-index: 1; background: #f5f7fa; white-space: nowrap; }
-.bx-table td { white-space: nowrap; }

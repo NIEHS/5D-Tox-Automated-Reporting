@@ -60,7 +60,7 @@ def plotly_js():
 
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
-for name in ("catreg", "clinpath", "expression", "explore"):
+for name in ("catreg", "clinpath", "expression", "explore", "bmdexpress"):
     try:
         module = __import__(f"tooling.tggates.webapp.{name}_app", fromlist=["router"])
     except ModuleNotFoundError:

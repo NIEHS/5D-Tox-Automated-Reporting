@@ -1,0 +1,99 @@
+/* BMD Express UI Layout: the look of the BMDExpress 3 desktop program (JavaFX, its Modena theme),
+   taken from captures of the program itself run on one of these projects. */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: #2b2b2b; font: 13px "Segoe UI", "Noto Sans", "DejaVu Sans", system-ui, sans-serif; color: #222; }
+header.top { flex: none; display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; background: #1f2933; color: #cbd2d9; font-size: 12px; }
+header.top a { color: #9fd3ea; }
+header.top b { color: #fff; }
+header.top .about { margin-left: 14px; color: #9aa5b1; flex: 1; }
+
+.window { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 6px; background: #f4f4f4; border: 1px solid #b5b5b5; }
+.menubar { flex: none; display: flex; height: 27px; padding-left: 8px; background: linear-gradient(#fafafa, #ededed); border-bottom: 1px solid #c8c8c8; }
+.menu { position: relative; }
+.menu > button { height: 26px; padding: 0 10px; border: 0; background: none; font: inherit; color: #333; cursor: default; }
+.menu > button:hover, .menu.open > button { background: #0096c9; color: #fff; }
+.menu .items { display: none; position: absolute; left: 0; top: 26px; z-index: 50; min-width: 200px; padding: 4px 0; background: #fff; border: 1px solid #b5b5b5; box-shadow: 2px 3px 8px rgba(0,0,0,.3); }
+.menu.open .items { display: block; }
+.menu .items button { display: block; width: 100%; padding: 4px 16px; border: 0; background: none; text-align: left; font: inherit; color: #222; white-space: nowrap; }
+.menu .items button:not(:disabled):hover { background: #0096c9; color: #fff; }
+.menu .items button:disabled { color: #a9a9a9; }
+.menu .items .sub { padding: 4px 16px 2px; color: #555; font-size: 11px; }
+.labels { flex: none; height: 50px; padding: 6px 10px 0; font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; }
+
+.split { flex: 1; min-height: 0; display: flex; gap: 6px; padding: 0 5px 5px; }
+.left { flex: none; width: 236px; display: flex; flex-direction: column; min-height: 0; }
+.typebar { flex: none; display: flex; gap: 0; }
+.typebar select { flex: 1; min-width: 0; }
+.typebar button { width: 32px; }
+.list { flex: 1 1 0; min-height: 0; overflow: auto; background: #fff; border: 1px solid #c8c8c8; }
+.list > div { height: 24px; line-height: 24px; padding: 0 8px; white-space: nowrap; }
+.list > div:nth-child(even) { background: #f9f9f9; }
+.list label { display: flex; align-items: center; gap: 6px; }
+.list .on { background: #0096c9 !important; color: #fff; }
+.list.info > div { cursor: default; }
+.divider { flex: none; height: 18px; border: 1px solid #c8c8c8; border-width: 0 0 1px; }
+
+.center { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid #c8c8c8; padding-left: 6px; }
+.splash { flex: 1; min-height: 0; display: flex; justify-content: center; background: #f4f4f4; }
+.splash img { max-height: 100%; max-width: 100%; object-fit: contain; }
+.toolbar { flex: none; display: flex; align-items: center; gap: 18px; height: 34px; padding: 0 4px; background: #fff; white-space: nowrap; }
+.toolbar label { display: flex; align-items: center; gap: 5px; }
+.body { flex: 1; min-height: 0; display: flex; gap: 6px; }
+.data { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.chartbar { flex: none; display: flex; align-items: center; gap: 6px; height: 28px; }
+.chartbar .grow { flex: 1; }
+.charts { flex: 1 1 0; min-height: 0; display: flex; gap: 10px; overflow: auto; background: #f4f4f4; border: 1px solid #c8c8c8; padding: 2px; }
+.chart { flex: none; width: 480px; display: flex; flex-direction: column; background: #fff; border: 1px solid #222; }
+.chart.big { width: 100%; }
+.chart .icons { flex: none; display: flex; justify-content: flex-end; gap: 0; padding-right: 20px; background: #f4f4f4; }
+.chart .icons button { width: 30px; height: 24px; padding: 0; font-size: 12px; }
+.chart .axes { flex: none; display: flex; gap: 12px; padding: 2px 6px; background: #f4f4f4; }
+.chart .axes label { display: flex; align-items: center; gap: 4px; }
+.chart .plot { flex: 1; min-height: 240px; }
+.chart .none { padding: 14px; color: #555; line-height: 1.5; }
+.table { flex: 1 1 0; min-height: 0; overflow: auto; margin-top: 6px; background: #fff; border: 1px solid #c8c8c8; }
+.table table { border-collapse: collapse; }
+.table th { position: sticky; top: 0; z-index: 1; height: 26px; padding: 0 6px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: linear-gradient(#f8f8f8, #e6e6e6); border: 1px solid #c8c8c8; font-weight: 700; text-align: center; cursor: default; }
+.table td { height: 24px; padding: 0 4px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid #ececec; }
+.table tr:nth-child(even) td { background: #f9f9f9; }
+.table td a { color: #1a0dff; text-decoration: none; cursor: pointer; }
+.table td a:hover { text-decoration: underline; }
+.filters { flex: none; width: 300px; display: flex; flex-direction: column; gap: 4px; border-left: 1px solid #c8c8c8; padding-left: 6px; overflow: auto; }
+.filters .box { border: 1px solid #c8c8c8; min-height: 36px; padding: 4px; background: #f4f4f4; }
+.filter { display: grid; grid-template-columns: 1fr auto; gap: 3px 4px; align-items: center; padding: 4px 0; border-bottom: 1px solid #dcdcdc; }
+.filter .name { grid-column: 1 / -1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter .how { display: flex; gap: 4px; }
+.filter input { width: 70px; }
+
+button, select, input[type=text], input[type=number] { font: inherit; color: #222; height: 24px; }
+button { padding: 0 9px; background: linear-gradient(#fdfdfd, #e3e3e3); border: 1px solid #b5b5b5; border-radius: 3px; }
+button:not(:disabled):hover { background: linear-gradient(#fff, #ededed); border-color: #8a8a8a; }
+button:disabled { color: #9a9a9a; }
+select { background: linear-gradient(#fdfdfd, #e3e3e3); border: 1px solid #b5b5b5; border-radius: 3px; padding: 0 4px; }
+input[type=text], input[type=number] { border: 1px solid #b5b5b5; border-radius: 3px; padding: 0 5px; background: #fff; }
+
+.shade { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .25); }
+.dialog { display: flex; flex-direction: column; max-width: 96vw; max-height: 92vh; background: #f4f4f4; border: 1px solid #8a8a8a; box-shadow: 0 6px 30px rgba(0,0,0,.45); }
+.dialog .title { flex: none; display: flex; align-items: center; height: 28px; padding: 0 8px; background: #dcdcdc; border-bottom: 1px solid #b5b5b5; font-weight: 600; }
+.dialog .title span { flex: 1; }
+.dialog .title button { width: 26px; height: 20px; padding: 0; }
+.dialog .inside { flex: 1; min-height: 0; overflow: auto; padding: 10px 14px; }
+.dialog .foot { flex: none; display: flex; justify-content: center; gap: 24px; padding: 10px; }
+.dialog .foot button { min-width: 82px; }
+.open-list { height: 380px; width: 640px; overflow: auto; background: #fff; border: 1px solid #c8c8c8; }
+.open-list div { height: 24px; line-height: 24px; padding: 0 8px; white-space: nowrap; cursor: default; }
+.open-list div:nth-child(even) { background: #f9f9f9; }
+.open-list div:hover { background: #cde8f4; }
+.open-list div.on { background: #0096c9; color: #fff; }
+.curve { width: 1040px; }
+.curve h3 { margin: 0 0 4px; text-align: center; font-size: 20px; }
+.curve .row { display: flex; align-items: center; gap: 14px; margin: 6px 0; flex-wrap: wrap; }
+.curve .row label { display: flex; align-items: center; gap: 5px; }
+.curve .fields { display: flex; gap: 22px; margin: 6px 0; flex-wrap: wrap; }
+.curve .fields label { display: flex; align-items: center; gap: 8px; }
+.curve .fields input { width: 110px; }
+.curve .params { flex: 1; min-width: 300px; }
+.columns { column-count: 3; column-gap: 24px; width: 820px; }
+.columns label { display: flex; align-items: center; gap: 5px; break-inside: avoid; height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

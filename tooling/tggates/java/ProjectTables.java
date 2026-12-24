@@ -140,16 +140,24 @@ public class ProjectTables
 				{
 					Map<String, Object> curve = new LinkedHashMap<>();
 					curve.put("responses", probe.getProbeResponse().getResponses());
+					// every model that was fitted, and the one taken as best: sampled along a log dose axis,
+					// which is how the engine's curve window draws them, with the control at the start
+					List<Map<String, Object>> models = new ArrayList<>();
+					List<StatResult> fitted = new ArrayList<>();
+					if (probe.getStatResults() != null)
+						fitted.addAll(probe.getStatResults());
 					StatResult best = probe.getBestStatResult();
-					if (best != null)
+					if (best != null && !fitted.contains(best))
+						fitted.add(best);
+					for (StatResult model : fitted)
 					{
 						List<Double> x = new ArrayList<>(), y = new ArrayList<>();
 						try
 						{
-							for (int i = 0; i <= 120; i++)
+							for (int i = 0; i <= 160; i++)
 							{
-								double dose = highest * i / 120.0;
-								double response = best.getResponseAt(dose);
+								double dose = i == 0 ? 0 : highest * Math.pow(10, -3.0 + 3.0 * i / 160.0);
+								double response = model.getResponseAt(dose);
 								if (Double.isNaN(response) || Double.isInfinite(response))
 									continue;
 								x.add(dose);
@@ -161,10 +169,14 @@ public class ProjectTables
 							x.clear();
 							y.clear();
 						}
-						curve.put("model", best.toString());
-						curve.put("x", x);
-						curve.put("y", y);
+						Map<String, Object> one = new LinkedHashMap<>();
+						one.put("model", model.toString());
+						one.put("best", model == best);
+						one.put("x", x);
+						one.put("y", y);
+						models.add(one);
 					}
+					curve.put("models", models);
 					curves.put(probe.getProbeResponse().getProbe().getId(), curve);
 				}
 			}
