@@ -23,6 +23,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -31,6 +32,8 @@ REPO = HERE.parents[2]
 OUT = Path(os.environ.get("TGGATES_OUT", REPO / "assets" / "open-tggates"))
 
 app = FastAPI(title="Open TG-GATEs", docs_url=None, redoc_url=None, openapi_url=None)
+# the lists these pages ask for are large and compress to a fifth or less
+app.add_middleware(GZipMiddleware, minimum_size=20000)
 
 
 @app.get("/")

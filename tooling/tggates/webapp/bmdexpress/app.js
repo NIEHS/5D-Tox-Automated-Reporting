@@ -27,17 +27,18 @@ const get = async (path) => { const r = await fetch(path); if (!r.ok) throw new 
 const TYPES = ['Expression Data', 'One-way ANOVA', 'Williams Trend Test', 'Curve Fit Prefilter Data', 'Oriogen', 'Benchmark Dose Analyses', 'Functional Classifications'];
 const GROUP_OF = { 'Curve Fit Prefilter Data': 'Curve Fit Prefilter' };          // the engine's own name for that group
 const LAST = 'tggates.bmdexpress.experiments';
-const PROJECT = 'Open TG-GATEs: clinical pathology and organ weights';
+const PROJECT = 'Open TG-GATEs: clinical pathology, organ weights and gene expression';
+const PAGE = 100;      // rows of the data table shown at a time: an array's analysis has thousands
 /* Everything is ONE project here, and its experiments are opened a few at a time: a departure
  * from the program, where a project is opened whole. An experiment is one run (one .bm2 of the
  * benchmark dose work). `docs` are the experiments open, `at` the one whose analysis is checked;
  * `s.d` is that experiment. */
 const s = { projects: [], docs: [], at: 0, get d() { return this.docs[this.at] || null; }, key: null, type: 'Expression Data', table: null, view: 'Default',
-  hide: { filter: false, table: false, charts: false }, apply: false, filters: [], hidden: new Set(), sort: null };
+  hide: { filter: false, table: false, charts: false }, apply: false, filters: [], hidden: new Set(), sort: null, page: 0 };
 
 const kindSays = (k) => k && k.endsWith('Single') ? 'single dose' : 'repeat dose';
 const timeSays = (t) => String(t).replace(/^(\d+)(day|hr)$/, '$1 $2');
-const projectSays = (p) => `${p.COMPOUND_NAME}  \u2014  ${kindSays(p.KIND)}, ${timeSays(p.TIME_POINT)}, ${p.KIND_OF_DATA.replace('_', ' ')}  (experiment ${p.EXP_ID})`;
+const projectSays = (p) => `${p.COMPOUND_NAME}  \u2014  ${kindSays(p.KIND)}, ${timeSays(p.TIME_POINT)}, ${p.DATA.replace('_', ' ')}${p.ORGAN ? `, ${p.ORGAN.toLowerCase()}` : ''}  (experiment ${p.EXP_ID})`;
 const cell = (v) => v == null ? '' : typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(7)))) : String(v);
 
 /* ---------- the menu bar ---------- */
@@ -75,10 +76,10 @@ function experimentsDialog() {
   const want = new Set(s.docs.map((d) => d.key));
   const list = el('div', { class: 'open-list', role: 'listbox' }), count = el('span', {});
   const find = el('input', { type: 'text', placeholder: 'The first letters of a chemical', style: 'width:300px', oninput: () => fill() });
-  const kind = el('select', { onchange: () => fill() }, [['', 'Every kind of data'], ['clinical_chemistry', 'Clinical chemistry'], ['hematology', 'Hematology'], ['organ_weight', 'Organ weight']]
+  const kind = el('select', { onchange: () => fill() }, [['', 'Every kind of data'], ['clinical_chemistry', 'Clinical chemistry'], ['hematology', 'Hematology'], ['organ_weight', 'Organ weight'], ['gene_expression', 'Gene expression']]
     .map(([v, says]) => el('option', { value: v }, says)));
   const listed = () => { const q = find.value.trim().toLowerCase();
-    return s.projects.filter((p) => (!q || p.COMPOUND_NAME.toLowerCase().startsWith(q)) && (!kind.value || p.KIND_OF_DATA === kind.value)); };
+    return s.projects.filter((p) => (!q || p.COMPOUND_NAME.toLowerCase().startsWith(q)) && (!kind.value || p.DATA === kind.value)); };
   const fill = () => {
     count.textContent = `${want.size} checked. An experiment opened for the first time takes a few seconds.`;
     list.replaceChildren(...listed().map((p) => { const c = el('input', { type: 'checkbox', onchange: () => { if (c.checked) want.add(keyOf(p)); else want.delete(keyOf(p)); fill(); } });
@@ -91,8 +92,8 @@ function experimentsDialog() {
   fill(); find.focus();
 }
 const setOpen = (keys) => { location.hash = keys.length ? `#${keys.join(';')}` : ''; };
-const keyOf = (p) => `${p.EXP_ID}/${p.TIME_POINT}/${p.KIND_OF_DATA}`;
-const projectFile = (p) => `${p.COMPOUND_NAME.replace(/ /g, '_')}.${p.KIND}.exp${p.EXP_ID}.${p.TIME_POINT}.${p.KIND_OF_DATA}.bm2`;
+const keyOf = (p) => p.KEY;
+const projectFile = (p) => `${p.NAME}.bm2`;
 
 function aboutDialog() {
   dialog('About', el('div', { style: 'width:520px;line-height:1.5' },
@@ -112,8 +113,7 @@ async function open(keys) {
   const have = new Map(s.docs.map((d) => [d.key, d])), missing = keys.filter((k) => !have.has(k));
   let read = 0;
   const one = async (key) => {
-    const [exp, time, kind] = key.split('/');
-    try { const doc = await get(`api/project?exp=${exp}&time_point=${encodeURIComponent(time)}&kind_of_data=${kind}`); doc.key = key; have.set(key, doc); }
+    try { const doc = await get(`api/experiment?key=${encodeURIComponent(key)}`); doc.key = key; have.set(key, doc); }
     catch (e) { /* an experiment that cannot be read is left closed */ }
     read += 1; label.textContent = `${PROJECT}   (opening experiment ${Math.min(read + 1, missing.length)} of ${missing.length}\u2026)`;
   };
@@ -145,7 +145,7 @@ function left() {
   // by name, whatever order the experiments were opened in; numbers inside a name count as numbers, so 4 day comes before 15 day
   mine.sort((x, y) => nameOf(x[0], x[2]).localeCompare(nameOf(y[0], y[2]), undefined, { numeric: true, sensitivity: 'base' }));
   $('#analyses').replaceChildren(...mine.map(([doc, at, t, i]) => el('div', { title: `${nameOf(doc, t)}  (named "${t.name}" in the project)` },
-    el('label', {}, (() => { const c = el('input', { type: 'checkbox', onchange: () => { s.at = c.checked ? at : s.at; s.table = c.checked ? i : null; s.view = 'Default'; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; left(); center(); } });
+    el('label', {}, (() => { const c = el('input', { type: 'checkbox', onchange: async () => { if (c.checked) { await readRows(doc, i); if (t.group === 'Functional Classifications') await readRows(doc, doc.tables.findIndex((x) => x.group === 'Benchmark Dose Analyses')); } s.at = c.checked ? at : s.at; s.table = c.checked ? i : null; s.view = 'Default'; s.filters = []; s.apply = false; s.hidden = new Set(); s.sort = null; s.page = 0; left(); center(); } });
       c.checked = at === s.at && i === s.table; return c; })(), nameOf(doc, t)))), ...Array.from({ length: 14 }, () => el('div', {})));
   const t = s.table == null || !s.d ? null : s.d.tables[s.table];
   $('#project-name').textContent = `${PROJECT}   (${s.docs.length} of ${s.projects.length} experiments open)`;
@@ -156,6 +156,13 @@ function left() {
 /* ---------- the middle: tool bar, charts, table, filters ---------- */
 
 const table = () => s.d.tables[s.table];
+/* The rows of an analysis, read the first time it is looked at; until then `rows` is how many there are. */
+async function readRows(doc, i) {
+  const t = doc.tables[i];
+  if (!t || Array.isArray(t.rows)) return;
+  t.count = t.rows;
+  t.rows = await get(`api/table?key=${encodeURIComponent(doc.key)}&n=${i}`);
+}
 function rowsNow() {
   const t = table();
   let rows = t.rows;
@@ -195,7 +202,7 @@ function center() {
       s.hide.filter ? null : el('div', { class: 'filters', id: 'filters' })));
   filtersPanel(); refresh();
 }
-function refresh() { $('#total').textContent = `Total Items: ${rowsNow().length}`; charts(); rows(); }
+function refresh() { s.page = 0; $('#total').textContent = `Total Items: ${rowsNow().length}`; charts(); rows(); }
 
 function charts() {
   const root = $('#charts'); if (!root) return;
@@ -225,10 +232,16 @@ function rows() {
   const root = $('#table'); if (!root) return;
   const t = table(), shown = t.header.map((h, i) => i).filter((i) => !s.hidden.has(i));
   const link = t.group === 'Benchmark Dose Analyses' || t.group === 'Functional Classifications';
-  root.replaceChildren(el('table', {},
+  const all = rowsNow(), pages = Math.max(1, Math.ceil(all.length / PAGE));
+  s.page = Math.min(s.page, pages - 1);
+  const turn = (by) => { s.page = Math.max(0, Math.min(pages - 1, s.page + by)); rows(); };
+  // BMDExpress's table scrolls through every row; a page in a browser cannot hold thousands, so they are turned a hundred at a time
+  const pager = pages < 2 ? null : el('div', { class: 'pager' }, el('button', { disabled: s.page === 0, onclick: () => turn(-pages) }, '\u21e4'), el('button', { disabled: s.page === 0, onclick: () => turn(-1) }, '\u25c0'),
+    `Rows ${s.page * PAGE + 1} to ${Math.min(all.length, (s.page + 1) * PAGE)} of ${all.length}`, el('button', { disabled: s.page >= pages - 1, onclick: () => turn(1) }, '\u25b6'), el('button', { disabled: s.page >= pages - 1, onclick: () => turn(pages) }, '\u21e5'));
+  root.replaceChildren(pager, el('table', {},
     el('thead', {}, el('tr', {}, shown.map((i) => el('th', { title: t.header[i], onclick: () => { s.sort = { col: i, dir: s.sort && s.sort.col === i ? -s.sort.dir : 1 }; rows(); } },
       (t.header[i] || 'Probe') + (s.sort && s.sort.col === i ? (s.sort.dir > 0 ? ' \u25B2' : ' \u25BC') : ''))))),
-    el('tbody', {}, rowsNow().map((r) => el('tr', {}, shown.map((i) => el('td', { title: typeof r[i] === 'string' && r[i].length > 16 ? r[i] : '' },
+    el('tbody', {}, all.slice(s.page * PAGE, (s.page + 1) * PAGE).map((r) => el('tr', {}, shown.map((i) => el('td', { title: typeof r[i] === 'string' && r[i].length > 16 ? r[i] : '' },
       i === 0 && link ? el('a', { onclick: () => curveDialog(r) }, cell(r[i])) : cell(r[i])))))),
     el('tbody', {}, Array.from({ length: 3 }, () => el('tr', {}, shown.map(() => el('td', {})))))));
 }
@@ -266,10 +279,14 @@ function filtersPanel() {
 
 /* ---------- the curve window ---------- */
 
-function curveDialog(row) {
-  const t = table(), bmd = s.d.tables.find((x) => x.group === 'Benchmark Dose Analyses');
+async function curveDialog(row) {
+  const t = table(), doc = s.d, bmd = doc.tables.find((x) => x.group === 'Benchmark Dose Analyses');
+  await readRows(doc, doc.tables.indexOf(bmd));
+  if (!doc.curves) doc.curves = {};        // an array's curves are asked for a probe at a time
   const ids = t.group === 'Functional Classifications'
-    ? String(row[t.header.indexOf('Probe IDs')] || '').split(/[;,]/).map((x) => x.trim()).filter((x) => s.d.curves[x]) : [String(row[0])];
+    ? String(row[t.header.indexOf('Probe IDs')] || '').split(/[;,]/).map((x) => x.trim()).filter(Boolean) : [String(row[0])];
+  for (const id of ids) if (!doc.curves[id]) { try { doc.curves[id] = await get(`api/curve?key=${encodeURIComponent(doc.key)}&probe=${encodeURIComponent(id)}`); } catch (e) { /* no curve for this one */ } }
+  ids.splice(0, ids.length, ...ids.filter((id) => doc.curves[id]));
   if (!ids.length) { dialog('Curve', el('p', {}, 'No probe of this category has a fitted curve.'), [(done) => el('button', { onclick: done }, 'Close')]); return; }
   const st = { id: ids[0], model: null, mean: true, log: true, overlay: new Set() };
   const plot = el('div', { style: 'height:330px' }), head = el('h3', {}), fields = el('div', { class: 'fields' }), params = el('input', { type: 'text', class: 'params', readonly: true });
@@ -323,13 +340,13 @@ function curveDialog(row) {
 /* ---------- starting ---------- */
 
 function route() {
-  const keys = location.hash.replace('#', '').split(';').filter((k) => k.split('/').length === 3);
+  const keys = decodeURIComponent(location.hash.replace('#', '')).split(';').filter((k) => k.split('/').length >= 3);
   if (keys.length) { if (keys.join(';') !== s.key) open(keys); }
   else if (s.key) closeProject();
 }
 (async function start() {
   menus(); left(); center();
-  try { s.projects = (await get('api/projects')).projects.sort((a, b) => projectFile(a).localeCompare(projectFile(b))); }
+  try { s.projects = (await get('api/experiments')).experiments.sort((a, b) => projectFile(a).localeCompare(projectFile(b))); }
   catch (e) { $('#project-name').textContent = `The projects could not be listed: ${e.message}`; return; }
   window.addEventListener('hashchange', route);
   if (!location.hash) { let last = null; try { last = localStorage.getItem(LAST); } catch (e) { /* none */ }
