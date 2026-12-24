@@ -11,7 +11,26 @@
   box.className = 'loading';
   box.setAttribute('role', 'status');
   box.setAttribute('aria-live', 'polite');
-  box.innerHTML = '<span class="loading-ring" aria-hidden="true"></span><span class="loading-says">Loading the data\u2026</span>';
+  // the three dots come up one after another; a screen reader is given the plain words instead
+  box.innerHTML = '<span class="loading-ring" aria-hidden="true"></span>'
+    + '<span class="loading-says" aria-label="Loading the data">Loading the data'
+    + '<span class="loading-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span></span>';
+  // Its looks travel with it. They were in common.css, and a browser holding an older copy of
+  // that file showed the words bare, always, against the left edge of the page.
+  const looks = document.createElement('style');
+  looks.textContent = `
+.loading { position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 1000; display: none; align-items: center;
+  gap: 12px; padding: 14px 22px; background: #fff; border: 1px solid #cbd2d9; border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(16, 24, 40, .14); font: 15px system-ui, sans-serif; color: #323f4b; white-space: nowrap; }
+.loading.on { display: flex; }
+.loading-ring { width: 24px; height: 24px; border-radius: 50%; border: 3px solid #d9e2ec; border-top-color: #0b6e99; animation: loading-turn .8s linear infinite; }
+.loading-dots i { font-style: normal; opacity: .15; animation: loading-dot 1.2s infinite; }
+.loading-dots i:nth-child(2) { animation-delay: .2s; }
+.loading-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes loading-turn { to { transform: rotate(360deg); } }
+@keyframes loading-dot { 0%, 60%, 100% { opacity: .15; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .loading-ring { animation-duration: 2.4s; } .loading-dots i { animation: none; opacity: 1; } }`;
+  document.head.append(looks);
   const attach = () => document.body ? document.body.append(box) : document.addEventListener('DOMContentLoaded', () => document.body.append(box));
   attach();
 
