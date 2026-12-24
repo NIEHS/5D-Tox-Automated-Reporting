@@ -219,18 +219,7 @@ function glanceOften() {
 
 function drawList() {
   const root = $('#list'); root.replaceChildren(el('h2', {}, 'All endpoints'));
-  const f = state.filter;
-  const select = (key, options) => el('select', { onchange: (ev) => { f[key] = ev.target.value; drawRows(); } },
-    options.map(([v, says]) => { const o = el('option', { value: v }, says); if (f[key] === v) o.selected = true; return o; }));
-  root.append(el('div', { class: 'controls' },
-    chemicalBox(f),
-    select('data', [['', 'Every kind of data'], ...Object.entries(state.summary.kinds_of_data)]),
-    select('kind', [['', 'Single and repeat dose'], ['Single', 'Single dose'], ['Repeat', 'Repeat dose']]),
-    select('verdict', [['', 'Every outcome'], ['responds', 'Responds (either way)'], ...Object.entries(state.summary.verdicts).filter(([v]) => v !== 'not_run')]),
-    select('endpoint', [['', 'Every endpoint'], ...[...new Set(state.endpoints.map((e) => e.ENDPOINT))].sort().map((n) => [n, n])]),
-    select('category', [['', 'Every category'], ['none', 'In no category'],
-      ...(state.summary.category_table || []).map((t) => [t.id, `${t.id}: ${t.name}`])]),
-    el('button', { onclick: () => { state.filter = { q: '', kind: '', data: '', verdict: '' }; drawList(); } }, 'Clear')),
+  root.append(el('div', { class: 'controls', id: 'list-controls' }),
   el('div', { class: 'panel' }, el('h3', {}, 'Dose and response, every chemical at once'),
     el('p', { class: 'say', id: 'chart-says' }), el('div', { class: 'controls', id: 'chart-controls' }),
     el('p', { class: 'note', id: 'chart-box' }), el('div', { class: 'plot', id: 'p-list' }), el('p', { class: 'note', id: 'chart-left-out' })),
@@ -238,7 +227,35 @@ function drawList() {
   el('p', { class: 'note' }, '\u2020 A category BMD marked this way is computed here, not by BMDExpress: the mean of the component doses the engine kept, '
     + 'where the engine itself gives the category no average. It applies to the kidney category alone.'),
   el('div', { id: 'list-table' }));
+  listControls();
   drawRows();
+}
+
+/* The controls of the list. The kind of data, the endpoint and the category go in that order:
+ * each narrows what the ones after it offer, and never the ones before, so a wider choice can
+ * always be changed. A choice that a wider one rules out is let go.
+ */
+function listControls() {
+  const f = state.filter, root = $('#list-controls');
+  const inCategory = (e, c) => c === 'none' ? !e.CATEGORY_IDS.length : e.CATEGORY_IDS.includes(c);
+  const ofKind = state.endpoints.filter((e) => !f.data || e.KIND_OF_DATA === f.data);
+  const names = [...new Set(ofKind.map((e) => e.ENDPOINT))].sort();
+  if (f.endpoint && !names.includes(f.endpoint)) f.endpoint = '';
+  const forCategory = ofKind.filter((e) => !f.endpoint || e.ENDPOINT === f.endpoint);
+  const categories = new Set(forCategory.flatMap((e) => e.CATEGORY_IDS));
+  if (f.category && !forCategory.some((e) => inCategory(e, f.category))) f.category = '';
+  const select = (key, options, together) => el('select', { 'aria-label': options[0][1],
+    onchange: (ev) => { f[key] = ev.target.value; if (together) listControls(); drawRows(); } },
+  options.map(([v, says]) => { const o = el('option', { value: v }, says); if ((f[key] || '') === v) o.selected = true; return o; }));
+  root.replaceChildren(
+    chemicalBox(f),
+    select('data', [['', 'Every kind of data'], ...Object.entries(state.summary.kinds_of_data)], true),
+    select('kind', [['', 'Single and repeat dose'], ['Single', 'Single dose'], ['Repeat', 'Repeat dose']]),
+    select('verdict', [['', 'Every outcome'], ['responds', 'Responds (either way)'], ...Object.entries(state.summary.verdicts).filter(([v]) => v !== 'not_run')]),
+    select('endpoint', [['', f.data ? `Every ${state.summary.kinds_of_data[f.data].toLowerCase()} endpoint` : 'Every endpoint'], ...names.map((n) => [n, n])], true),
+    select('category', [['', 'Every category'], ...(forCategory.some((e) => !e.CATEGORY_IDS.length) ? [['none', 'In no category']] : []),
+      ...(state.summary.category_table || []).filter((t) => categories.has(t.id)).map((t) => [t.id, `${t.id}: ${t.name}`])], true),
+    el('button', { onclick: () => { state.filter = { q: '', kind: '', data: '', verdict: '' }; drawList(); } }, 'Clear'));
 }
 
 /* The chemical box: the chemicals whose name BEGINS with what is typed, offered as it is typed.
