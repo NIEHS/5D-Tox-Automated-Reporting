@@ -89,6 +89,9 @@ from .experiment_metadata import (
     infer_experiment_metadata,
 )
 
+# ── Which source of an experiment's metadata wins (ADR-0019, 0032, 0048) ──
+from . import metadata_authority
+
 # ── Java bridge (classpath / paths) ──────────────────────────────────────
 from .java_bridge import build_classpath, BMDX_PROJECT, JAVA_HELPER_DIR
 

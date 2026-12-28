@@ -45,6 +45,7 @@ imports are package-qualified (`from rendering.render_common import ...`,
 | `styling_export/` | `docx_style_extract`, `freeform_content`, `export_sessions`, `*_provision`, `llm_endpoints`, `llm_helpers` |
 | `safeguards/` | the idiot-proofing, as a layer (ADR-0031): front ends (web routes, CLI) call `safeguards.guarded`, which checks the act (`acts`: R6, phase, method chosen; `sections`: ownership, reasons; `inputs`; `sources`; `publish`) then calls the core step; refusals explained (`refusals`). Core packages never import it; the notebook calls the core unguarded |
 | `tooling/` | dev/scratch/build scripts |
+| `metadata_service/` | the experiment-metadata rules served to other applications, with no study behind them (ADR-0048): the vocabularies and identifier formats of `ui_api.vocabularies`, and the authority order of `bmdx_pipe.metadata_authority` (`python -m metadata_service --port 9400`); a call is a function this project uses, never a second copy |
 | `ui_api/`, `ui/` | the interface's backend (`ui_api/`) and its React front end (`ui/`): one module per page (reads, and acts through `safeguards.guarded`), `read_model` (a study's state), `sessions` (finding the session a page is asked about), `long_acts` (an act that takes minutes, told as it goes), `refusals` |
 | `packages/bmdx-pipe/` | the file-processing library (a uv workspace member, installed editable): fingerprinting, conversion, integration; edit it here |
 
