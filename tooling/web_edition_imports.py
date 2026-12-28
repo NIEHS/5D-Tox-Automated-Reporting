@@ -22,6 +22,9 @@ refuse as a new statement is left out and listed in the manifest (an
 organ-weight experiment's organ is a list of its endpoints, not a term).
 A missing measurement is written as "NaN", which BMDExpress reads as missing.
 
+Beside each study's folder (named by its DTXSID) a soft link is made, named
+after the test article.
+
 Usage:
     python -m tooling.web_edition_imports [--out /workspace/web-edition-imports]
 """
@@ -154,6 +157,32 @@ def write_experiment(path: Path, exp: dict, fields: dict, provenance: dict, refs
     return n, len(treatments), missing
 
 
+def link_by_test_article(out_dir: Path, rows: list[dict]) -> dict[str, str]:
+    """Beside each study's folder, a relative soft link named after its test
+    article ({link name: study}).  Two studies of one chemical are told apart
+    by the study's suffix ("(rat)", "(proposed)"), or "(published)" for the
+    one without a suffix.  A link of that name left by an earlier run is
+    replaced; anything else of that name is left alone and not linked."""
+    names: dict[str, str] = {}
+    for row in rows:
+        if row["test_article"]:
+            names.setdefault(row["study"], row["test_article"])
+    shared = {name for name in names.values() if list(names.values()).count(name) > 1}
+    links = {}
+    for study, name in sorted(names.items()):
+        if name in shared:
+            name = f"{name} ({study.split('_', 1)[1] if '_' in study else 'published'})"
+        link = out_dir / name.replace("/", "-")
+        if link.is_symlink():
+            link.unlink()
+        elif link.exists():
+            print(f"not linked: {link} exists and is not a link")
+            continue
+        link.symlink_to(study)
+        links[link.name] = study
+    return links
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", default="/workspace/web-edition-imports")
@@ -196,7 +225,9 @@ def main() -> None:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]), delimiter="\t")
         writer.writeheader()
         writer.writerows(rows)
-    print(f"{len(rows)} files, manifest at {out_dir / 'MANIFEST.tsv'}")
+    links = link_by_test_article(out_dir, rows)
+    print(f"{len(rows)} files, manifest at {out_dir / 'MANIFEST.tsv'}; "
+          f"{len(links)} links named by test article")
 
 
 if __name__ == "__main__":
