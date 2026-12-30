@@ -72,3 +72,32 @@ def test_every_step_names_the_page_it_is_done_on():
     from workflow.people import STEP_KEYS
 
     assert set(PAGE_OF_STEP) == set(STEP_KEYS)
+
+
+def test_the_people_are_managed_a_name_corrected_and_a_name_nothing_names_removed(client):
+    ana = client.post("/api/v2/people", json={"name": "Ana Silva"}).json()["person"]
+    ben = client.post("/api/v2/people", json={"name": "Ben Okafr"}).json()["person"]
+    # a name is corrected; another person's name is refused
+    fixed = client.put(f"/api/v2/people/{ben['id']}/name", json={"name": " Ben  Okafor "}).json()
+    assert fixed["person"]["name"] == "Ben Okafor" and fixed["person"]["id"] == ben["id"]
+    assert client.put(f"/api/v2/people/{ben['id']}/name", json={"name": "ana silva"}).status_code == 409
+    assert client.put(f"/api/v2/people/{ben['id']}/name", json={"name": "ben okafor"}).status_code == 200
+    assert client.put("/api/v2/people/nobody/name", json={"name": "X Y"}).status_code == 404
+    # Ana is assigned a step and acts; Ben is named by nothing
+    client.put(f"/api/v2/studies/{ID}/responsibilities/writing", json={"person": ana["id"]},
+               headers={"X-Bmdx-Person": ana["id"]})
+    source = {"kind": "website", "title": "A page", "organization": "An agency", "year": "2026",
+              "url": "https://example.org/page", "accessed": "2026-12-08"}
+    assert client.post(f"/api/v2/studies/{ID}/sources", json=source,
+                       headers={"X-Bmdx-Person": ana["id"]}).status_code == 200
+    rows = {p["name"]: p for p in client.get("/api/v2/admin/people").json()["people"]}
+    assert rows["Ana Silva"]["assigned"] == 1 and rows["Ana Silva"]["assigned_in"] == [ID]
+    assert rows["Ana Silva"]["acts"] == 1 and rows["Ana Silva"]["last_at"]
+    assert rows["Ana Silva"]["removable"] is False and rows["ben okafor"]["removable"] is True
+    # a name a record names stays; one nothing names is removed
+    kept = client.delete(f"/api/v2/people/{ana['id']}")
+    assert kept.status_code == 409 and "set" in kept.json()["error"]["say"] and "aside" in kept.json()["error"]["say"]
+    gone = client.delete(f"/api/v2/people/{ben['id']}").json()
+    assert gone["say"] == "ben okafor is no longer on the list."
+    assert [p["name"] for p in client.get("/api/v2/people").json()["people"]] == ["Ana Silva"]
+    assert client.delete(f"/api/v2/people/{ben['id']}").status_code == 404

@@ -15,6 +15,8 @@ const enc = encodeURIComponent
 export const peoplePaths = {
   people: () => `${API_V2}/people`,
   person: (id: string) => `${API_V2}/people/${enc(id)}`,
+  name: (id: string) => `${API_V2}/people/${enc(id)}/name`,
+  admin: () => `${API_V2}/admin/people`,
   responsibilities: (id: string) => `${API_V2}/studies/${enc(id)}/responsibilities`,
   step: (id: string, step: string) => `${API_V2}/studies/${enc(id)}/responsibilities/${enc(step)}`,
 }
@@ -81,6 +83,36 @@ export function addPerson(name: string) {
 
 export function setPersonActive(id: string, active: boolean) {
   return sendJson<{ ok: boolean; person: Person; say: string }>('PUT', peoplePaths.person(id), { active })
+}
+
+/** A person as the page that manages the people shows them: with what the studies record of each. */
+export interface ManagedPerson extends Person {
+  added_at?: string
+  /** the steps assigned to the person, over every study */
+  assigned: number
+  assigned_in: string[]
+  /** the acts recorded under the person, over every study */
+  acts: number
+  last_at: string | null
+  /** no study's record names the person, so the name can be taken off the list */
+  removable: boolean
+}
+
+export interface ManagedPeople {
+  say: string
+  people: ManagedPerson[]
+}
+
+export function getManagedPeople(signal?: AbortSignal): Promise<ManagedPeople> {
+  return getJson<ManagedPeople>(peoplePaths.admin(), signal)
+}
+
+export function renamePerson(id: string, name: string) {
+  return sendJson<{ ok: boolean; person: Person; say: string }>('PUT', peoplePaths.name(id), { name })
+}
+
+export function removePerson(id: string) {
+  return sendJson<{ ok: boolean; person: Person; say: string }>('DELETE', peoplePaths.person(id))
 }
 
 export function getResponsibilities(id: string, signal?: AbortSignal): Promise<Responsibilities> {

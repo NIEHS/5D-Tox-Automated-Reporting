@@ -99,6 +99,9 @@ STUDY_REFUSALS: dict[str, Refusal] = {
     "person_unknown": Refusal(404, (
         "There is no such active person on the list. The list may have changed: open the "
         "page again."), None),
+    "person_recorded": Refusal(409, (
+        "A study's record names this person, so the name stays on the list. It can be set "
+        "aside: it can then no longer be picked or assigned."), None),
     "step_unknown": Refusal(422, ("There is no such step to assign."), None),
     "references_wait_for_check": Refusal(409, (
         "A verdict can't be given now. {why}"), None),

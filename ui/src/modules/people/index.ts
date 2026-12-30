@@ -1,3 +1,4 @@
+export { AdminPage } from './AdminPage'
 export { PeoplePage } from './PeoplePage'
 export { StepWho } from './StepWho'
 export { WhoAmI } from './WhoAmI'

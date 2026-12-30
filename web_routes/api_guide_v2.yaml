@@ -1427,13 +1427,43 @@ groups:
       - op: PUT /api/v2/people/{person_id}
         title: Say whether a person can still be picked and assigned
         does: >
-          Nobody is deleted: what a person did stays recorded under their
+          What a person did stays recorded under their
           name. A person who is not active can no longer be picked or
           assigned.
         writes: "`_people.json` at the root of the study store."
         code:
           - ui_api.people.set_active
           - workflow.people.set_active
+      - op: GET /api/v2/admin/people
+        title: See everyone on the list with what the studies record of each
+        does: >
+          For the page that manages the people: each person with the number of
+          steps assigned to them, the number of acts recorded under them, the
+          time of the last one, and whether the name can be removed.
+        reads: "`_people.json`, and `responsibilities.json` and `acts.jsonl` in every session."
+        code:
+          - ui_api.people.admin
+          - workflow.people.recorded
+      - op: PUT /api/v2/people/{person_id}/name
+        title: Correct a person's name
+        does: >
+          The id stays the same. What was already recorded keeps the name it
+          was recorded under; an assignment shows the name as it is now.
+        writes: "`_people.json` at the root of the study store."
+        code:
+          - ui_api.people.rename
+          - workflow.people.rename
+      - op: DELETE /api/v2/people/{person_id}
+        title: Take a name off the list
+        does: >
+          Only a name that no study's record names: one added by mistake. A
+          person who was assigned a step or did anything stays on the list,
+          and can be set aside.
+        reads: "`responsibilities.json` and `acts.jsonl` in every session."
+        writes: "`_people.json` at the root of the study store."
+        code:
+          - ui_api.people.remove
+          - workflow.people.remove
       - op: GET /api/v2/studies/{dtxsid}/responsibilities
         title: See who is assigned each step and who did what
         does: >

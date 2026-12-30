@@ -31,6 +31,7 @@ export function AppFrame() {
           <span style={{ flex: 1 }} />
           <AskButton />
           <WhoAmI />
+          <Link to="/admin">Admin</Link>
           <Link to="/how">How it works</Link>
           <TourButton />
         </Layout.Header>

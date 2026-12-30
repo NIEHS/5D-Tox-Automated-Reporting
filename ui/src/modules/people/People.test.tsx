@@ -166,4 +166,32 @@ describe('people and who does what', () => {
     await user.click(screen.getByTestId('person-toggle-p1'))
     await waitFor(() => expect(screen.getByTestId('person-toggle-p1')).toHaveTextContent('Bring back'))
   }, 20000)
+
+  it('manages the people on the admin page: a name corrected, set aside, and removed when no study names it', async () => {
+    peopleOn({ people: [ANA, { id: 'p2', name: 'Ben Okafr' }], acts: [{ at: '2026-12-08T10:00:00Z', person: ANA, step: 'facts', act: 'State the study facts' }] })
+    whoIAm.set('p1')
+    const { user } = renderApp('/admin')
+    const list = await screen.findByTestId('admin-list')
+    expect(await within(list).findByText('Ben Okafr')).toBeInTheDocument()
+    // a name is corrected
+    await user.click(screen.getByTestId('admin-rename-p2'))
+    const box = await screen.findByTestId('admin-rename-name')
+    await user.clear(box)
+    await user.type(box, 'Ana Silva')
+    expect(screen.getByTestId('admin-rename-save')).toBeDisabled() // another person's name
+    await user.clear(box)
+    await user.type(box, 'Ben Okafor')
+    await user.click(screen.getByTestId('admin-rename-save'))
+    expect(await within(list).findByText('Ben Okafor')).toBeInTheDocument()
+    // a person a study names cannot be removed, and is set aside instead
+    expect(screen.getByTestId('admin-remove-p1')).toBeDisabled()
+    await user.click(screen.getByTestId('admin-toggle-p2'))
+    await waitFor(() => expect(screen.getByTestId('admin-toggle-p2')).toHaveTextContent('Bring back'))
+    // a person no study names is removed, after the question is answered
+    await user.click(screen.getByTestId('admin-remove-p2'))
+    await screen.findByText('Take this name off the list?')
+    await user.click((await screen.findAllByRole('button', { name: 'Remove' })).at(-1)!) // the question's own button, after the rows'
+    await waitFor(() => expect(within(list).queryByText('Ben Okafor')).toBeNull())
+    expect(await screen.findByTestId('admin-said')).toHaveTextContent('Ben Okafor is no longer on the list.')
+  }, 30000)
 })

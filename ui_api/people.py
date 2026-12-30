@@ -22,7 +22,7 @@ IDENTITY_SAY = ("A person says who they are by picking their name at the top of 
 
 
 def _refuse(error) -> StudyRefusal:
-    status = {"person_exists": 409, "person_unknown": 404}.get(error.code, 422)
+    status = {"person_exists": 409, "person_unknown": 404, "person_recorded": 409}.get(error.code, 422)
     return StudyRefusal(error.code, str(error), status, {})
 
 
@@ -57,6 +57,50 @@ def set_active(person_id: str, active: bool) -> dict:
             "say": (f"{who['name']} can be picked and assigned again." if active else
                     f"{who['name']} can no longer be picked or assigned. What they did stays "
                     "recorded under their name.")}
+
+
+ADMIN_SAY = ("Everyone on the list, with what the studies record of each. A name is corrected, "
+             "set aside or brought back here. A name that no study's record names can be removed; "
+             "one that a record names stays, and can be set aside. Nothing checks who opens this "
+             "page: this keeps track, it does not protect.")
+
+
+def admin() -> dict:
+    """Everyone on the list with what the studies record of each, for the
+    page that manages them."""
+    from workflow import people
+
+    seen = people.recorded()
+    rows = []
+    for p in people.people():
+        mine = seen.get(p["id"])
+        rows.append({**p, "active": p.get("active", True),
+                     "assigned": len(mine["assigned"]) if mine else 0,
+                     "assigned_in": sorted({a["study"] for a in mine["assigned"]}) if mine else [],
+                     "acts": mine["acts"] if mine else 0, "last_at": mine["last_at"] if mine else None,
+                     "removable": mine is None})
+    return {"say": ADMIN_SAY, "people": rows}
+
+
+def rename(person_id: str, name: str) -> dict:
+    from workflow import people
+
+    try:
+        who = people.rename(person_id, name)
+    except people.PeopleError as error:
+        raise _refuse(error) from error
+    return {"ok": True, "person": who,
+            "say": f"The name is now {who['name']}. What was already recorded keeps the name it was recorded under."}
+
+
+def remove(person_id: str) -> dict:
+    from workflow import people
+
+    try:
+        who = people.remove(person_id)
+    except people.PeopleError as error:
+        raise _refuse(error) from error
+    return {"ok": True, "person": who, "say": f"{who['name']} is no longer on the list."}
 
 
 #: The page of a study each step is done on (the page's address under the

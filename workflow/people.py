@@ -7,7 +7,8 @@ Three things, each a plain file:
 
   * the PEOPLE of this installation: ``_people.json`` at the root of the
     sessions store.  A person is a name with an id that never changes and a
-    mark for active or not.  Nobody is ever deleted: a record may name them.
+    mark for active or not.  Nobody a record names is ever deleted; a name
+    nothing names yet (a name added by mistake) can be taken off the list.
   * the ASSIGNMENTS of a study or report: ``responsibilities.json`` in its
     session, ``{step: person}``.  The steps are ``STEPS``: the building steps
     and the approval steps of the workflow.
@@ -124,6 +125,65 @@ def set_active(person_id: str, active: bool) -> dict:
             write_json_file(_root() / PEOPLE_FILE, {"people": listed})
             return p
     raise PeopleError("person_unknown", "There is no such person on the list.")
+
+
+def rename(person_id: str, name: str) -> dict:
+    """Correct a person's name.  What is already recorded keeps the name it
+    was recorded under; an assignment shows the name as it is now."""
+    name = " ".join(str(name or "").split())
+    if not name:
+        raise PeopleError("person_name_missing", "A person has a name.")
+    listed = people()
+    if any(p["id"] != person_id and p["name"].casefold() == name.casefold() for p in listed):
+        raise PeopleError("person_exists", f"{name} is already on the list.")
+    for p in listed:
+        if p["id"] == person_id:
+            p["name"] = name
+            write_json_file(_root() / PEOPLE_FILE, {"people": listed})
+            return p
+    raise PeopleError("person_unknown", "There is no such person on the list.")
+
+
+def recorded() -> dict[str, dict]:
+    """What the studies of this installation record of each person, by id:
+    the steps assigned (``{"study", "step"}`` each), the number of acts and
+    the time of the last one.  Read from every study's folder, so it is the
+    answer of the moment it is asked."""
+    out: dict[str, dict] = {}
+
+    def of(person_id) -> dict:
+        return out.setdefault(str(person_id), {"assigned": [], "acts": 0, "last_at": None})
+
+    root = _root()
+    folders = sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []
+    for folder in folders:
+        try:
+            held, done = assignments(folder.name), acts(folder.name)
+        except ValueError:                        # not a study's folder
+            continue
+        for step, a in held.items():
+            of(a.get("person"))["assigned"].append({"study": folder.name, "step": step})
+            if isinstance(a.get("by"), dict) and a["by"].get("id"):
+                of(a["by"]["id"])                 # the person who assigned is named by the record
+        for a in done:
+            who = (a.get("person") or {}).get("id")
+            if who:
+                entry = of(who)
+                entry["acts"] += 1
+                entry["last_at"] = max(entry["last_at"] or "", str(a.get("at") or "")) or None
+    return out
+
+
+def remove(person_id: str) -> dict:
+    """Take a name off the list: only one that no study's record names."""
+    listed = people()
+    who = next((p for p in listed if p["id"] == person_id), None)
+    if who is None:
+        raise PeopleError("person_unknown", "There is no such person on the list.")
+    if person_id in recorded():
+        raise PeopleError("person_recorded", f"{who['name']} is named by a study's record.")
+    write_json_file(_root() / PEOPLE_FILE, {"people": [p for p in listed if p["id"] != person_id]})
+    return who
 
 
 # ---------------------------------------------------------------------------

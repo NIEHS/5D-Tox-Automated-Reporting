@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ApiError } from '../../api/errors'
-import { getPeople, getResponsibilities, type PeopleState, type Responsibilities } from '../../api/people'
+import { getManagedPeople, getPeople, getResponsibilities, type ManagedPeople, type PeopleState, type Responsibilities } from '../../api/people'
 import { studyKey } from '../../kit/useStudyState'
 
 export const PEOPLE_KEY = ['people'] as const
@@ -25,4 +25,12 @@ export function useResponsibilities(id: string | undefined) {
     queryFn: ({ signal }) => getResponsibilities(id as string, signal),
     enabled: Boolean(id),
   })
+}
+
+/** under the people's key, so a change to the list re-reads it */
+export const MANAGED_KEY = [...PEOPLE_KEY, 'managed'] as const
+
+/** Everyone on the list with what the studies record of each: the page that manages them. */
+export function useManagedPeople() {
+  return useQuery<ManagedPeople, ApiError>({ queryKey: MANAGED_KEY, queryFn: ({ signal }) => getManagedPeople(signal) })
 }

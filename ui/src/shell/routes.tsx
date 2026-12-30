@@ -4,7 +4,7 @@ import { ModulePage } from './ModulePage'
 import { Landing } from '../modules/home'
 import { CrawlPage, KnowledgeBasePage, QueryPage } from '../modules/kb'
 import { NewStudy, StudiesList, StudyPage } from '../modules/m1'
-import { PeoplePage, WhoDoesWhat } from '../modules/people'
+import { AdminPage, PeoplePage, WhoDoesWhat } from '../modules/people'
 import { HowIndex, HowPage } from '../modules/tour'
 import { NotFound } from './NotFound'
 import { StudyFrame } from './StudyFrame'
@@ -44,6 +44,8 @@ export const routes: RouteObject[] = [
       { path: 'crawl-queries/:name', element: <QueryPage /> },
       { path: 'knowledge-bases/:name', element: <KnowledgeBasePage /> },
       { path: 'people', element: <PeoplePage /> },
+      // the page that manages the people: a name corrected, set aside, removed
+      { path: 'admin', element: <AdminPage /> },
       { path: 'how', element: <HowIndex /> },
       { path: 'how/:topic', element: <HowPage /> },
       { path: '*', element: <NotFound /> },

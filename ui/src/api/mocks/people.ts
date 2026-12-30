@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { Act, PeopleState, Person, Responsibilities, Step } from '../people'
+import type { Act, ManagedPeople, PeopleState, Person, Responsibilities, Step } from '../people'
 import { refusal } from './respond'
 
 /**
@@ -95,6 +95,32 @@ export function createPeopleHandlers() {
       const { active } = (await request.json()) as { active: boolean }
       people = people.map((p) => (p.id === params.person ? { ...p, active } : p))
       return HttpResponse.json({ ok: true, person: people.find((p) => p.id === params.person), say: 'Recorded.' })
+    }),
+    http.get(`${API_V2}/admin/people`, () => {
+      const answer: ManagedPeople = {
+        say: 'Everyone on the list, with what the studies record of each.',
+        people: people.map((p) => {
+          const mine = acts.filter((a) => a.person?.id === p.id)
+          const steps = Object.values(assigned).filter((id) => id === p.id).length
+          return { ...p, added_at: '2026-12-08T10:00:00Z', assigned: steps, assigned_in: steps ? ['DTXSID9000001'] : [], acts: mine.length, last_at: mine[mine.length - 1]?.at ?? null, removable: !mine.length && !steps }
+        }),
+      }
+      return HttpResponse.json(answer)
+    }),
+    http.put(`${API_V2}/people/:person/name`, async ({ params, request }) => {
+      const name = ((await request.json()) as { name: string }).name.trim().replace(/\s+/g, ' ')
+      if (!name) return refusal('person_name_missing', 422, 'A person has a name. Type the name, then add.')
+      if (people.some((p) => p.id !== params.person && p.name.toLowerCase() === name.toLowerCase())) return refusal('person_exists', 409, 'That name is already on the list.')
+      people = people.map((p) => (p.id === params.person ? { ...p, name } : p))
+      return HttpResponse.json({ ok: true, person: people.find((p) => p.id === params.person), say: `The name is now ${name}.` })
+    }),
+    http.delete(`${API_V2}/people/:person`, ({ params }) => {
+      const who = people.find((p) => p.id === params.person)
+      if (!who) return refusal('person_unknown', 404, 'There is no such person on the list.')
+      if (acts.some((a) => a.person?.id === who.id) || Object.values(assigned).includes(who.id))
+        return refusal('person_recorded', 409, 'A study\u2019s record names this person, so the name stays on the list. It can be set aside.')
+      people = people.filter((p) => p.id !== who.id)
+      return HttpResponse.json({ ok: true, person: who, say: `${who.name} is no longer on the list.` })
     }),
     http.get(`${API_V2}/studies/:id/responsibilities`, ({ params, request }) => HttpResponse.json(view(String(params.id), request))),
     http.put(`${API_V2}/studies/:id/responsibilities/:step`, async ({ params, request }) => {
