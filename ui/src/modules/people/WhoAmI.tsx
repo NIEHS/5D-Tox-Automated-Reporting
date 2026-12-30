@@ -3,11 +3,11 @@ import { Button, Input, Modal, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { ApiError } from '../../api/errors'
-import { addPerson, type Person } from '../../api/people'
+import { addPerson, getPeople, setPersonActive, type Person } from '../../api/people'
 import { askLater, whoIAm } from '../../api/whoIAm'
 import { Refusal } from '../../kit/Refusal'
 import { PEOPLE_KEY, usePeople } from './queries'
-import { ASK_ADD, ASK_FIRST, ASK_LEDE, ASK_NAME, ASK_NEW, ASK_NOT_NOW, ASK_PICK, ASK_PICK_HINT, ASK_TITLE, ASK_USE, NOBODY, PEOPLE_LINK, WORKING_AS } from './words'
+import { ASK_ADD, ASK_BACK, ASK_FIRST, ASK_LEDE, ASK_NAME, ASK_NEW, ASK_NOT_NOW, ASK_PICK, ASK_PICK_HINT, ASK_TITLE, ASK_USE, NOBODY, PEOPLE_LINK, WORKING_AS } from './words'
 
 /**
  * The header's "Working as": the person this browser acts as. Picking a name re-reads everything,
@@ -23,22 +23,41 @@ function same(a: string, b: string): boolean {
   return a.trim().replace(/\s+/g, ' ').toLowerCase() === b.trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
-function Ask({ people, onPicked, onLater }: { people: Person[]; onPicked: (id: string) => void; onLater: () => void }) {
+/**
+ * `people` are the names that can be picked; `everyone` also has the names set aside. A typed name
+ * is looked for among everyone: a name set aside is on the list, so it is brought back and used,
+ * never refused as a second entry.
+ */
+function Ask({ people, everyone, onPicked, onLater }: { people: Person[]; everyone: Person[]; onPicked: (id: string) => void; onLater: () => void }) {
   const client = useQueryClient()
   // a name picked from the list, or a name typed because it is not there
   const [chosen, setChosen] = useState<string | null>(null)
   const [name, setName] = useState('')
   const typed = name.trim()
   // a typed name that is on the list after all is that person, never a second entry
-  const known = typed ? people.find((p) => same(p.name, name)) : undefined
+  const known = typed ? everyone.find((p) => same(p.name, name)) : undefined
+  const aside = known?.active === false
   const add = useMutation<{ person: Person }, ApiError, string>({
-    mutationFn: (n) => addPerson(n),
+    mutationFn: async (n) => {
+      // the name as the server has it now: this browser's list may be behind (a name added from
+      // another browser, or one set aside), and the server would refuse it as already there
+      const back = async (who: Person) => (who.active === false ? await setPersonActive(who.id, true) : { person: who })
+      const here = everyone.find((p) => same(p.name, n))
+      if (here) return back(here)
+      try {
+        return await addPerson(n)
+      } catch (error) {
+        const there = (error as ApiError).code === 'person_exists' ? (await getPeople()).people.find((p) => same(p.name, n)) : undefined
+        if (!there) throw error
+        return back(there)
+      }
+    },
     onSuccess: async (made) => {
       await client.invalidateQueries({ queryKey: PEOPLE_KEY })
       onPicked(made.person.id)
     },
   })
-  const who = known?.id ?? (typed ? null : chosen)
+  const who = known && !aside ? known.id : typed ? null : chosen
   const go = () => {
     if (who) onPicked(who)
     else if (typed) add.mutate(typed)
@@ -55,7 +74,7 @@ function Ask({ people, onPicked, onLater }: { people: Person[]; onPicked: (id: s
             {ASK_NOT_NOW}
           </Button>
           <Button type="primary" disabled={!who && !typed} loading={add.isPending} onClick={go} data-testid="ask-go">
-            {who || !typed ? ASK_USE : ASK_ADD}
+            {who || !typed ? ASK_USE : aside ? ASK_BACK : ASK_ADD}
           </Button>
         </Space>
       }
@@ -71,7 +90,7 @@ function Ask({ people, onPicked, onLater }: { people: Person[]; onPicked: (id: s
               style={{ width: '100%' }}
               showSearch={{ optionFilterProp: 'label' }}
               allowClear
-              value={known?.id ?? chosen}
+              value={(aside ? null : known?.id) ?? chosen}
               onChange={(id) => {
                 setChosen(id ?? null)
                 setName('')
@@ -92,7 +111,9 @@ function Ask({ people, onPicked, onLater }: { people: Person[]; onPicked: (id: s
         />
         {typed && (
           <Typography.Text type="secondary" data-testid="ask-says">
-            {known
+            {aside && known
+              ? `${known.name} is on the list, set aside: the name is brought back and used, and nothing is added.`
+              : known
               ? `${known.name} is already on the list: the name is used as it is, and nothing is added.`
               : `“${typed}” is not on the list yet: it is added, and can then be picked by this name from any browser.`}
           </Typography.Text>
@@ -141,7 +162,7 @@ export function WhoAmI() {
         }}
       />
       <Link to="/people">{PEOPLE_LINK}</Link>
-      {!value && !later && <Ask people={active} onPicked={pick} onLater={() => setLater(true)} />}
+      {!value && !later && <Ask people={active} everyone={people.data.people} onPicked={pick} onLater={() => setLater(true)} />}
     </Space>
   )
 }

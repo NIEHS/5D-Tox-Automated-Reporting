@@ -37,11 +37,12 @@ export const ASK_LEDE =
 export const ASK_NAME = 'First and last name'
 export const ASK_USE = 'Work under this name'
 export const ASK_ADD = 'Add this name and work under it'
+export const ASK_BACK = 'Bring this name back and work under it'
 export const ASK_NOT_NOW = 'Not now'
 export const ASK_PICK = 'A name on the list'
 export const ASK_PICK_HINT = 'Pick a name'
 export const ASK_NEW = 'Not on the list? A new name'
-export const ASK_FIRST = 'Nobody is on the list yet. A name'
+export const ASK_FIRST = 'No name can be picked yet. A name'
 
 /** What an act was about, in words: "file a.txt; section summary". */
 export function aboutWords(about: { kind: string; name: string }[] | undefined): string {

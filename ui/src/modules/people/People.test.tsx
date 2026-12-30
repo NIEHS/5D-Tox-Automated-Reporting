@@ -55,6 +55,30 @@ describe('people and who does what', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   }, 20000)
 
+  it('takes a typed name that is set aside as that person: brought back and used, never refused as a second entry', async () => {
+    peopleOn({ people: [ANA, { ...BEN, active: false }] })
+    const { user } = renderApp(`/studies/${ID}/people`)
+    const ask = await screen.findByRole('dialog')
+    await user.type(within(ask).getByRole('textbox', { name: ASK_NAME }), 'Ben Okafor')
+    expect(within(ask).getByTestId('ask-says')).toHaveTextContent('Ben Okafor is on the list, set aside')
+    expect(within(ask).getByTestId('ask-go')).toHaveTextContent('Bring this name back and work under it')
+    await user.click(within(ask).getByTestId('ask-go'))
+    await waitFor(() => expect(whoIAm.get()).toBe('p2'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }, 20000)
+
+  it('takes a name added from another browser since the list was read as that person', async () => {
+    peopleOn({ people: [ANA] })
+    const { user } = renderApp(`/studies/${ID}/people`)
+    const ask = await screen.findByRole('dialog')
+    peopleOn({ people: [ANA, BEN] }) // the server's list moves on; this browser's does not
+    await user.type(within(ask).getByRole('textbox', { name: ASK_NAME }), 'Ben Okafor')
+    expect(within(ask).getByTestId('ask-go')).toHaveTextContent('Add this name and work under it')
+    await user.click(within(ask).getByTestId('ask-go'))
+    await waitFor(() => expect(whoIAm.get()).toBe('p2'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }, 20000)
+
   it('offers the names on the list to pick from', async () => {
     peopleOn({ people: [ANA, BEN] })
     const { user } = renderApp(`/studies/${ID}/people`)
