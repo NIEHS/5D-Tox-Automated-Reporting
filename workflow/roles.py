@@ -35,6 +35,8 @@ ROLES_FILE = "_roles.json"
 STARTING_ROLES: tuple[dict, ...] = (
     {"id": "administrator", "name": "Administrator", "admin": True, "steps": list(STEP_KEYS),
      "say": "Manages the people and the roles, and may work on every step."},
+    {"id": "every-step", "name": "Every step", "admin": False, "steps": list(STEP_KEYS),
+     "say": "May work on every step; does not manage the people or the roles."},
     {"id": "data-handling", "name": "Data handling", "admin": False,
      "steps": ["files", "dataset"],
      "say": "The data files: bringing them in, checking them, combining them."},

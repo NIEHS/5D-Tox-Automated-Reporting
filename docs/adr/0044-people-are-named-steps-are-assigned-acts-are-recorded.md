@@ -54,7 +54,7 @@ section, and assignments of roles per report.
 
 - **A role** is a named set of the workflow's steps, and may also carry the managing of
   the people and the roles (`workflow/roles.py`, `_roles.json` at the root of the store).
-  The seven roles an installation starts from are a first draft, changed on the Admin page.
+  The eight roles an installation starts from (among them Every step: all the steps, without the managing) are a first draft, changed on the Admin page.
 - **A person holds roles** on every study of the installation, not per report.
 - **In force** once an active person holds a role; until then nothing is refused, so an
   installation that never gives a role behaves as before.

@@ -111,7 +111,7 @@ def test_roles_come_into_force_with_the_first_one_given_and_a_step_outside_them_
               "url": "https://example.org/page", "accessed": "2026-12-08"}
     start = client.get("/api/v2/admin/people").json()
     assert start["in_force"] is False and "not in force" in start["force_say"]
-    assert [r["name"] for r in start["roles"]][:2] == ["Administrator", "Data handling"]
+    assert [r["name"] for r in start["roles"]][:3] == ["Administrator", "Every step", "Data handling"]
     # not in force: anybody, and nobody in particular, may work on any step
     assert client.post(f"/api/v2/studies/{ID}/sources", json=source).status_code == 200
 
@@ -150,3 +150,17 @@ def test_roles_come_into_force_with_the_first_one_given_and_a_step_outside_them_
     # with nobody holding a role any more, the roles are no longer in force
     client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": []}, headers=as_ana)
     assert client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "G"}).status_code == 200
+
+
+def test_the_role_every_step_works_on_any_step_and_does_not_manage(client):
+    ana = client.post("/api/v2/people", json={"name": "Ana Silva"}).json()["person"]
+    ben = client.post("/api/v2/people", json={"name": "Ben Okafor"}).json()["person"]
+    client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": ["administrator"]})
+    as_ana, as_ben = {"X-Bmdx-Person": ana["id"]}, {"X-Bmdx-Person": ben["id"]}
+    client.put(f"/api/v2/people/{ben['id']}/roles", json={"roles": ["every-step"]}, headers=as_ana)
+    source = {"kind": "website", "title": "A page", "organization": "An agency", "year": "2026",
+              "url": "https://example.org/page", "accessed": "2026-12-08"}
+    assert client.post(f"/api/v2/studies/{ID}/sources", json=source, headers=as_ben).status_code == 200
+    seen = client.get(f"/api/v2/studies/{ID}/responsibilities", headers=as_ben).json()
+    assert all(s["mine"]["allowed"] for s in seen["steps"])
+    assert client.put(f"/api/v2/people/{ana['id']}/name", json={"name": "A"}, headers=as_ben).status_code == 403
