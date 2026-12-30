@@ -269,11 +269,18 @@ async def people_middleware(request: Request, call_next):
     # The roles (workflow.roles): once they are in force, a changing request of
     # the interface on a study is within the person's roles or is refused here,
     # before anything runs. The other front ends' routes are not asked.
-    if dtxsid and path.startswith("/api/v2/") and request.method in act_recording.CHANGING:
+    if path.startswith("/api/v2/"):
         from safeguards.refusals import StudyRefusal
         from web_routes.v2_routes import envelope_response
         from workflow import roles
 
+        # a person with no role, and nobody in particular, see nothing of the
+        # interface: only who is on the list (to pick a name, to add one) and
+        # the asking for a role
+        sees = roles.read_verdict(who)
+        if not sees["allowed"] and path.rstrip("/") not in ("/api/v2/people", "/api/v2/people/role-request"):
+            return envelope_response(StudyRefusal(sees["code"], sees["code"], 403, sees["details"]))
+    if dtxsid and path.startswith("/api/v2/") and request.method in act_recording.CHANGING:
         tail = path.split(dtxsid, 1)[1]
         may = roles.verdict(who, None if tail.strip("/").startswith("responsibilities")
                             else act_recording.step_of(tail))

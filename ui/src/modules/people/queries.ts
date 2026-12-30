@@ -11,6 +11,8 @@ export function usePeople() {
     queryKey: PEOPLE_KEY,
     queryFn: ({ signal }) => getPeople(signal),
     staleTime: 60_000,
+    // a person who sees nothing is waiting for a role: looked for again every half minute
+    refetchInterval: (query) => (query.state.data?.reading?.allowed === false ? 30_000 : false),
   })
 }
 

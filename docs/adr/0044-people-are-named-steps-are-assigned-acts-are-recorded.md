@@ -71,3 +71,27 @@ section, and assignments of roles per report.
   nothing is treated as an act of its step.
 - **It does not protect.** A name is picked, not proven: anybody may pick an
   administrator's name. The roles keep a person from the wrong step by mistake.
+
+## Amended 2026-12-30 (later): a name with no role sees nothing, and asks for a role
+
+The maintainer: "'none' means view only. make 'none' send an email to me at 2 addresses,
+giving the name, and requesting a role. inform the user, and do not permit reading until
+a role is assigned." This replaces "everybody sees everything" above.
+
+- **In force, a person with no role, and nobody in particular, see nothing** of the
+  interface: every `/api/v2/` request is refused (`no_role_yet`, `no_name_picked`) but
+  the list of names (to pick one, to add one) and the asking for a role
+  (`workflow.roles.read_verdict`, in the people middleware). The interface shows one
+  screen in place of every page.
+- **A request for a role** is made by that screen, once, by itself
+  (`workflow/role_requests.py`): recorded in `_roles.json`, and sent as a message naming
+  the person to the addresses an administrator states on the Admin page. Asked again
+  within the hour, nothing new is sent. The person is told what became of it: sent, or
+  recorded and not sent, and why. The Admin page marks who asked.
+- **The mail server** is stated to the server process (`BMDX_SMTP_HOST`, `BMDX_SMTP_PORT`,
+  `BMDX_SMTP_STARTTLS`, `BMDX_SMTP_USER`, `BMDX_SMTP_PASSWORD`, `BMDX_MAIL_FROM`); for the
+  test instance, in its `instance.env`. Without it nothing is sent and the page says so.
+- **The first role given is Administrator** (`first_role_is_administrator`): from then on
+  a name with no role sees nothing, so somebody has to be able to give the roles.
+- **Still read without a role:** the Bookshelf, the API page, the guide and the older
+  `/api/` routes, which do not know who is asking. As before, a name is picked, not proven.

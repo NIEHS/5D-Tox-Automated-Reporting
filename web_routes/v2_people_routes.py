@@ -7,7 +7,7 @@ Always on.
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -76,6 +76,24 @@ def api_v2_give_roles(person_id: str, body: RolesHeld):
     """Say which roles a person holds."""
     from ui_api.people import give_roles
     return JSONResponse(give_roles(person_id, body.roles))
+
+
+@router.post("/people/role-request")
+def api_v2_ask_for_a_role(request: Request):
+    """Ask for a role, as a person who holds none."""
+    from ui_api.people import ask_for_a_role
+    return JSONResponse(ask_for_a_role(str(request.base_url).rstrip("/") + "/app/admin"))
+
+
+class RequestAddresses(BaseModel):
+    addresses: list[str] = []
+
+
+@router.put("/admin/role-request-addresses")
+def api_v2_set_request_addresses(body: RequestAddresses):
+    """State where a request for a role is sent."""
+    from ui_api.people import set_request_addresses
+    return JSONResponse(set_request_addresses(body.addresses))
 
 
 class RoleToWrite(BaseModel):

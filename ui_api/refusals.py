@@ -108,8 +108,17 @@ STUDY_REFUSALS: dict[str, Refusal] = {
     "role_unknown": Refusal(404, (
         "There is no such role. The list may have changed: open the page again."), None),
     "no_name_picked": Refusal(403, (
-        "Nothing was changed: no name is picked at the top of the page. Roles are in "
-        "force here, so a change is made under a name."), None),
+        "No name is picked at the top of the page. Roles are in force here: the reports "
+        "are seen and changed under a name that holds a role."), None),
+    "no_role_yet": Refusal(403, (
+        "{name} holds no role yet, so nothing can be seen or changed under this name. "
+        "An administrator gives the roles."), None),
+    "first_role_is_administrator": Refusal(409, (
+        "Nothing was changed: nobody holds a role yet, and the first role given is one that "
+        "manages the people and the roles (Administrator). From then on a name with no role "
+        "sees nothing, so somebody has to be able to give the roles."), None),
+    "role_already_held": Refusal(409, ("A role is already held under this name."), None),
+    "address_invalid": Refusal(422, ("That is not an email address. Nothing was saved."), None),
     "not_within_roles": Refusal(403, (
         "Nothing was changed: \u201c{step}\u201d is not within the roles of {name}. "
         "{holders} An administrator gives the roles, on the Admin page."), None),

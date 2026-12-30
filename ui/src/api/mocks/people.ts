@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { Act, ManagedPeople, PeopleState, Person, Responsibilities, Role, Step } from '../people'
+import type { Act, ManagedPeople, PeopleState, Person, Responsibilities, Role, RoleRequest, Step } from '../people'
 import { refusal } from './respond'
 
 /**
@@ -26,6 +26,9 @@ const START_ROLES: Role[] = [
 ]
 let roles: Role[] = START_ROLES.map((r) => ({ ...r }))
 let held: Record<string, string[]> = {}
+let requestTo: string[] = []
+let asked: Record<string, RoleRequest> = {}
+const requestSay = (r: RoleRequest) => (r.mailed ? `A request for a role was sent to the administrators (${r.at}), naming ${r.name}.` : `A request for a role is recorded (${r.at}). No message could be sent: ${r.why_not}.`)
 const rolesOf = (id: string | undefined) => roles.filter((r) => id && (held[id] ?? []).includes(r.id))
 const inForce = () => people.some((p) => p.active !== false && rolesOf(p.id).length > 0)
 const admins = () => people.filter((p) => p.active !== false && rolesOf(p.id).some((r) => r.admin))
@@ -42,6 +45,8 @@ export function resetPeopleDb() {
   acts = []
   roles = START_ROLES.map((r) => ({ ...r }))
   held = {}
+  requestTo = []
+  asked = {}
 }
 
 /** Set the list of people and the acts a test starts from. */
@@ -49,6 +54,8 @@ export function peopleOn(start: { people?: Person[]; acts?: Act[]; held?: Record
   people = (start.people ?? []).map((p) => ({ active: true, ...p }))
   acts = start.acts ?? []
   held = start.held ?? {}
+  requestTo = []
+  asked = {}
 }
 
 function me(request: Request) {
@@ -102,7 +109,15 @@ export function createPeopleHandlers() {
   return [
     http.get(`${API_V2}/people`, ({ request }) => {
       const who = me(request)
-      const state: PeopleState = { enabled: true, say: IDENTITY_SAY, people, me: who, roles_in_force: inForce(), my_roles: rolesOf(who?.id).map((r) => r.name), may_manage: mayManage(request) }
+      const sees = !inForce() || rolesOf(who?.id).length > 0
+      const mine = who ? asked[who.id] : undefined
+      const reading = {
+        allowed: sees,
+        code: sees ? null : who ? 'no_role_yet' : 'no_name_picked',
+        say: sees ? null : who ? `${who.name} holds no role yet, so nothing can be seen or changed under this name. An administrator gives the roles.` : 'No name is picked at the top of the page.',
+        request: !sees && mine ? { ...mine, say: requestSay(mine) } : null,
+      }
+      const state: PeopleState = { enabled: true, say: IDENTITY_SAY, people, me: who, roles_in_force: inForce(), my_roles: rolesOf(who?.id).map((r) => r.name), may_manage: mayManage(request), reading }
       return HttpResponse.json(state)
     }),
     http.post(`${API_V2}/people`, async ({ request }) => {
@@ -117,9 +132,26 @@ export function createPeopleHandlers() {
       people = people.map((p) => (p.id === params.person ? { ...p, active } : p))
       return HttpResponse.json({ ok: true, person: people.find((p) => p.id === params.person), say: 'Recorded.' })
     }),
+    http.post(`${API_V2}/people/role-request`, ({ request }) => {
+      const who = me(request)
+      if (!who) return refusal('no_name_picked', 403, 'No name is picked at the top of the page.')
+      const made: RoleRequest = asked[who.id] ?? { at: '2026-12-30T12:00:00Z', name: who.name, to: requestTo, mailed: requestTo.length > 0, why_not: requestTo.length ? null : 'no address is stated on the Admin page' }
+      asked = { ...asked, [who.id]: made }
+      return HttpResponse.json({ ok: true, request: { ...made, say: requestSay(made) }, say: requestSay(made) })
+    }),
+    http.put(`${API_V2}/admin/role-request-addresses`, async ({ request }) => {
+      if (!mayManage(request)) return adminsOnly()
+      const given = ((await request.json()) as { addresses: string[] }).addresses.map((a) => a.trim()).filter(Boolean)
+      const bad = given.find((a) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a))
+      if (bad) return refusal('address_invalid', 422, 'That is not an email address. Nothing was saved.')
+      requestTo = given
+      return HttpResponse.json({ ok: true, addresses: given, say: given.length ? `A request for a role is sent to: ${given.join(', ')}.` : 'No address is stated: a request for a role is recorded and not sent.' })
+    }),
     http.put(`${API_V2}/people/:person/roles`, async ({ params, request }) => {
       if (!mayManage(request)) return adminsOnly()
       const given = ((await request.json()) as { roles: string[] }).roles
+      if (!inForce() && given.length && !roles.some((r) => r.admin && given.includes(r.id)))
+        return refusal('first_role_is_administrator', 409, 'Nothing was changed: nobody holds a role yet, and the first role given is one that manages the people and the roles (Administrator).')
       held = { ...held, [String(params.person)]: given }
       const who = people.find((p) => p.id === params.person)
       const names = rolesOf(who?.id).map((r) => r.name)
@@ -154,11 +186,14 @@ export function createPeopleHandlers() {
         in_force: inForce(),
         force_say: inForce() ? 'The roles are in force: a change to a step is made by a person whose roles it is within.' : 'The roles are not in force: nobody active holds one, so anybody may work on any step.',
         may_manage: mayManage(request),
+        request_to: requestTo,
+        mail_set_up: true,
+        mail_say: 'A person who picks a name that holds no role sees nothing, and a request for a role is sent to these addresses, naming the person.',
         say: 'Everyone on the list, with what the studies record of each.',
         people: people.map((p) => {
           const mine = acts.filter((a) => a.person?.id === p.id)
           const steps = Object.values(assigned).filter((id) => id === p.id).length
-          return { ...p, roles: held[p.id] ?? [], added_at: '2026-12-08T10:00:00Z', assigned: steps, assigned_in: steps ? ['DTXSID9000001'] : [], acts: mine.length, last_at: mine[mine.length - 1]?.at ?? null, removable: !mine.length && !steps }
+          return { ...p, roles: held[p.id] ?? [], asked: (held[p.id] ?? []).length ? null : (asked[p.id] ?? null), added_at: '2026-12-08T10:00:00Z', assigned: steps, assigned_in: steps ? ['DTXSID9000001'] : [], acts: mine.length, last_at: mine[mine.length - 1]?.at ?? null, removable: !mine.length && !steps }
         }),
       }
       return HttpResponse.json(answer)

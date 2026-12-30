@@ -1,5 +1,7 @@
 export { AdminPage } from './AdminPage'
+export { NoRole } from './NoRole'
 export { PeoplePage } from './PeoplePage'
+export { usePeople } from './queries'
 export { StepWho } from './StepWho'
 export { WhoAmI } from './WhoAmI'
 export { WhoDoesWhat } from './WhoDoesWhat'

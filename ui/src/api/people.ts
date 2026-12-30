@@ -17,6 +17,8 @@ export const peoplePaths = {
   person: (id: string) => `${API_V2}/people/${enc(id)}`,
   name: (id: string) => `${API_V2}/people/${enc(id)}/name`,
   admin: () => `${API_V2}/admin/people`,
+  roleRequest: () => `${API_V2}/people/role-request`,
+  requestAddresses: () => `${API_V2}/admin/role-request-addresses`,
   rolesOf: (id: string) => `${API_V2}/people/${enc(id)}/roles`,
   roles: () => `${API_V2}/admin/roles`,
   role: (id: string) => `${API_V2}/admin/roles/${enc(id)}`,
@@ -41,6 +43,26 @@ export interface PeopleState {
   /** the names of the roles of whoever asks */
   my_roles?: string[]
   may_manage?: boolean
+  /** whether whoever asks may see anything; a person with no role does not, once the roles are in force */
+  reading?: { allowed: boolean; code: string | null; say: string | null; request: RoleRequest | null }
+}
+
+/** A person with no role asked for one: when, and whether the message to the administrators went. */
+export interface RoleRequest {
+  at: string
+  name: string
+  to: string[]
+  mailed: boolean
+  why_not: string | null
+  say?: string
+}
+
+export function askForARole() {
+  return sendJson<{ ok: boolean; request: RoleRequest; say: string }>('POST', peoplePaths.roleRequest())
+}
+
+export function setRequestAddresses(addresses: string[]) {
+  return sendJson<{ ok: boolean; addresses: string[]; say: string }>('PUT', peoplePaths.requestAddresses(), { addresses })
 }
 
 export interface Act {
@@ -110,6 +132,8 @@ export interface ManagedPerson extends Person {
   removable: boolean
   /** the ids of the roles the person holds */
   roles: string[]
+  /** the person holds no role and asked for one */
+  asked?: RoleRequest | null
 }
 
 /** A set of steps a person may work on; `admin`: it also manages the people and the roles. */
@@ -132,6 +156,10 @@ export interface ManagedPeople {
   force_say: string
   /** whether whoever asks may manage the people and the roles */
   may_manage: boolean
+  /** where a request for a role is sent */
+  request_to: string[]
+  mail_set_up: boolean
+  mail_say: string
 }
 
 export function giveRoles(id: string, roles: string[]) {

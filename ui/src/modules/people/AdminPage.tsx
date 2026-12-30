@@ -2,11 +2,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Checkbox, Input, Modal, Popconfirm, Select, Skeleton, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import { useState } from 'react'
 import type { ApiError } from '../../api/errors'
-import { addPerson, addRole, changeRole, giveRoles, removePerson, removeRole, renamePerson, setPersonActive, type ManagedPerson, type Role } from '../../api/people'
+import { addPerson, addRole, changeRole, giveRoles, removePerson, removeRole, renamePerson, setPersonActive, setRequestAddresses, type ManagedPerson, type Role } from '../../api/people'
 import { Refusal } from '../../kit/Refusal'
 import { PEOPLE_KEY, useManagedPeople } from './queries'
 import {
-  ACTIVE, ACTS_RECORDED, ADD, ADD_NAME, ADDED, ADMIN_TITLE, ASIDE, ASSIGNED_STEPS, BRING_BACK, CANCEL, LAST_ACT, NO_PEOPLE, NO_ROLE, NOT_MANAGER, REMOVE, REMOVE_ASK, REMOVE_NOT,
+  ACTIVE, ACTS_RECORDED, ADD, ADD_NAME, ADDED, ADMIN_TITLE, ASIDE, ASKED, ASSIGNED_STEPS, REQUEST_TO, REQUEST_TO_HINT, BRING_BACK, CANCEL, LAST_ACT, NO_PEOPLE, NO_ROLE, NOT_MANAGER, REMOVE, REMOVE_ASK, REMOVE_NOT,
   REMOVE_SAY, RENAME, RENAME_SAVE, RENAME_SAY, RENAME_TITLE, ROLE_ADD, ROLE_ADMIN, ROLE_HELD_BY, ROLE_NAME, ROLE_REMOVE_ASK, ROLE_REMOVE_SAY, ROLE_STEPS, ROLES, ROLES_TITLE,
   SET_ASIDE, SHOW_ASIDE, STATE, whenWords,
 } from './words'
@@ -104,7 +104,21 @@ export function AdminPage() {
             data-testid="admin-list"
             columns={[
               { title: ADD_NAME, dataIndex: 'name', key: 'name', onCell: () => ({ style: { whiteSpace: 'nowrap' } }), sorter: (a, b) => a.name.localeCompare(b.name) },
-              { title: STATE, key: 'state', width: 110, render: (_, p) => <Tag color={p.active === false ? 'default' : 'green'}>{p.active === false ? ASIDE : ACTIVE}</Tag> },
+              {
+                title: STATE,
+                key: 'state',
+                width: 150,
+                render: (_, p) => (
+                  <Space size={4} wrap>
+                    <Tag color={p.active === false ? 'default' : 'green'} style={{ margin: 0 }}>{p.active === false ? ASIDE : ACTIVE}</Tag>
+                    {p.asked && (
+                      <Tooltip title={`${whenWords(p.asked.at)}${p.asked.mailed ? '' : `. No message was sent: ${p.asked.why_not}`}`}>
+                        <Tag color="gold" style={{ margin: 0 }} data-testid={`admin-asked-${p.id}`}>{ASKED}</Tag>
+                      </Tooltip>
+                    )}
+                  </Space>
+                ),
+              },
               {
                 title: ROLES,
                 key: 'roles',
@@ -165,6 +179,25 @@ export function AdminPage() {
               },
             ]}
           />
+          <Card size="small" data-testid="admin-request-to">
+            <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+              <Typography.Text strong>{REQUEST_TO}</Typography.Text>
+              <Select<string[]>
+                mode="tags"
+                aria-label={REQUEST_TO}
+                placeholder={REQUEST_TO_HINT}
+                style={{ width: '100%', maxWidth: 640 }}
+                disabled={locked}
+                open={false}
+                suffixIcon={null}
+                tokenSeparators={[',', ';', ' ']}
+                value={read.data.request_to}
+                onChange={(addresses) => act.mutate(() => setRequestAddresses(addresses))}
+                data-testid="admin-request-addresses"
+              />
+              <Typography.Text type={read.data.mail_set_up ? 'secondary' : 'warning'}>{read.data.mail_say}</Typography.Text>
+            </Space>
+          </Card>
           <Typography.Title level={4} style={{ margin: '12px 0 0' }}>
             {ROLES_TITLE}
           </Typography.Title>

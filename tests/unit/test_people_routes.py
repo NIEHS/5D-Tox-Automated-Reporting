@@ -115,27 +115,33 @@ def test_roles_come_into_force_with_the_first_one_given_and_a_step_outside_them_
     # not in force: anybody, and nobody in particular, may work on any step
     assert client.post(f"/api/v2/studies/{ID}/sources", json=source).status_code == 200
 
+    # the first role given is one that manages: anything else is refused
+    first = client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": ["toxicology"]})
+    assert first.status_code == 409 and first.json()["error"]["code"] == "first_role_is_administrator"
+    cy = client.post("/api/v2/people", json={"name": "Cy Tran"}).json()["person"]
+    client.put(f"/api/v2/people/{cy['id']}/roles", json={"roles": ["administrator"]})
+    as_cy = {"X-Bmdx-Person": cy["id"]}
     # Ana is given Toxicology (the writing): the roles are in force
-    given = client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": ["toxicology"]}).json()
+    given = client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": ["toxicology"]}, headers=as_cy).json()
     assert given["say"] == "Ana Silva holds: Toxicology."
-    assert client.get("/api/v2/admin/people").json()["in_force"] is True
+    assert client.get("/api/v2/admin/people", headers=as_ana).json()["in_force"] is True
     assert client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "B"},
                        headers=as_ana).status_code == 200
     refused = client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "C"}, headers=as_ben)
-    assert refused.status_code == 403 and refused.json()["error"]["code"] == "not_within_roles"
-    say = refused.json()["error"]["say"]
-    assert "Write the text and its sources" in say and "Ben Okafor" in say and "Ana Silva" in say
+    assert refused.status_code == 403
     nobody = client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "D"})
     assert nobody.status_code == 403 and nobody.json()["error"]["code"] == "no_name_picked"
     # everybody still sees everything, and each step says whether it is within the roles of whoever asks
-    seen = client.get(f"/api/v2/studies/{ID}/responsibilities", headers=as_ben).json()
-    writing = next(s for s in seen["steps"] if s["key"] == "writing")
-    assert writing["mine"]["allowed"] is False and writing["within"] == ["Ana Silva"]
-    # nobody is an administrator yet, so anybody may manage; then Ana is one, and Ben may not
+    # Ben holds no role: nothing is seen under his name
+    assert client.get(f"/api/v2/studies/{ID}/responsibilities", headers=as_ben).status_code == 403
+    assert refused.json()["error"]["code"] == "no_role_yet"
+    # Cy is set aside: nobody active is an administrator, so anybody who holds a role may manage;
+    # then Ana is one, and Ben may not
+    client.put(f"/api/v2/people/{cy['id']}", json={"active": False}, headers=as_cy)
     assert client.put(f"/api/v2/people/{ana['id']}/roles",
-                      json={"roles": ["toxicology", "administrator"]}, headers=as_ben).status_code == 200
+                      json={"roles": ["toxicology", "administrator"]}, headers=as_ana).status_code == 200
     kept = client.put(f"/api/v2/people/{ben['id']}/roles", json={"roles": ["administrator"]}, headers=as_ben)
-    assert kept.status_code == 403 and "Ana Silva" in kept.json()["error"]["say"]
+    assert kept.status_code == 403
     assert client.put(f"/api/v2/people/{ben['id']}/name", json={"name": "B"}, headers=as_ben).status_code == 403
     # an administrator writes a role, gives it, and takes it away again
     made = client.post("/api/v2/admin/roles", json={"name": "Sources", "steps": ["writing"]}, headers=as_ana).json()["role"]
@@ -144,7 +150,13 @@ def test_roles_come_into_force_with_the_first_one_given_and_a_step_outside_them_
     client.put(f"/api/v2/people/{ben['id']}/roles", json={"roles": [made["id"]]}, headers=as_ana)
     assert client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "E"}, headers=as_ben).status_code == 200
     client.put(f"/api/v2/admin/roles/{made['id']}", json={"steps": ["facts"]}, headers=as_ana)
-    assert client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "F"}, headers=as_ben).status_code == 403
+    outside = client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "F"}, headers=as_ben)
+    assert outside.status_code == 403 and outside.json()["error"]["code"] == "not_within_roles"
+    say = outside.json()["error"]["say"]
+    assert "Write the text and its sources" in say and "Ben Okafor" in say and "Ana Silva" in say
+    seen = client.get(f"/api/v2/studies/{ID}/responsibilities", headers=as_ben).json()
+    writing = next(s for s in seen["steps"] if s["key"] == "writing")
+    assert writing["mine"]["allowed"] is False and writing["within"] == ["Ana Silva"]
     assert "no longer" in client.delete(f"/api/v2/admin/roles/{made['id']}", headers=as_ana).json()["say"]
     assert client.get("/api/v2/people", headers=as_ben).json()["my_roles"] == []
     # with nobody holding a role any more, the roles are no longer in force
@@ -164,3 +176,62 @@ def test_the_role_every_step_works_on_any_step_and_does_not_manage(client):
     seen = client.get(f"/api/v2/studies/{ID}/responsibilities", headers=as_ben).json()
     assert all(s["mine"]["allowed"] for s in seen["steps"])
     assert client.put(f"/api/v2/people/{ana['id']}/name", json={"name": "A"}, headers=as_ben).status_code == 403
+
+
+def test_a_person_with_no_role_sees_nothing_and_a_request_is_recorded_and_mailed(client, monkeypatch):
+    from workflow import role_requests
+
+    sent = []
+    monkeypatch.setattr(role_requests, "_send", lambda to, subject, body: sent.append((to, subject, body)))
+    ana = client.post("/api/v2/people", json={"name": "Ana Silva"}).json()["person"]
+    ben = client.post("/api/v2/people", json={"name": "Ben Okafor"}).json()["person"]
+    as_ana, as_ben = {"X-Bmdx-Person": ana["id"]}, {"X-Bmdx-Person": ben["id"]}
+    # not in force: everybody reads
+    assert client.get("/api/v2/studies", headers=as_ben).status_code == 200
+    client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": ["administrator"]})
+    bad = client.put("/api/v2/admin/role-request-addresses", json={"addresses": ["not an address"]}, headers=as_ana)
+    assert bad.status_code == 422
+    kept = client.put("/api/v2/admin/role-request-addresses",
+                      json={"addresses": ["one@example.org", " two@example.org ", "ONE@example.org"]}, headers=as_ana).json()
+    assert kept["addresses"] == ["one@example.org", "two@example.org"]
+
+    # in force: Ben, and nobody in particular, see nothing but the list of names
+    assert client.get("/api/v2/studies", headers=as_ben).status_code == 403
+    assert client.get(f"/api/v2/studies/{ID}/state", headers=as_ben).json()["error"]["code"] == "no_role_yet"
+    assert client.get("/api/v2/studies").json()["error"]["code"] == "no_name_picked"
+    state = client.get("/api/v2/people", headers=as_ben).json()
+    assert state["reading"]["allowed"] is False and state["reading"]["request"] is None
+    assert client.get("/api/v2/people").json()["reading"]["code"] == "no_name_picked"
+    # a name can still be added by somebody new
+    assert client.post("/api/v2/people", json={"name": "Cy Tran"}).status_code == 200
+
+    # Ben asks: recorded, mailed to both addresses with his name, said to him
+    monkeypatch.setenv("BMDX_SMTP_HOST", "mail.example.org")
+    asked = client.post("/api/v2/people/role-request", headers=as_ben).json()
+    assert asked["request"]["mailed"] is True and "was sent to the administrators" in asked["say"]
+    (to, subject, body), = sent
+    assert to == ["one@example.org", "two@example.org"] and subject == "A role is asked for: Ben Okafor"
+    assert "Ben Okafor" in body and "/app/admin" in body
+    client.post("/api/v2/people/role-request", headers=as_ben)            # again at once: nothing new
+    assert len(sent) == 1
+    assert client.get("/api/v2/people", headers=as_ben).json()["reading"]["request"]["mailed"] is True
+    rows = {p["name"]: p for p in client.get("/api/v2/admin/people", headers=as_ana).json()["people"]}
+    assert rows["Ben Okafor"]["asked"]["mailed"] is True and rows["Ana Silva"]["asked"] is None
+    assert client.post("/api/v2/people/role-request").status_code == 403    # nobody in particular
+
+    # a role is given: Ben sees, and the request no longer waits
+    client.put(f"/api/v2/people/{ben['id']}/roles", json={"roles": ["every-step"]}, headers=as_ana)
+    assert client.get("/api/v2/studies", headers=as_ben).status_code == 200
+    rows = {p["name"]: p for p in client.get("/api/v2/admin/people", headers=as_ana).json()["people"]}
+    assert rows["Ben Okafor"]["asked"] is None
+    assert client.post("/api/v2/people/role-request", headers=as_ben).status_code == 409
+
+
+def test_a_request_that_cannot_be_mailed_is_still_recorded_and_says_so(client, monkeypatch):
+    monkeypatch.delenv("BMDX_SMTP_HOST", raising=False)
+    ana = client.post("/api/v2/people", json={"name": "Ana Silva"}).json()["person"]
+    ben = client.post("/api/v2/people", json={"name": "Ben Okafor"}).json()["person"]
+    client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": ["administrator"]})
+    asked = client.post("/api/v2/people/role-request", headers={"X-Bmdx-Person": ben["id"]}).json()
+    assert asked["request"]["mailed"] is False
+    assert "No message could be sent: no address is stated on the Admin page" in asked["say"]

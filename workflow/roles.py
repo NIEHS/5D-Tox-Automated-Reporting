@@ -11,7 +11,9 @@ workflow/roles.py — roles: what a person may work on (ADR-0044, amended
   * the roles are IN FORCE once an active person holds one.  Until then
     everything is as it was: anybody may do anything.  In force, a changing
     act on a step is within a person's roles, or it is refused with who the
-    step is within the roles of.  Everybody still sees everything.
+    step is within the roles of.  Whoever holds a role sees everything; a
+    person with no role, and nobody in particular, see nothing
+    (``read_verdict``) and a role is asked for (``workflow.role_requests``).
 
 ``_roles.json`` at the root of the session store holds both.  Nothing here
 proves who a person is: a name is still picked, not signed in.  The roles keep
@@ -62,9 +64,18 @@ def _read() -> dict:
     return blob if isinstance(blob, dict) else {}
 
 
-def _write(listed: list[dict], held: dict[str, list[str]]) -> None:
+_KEEP = object()
+
+
+def _write(listed: list[dict], held: dict[str, list[str]], *, request_to=_KEEP, requests=_KEEP) -> None:
+    """Save the roles and who holds them; the addresses and the requests for a
+    role (``workflow.role_requests``) are kept as they are unless given."""
+    was = _read()
     people._root().mkdir(parents=True, exist_ok=True)
-    write_json_file(people._root() / ROLES_FILE, {"roles": listed, "held": held})
+    write_json_file(people._root() / ROLES_FILE, {
+        "roles": listed, "held": held,
+        "request_to": was.get("request_to") or [] if request_to is _KEEP else (request_to or []),
+        "requests": was.get("requests") or {} if requests is _KEEP else (requests or {})})
 
 
 def roles() -> list[dict]:
@@ -209,6 +220,18 @@ def verdict(person: dict | None, step: str | None) -> dict:
             "details": {"name": person["name"], "step": title,
                         "holders": (f"It is within the roles of {_names(holders)}." if holders else
                                     "It is within nobody's roles yet.")}}
+
+
+def read_verdict(person: dict | None) -> dict:
+    """Whether ``person`` may see anything now.  In force, a person sees once
+    they hold a role; a person with none, and nobody in particular, do not."""
+    if not in_force():
+        return {"allowed": True, "code": None, "details": {}}
+    if person is None:
+        return {"allowed": False, "code": "no_name_picked", "details": {}}
+    if _active_holders().get(person["id"]):
+        return {"allowed": True, "code": None, "details": {}}
+    return {"allowed": False, "code": "no_role_yet", "details": {"name": person["name"]}}
 
 
 def manage_verdict(person: dict | None) -> dict:

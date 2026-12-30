@@ -1497,6 +1497,25 @@ groups:
         code:
           - ui_api.people.remove_role
           - workflow.roles.remove_role
+      - op: POST /api/v2/people/role-request
+        title: Ask for a role, as a person who holds none
+        does: >
+          Once the roles are in force, a person who holds none sees nothing.
+          The request is recorded and a message naming the person is sent to
+          the addresses the administrators stated; asked again within the
+          hour, nothing new is sent. A message that cannot be sent is said so.
+        writes: "`_roles.json` at the root of the study store."
+        code:
+          - ui_api.people.ask_for_a_role
+          - workflow.role_requests.ask
+          - workflow.roles.read_verdict
+      - op: PUT /api/v2/admin/role-request-addresses
+        title: State where a request for a role is sent
+        does: The email addresses a request is sent to. The mail server itself is stated to the server process.
+        writes: "`_roles.json` at the root of the study store."
+        code:
+          - ui_api.people.set_request_addresses
+          - workflow.role_requests.set_addresses
       - op: GET /api/v2/studies/{dtxsid}/responsibilities
         title: See who is assigned each step and who did what
         does: >

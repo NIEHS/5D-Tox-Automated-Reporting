@@ -201,14 +201,17 @@ describe('people and who does what', () => {
     const { user } = renderApp('/admin')
     expect(await screen.findByTestId('admin-force')).toHaveTextContent('not in force')
     expect(within(await screen.findByTestId('admin-role-list')).getByText('Study conduct')).toBeInTheDocument()
-    await user.click(screen.getByRole('combobox', { name: 'Roles: Ben Okafor' }))
+    await user.click(screen.getByRole('combobox', { name: 'Roles: Ana Silva' }))
+    // the first role given is one that manages; anything else is refused
     await user.click((await screen.findAllByText('Study conduct')).at(-1)!)
-    expect(await screen.findByTestId('admin-said')).toHaveTextContent('Ben Okafor holds: Study conduct.')
+    expect(await screen.findByText(/the first role given is one that manages/)).toBeInTheDocument()
+    await user.click((await screen.findAllByText('Administrator')).at(-1)!)
+    expect(await screen.findByTestId('admin-said')).toHaveTextContent('Ana Silva holds: Administrator.')
     await waitFor(() => expect(screen.getByTestId('admin-force')).toHaveTextContent('The roles are in force'))
   }, 30000)
 
   it('shows the admin page to a person who is not an administrator, with nothing to change', async () => {
-    peopleOn({ people: [ANA, BEN], held: { p1: ['administrator'] } })
+    peopleOn({ people: [ANA, BEN], held: { p1: ['administrator'], p2: ['study-conduct'] } })
     whoIAm.set('p2')
     renderApp('/admin')
     expect(await screen.findByTestId('admin-locked')).toBeInTheDocument()
@@ -217,9 +220,37 @@ describe('people and who does what', () => {
   }, 30000)
 
   it('says on a step\u2019s page that the step is not within the roles of the person working', async () => {
-    peopleOn({ people: [ANA, BEN], held: { p1: ['study-conduct'] } })
+    peopleOn({ people: [ANA, BEN], held: { p1: ['administrator'], p2: ['study-conduct'] } })
     whoIAm.set('p2')
-    renderApp(`/studies/${ID}/facts`)
-    expect(await screen.findByTestId('step-not-mine-facts')).toHaveTextContent('not within the roles of Ben Okafor')
+    renderApp(`/studies/${ID}/process`)
+    expect(await screen.findByTestId('step-not-mine-process')).toHaveTextContent('not within the roles of Ben Okafor')
+  }, 30000)
+
+  it('shows nothing to a person with no role once the roles are in force, asks for a role, and says what became of the request', async () => {
+    peopleOn({ people: [ANA, BEN], held: { p1: ['administrator'] } })
+    whoIAm.set('p2')
+    renderApp('/studies')
+    const shut = await screen.findByTestId('no-role')
+    expect(shut).toHaveTextContent('Ben Okafor holds no role yet')
+    // the request is made by itself; no address is stated, so it says no message went
+    expect(await screen.findByTestId('no-role-request')).toHaveTextContent('No message could be sent: no address is stated on the Admin page')
+    expect(screen.queryByText('Studies', { selector: 'h1, h2, h3' })).toBeNull()
+  }, 30000)
+
+  it('shows nothing when no name is picked once the roles are in force', async () => {
+    peopleOn({ people: [ANA, BEN], held: { p1: ['administrator'] } })
+    whoIAm.set(null)
+    askLater.set(true)
+    renderApp('/studies')
+    expect(await screen.findByTestId('no-name')).toBeInTheDocument()
+  }, 30000)
+
+  it('states on the admin page where a request for a role is sent, and marks who asked', async () => {
+    peopleOn({ people: [ANA, BEN], held: { p1: ['administrator'] } })
+    whoIAm.set('p1')
+    const { user } = renderApp('/admin')
+    const box = within(await screen.findByTestId('admin-request-to')).getByRole('combobox')
+    await user.type(box, 'one@example.org{Enter}')
+    expect(await screen.findByTestId('admin-said')).toHaveTextContent('A request for a role is sent to: one@example.org.')
   }, 30000)
 })
