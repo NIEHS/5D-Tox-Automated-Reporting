@@ -1464,6 +1464,39 @@ groups:
         code:
           - ui_api.people.remove
           - workflow.people.remove
+      - op: PUT /api/v2/people/{person_id}/roles
+        title: Say which roles a person holds
+        does: >
+          A role is a set of steps a person may work on. Once an active person
+          holds a role, the roles are in force: a change to a step is made by a
+          person whose roles it is within, or it is refused. A name is picked,
+          not proven: the roles keep a person from the wrong step by mistake.
+        writes: "`_roles.json` at the root of the study store."
+        code:
+          - ui_api.people.give_roles
+          - workflow.roles.give
+          - workflow.roles.verdict
+      - op: POST /api/v2/admin/roles
+        title: Add a role
+        does: A name, the steps it may work on, and whether it manages the people and the roles.
+        writes: "`_roles.json` at the root of the study store."
+        code:
+          - ui_api.people.add_role
+          - workflow.roles.add_role
+      - op: PUT /api/v2/admin/roles/{role_id}
+        title: Change a role
+        does: Its name, its steps, or whether it manages the people and the roles.
+        writes: "`_roles.json` at the root of the study store."
+        code:
+          - ui_api.people.change_role
+          - workflow.roles.change_role
+      - op: DELETE /api/v2/admin/roles/{role_id}
+        title: Take a role off the list
+        does: Whoever held the role no longer does.
+        writes: "`_roles.json` at the root of the study store."
+        code:
+          - ui_api.people.remove_role
+          - workflow.roles.remove_role
       - op: GET /api/v2/studies/{dtxsid}/responsibilities
         title: See who is assigned each step and who did what
         does: >

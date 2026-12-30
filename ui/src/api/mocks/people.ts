@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw'
 import { API_V2 } from '../client'
-import type { Act, ManagedPeople, PeopleState, Person, Responsibilities, Step } from '../people'
+import type { Act, ManagedPeople, PeopleState, Person, Responsibilities, Role, Step } from '../people'
 import { refusal } from './respond'
 
 /**
@@ -20,6 +20,18 @@ const STEPS: Pick<Step, 'key' | 'kind' | 'title' | 'say' | 'page'>[] = [
 export const TEST_PERSON: Person = { id: 'p0', name: 'Test Person', active: true }
 const IDENTITY_SAY = 'A person says who they are by picking their name at the top of the page. Nothing checks it: this keeps track, it does not protect.'
 
+const START_ROLES: Role[] = [
+  { id: 'administrator', name: 'Administrator', say: 'Manages the people and the roles, and may work on every step.', admin: true, steps: STEPS.map((s) => s.key) },
+  { id: 'study-conduct', name: 'Study conduct', say: 'The facts of the study as the protocol states them.', admin: false, steps: ['facts'] },
+]
+let roles: Role[] = START_ROLES.map((r) => ({ ...r }))
+let held: Record<string, string[]> = {}
+const rolesOf = (id: string | undefined) => roles.filter((r) => id && (held[id] ?? []).includes(r.id))
+const inForce = () => people.some((p) => p.active !== false && rolesOf(p.id).length > 0)
+const admins = () => people.filter((p) => p.active !== false && rolesOf(p.id).some((r) => r.admin))
+const mayManage = (request: Request) => admins().length === 0 || admins().some((p) => p.id === request.headers.get('x-bmdx-person'))
+const adminsOnly = () => refusal('administrators_only', 403, `Nothing was changed: the people and the roles are managed by an administrator (${admins().map((p) => p.name).join(', ')}).`)
+
 let people: Person[] = [TEST_PERSON]
 let assigned: Record<string, string> = {}
 let acts: Act[] = []
@@ -28,12 +40,15 @@ export function resetPeopleDb() {
   people = [TEST_PERSON]
   assigned = {}
   acts = []
+  roles = START_ROLES.map((r) => ({ ...r }))
+  held = {}
 }
 
 /** Set the list of people and the acts a test starts from. */
-export function peopleOn(start: { people?: Person[]; acts?: Act[] } = {}) {
+export function peopleOn(start: { people?: Person[]; acts?: Act[]; held?: Record<string, string[]> } = {}) {
   people = (start.people ?? []).map((p) => ({ active: true, ...p }))
   acts = start.acts ?? []
+  held = start.held ?? {}
 }
 
 function me(request: Request) {
@@ -53,8 +68,13 @@ function view(id: string, request: Request): Responsibilities {
       by.set(key, entry)
     }
     const others = who ? [...by.values()].filter((d) => d.id !== who.id).reduce((n, d) => n + d.acts, 0) : 0
+    const asking = me(request)
+    const allowed = !inForce() || rolesOf(asking?.id).some((r) => r.admin || r.steps.includes(s.key))
+    const within = people.filter((p) => p.active !== false && rolesOf(p.id).some((r) => r.admin || r.steps.includes(s.key))).map((p) => p.name)
     return {
       ...s,
+      mine: { allowed, say: allowed ? null : `Nothing was changed: \u201c${s.title}\u201d is not within the roles of ${asking?.name ?? 'nobody'}.` },
+      within,
       assigned: who ? { id: who.id, name: who.name, active: who.active !== false } : null,
       acts: mine.length,
       last: mine[mine.length - 1] ?? null,
@@ -81,7 +101,8 @@ function view(id: string, request: Request): Responsibilities {
 export function createPeopleHandlers() {
   return [
     http.get(`${API_V2}/people`, ({ request }) => {
-      const state: PeopleState = { enabled: true, say: IDENTITY_SAY, people, me: me(request) }
+      const who = me(request)
+      const state: PeopleState = { enabled: true, say: IDENTITY_SAY, people, me: who, roles_in_force: inForce(), my_roles: rolesOf(who?.id).map((r) => r.name), may_manage: mayManage(request) }
       return HttpResponse.json(state)
     }),
     http.post(`${API_V2}/people`, async ({ request }) => {
@@ -96,13 +117,48 @@ export function createPeopleHandlers() {
       people = people.map((p) => (p.id === params.person ? { ...p, active } : p))
       return HttpResponse.json({ ok: true, person: people.find((p) => p.id === params.person), say: 'Recorded.' })
     }),
-    http.get(`${API_V2}/admin/people`, () => {
+    http.put(`${API_V2}/people/:person/roles`, async ({ params, request }) => {
+      if (!mayManage(request)) return adminsOnly()
+      const given = ((await request.json()) as { roles: string[] }).roles
+      held = { ...held, [String(params.person)]: given }
+      const who = people.find((p) => p.id === params.person)
+      const names = rolesOf(who?.id).map((r) => r.name)
+      return HttpResponse.json({ ok: true, say: names.length ? `${who?.name} holds: ${names.join(', ')}.` : `${who?.name} holds no role.` })
+    }),
+    http.post(`${API_V2}/admin/roles`, async ({ request }) => {
+      if (!mayManage(request)) return adminsOnly()
+      const body = (await request.json()) as { name: string; steps: string[]; admin: boolean }
+      if (roles.some((r) => r.name.toLowerCase() === body.name.trim().toLowerCase())) return refusal('role_exists', 409, 'There is already a role of that name.')
+      const role: Role = { id: `r${roles.length + 1}`, name: body.name.trim(), say: '', admin: Boolean(body.admin), steps: body.steps ?? [] }
+      roles = [...roles, role]
+      return HttpResponse.json({ ok: true, role, say: `The role ${role.name} is on the list.` })
+    }),
+    http.put(`${API_V2}/admin/roles/:role`, async ({ params, request }) => {
+      if (!mayManage(request)) return adminsOnly()
+      const change = (await request.json()) as Partial<Role>
+      roles = roles.map((r) => (r.id === params.role ? { ...r, ...Object.fromEntries(Object.entries(change).filter(([, v]) => v != null)) } : r))
+      const role = roles.find((r) => r.id === params.role)
+      return HttpResponse.json({ ok: true, role, say: `The role ${role?.name} is changed.` })
+    }),
+    http.delete(`${API_V2}/admin/roles/:role`, ({ params, request }) => {
+      if (!mayManage(request)) return adminsOnly()
+      const role = roles.find((r) => r.id === params.role)
+      roles = roles.filter((r) => r.id !== params.role)
+      return HttpResponse.json({ ok: true, role, say: `The role ${role?.name} is no longer on the list. Whoever held it no longer does.` })
+    }),
+    http.get(`${API_V2}/admin/people`, ({ request }) => {
       const answer: ManagedPeople = {
+        roles: roles.map((r) => ({ ...r, held_by: Object.values(held).filter((mine) => mine.includes(r.id)).length })),
+        roles_say: 'A role is a set of steps a person may work on.',
+        steps: STEPS.map((s) => ({ key: s.key, title: s.title, kind: s.kind })),
+        in_force: inForce(),
+        force_say: inForce() ? 'The roles are in force: a change to a step is made by a person whose roles it is within.' : 'The roles are not in force: nobody active holds one, so anybody may work on any step.',
+        may_manage: mayManage(request),
         say: 'Everyone on the list, with what the studies record of each.',
         people: people.map((p) => {
           const mine = acts.filter((a) => a.person?.id === p.id)
           const steps = Object.values(assigned).filter((id) => id === p.id).length
-          return { ...p, added_at: '2026-12-08T10:00:00Z', assigned: steps, assigned_in: steps ? ['DTXSID9000001'] : [], acts: mine.length, last_at: mine[mine.length - 1]?.at ?? null, removable: !mine.length && !steps }
+          return { ...p, roles: held[p.id] ?? [], added_at: '2026-12-08T10:00:00Z', assigned: steps, assigned_in: steps ? ['DTXSID9000001'] : [], acts: mine.length, last_at: mine[mine.length - 1]?.at ?? null, removable: !mine.length && !steps }
         }),
       }
       return HttpResponse.json(answer)

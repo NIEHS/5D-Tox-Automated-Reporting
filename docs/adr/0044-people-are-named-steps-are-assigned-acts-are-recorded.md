@@ -42,3 +42,32 @@ maintainer asked for a rudimentary version first.
   person ("nobody in particular").
 - Not done, and still the plan's: one-time codes, grants and roles, refusal at the
   door, "what is waiting for whom" across reports, the two ports, in-app text editing.
+
+## Amended 2026-12-30: roles, in the lighter form
+
+The maintainer asked for a page that manages the people, then for permissions, and chose
+the lighter of two forms: roles the server honors on a picked name, with no sign-in.
+It takes from `docs/plans/user-system-plan.md` the role as a bundle written by an
+administrator, the first set after the kinds of expertise of the pre-flight checklist,
+and "everybody sees everything". It leaves out sign-in, the one-time codes, grants per
+section, and assignments of roles per report.
+
+- **A role** is a named set of the workflow's steps, and may also carry the managing of
+  the people and the roles (`workflow/roles.py`, `_roles.json` at the root of the store).
+  The seven roles an installation starts from are a first draft, changed on the Admin page.
+- **A person holds roles** on every study of the installation, not per report.
+- **In force** once an active person holds a role; until then nothing is refused, so an
+  installation that never gives a role behaves as before.
+- **In force,** a changing request of the interface on a study is refused unless its step
+  is within the roles of the person picked (`not_within_roles`, naming who holds it), or
+  when no name is picked (`no_name_picked`). A step within nobody's roles is refused to
+  everybody but an administrator. The check is in the server's people middleware, by the
+  request's address (`web_routes.act_recording.step_of`), not in `safeguards.guarded`:
+  the address is where the step is known today.
+- **Managing** (the names, the roles, who holds what) is an administrator's once an active
+  person is one; while nobody is, anybody may, so nobody can be locked out.
+- **Not checked:** the routes of the other front ends (`/api/` outside `/api/v2/`), the
+  notebook, creating a study, and assigning a step. A request that is not a GET and saves
+  nothing is treated as an act of its step.
+- **It does not protect.** A name is picked, not proven: anybody may pick an
+  administrator's name. The roles keep a person from the wrong step by mistake.

@@ -265,9 +265,22 @@ async def people_middleware(request: Request, call_next):
         return await call_next(request)
 
     who = people.person(request.headers.get("x-bmdx-person"), active_only=True)
+    dtxsid = _dtxsid_from_path(path)
+    # The roles (workflow.roles): once they are in force, a changing request of
+    # the interface on a study is within the person's roles or is refused here,
+    # before anything runs. The other front ends' routes are not asked.
+    if dtxsid and path.startswith("/api/v2/") and request.method in act_recording.CHANGING:
+        from safeguards.refusals import StudyRefusal
+        from web_routes.v2_routes import envelope_response
+        from workflow import roles
+
+        tail = path.split(dtxsid, 1)[1]
+        may = roles.verdict(who, None if tail.strip("/").startswith("responsibilities")
+                            else act_recording.step_of(tail))
+        if not may["allowed"]:
+            return envelope_response(StudyRefusal(may["code"], may["code"], 403, may["details"]))
     with actor.acting_as(who):
         response = await call_next(request)
-        dtxsid = _dtxsid_from_path(path)
         if dtxsid:
             act_recording.record(request, response, dtxsid)
         return response

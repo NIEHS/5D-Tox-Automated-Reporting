@@ -17,6 +17,9 @@ export const peoplePaths = {
   person: (id: string) => `${API_V2}/people/${enc(id)}`,
   name: (id: string) => `${API_V2}/people/${enc(id)}/name`,
   admin: () => `${API_V2}/admin/people`,
+  rolesOf: (id: string) => `${API_V2}/people/${enc(id)}/roles`,
+  roles: () => `${API_V2}/admin/roles`,
+  role: (id: string) => `${API_V2}/admin/roles/${enc(id)}`,
   responsibilities: (id: string) => `${API_V2}/studies/${enc(id)}/responsibilities`,
   step: (id: string, step: string) => `${API_V2}/studies/${enc(id)}/responsibilities/${enc(step)}`,
 }
@@ -33,6 +36,11 @@ export interface PeopleState {
   people: Person[]
   /** who the server took this request to be from */
   me: { id: string; name: string } | null
+  /** whether the roles decide anything: an active person holds one */
+  roles_in_force?: boolean
+  /** the names of the roles of whoever asks */
+  my_roles?: string[]
+  may_manage?: boolean
 }
 
 export interface Act {
@@ -58,6 +66,10 @@ export interface Step {
   /** acts by someone other than the assigned person */
   by_others: number
   state_say: string
+  /** whether whoever asks may work on the step, and why not */
+  mine?: { allowed: boolean; say: string | null }
+  /** the people whose roles the step is within */
+  within?: string[]
 }
 
 export interface Responsibilities {
@@ -96,11 +108,46 @@ export interface ManagedPerson extends Person {
   last_at: string | null
   /** no study's record names the person, so the name can be taken off the list */
   removable: boolean
+  /** the ids of the roles the person holds */
+  roles: string[]
+}
+
+/** A set of steps a person may work on; `admin`: it also manages the people and the roles. */
+export interface Role {
+  id: string
+  name: string
+  say: string
+  admin: boolean
+  steps: string[]
+  held_by?: number
 }
 
 export interface ManagedPeople {
   say: string
   people: ManagedPerson[]
+  roles: Role[]
+  roles_say: string
+  steps: { key: string; title: string; kind: 'build' | 'approve' }[]
+  in_force: boolean
+  force_say: string
+  /** whether whoever asks may manage the people and the roles */
+  may_manage: boolean
+}
+
+export function giveRoles(id: string, roles: string[]) {
+  return sendJson<{ ok: boolean; say: string }>('PUT', peoplePaths.rolesOf(id), { roles })
+}
+
+export function addRole(role: { name: string; steps: string[]; admin: boolean }) {
+  return sendJson<{ ok: boolean; role: Role; say: string }>('POST', peoplePaths.roles(), role)
+}
+
+export function changeRole(id: string, change: { name?: string; steps?: string[]; admin?: boolean }) {
+  return sendJson<{ ok: boolean; role: Role; say: string }>('PUT', peoplePaths.role(id), change)
+}
+
+export function removeRole(id: string) {
+  return sendJson<{ ok: boolean; role: Role; say: string }>('DELETE', peoplePaths.role(id))
 }
 
 export function getManagedPeople(signal?: AbortSignal): Promise<ManagedPeople> {

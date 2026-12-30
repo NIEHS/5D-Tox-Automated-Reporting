@@ -1,9 +1,9 @@
-import { Popover, Space, Tag, Typography } from 'antd'
+import { Alert, Popover, Space, Tag, Typography } from 'antd'
 import { Link } from 'react-router'
 import type { Act, Step } from '../../api/people'
 import { studyRoute } from '../../kit/modules'
 import { useResponsibilities } from './queries'
-import { NOBODY_IN_PARTICULAR, aboutWords, whenWords } from './words'
+import { NOBODY_IN_PARTICULAR, NOT_MINE, aboutWords, whenWords } from './words'
 
 /**
  * On a step's page: who the step is assigned to, who worked on it last, and
@@ -60,6 +60,11 @@ export function StepWho({ studyId, page }: { studyId: string; page: string | und
   if (steps.length === 0) return null
   return (
     <Space orientation="vertical" size={2} style={{ width: '100%', marginBottom: 12 }} data-testid="step-who">
+      {steps
+        .filter((s) => s.mine && !s.mine.allowed)
+        .map((s) => (
+          <Alert key={`mine-${s.key}`} type="warning" showIcon title={NOT_MINE} description={s.mine?.say} data-testid={`step-not-mine-${s.key}`} />
+        ))}
       {steps.map((s) => (
         <OneStep key={s.key} step={s} several={steps.length > 1} acts={read.data.acts.filter((a) => a.step === s.key)} to={`${studyRoute(studyId)}/people`} />
       ))}

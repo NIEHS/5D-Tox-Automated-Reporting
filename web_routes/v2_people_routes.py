@@ -66,6 +66,45 @@ def api_v2_remove_person(person_id: str):
     return JSONResponse(remove(person_id))
 
 
+class RolesHeld(BaseModel):
+    """The ids of the roles the person holds: all of them at once."""
+    roles: list[str] = []
+
+
+@router.put("/people/{person_id}/roles")
+def api_v2_give_roles(person_id: str, body: RolesHeld):
+    """Say which roles a person holds."""
+    from ui_api.people import give_roles
+    return JSONResponse(give_roles(person_id, body.roles))
+
+
+class RoleToWrite(BaseModel):
+    name: str | None = None
+    steps: list[str] | None = None
+    admin: bool | None = None
+
+
+@router.post("/admin/roles")
+def api_v2_add_role(body: RoleToWrite):
+    """Add a role: a name and the steps it may work on."""
+    from ui_api.people import add_role
+    return JSONResponse(add_role(body.name or "", body.steps or [], bool(body.admin)))
+
+
+@router.put("/admin/roles/{role_id}")
+def api_v2_change_role(role_id: str, body: RoleToWrite):
+    """Change a role's name, its steps, or whether it manages the people."""
+    from ui_api.people import change_role
+    return JSONResponse(change_role(role_id, body.name, body.steps, body.admin))
+
+
+@router.delete("/admin/roles/{role_id}")
+def api_v2_remove_role(role_id: str):
+    """Take a role off the list."""
+    from ui_api.people import remove_role
+    return JSONResponse(remove_role(role_id))
+
+
 @router.get("/studies/{dtxsid}/responsibilities")
 def api_v2_responsibilities(dtxsid: str):
     """Who is assigned each step, and who did what."""

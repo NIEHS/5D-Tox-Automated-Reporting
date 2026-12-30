@@ -22,7 +22,8 @@ IDENTITY_SAY = ("A person says who they are by picking their name at the top of 
 
 
 def _refuse(error) -> StudyRefusal:
-    status = {"person_exists": 409, "person_unknown": 404, "person_recorded": 409}.get(error.code, 422)
+    status = {"person_exists": 409, "person_unknown": 404, "person_recorded": 409, "role_exists": 409,
+              "role_unknown": 404}.get(error.code, 422)
     return StudyRefusal(error.code, str(error), status, {})
 
 
@@ -32,8 +33,13 @@ def state() -> dict:
     from common.actor import current_person
     from workflow import people
 
-    return {"enabled": True, "say": IDENTITY_SAY, "people": people.people(),
-            "me": current_person()}
+    from workflow import roles
+
+    me = current_person()
+    return {"enabled": True, "say": IDENTITY_SAY, "people": people.people(), "me": me,
+            "roles_in_force": roles.in_force(),
+            "my_roles": [r["name"] for r in roles.roles_of(me["id"])] if me else [],
+            "may_manage": roles.manage_verdict(me)["allowed"]}
 
 
 def add_person(name: str) -> dict:
@@ -46,8 +52,20 @@ def add_person(name: str) -> dict:
     return {"ok": True, "person": made, "say": f"{made['name']} is on the list."}
 
 
+def _managing() -> None:
+    """Refuse unless the person acting may manage the people and the roles."""
+    from common.actor import current_person
+    from workflow import roles
+
+    may = roles.manage_verdict(current_person())
+    if not may["allowed"]:
+        raise StudyRefusal(may["code"], may["code"], 403, may["details"])
+
+
 def set_active(person_id: str, active: bool) -> dict:
     from workflow import people
+
+    _managing()
 
     try:
         who = people.set_active(person_id, active)
@@ -59,10 +77,25 @@ def set_active(person_id: str, active: bool) -> dict:
                     "recorded under their name.")}
 
 
-ADMIN_SAY = ("Everyone on the list, with what the studies record of each. A name is corrected, "
-             "set aside or brought back here. A name that no study's record names can be removed; "
-             "one that a record names stays, and can be set aside. Nothing checks who opens this "
-             "page: this keeps track, it does not protect.")
+ADMIN_SAY = ("Everyone on the list, with the roles each holds and what the studies record of each. "
+             "A name is corrected, set aside or brought back here. A name that no study's record "
+             "names can be removed; one that a record names stays, and can be set aside.")
+ROLES_SAY = ("A role is a set of steps a person may work on. A person may hold several. Everybody "
+             "still sees everything: a role limits what is changed, never what is seen. A name is "
+             "picked, not proven, so the roles keep a person from working on the wrong step by "
+             "mistake; they do not protect.")
+
+
+def _force_say() -> str:
+    from workflow import roles
+
+    if not roles.in_force():
+        return ("The roles are not in force: nobody active holds one, so anybody may work on any "
+                "step. They come into force when the first role is given.")
+    admins = roles.administrators()
+    return ("The roles are in force: a change to a step is made by a person whose roles it is within. "
+            + (f"The people and the roles are managed by {roles._names(admins)}." if admins else
+               "Nobody active is an administrator, so anybody may manage the people and the roles."))
 
 
 def admin() -> dict:
@@ -70,21 +103,79 @@ def admin() -> dict:
     page that manages them."""
     from workflow import people
 
-    seen = people.recorded()
+    from common.actor import current_person
+    from workflow import roles
+
+    seen, holds = people.recorded(), roles.held()
     rows = []
     for p in people.people():
         mine = seen.get(p["id"])
-        rows.append({**p, "active": p.get("active", True),
+        rows.append({**p, "active": p.get("active", True), "roles": holds.get(p["id"], []),
                      "assigned": len(mine["assigned"]) if mine else 0,
                      "assigned_in": sorted({a["study"] for a in mine["assigned"]}) if mine else [],
                      "acts": mine["acts"] if mine else 0, "last_at": mine["last_at"] if mine else None,
                      "removable": mine is None})
-    return {"say": ADMIN_SAY, "people": rows}
+    listed = roles.roles()
+    for r in listed:
+        r["held_by"] = sum(1 for mine in holds.values() if r["id"] in mine)
+    return {"say": ADMIN_SAY, "people": rows, "roles": listed, "roles_say": ROLES_SAY,
+            "steps": [{"key": s["key"], "title": s["title"], "kind": s["kind"]} for s in people.STEPS],
+            "in_force": roles.in_force(), "force_say": _force_say(),
+            "may_manage": roles.manage_verdict(current_person())["allowed"]}
+
+
+def give_roles(person_id: str, role_ids: list[str]) -> dict:
+    from workflow import people, roles
+
+    _managing()
+    try:
+        mine = roles.give(person_id, role_ids)
+    except people.PeopleError as error:
+        raise _refuse(error) from error
+    name = people.person(person_id)["name"]
+    return {"ok": True, "roles": mine,
+            "say": (f"{name} holds: {', '.join(r['name'] for r in mine)}." if mine else
+                    f"{name} holds no role.")}
+
+
+def add_role(name: str, steps: list[str], admin: bool) -> dict:
+    from workflow import people, roles
+
+    _managing()
+    try:
+        made = roles.add_role(name, steps, admin)
+    except people.PeopleError as error:
+        raise _refuse(error) from error
+    return {"ok": True, "role": made, "say": f"The role {made['name']} is on the list."}
+
+
+def change_role(role_id: str, name: str | None, steps: list[str] | None, admin: bool | None) -> dict:
+    from workflow import people, roles
+
+    _managing()
+    try:
+        role = roles.change_role(role_id, name=name, steps=steps, admin=admin)
+    except people.PeopleError as error:
+        raise _refuse(error) from error
+    return {"ok": True, "role": role, "say": f"The role {role['name']} is changed."}
+
+
+def remove_role(role_id: str) -> dict:
+    from workflow import people, roles
+
+    _managing()
+    try:
+        gone = roles.remove_role(role_id)
+    except people.PeopleError as error:
+        raise _refuse(error) from error
+    return {"ok": True, "role": gone,
+            "say": f"The role {gone['name']} is no longer on the list. Whoever held it no longer does."}
 
 
 def rename(person_id: str, name: str) -> dict:
     from workflow import people
 
+    _managing()
     try:
         who = people.rename(person_id, name)
     except people.PeopleError as error:
@@ -96,6 +187,7 @@ def rename(person_id: str, name: str) -> dict:
 def remove(person_id: str) -> dict:
     from workflow import people
 
+    _managing()
     try:
         who = people.remove(person_id)
     except people.PeopleError as error:
@@ -135,13 +227,22 @@ def responsibilities(dtxsid: str) -> dict:
 
     existing_session(dtxsid)
     found = people.standing(dtxsid)
-    steps = [{**s, "page": PAGE_OF_STEP.get(s["key"]), "state_say": _step_say(s)}
+    from ui_api.refusals import say as refusal_say
+    from workflow import roles
+
+    def mine(step: str) -> dict:
+        may = roles.verdict(current_person(), step)
+        return {"allowed": may["allowed"],
+                "say": None if may["allowed"] else refusal_say(may["code"], **may["details"])}
+
+    steps = [{**s, "page": PAGE_OF_STEP.get(s["key"]), "state_say": _step_say(s),
+              "mine": mine(s["key"]), "within": [p["name"] for p in roles.within(s["key"])]}
              for s in found["steps"]]
     open_steps = len(found["unassigned"])
     return {"id": dtxsid, "enabled": True, "what_say": WHAT_SAY, "identity_say": IDENTITY_SAY,
             "say": ("Every step is assigned." if not open_steps else
                     f"{open_steps} of {len(steps)} steps are assigned to nobody."),
-            "me": current_person(),
+            "me": current_person(), "roles_in_force": roles.in_force(),
             "people": [p for p in people.people() if p.get("active", True)],
             "steps": steps, "acts": found["acts"][:1000], "acts_total": len(found["acts"])}
 

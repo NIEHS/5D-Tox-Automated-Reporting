@@ -55,7 +55,7 @@ the names the team's documents use.
 | **D3** Preview and downloads | `…/preview` | `ui/src/modules/d3/` | `ui_api.preview`, `ui_api.report_readiness` | `web_routes.v2_preview_routes` |
 | **D4** Word and Overleaf | `…/handoff` | `ui/src/modules/d4/` | `ui_api.handoff`, `ui_api.report_readiness` | `web_routes.v2_handoff_routes` |
 | **D6** Bookshelf | `…/bookshelf` | `ui/src/modules/d6/` | `ui_api.bookshelf_page` | `web_routes.v2_bookshelf_page_routes` |
-| People, who does what, and the page that manages the people (a name corrected, set aside, removed when no record names it) | `/people`, `…/people`, `/admin` | `ui/src/modules/people/` | `ui_api.people` | `web_routes.v2_people_routes` |
+| People, who does what, and the page that manages the people (a name corrected, set aside, removed when no record names it) | `/people`, `…/people`, `/admin` | `ui/src/modules/people/` | `ui_api.people` (the roles: `workflow.roles`) | `web_routes.v2_people_routes` |
 | Crawl queries and knowledge bases | `/crawl-queries`, `/knowledge-bases/<name>` | `ui/src/modules/kb/` | `ui_api.crawl`, `ui_api.kb_browse` | `web_routes.v2_crawl_routes` |
 | The guided tour and "How it works" | `/how` | `ui/src/modules/tour/` | – | – |
 | A finished report and its live copy | – | (in `ui/src/modules/m3/`) | `ui_api.demo` | `web_routes.demo_routes` |

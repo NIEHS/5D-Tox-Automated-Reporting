@@ -102,7 +102,20 @@ STUDY_REFUSALS: dict[str, Refusal] = {
     "person_recorded": Refusal(409, (
         "A study's record names this person, so the name stays on the list. It can be set "
         "aside: it can then no longer be picked or assigned."), None),
-    "step_unknown": Refusal(422, ("There is no such step to assign."), None),
+    "step_unknown": Refusal(422, ("There is no such step."), None),
+    "role_name_missing": Refusal(422, ("A role has a name. Type the name, then add."), None),
+    "role_exists": Refusal(409, ("There is already a role of that name."), None),
+    "role_unknown": Refusal(404, (
+        "There is no such role. The list may have changed: open the page again."), None),
+    "no_name_picked": Refusal(403, (
+        "Nothing was changed: no name is picked at the top of the page. Roles are in "
+        "force here, so a change is made under a name."), None),
+    "not_within_roles": Refusal(403, (
+        "Nothing was changed: \u201c{step}\u201d is not within the roles of {name}. "
+        "{holders} An administrator gives the roles, on the Admin page."), None),
+    "administrators_only": Refusal(403, (
+        "Nothing was changed: the people and the roles are managed by an administrator "
+        "({admins})."), None),
     "references_wait_for_check": Refusal(409, (
         "A verdict can't be given now. {why}"), None),
     "verdict_unknown": Refusal(422, (

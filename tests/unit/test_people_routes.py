@@ -101,3 +101,52 @@ def test_the_people_are_managed_a_name_corrected_and_a_name_nothing_names_remove
     assert gone["say"] == "ben okafor is no longer on the list."
     assert [p["name"] for p in client.get("/api/v2/people").json()["people"]] == ["Ana Silva"]
     assert client.delete(f"/api/v2/people/{ben['id']}").status_code == 404
+
+
+def test_roles_come_into_force_with_the_first_one_given_and_a_step_outside_them_is_refused(client):
+    ana = client.post("/api/v2/people", json={"name": "Ana Silva"}).json()["person"]
+    ben = client.post("/api/v2/people", json={"name": "Ben Okafor"}).json()["person"]
+    as_ana, as_ben = {"X-Bmdx-Person": ana["id"]}, {"X-Bmdx-Person": ben["id"]}
+    source = {"kind": "website", "title": "A page", "organization": "An agency", "year": "2026",
+              "url": "https://example.org/page", "accessed": "2026-12-08"}
+    start = client.get("/api/v2/admin/people").json()
+    assert start["in_force"] is False and "not in force" in start["force_say"]
+    assert [r["name"] for r in start["roles"]][:2] == ["Administrator", "Data handling"]
+    # not in force: anybody, and nobody in particular, may work on any step
+    assert client.post(f"/api/v2/studies/{ID}/sources", json=source).status_code == 200
+
+    # Ana is given Toxicology (the writing): the roles are in force
+    given = client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": ["toxicology"]}).json()
+    assert given["say"] == "Ana Silva holds: Toxicology."
+    assert client.get("/api/v2/admin/people").json()["in_force"] is True
+    assert client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "B"},
+                       headers=as_ana).status_code == 200
+    refused = client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "C"}, headers=as_ben)
+    assert refused.status_code == 403 and refused.json()["error"]["code"] == "not_within_roles"
+    say = refused.json()["error"]["say"]
+    assert "Write the text and its sources" in say and "Ben Okafor" in say and "Ana Silva" in say
+    nobody = client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "D"})
+    assert nobody.status_code == 403 and nobody.json()["error"]["code"] == "no_name_picked"
+    # everybody still sees everything, and each step says whether it is within the roles of whoever asks
+    seen = client.get(f"/api/v2/studies/{ID}/responsibilities", headers=as_ben).json()
+    writing = next(s for s in seen["steps"] if s["key"] == "writing")
+    assert writing["mine"]["allowed"] is False and writing["within"] == ["Ana Silva"]
+    # nobody is an administrator yet, so anybody may manage; then Ana is one, and Ben may not
+    assert client.put(f"/api/v2/people/{ana['id']}/roles",
+                      json={"roles": ["toxicology", "administrator"]}, headers=as_ben).status_code == 200
+    kept = client.put(f"/api/v2/people/{ben['id']}/roles", json={"roles": ["administrator"]}, headers=as_ben)
+    assert kept.status_code == 403 and "Ana Silva" in kept.json()["error"]["say"]
+    assert client.put(f"/api/v2/people/{ben['id']}/name", json={"name": "B"}, headers=as_ben).status_code == 403
+    # an administrator writes a role, gives it, and takes it away again
+    made = client.post("/api/v2/admin/roles", json={"name": "Sources", "steps": ["writing"]}, headers=as_ana).json()["role"]
+    assert client.post("/api/v2/admin/roles", json={"name": "sources"}, headers=as_ana).status_code == 409
+    assert client.post("/api/v2/admin/roles", json={"name": "X", "steps": ["nothing"]}, headers=as_ana).status_code == 422
+    client.put(f"/api/v2/people/{ben['id']}/roles", json={"roles": [made["id"]]}, headers=as_ana)
+    assert client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "E"}, headers=as_ben).status_code == 200
+    client.put(f"/api/v2/admin/roles/{made['id']}", json={"steps": ["facts"]}, headers=as_ana)
+    assert client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "F"}, headers=as_ben).status_code == 403
+    assert "no longer" in client.delete(f"/api/v2/admin/roles/{made['id']}", headers=as_ana).json()["say"]
+    assert client.get("/api/v2/people", headers=as_ben).json()["my_roles"] == []
+    # with nobody holding a role any more, the roles are no longer in force
+    client.put(f"/api/v2/people/{ana['id']}/roles", json={"roles": []}, headers=as_ana)
+    assert client.post(f"/api/v2/studies/{ID}/sources", json={**source, "title": "G"}).status_code == 200

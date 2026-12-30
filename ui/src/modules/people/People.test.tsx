@@ -194,4 +194,32 @@ describe('people and who does what', () => {
     await waitFor(() => expect(within(list).queryByText('Ben Okafor')).toBeNull())
     expect(await screen.findByTestId('admin-said')).toHaveTextContent('Ben Okafor is no longer on the list.')
   }, 30000)
+
+  it('gives a person a role on the admin page, which brings the roles into force', async () => {
+    peopleOn({ people: [ANA, BEN] })
+    whoIAm.set('p1')
+    const { user } = renderApp('/admin')
+    expect(await screen.findByTestId('admin-force')).toHaveTextContent('not in force')
+    expect(within(await screen.findByTestId('admin-role-list')).getByText('Study conduct')).toBeInTheDocument()
+    await user.click(screen.getByRole('combobox', { name: 'Roles: Ben Okafor' }))
+    await user.click((await screen.findAllByText('Study conduct')).at(-1)!)
+    expect(await screen.findByTestId('admin-said')).toHaveTextContent('Ben Okafor holds: Study conduct.')
+    await waitFor(() => expect(screen.getByTestId('admin-force')).toHaveTextContent('The roles are in force'))
+  }, 30000)
+
+  it('shows the admin page to a person who is not an administrator, with nothing to change', async () => {
+    peopleOn({ people: [ANA, BEN], held: { p1: ['administrator'] } })
+    whoIAm.set('p2')
+    renderApp('/admin')
+    expect(await screen.findByTestId('admin-locked')).toBeInTheDocument()
+    expect(screen.getByTestId('admin-rename-p1')).toBeDisabled()
+    expect(screen.getByTestId('admin-role-add')).toBeDisabled()
+  }, 30000)
+
+  it('says on a step\u2019s page that the step is not within the roles of the person working', async () => {
+    peopleOn({ people: [ANA, BEN], held: { p1: ['study-conduct'] } })
+    whoIAm.set('p2')
+    renderApp(`/studies/${ID}/facts`)
+    expect(await screen.findByTestId('step-not-mine-facts')).toHaveTextContent('not within the roles of Ben Okafor')
+  }, 30000)
 })
